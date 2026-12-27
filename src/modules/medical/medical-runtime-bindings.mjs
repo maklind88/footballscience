@@ -20,13 +20,20 @@ export function bindMedicalRuntimeBindings(deps = {}) {
 
   // A receipt may still belong to valid older work, but must not replace feedback
   // for a newer interaction, another date, or another account/team.
-  const captureRecommendationFeedback = () => {
+  const captureCurrentView = () => {
     const generation = ++session.viewGeneration;
     const scope = win.footballScienceCentralState?.getReadScope?.();
     const date = state.getMedicalState?.()?.selectedDate;
-    const isCurrent = () => generation === session.viewGeneration && canEdit() &&
+    const panel = workspaceElement.querySelector?.("#medicalModalPanel");
+    const section = panel?.dataset?.planSection;
+    return () => generation === session.viewGeneration && canEdit() &&
+      panel === workspaceElement.querySelector?.("#medicalModalPanel") &&
+      section === panel?.dataset?.planSection &&
       scope === win.footballScienceCentralState?.getReadScope?.() &&
       date === state.getMedicalState?.()?.selectedDate;
+  };
+  const captureRecommendationFeedback = () => {
+    const isCurrent = captureCurrentView();
     return (message) => {
       if (!isCurrent()) return;
       render(message, { recommendationFeedbackIsCurrent: isCurrent });
@@ -142,6 +149,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
   });
 
   const { onSubmit } = createMedicalSubmitBindings({
+    captureCurrentView,
     actions, state, session, renderWorkspace, canEdit, recordSync, isCanonicalMedicalWriteConfirmed,
     recordCanonicalSync, getRecommendationSyncFailureMessage, getMedicalPlanById,
     filterMedicalRtpLibrary, filterMedicalRtpExerciseCatalog, openMedicalBoardEditorOverlay,

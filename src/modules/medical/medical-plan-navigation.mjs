@@ -1,5 +1,7 @@
+import { showPlanDays } from "./medical-plan-window.mjs";
+
 const sections = [
-  ["medicalPlanInjury", "Injury &amp; dates", "Plan details"],
+  ["medicalPlanInjury", "Injury &amp; dates", "Medical plan"],
   ["medicalPlanAvailability", "Availability"],
   ["medicalPlanReview", "Review plan"],
   ["medicalPlanNotes", "Notes &amp; sharing", "Optional"],
@@ -59,6 +61,8 @@ export function mountPlanNavigation(panel, previousPanel, savedForPlayer) {
   const main = scroll.querySelector(".medical-modal-main");
   const records = scroll.querySelector(".medical-modal-side");
   const next = form.querySelector("[data-plan-next]");
+  const progress = form.querySelector("[data-plan-step]");
+  showPlanDays(form);
   const back = form.querySelector("[data-plan-back]");
   const submit = form.querySelector('[type="submit"]');
   const links = [...panel.querySelectorAll(".medical-plan-jumps button")].map(button => ({
@@ -84,6 +88,7 @@ export function mountPlanNavigation(panel, previousPanel, savedForPlayer) {
     panel.dataset.planSection = menu.value = id;
     const step = menu.selectedIndex + 1;
     menu.previousElementSibling.textContent = step <= 3 ? "Step " + step + " of 3" : "Section";
+    progress.textContent = step <= 3 ? menu.previousElementSibling.textContent : "";
     main.hidden = !main.contains(section);
     records.hidden = !main.hidden;
     const program = records.querySelector(".medical-saved-program");

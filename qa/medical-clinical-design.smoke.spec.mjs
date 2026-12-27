@@ -2255,3 +2255,35 @@ for (const width of [1470, 390]) {
     expect(records.find(record => record.id === "qa-design-rec-0").archivedAt).toBeFalsy();
   });
 }
+
+test("Medical plan stays on the current step with selection intact during background refreshes", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openMedical(page, { noPlans: true });
+  await page.locator('[data-medical-roster-row="qa-design-25"] .medical-roster-player-cell').click();
+  const dialog = page.locator(".medical-player-dialog");
+  await dialog.getByRole("tab", { name: "Medical Plan" }).click();
+  const box = await dialog.boundingBox();
+  expect(box.width).toBeGreaterThan(1300);
+  expect(box.height).toBeGreaterThan(690);
+  const form = dialog.locator("#medicalInjuryPlanForm");
+  await form.locator("[name=injuryType]").fill("Plan in progress");
+  await form.locator("[data-medical-duration-preset]").first().click();
+  await expect(form.locator("[data-plan-days]")).toHaveText("14 calendar days");
+  await choosePlanSection(dialog, "Notes & sharing");
+  const note = form.locator("[name=comment]");
+  await note.fill("Keep this draft");
+  await note.evaluate(el => el.setSelectionRange(2, 7));
+  const original = await note.elementHandle();
+  for (const event of ["footballscience:central-state-ready", "storage", "platform:user-change"]) {
+    await page.evaluate(type => {
+      window.dispatchEvent(type === "storage"
+        ? new StorageEvent(type, { key: "football-player-profiles-v1" }) : new Event(type));
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    }, event);
+    expect(await original.evaluate(el => [el.isConnected, el.selectionStart, el.selectionEnd]), event).toEqual([true, 2, 7]);
+    await expect(note).toBeFocused();
+    await expect(note).toHaveValue("Keep this draft");
+  }
+  await dialog.locator(".medical-modal-close").click();
+  await expect(dialog).toBeHidden();
+});

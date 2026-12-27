@@ -2,6 +2,7 @@ import { updateMedicalProgramExercise } from "./medical-program-exercise-update.
 import { setStateValue, getMedicalState } from "./medical-binding-helpers.mjs";
 
 export function createMedicalSubmitBindings({
+  captureCurrentView,
   actions, state, session, renderWorkspace, canEdit, recordSync, isCanonicalMedicalWriteConfirmed,
   recordCanonicalSync, getRecommendationSyncFailureMessage, getMedicalPlanById,
   filterMedicalRtpLibrary, filterMedicalRtpExerciseCatalog, openMedicalBoardEditorOverlay,
@@ -170,12 +171,14 @@ export function createMedicalSubmitBindings({
       if (plan) {
         const eventType = draft?.planId ? "availability-plan-updated" : "availability-plan-created";
         renderWorkspace("Saving medical plan centrally...");
+        const isCurrent = captureCurrentView();
         const syncResult = await recordCanonicalSync(eventType, {
           playerId: plan.playerId,
           planId: plan.id,
           plan,
           idempotencyKey: `${eventType}:${plan.id}:${plan.updatedAt || Date.now()}`,
         });
+        if (!isCurrent()) return;
         if (!isCanonicalMedicalWriteConfirmed(syncResult)) {
           renderWorkspace(getRecommendationSyncFailureMessage(syncResult, "Medical plan"));
           return;
@@ -200,11 +203,13 @@ export function createMedicalSubmitBindings({
       const record = actions.addMedicalRecord?.(values);
       if (record) {
         renderWorkspace("Saving status centrally...");
+        const isCurrent = captureCurrentView();
         const syncResult = await recordCanonicalSync("recommendation-saved", {
           playerId: record.playerId,
           record,
           idempotencyKey: `recommendation-saved:${record.id}`,
         });
+        if (!isCurrent()) return;
         if (!isCanonicalMedicalWriteConfirmed(syncResult)) {
           renderWorkspace(getRecommendationSyncFailureMessage(syncResult, "Status"));
           return;
@@ -220,11 +225,13 @@ export function createMedicalSubmitBindings({
       if (!canEdit()) return;
       const saved = actions.updateMedicalPlanClearance?.(actions.getPlatformFormValues?.(clearanceForm));
       if (saved) {
+        const isCurrent = captureCurrentView();
         const syncResult = await recordCanonicalSync("clearance-saved", {
           playerId: saved.playerId,
           plan: saved,
           idempotencyKey: `clearance-saved:${saved.id}:${saved.updatedAt || Date.now()}`,
         });
+        if (!isCurrent()) return;
         if (!isCanonicalMedicalWriteConfirmed(syncResult)) {
           renderWorkspace(getRecommendationSyncFailureMessage(syncResult, "Clearance checklist"));
           return;

@@ -65,6 +65,10 @@ ${!isEditing && canEdit ? renderInjuryShortcut(player, getMedicalPlayerInjuryPla
 </label>
 </div>
 <div class="medical-plan-window">
+<div class="medical-plan-period">
+<h4>Plan period</h4>
+<output data-plan-days for="medicalPlanDuration"></output>
+</div>
 <label>
 <span>Start date</span>
 <input name="startDate" type="date" value="${escapeHtml(draft.startDate)}" required ${canEdit ? "" : "disabled"} />
@@ -84,7 +88,7 @@ ${renderMedicalDurationUnitOptions(draft.durationUnit)}
 </div>
 </div>
 <div class="medical-plan-shortcuts">
-<span>Duration presets</span>
+<span>Quick duration</span>
 <div class="medical-duration-presets" aria-label="Duration presets">
 ${medicalInjuryDurationPresets
   .map(
@@ -192,6 +196,7 @@ ${[
 </div>
 </section>
 <div class="medical-form-actions">
+<span data-plan-step></span>
 ${isEditing ? `<button type="button" class="secondary medical-secondary-button" data-medical-cancel-injury-plan-edit ${canEdit ? "" : "disabled"}>Cancel edit</button>` : ""}
 <button type="button" class="secondary medical-secondary-button" data-plan-back>Back</button>
 <button type="button" data-plan-next>Next: Availability</button>

@@ -379,6 +379,21 @@ test("Medical runtime bindings preserve quick recommendation, clear, archive, an
   expect(calls).toContainEqual(["render", "Hamstring Strain starter ready in Medical Plan."]);
 });
 
+test("a late receipt cannot discard a newer draft or close the active player dialog", async () => {
+  for (const selector of ["#medicalInjuryPlanForm", "[data-medical-recommendation-form]"]) {
+    const { workspace, calls, mutable } = createHarness();
+    const form = { values: { playerId: "p-1", date: "2026-05-29", participation: "100" } };
+    const receipt = workspace.listeners.submit(createEvent(createTarget({ closest: { [selector]: form } })));
+    expect(calls.some(call => call[0] === "sync")).toBe(true);
+    workspace.listeners.input(createEvent(createTarget({})));
+    calls.length = 0;
+    await receipt;
+    expect(mutable.modalOpen).toBe(true);
+    expect(calls).not.toContain("clear-draft:p-1");
+    expect(calls.some(call => call[0] === "render")).toBe(false);
+  }
+});
+
 test("Medical runtime bindings confirm Medical Plans centrally before reporting success", async () => {
   const success = createHarness();
   const planForm = { values: { playerId: "p-1" } };

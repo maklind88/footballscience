@@ -18,16 +18,25 @@ export function medicalPlanDays(start, end) {
   return (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
 }
 
+export function showPlanDays(form) {
+  const output = form.querySelector?.("[data-plan-days]");
+  if (!output) return;
+  const days = medicalPlanDays(form.elements.startDate.value, form.elements.endDate.value);
+  output.textContent = days > 0 ? days + (days === 1 ? " calendar day" : " calendar days") : "";
+}
+
 export function syncPlanWindow(form, changed) {
   if (!["startDate", "endDate", "duration", "durationUnit"].includes(changed)) return;
   const { startDate, endDate, duration, durationUnit } = form.elements;
   endDate.min = startDate.value;
   if (changed === "endDate") {
+    showPlanDays(form);
     if (!startDate.value || !endDate.value || !endDate.validity.valid) return;
     duration.value = String(medicalPlanDays(startDate.value, endDate.value));
     durationUnit.value = "days";
   } else {
     endDate.value = medicalPlanEndDate(startDate.value, duration.value, durationUnit.value);
+    showPlanDays(form);
   }
   form.querySelectorAll("[data-medical-duration-preset]").forEach(button => {
     button.classList.toggle("is-selected", button.dataset.medicalDuration === duration.value &&

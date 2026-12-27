@@ -53,6 +53,8 @@ export function bindMedicalDialogFocus(workspace, win = globalThis) {
     if (next === active) return;
     const previous = active;
     active = next;
+    // A confirmation can open before the queued frame for the underlying dialog.
+    if (doc.activeElement?.closest?.(".platform-confirm-layer, dialog[open]")) return;
     if (next) {
       if (!next.contains(doc.activeElement)) focusFirst(next);
     } else if (previous) {
@@ -71,6 +73,7 @@ export function bindMedicalDialogFocus(workspace, win = globalThis) {
   observer.observe(workspace, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "aria-hidden"] });
 
   const onKeydown = (event) => {
+    if (event.target?.closest?.("dialog[open]")) return;
     const confirmation = event.target?.closest?.(".platform-confirm-layer");
     if (event.key === "Escape" && confirmation && topDialog()) {
       // Cancel through the shared dialog, without also closing the Medical draft underneath.

@@ -11,7 +11,7 @@ import {
   handleScoutingDatabaseSubmit,
   renderScoutingDatabaseWorkspace,
 } from "./scouting-database.mjs";
-import { handleScoutingListsClick, handleScoutingListsSubmit, renderScoutingListsWorkspace } from "./scouting-lists.mjs";
+import { handleScoutingListsClick, handleScoutingListsInput, handleScoutingListsSubmit, renderScoutingListsWorkspace } from "./scouting-lists.mjs";
 import { handleScoutingLocalSearch } from "./scouting-local-search.mjs";
 import {
   handleScoutingMyTeamChange,
@@ -134,6 +134,7 @@ export function handleScoutingModuleClick(event, deps = {}) {
 export function handleScoutingModuleInput(event, deps = {}) {
   return (
     handleScoutingLocalSearch(event.target) ||
+    handleScoutingListsInput(event, deps) ||
     handleScoutingShadowXiInput(event, deps) ||
     handleScoutingComparisonInput(event, deps) ||
     handleScoutingDatabaseInput(event, deps)

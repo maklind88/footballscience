@@ -348,6 +348,57 @@ test("Scouting lists show the club crest and only delete after confirming", asyn
   await expect(card).toHaveCount(0);
 });
 
+for (const width of [1470, 390]) {
+  test(`Scouting lists add a favorite to a shortlist without moving or duplicating it at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
+    await seedScoutingAccess(page, {
+      activeTab: "lists",
+      favoriteRecordIds: ["qa-wing"],
+      lists: [{ id: "qa-main", name: "Main Shortlist", recordIds: [] }],
+      playerSnapshots: { "qa-wing": {
+        recordId: "qa-wing", name: "Luany", position: "RW / RAMF / RWB", club: "Atletico Madrid Feminino", season: "2025/2026",
+      } },
+    });
+    await page.goto("/?workspace=scouting");
+    const row = page.locator(".scouting-list-profile");
+    await expect(row).toContainText("Luany");
+    await expect(row.locator(".scouting-list-club")).toHaveText("Atletico Madrid Feminino");
+    await expect(row.locator(".scouting-list-season")).toHaveText("2025/2026");
+    await page.screenshot({ path: testInfo.outputPath(`lists-${width}.png`) });
+    const save = page.getByLabel("Add Luany to list", { exact: true });
+    const saveBox = await save.boundingBox();
+    const compareBox = await page.locator(".scouting-list-actions .scouting-compare-pick").boundingBox();
+    expect(saveBox.x + saveBox.width).toBeLessThanOrEqual(compareBox.x + 0.5);
+    expect(Math.min(saveBox.width, compareBox.width)).toBeGreaterThanOrEqual(width === 390 ? 40 : 36);
+    const destination = page.locator('.scouting-list-save-menu [data-list-destination="qa-main"]');
+    await save.click();
+    await expect(destination).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await destination.press("Escape");
+    await expect(destination).toBeHidden();
+    await expect(save).toBeFocused();
+    await save.press("Enter");
+    await destination.click();
+    await expect(page.locator("[data-scouting-list-status]")).toHaveText("Added to Main Shortlist");
+    await expect(row).toContainText("Luany");
+    await save.click();
+    await expect(destination).toBeDisabled();
+    await page.locator('[data-scouting-select-list="qa-main"]').click();
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Luany");
+    await page.getByText("New list", { exact: true }).click();
+    await page.getByLabel("List name", { exact: true }).fill("Wingers");
+    await page.getByRole("button", { name: "Create list", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Wingers" })).toBeVisible();
+    await page.getByRole("button", { name: "Add Luany to Wingers" }).click();
+    await expect(page.getByText("Add from Favorites")).toHaveCount(0);
+    await expect(row).toContainText("Luany");
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("football-scouting-v1")));
+    expect(saved.favoriteRecordIds).toEqual(["qa-wing"]);
+    expect(saved.lists.map((list) => list.recordIds)).toEqual([["qa-wing"], ["qa-wing"]]);
+  });
+}
+
 test("Scouting lists reveal later players and Compare shows facts without ranking them", async ({ page }, testInfo) => {
   const ids = Array.from({ length: 33 }, (_, index) => `qa-p${index + 1}`);
   await seedScoutingAccess(page, {
@@ -360,9 +411,23 @@ test("Scouting lists reveal later players and Compare shows facts without rankin
     }])),
   });
   await page.goto("/?workspace=scouting");
+  await page.getByRole("button", { name: "QA Watch", exact: true }).click();
   const list = page.locator('[data-scouting-list-id="qa-watch"]');
   const players = list.locator("[data-open-scouting-record]");
   await expect(players).toHaveCount(16);
+  const search = list.getByRole("searchbox", { name: "Search saved players" });
+  await search.fill("player 33");
+  await expect(players).toHaveCount(1);
+  await expect(players).toContainText("Player 33");
+  await players.first().click();
+  await expect(page.locator("[data-scouting-profile-modal]")).toBeVisible();
+  await page.locator(".scouting-profile-close").click();
+  await expect(search).toHaveValue("player 33");
+  await expect(players).toHaveCount(1);
+  await search.clear();
+  await expect(players).toHaveCount(16);
+  expect(await search.evaluate((input) => parseFloat(getComputedStyle(input).paddingLeft))).toBeGreaterThanOrEqual(32);
+  await page.screenshot({ path: testInfo.outputPath("lists-many.png") });
   await list.getByText("Show 16 more").press("Enter");
   await expect(players.nth(16)).toBeFocused();
   await list.getByText("Show 1 more").click();
@@ -383,6 +448,39 @@ test("Scouting lists reveal later players and Compare shows facts without rankin
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(table).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath("facts-390.png") });
+});
+
+test("Scouting lists keep the last player's destinations visible and the filter intact in dark mode", async ({ page }, testInfo) => {
+  await enableSelectablePlatformTheme(page);
+  await page.addInitScript(() => window.localStorage.setItem("football-platform-theme-mode-v1", "dark"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ids = Array.from({ length: 13 }, (_, index) => `qa-${index}`);
+  await seedScoutingAccess(page, {
+    activeTab: "lists",
+    favoriteRecordIds: ids,
+    lists: [{ id: "qa-forward", name: "Forwards", recordIds: [] }, { id: "qa-loan", name: "Loan options", recordIds: [] }],
+    playerSnapshots: Object.fromEntries(ids.map((recordId, i) => [recordId, {
+      recordId, name: `Winger ${i + 1}`, club: "Malmö FF", position: "RW", season: "2026",
+    }])),
+  });
+  await page.goto("/?workspace=scouting");
+  await expect(page.locator("body")).toHaveClass(/is-dark-mode/);
+  const search = page.getByRole("searchbox", { name: "Search saved players" });
+  await search.fill("malmo");
+  await expect(page.locator(".scouting-list-profile")).toHaveCount(13);
+  const backgrounds = await page.locator(".scouting-list-card").evaluateAll((items) =>
+    items.map((item) => getComputedStyle(item).backgroundColor));
+  expect(backgrounds[0]).not.toBe(backgrounds[1]);
+  await page.screenshot({ path: testInfo.outputPath("lists-dark.png") });
+  const save = page.getByLabel("Add Winger 13 to list", { exact: true });
+  await save.evaluate((button) => button.scrollIntoView({ block: "end" }));
+  await save.press("Enter");
+  const target = page.locator('.scouting-list-save-menu:visible [data-list-destination="qa-loan"]');
+  await expect(target).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("lists-dark-menu.png") });
+  await target.click();
+  await expect(search).toHaveValue("malmo");
+  await expect(save).toHaveAttribute("title", "Added to Loan options");
 });
 
 test("Scouting report search filters titles and summaries without changing saved reports", async ({ page }) => {

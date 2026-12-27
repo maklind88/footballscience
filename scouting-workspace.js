@@ -1726,7 +1726,9 @@ function getScoutingRecordSnapshot(recordId, state = null) {
   return id ? getScoutingPlayerSnapshots(state)[id] || null : null;
 }
 function getScoutingSnapshotFallbackRecord(recordId, state = null) {
-  const snapshot = getScoutingRecordSnapshot(recordId, state);
+  return scoutingRecordFromSnapshot(getScoutingRecordSnapshot(recordId, state));
+}
+function scoutingRecordFromSnapshot(snapshot) {
   if (!snapshot) {
     return null;
   }
@@ -5882,12 +5884,15 @@ function queueScoutingWorkerRecordHydration(recordIds = []) {
   window.clearTimeout(scoutingWorkerRecordHydrationTimer);
   scoutingWorkerRecordHydrationTimer = window.setTimeout(processScoutingWorkerRecordHydrationQueue, 0);
 }
+function getCachedScoutingRecord(id) {
+  return scoutingApiProfileService.getCacheEntry(id)?.profile?.record
+    || scoutingRecordIdLookupCache.get(id) || scoutingKnownRecordLookupCache.get(id)
+    || scoutingComparisonActions?.getCachedRecordById(id);
+}
 function getScoutingRecordById(recordId) {
   ensureScoutingRecordLookupsReady();
   const id = normalizeScoutingText(recordId, 160);
-  const record = scoutingApiProfileService.getCacheEntry(id)?.profile?.record
-    || scoutingRecordIdLookupCache.get(id) || scoutingKnownRecordLookupCache.get(id)
-    || scoutingComparisonActions?.getCachedRecordById(id);
+  const record = getCachedScoutingRecord(id);
   if (record) {
     return record;
   }
@@ -6962,12 +6967,11 @@ function getScoutingStoredPlayerRecord(recordId, state = ensureScoutingState()) 
   if (!id) {
     return null;
   }
+  return getScoutingRecordById(id) || getScoutingSnapshotFallbackRecord(id, state) || getScoutingSavedFallback(id, state);
+}
+function getScoutingSavedFallback(id, state) {
   const shadowSlotId = Object.keys(state?.shadowXi?.slots || {}).find((slotId) => getScoutingShadowSlotRecordIds(slotId, state).includes(id));
-  const shadowFallback = shadowSlotId ? getScoutingShadowFallbackRecord(shadowSlotId, id, state) : null;
-  const record = getScoutingRecordById(id) || getScoutingSnapshotFallbackRecord(id, state) || shadowFallback;
-  if (record) {
-    return record;
-  }
+  if (shadowSlotId) return getScoutingShadowFallbackRecord(shadowSlotId, id, state);
   const fallbackRecord = [];
   fallbackRecord[scoutingRecordIndex.id] = id;
   fallbackRecord[scoutingRecordIndex.player] = "Saved player";
@@ -6976,18 +6980,26 @@ function getScoutingStoredPlayerRecord(recordId, state = ensureScoutingState()) 
   fallbackRecord[scoutingRecordIndex.metrics] = {};
   return fallbackRecord;
 }
-function renderScoutingStoredPlayerButton(recordId, state = ensureScoutingState()) {
-  const id = normalizeScoutingText(recordId, 160);
-  if (!id) {
-    return "";
-  }
-  const record = getScoutingStoredPlayerRecord(id, state);
-  const name = record ? getScoutingRecordName(record) : "Saved player";
-  const secondaryText = [getScoutingRecordPosition(record), getScoutingRecordTeam(record), getScoutingRecordSeason(record)].filter(Boolean).join(" / ");
-  return `<div class="scouting-list-player-row"><button type="button" data-open-scouting-record="${escapeHtml(id)}">
-    ${renderScoutingRecordAvatar(record)}
-    <span class="scouting-list-identity"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(secondaryText)}</span></span>
-    </button>${renderScoutingComparePick(id, name, true, state)}</div>`;
+function createScoutingListReader(state) {
+  ensureScoutingRecordLookupsReady();
+  // Read the current team's snapshots once per page, not once per player.
+  let snapshots;
+  return (id, visible) => {
+    let record = getCachedScoutingRecord(id);
+    if (!record) {
+      if (visible) queueScoutingWorkerRecordHydration([id]);
+      snapshots ??= getScoutingPlayerSnapshots(state);
+      record = scoutingRecordFromSnapshot(Object.hasOwn(snapshots, id) ? snapshots[id] : null) || getScoutingSavedFallback(id, state);
+    }
+    return {
+      name: getScoutingRecordName(record),
+      position: getScoutingRecordPosition(record),
+      club: getScoutingRecordTeam(record),
+      season: getScoutingRecordSeason(record),
+      league: getScoutingRecordLeague(record),
+      avatar: visible ? renderScoutingRecordAvatar(record) : "",
+    };
+  };
 }
 function getScoutingShadowMetaKey(slotId, recordId) {
   return `${normalizeScoutingText(slotId, 40)}:${normalizeScoutingText(recordId, 160)}`;
@@ -11743,7 +11755,7 @@ function renderScoutingActiveContent() {
     renderReportsPanel: renderScoutingReportsPanel,
     renderRoleModelsPanel: renderScoutingRoleModelsPanel,
     renderSavedViewsButton: renderScoutingSavedViewsButton,
-    renderStoredPlayerButton: renderScoutingStoredPlayerButton,
+    createListReader: createScoutingListReader,
     renderTargetsPanel: renderScoutingTargetsPanel,
     selectedMyTeamPlayerId: scoutingMyTeamSelectedPlayerId,
     shadowFavoriteSearchQuery: scoutingShadowFavoriteSearchQuery,
@@ -12777,7 +12789,8 @@ function getScoutingEventDeps() {
     getComparisonPlayerSearchQuery: () => scoutingComparisonPlayerSearchQuery,
     getMyTeamSelectedPlayerId: () => scoutingMyTeamSelectedPlayerId,
     normalizeRecordIds: normalizeScoutingRecordIds,
-    renderStoredPlayerButton: renderScoutingStoredPlayerButton,
+    createListReader: createScoutingListReader,
+    renderComparePick: renderScoutingComparePick,
     getOppositionContext: getScoutingOppositionContext,
     getOppositionLatestSnapshot: () => scoutingOppositionLatestSnapshot,
     getOppositionReportText: getScoutingOppositionReportText,

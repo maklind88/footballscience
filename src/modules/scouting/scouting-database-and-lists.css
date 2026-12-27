@@ -1,3 +1,5 @@
+@import url("./scouting-lists.css");
+
 /* Database: one toolbar, one table, no stacked-card chrome. */
 #scoutingWorkspace .scouting-database-toolbar {
   overflow: visible;
@@ -300,89 +302,6 @@
   text-transform: none;
 }
 
-/* Lists: compact collection management with useful empty states. */
-#scoutingWorkspace .scouting-lists-panel {
-  gap: 16px;
-  padding: 2px 0 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-#scoutingWorkspace .scouting-list-create {
-  position: relative;
-}
-
-#scoutingWorkspace .scouting-list-create summary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-inline: 14px;
-  white-space: nowrap;
-}
-
-#scoutingWorkspace .scouting-list-create .scouting-list-form {
-  position: absolute;
-  inset: calc(100% + 6px) 0 auto auto;
-  z-index: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  width: min(320px, calc(100vw - 40px));
-  padding: 12px;
-  border: 1px solid var(--scout-line-strong);
-  border-radius: 8px;
-  background: var(--scout-panel-strong);
-  box-shadow: var(--scout-shadow);
-}
-
-#scoutingWorkspace .scouting-list-form label {
-  grid-column: 1 / -1;
-  color: var(--scout-muted);
-  font-size: 12px;
-}
-
-#scoutingWorkspace .scouting-list-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 16px 24px;
-}
-
-#scoutingWorkspace .scouting-list-card,
-#scoutingWorkspace .scouting-list-card.is-featured {
-  min-height: 96px;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--scout-line);
-  border-radius: 8px;
-  background: var(--fs-panel-bg-strong);
-  box-shadow: none;
-}
-
-#scoutingWorkspace .scouting-list-card .scouting-list-players {
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  max-height: none;
-  overflow: visible;
-}
-
-#scoutingWorkspace .scouting-list-players [data-scouting-list-more] {
-  justify-content: center;
-  color: var(--fs-accent);
-  background: transparent;
-  min-height: 42px;
-}
-
-#scoutingWorkspace .scouting-list-players .scouting-list-player-row > button:first-child {
-  min-width: 0;
-  display: flex;
-  justify-content: start;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 2px;
-  border-color: transparent;
-  background: transparent;
-}
-
-#scoutingWorkspace .scouting-list-player-row .scouting-list-identity,
 #scoutingWorkspace .scouting-compare-favorites button > span:last-child {
   display: grid;
   gap: 3px;
@@ -390,7 +309,7 @@
   text-align: left;
 }
 
-#scoutingWorkspace :is(.scouting-list-identity, .scouting-compare-favorites button > span:last-child) > * {
+#scoutingWorkspace .scouting-compare-favorites button > span:last-child > * {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -399,30 +318,8 @@
   color: var(--scout-muted);
 }
 
-#scoutingWorkspace :is(.scouting-list-identity, .scouting-compare-favorites button) strong {
+#scoutingWorkspace .scouting-compare-favorites button strong {
   color: var(--scout-strong);
   font-size: 14px;
   font-weight: 650;
-}
-
-#scoutingWorkspace .scouting-list-players .scouting-list-player-row > button:first-child:hover {
-  background: var(--fs-control-muted);
-}
-
-#scoutingWorkspace .scouting-list-card h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-#scoutingWorkspace .scouting-list-empty {
-  margin: 6px 0 0;
-  color: var(--scout-muted);
-  font-size: 13px;
-}
-
-#scoutingWorkspace .scouting-lists-panel .scouting-section-head {
-  flex-direction: row;
-  align-items: center;
 }

@@ -1,0 +1,453 @@
+/* Lists: the collection rail stays visible while the selected players change. */
+#scoutingWorkspace .scouting-lists-panel {
+  container: list-workspace / inline-size;
+  display: grid;
+  grid-template-columns: clamp(216px, 22%, 304px) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  padding: 2px 0 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-list-library {
+  min-width: 0;
+  padding-right: 20px;
+  border-inline-end: 1px solid var(--scout-line);
+}
+
+#scoutingWorkspace .scouting-lists-panel :is(.scouting-section-head, .scouting-list-detail-head) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 40px;
+  margin: 0 0 12px;
+}
+
+#scoutingWorkspace .scouting-lists-panel :is(h2, h3, h4) {
+  margin: 0;
+  color: var(--scout-strong);
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+
+#scoutingWorkspace .scouting-list-detail-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+#scoutingWorkspace .scouting-list-detail-head span,
+#scoutingWorkspace .scouting-list-match,
+#scoutingWorkspace .scouting-list-empty {
+  font-size: 13px;
+  color: var(--scout-muted);
+  margin: 0;
+}
+
+#scoutingWorkspace .scouting-list-empty {
+  padding: 16px 0;
+  border-top: 1px solid var(--scout-line);
+}
+
+#scoutingWorkspace .scouting-lists-panel .scouting-list-suggestions {
+  font-size: 14px;
+  padding-block: 10px;
+}
+
+#scoutingWorkspace .scouting-list-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+#scoutingWorkspace .scouting-list-create { position: relative; }
+
+#scoutingWorkspace .scouting-list-create summary {
+  cursor: pointer;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 6px;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-control-action);
+  border-radius: 7px;
+  list-style: none;
+}
+
+#scoutingWorkspace .scouting-list-create summary::-webkit-details-marker { display: none; }
+
+#scoutingWorkspace .scouting-list-create .scouting-list-form {
+  position: absolute;
+  inset: calc(100% + 6px) auto auto 0;
+  z-index: 32;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: min(350px, calc(100vw - 40px));
+  padding: 12px;
+  border: 1px solid var(--scout-line-strong);
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  box-shadow: var(--scout-shadow-strong);
+}
+
+#scoutingWorkspace .scouting-list-form label {
+  grid-column: 1 / -1;
+  color: var(--scout-muted);
+  font-size: 12px;
+}
+
+#scoutingWorkspace .scouting-lists-panel input {
+  font-size: 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+#scoutingWorkspace .scouting-list-search {
+  position: relative;
+  width: min(290px, 100%);
+  display: flex;
+  align-items: center;
+}
+
+#scoutingWorkspace .scouting-list-search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--scout-muted);
+  pointer-events: none;
+}
+
+#scoutingWorkspace .scouting-list-search input[data-scouting-list-search] {
+  min-height: 38px;
+  padding: 6px 10px 6px 36px !important;
+  border-radius: 8px;
+  border: 1px solid var(--scout-line);
+  background: var(--scout-panel-strong);
+  color: var(--scout-strong);
+}
+
+#scoutingWorkspace .scouting-list-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+#scoutingWorkspace .scouting-list-grid .scouting-list-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+#scoutingWorkspace [data-scouting-select-list] {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  box-shadow: none !important;
+  transform: none;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  color: var(--scout-strong);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+#scoutingWorkspace [data-scouting-select-list] span { overflow-wrap: anywhere; }
+#scoutingWorkspace [data-scouting-select-list] small { font-size: 12px; font-variant-numeric: tabular-nums; }
+#scoutingWorkspace [data-scouting-select-list=""] svg { fill: #ffb52b; color: #d3880a; }
+
+#scoutingWorkspace .scouting-list-grid .scouting-list-card.is-current {
+  background: var(--fs-control-selection);
+}
+
+#scoutingWorkspace [data-scouting-select-list][aria-pressed="true"] {
+  color: var(--fs-control-selection-text);
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-lists-panel :is(.scouting-list-menu summary, .scouting-list-save, .scouting-compare-pick.is-icon) {
+  display: inline-grid;
+  place-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 36px;
+  width: 36px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--scout-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+#scoutingWorkspace .scouting-lists-panel .scouting-compare-pick.is-selected {
+  color: var(--fs-control-action-text);
+  background: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-lists-panel .scouting-list-menu div {
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  border-color: var(--scout-line);
+}
+
+#scoutingWorkspace .scouting-list-save-menu.opens-above div {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+#scoutingWorkspace .scouting-list-save-menu summary.is-saved {
+  color: var(--fs-control-action);
+}
+
+#scoutingWorkspace .scouting-list-save-menu div {
+  width: min(248px, calc(100vw - 54px));
+  max-height: min(260px, 40vh);
+  overflow: auto;
+}
+
+#scoutingWorkspace .scouting-lists-panel .scouting-list-menu button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  border: none;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 40px;
+  background: transparent;
+}
+
+#scoutingWorkspace .scouting-list-save-menu [data-scouting-copy-player] {
+  color: var(--scout-strong);
+}
+
+#scoutingWorkspace .scouting-list-save-menu button span {
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#scoutingWorkspace .scouting-list-save-menu button:disabled {
+  color: var(--scout-muted);
+  cursor: default;
+}
+
+#scoutingWorkspace .scouting-list-save-menu button:disabled svg { color: var(--fs-control-action); }
+
+#scoutingWorkspace #scouting-list-detail {
+  --list-actions: 80px;
+  --list-tracks: minmax(0, 1.3fr) minmax(90px, .8fr) minmax(0, 1.3fr) minmax(86px, .66fr);
+  min-width: 0;
+}
+
+#scoutingWorkspace #scouting-list-detail .scouting-list-players {
+  min-width: 0;
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: none;
+  overflow: visible;
+}
+
+#scoutingWorkspace .scouting-list-players .scouting-list-player-row {
+  grid-template-columns: minmax(0, 1fr) var(--list-actions);
+  border-bottom: 1px solid var(--scout-line);
+  gap: 0;
+}
+
+#scoutingWorkspace .scouting-list-columns,
+#scoutingWorkspace .scouting-list-players button.scouting-list-profile {
+  display: grid;
+  grid-template-columns: var(--list-tracks);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  min-width: 0;
+  min-height: 62px;
+  text-align: left;
+}
+
+#scoutingWorkspace .scouting-list-columns {
+  min-height: 34px;
+  padding: 6px calc(var(--list-actions) + 8px) 6px 8px;
+  border-bottom: 1px solid var(--scout-line);
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--scout-muted);
+  border-radius: 0;
+}
+
+#scoutingWorkspace .scouting-list-actions {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  gap: 4px;
+}
+
+#scoutingWorkspace .scouting-list-profile > span {
+  min-width: 0;
+  color: var(--scout-ink);
+  font-size: 13px;
+  font-weight: 470;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#scoutingWorkspace .scouting-list-profile .scouting-list-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#scoutingWorkspace .scouting-list-identity strong {
+  color: var(--scout-strong);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace .scouting-list-identity .scouting-record-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  background: var(--fs-control-selection);
+  border: none;
+}
+
+#scoutingWorkspace .scouting-list-identity .scouting-record-avatar-fallback {
+  color: var(--fs-control-selection-text);
+  font-weight: 650;
+  font-size: 13px;
+}
+
+#scoutingWorkspace .scouting-list-identity img + .scouting-record-avatar-fallback { display: none; }
+#scoutingWorkspace .scouting-list-profile .scouting-list-season { color: var(--scout-muted); font-variant-numeric: tabular-nums; }
+#scoutingWorkspace .scouting-list-profile .scouting-list-position { font-weight: 560; font-size: 12px; }
+
+#scoutingWorkspace .scouting-list-players [data-scouting-list-more] {
+  justify-content: center;
+  color: var(--fs-control-action);
+  background: transparent;
+  min-height: 44px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+#scoutingWorkspace .scouting-lists-panel :is(.scouting-list-card:not(.is-current), summary, button:not(:disabled, .is-selected, [data-scouting-select-list])):hover {
+  background: var(--fs-control-muted);
+}
+
+#scoutingWorkspace .scouting-lists-panel :is(button, summary, input):focus-visible {
+  outline: 2px solid var(--fs-control-action);
+  outline-offset: -2px;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-lists-panel,
+body.is-dark-mode #scoutingWorkspace .scouting-lists-panel :is(
+  .scouting-list-card:not(.is-current), .scouting-list-library, .scouting-list-players, :where(#scouting-list-detail), .scouting-list-player-row,
+  .scouting-list-profile > span, .scouting-list-actions, .scouting-list-menu, .scouting-list-create
+) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-lists-panel :is(
+  [data-scouting-select-list], .scouting-list-profile, .scouting-list-save-menu button, summary, .scouting-compare-pick:not(.is-selected)
+):not(:hover) {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--scout-ink) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-lists-panel .scouting-list-grid .scouting-list-card.is-current {
+  background: var(--scout-control-selected) !important;
+  box-shadow: inset 3px 0 var(--fs-control-action) !important;
+}
+
+body.is-dark-mode #scoutingWorkspace .scouting-list-save-menu button:not(:disabled):hover {
+  background: var(--scout-control-hover) !important;
+  color: var(--scout-strong) !important;
+}
+
+@container list-workspace (width < 990px) {
+  #scoutingWorkspace .scouting-list-columns { display: none; }
+
+  #scoutingWorkspace .scouting-list-players button.scouting-list-profile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "identity position" "club season";
+    gap: 3px 8px;
+    position: relative;
+    padding-left: 54px;
+    border-radius: 0;
+  }
+
+  #scoutingWorkspace .scouting-list-profile .scouting-list-identity { grid-area: identity; }
+  #scoutingWorkspace .scouting-list-identity .scouting-record-avatar { position: absolute; left: 6px; top: calc(50% - 19px); }
+  #scoutingWorkspace .scouting-list-profile .scouting-list-club { grid-area: club; color: var(--scout-muted); }
+  #scoutingWorkspace .scouting-list-profile .scouting-list-position { grid-area: position; text-align: right; max-width: 105px; }
+  #scoutingWorkspace .scouting-list-profile .scouting-list-season { grid-area: season; text-align: right; font-size: 12px; }
+}
+
+@media (max-width: 960px) {
+  #scoutingWorkspace .scouting-lists-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  #scoutingWorkspace .scouting-list-library { border: 0; padding: 0; }
+  #scoutingWorkspace .scouting-list-create .scouting-list-form { inset: calc(100% + 6px) 0 auto auto; }
+  #scoutingWorkspace .scouting-list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  #scoutingWorkspace [data-scouting-select-list] { gap: 6px; padding: 6px; font-size: 13px; }
+  #scoutingWorkspace .scouting-list-grid .scouting-list-menu summary { width: 32px; min-height: 44px; }
+  #scoutingWorkspace .scouting-list-grid .scouting-list-card:nth-child(odd) .scouting-list-menu div { right: -6px; }
+  #scoutingWorkspace .scouting-lists-panel input { font-size: 16px; }
+}
+
+@container list-workspace (width < 560px) {
+  #scoutingWorkspace .scouting-lists-panel .scouting-list-detail-head { margin-bottom: 8px; }
+  #scoutingWorkspace .scouting-list-search { width: 100%; }
+  #scoutingWorkspace .scouting-list-players button.scouting-list-profile {
+    grid-template-areas: "identity identity" "club club" "position season";
+    padding: 12px 4px 12px 48px;
+    gap: 4px 6px;
+  }
+  #scoutingWorkspace .scouting-list-profile .scouting-list-position { text-align: left; max-width: none; }
+  #scoutingWorkspace .scouting-list-identity .scouting-record-avatar { left: 1px; }
+  #scoutingWorkspace .scouting-list-actions :is(.scouting-list-menu summary, .scouting-list-save, .scouting-compare-pick.is-icon) {
+    width: 40px;
+    min-width: 40px;
+    min-height: 44px;
+  }
+  #scoutingWorkspace .scouting-list-actions { gap: 0; }
+}
+
+@container list-workspace (width < 355px) {
+  #scoutingWorkspace .scouting-list-grid { grid-template-columns: minmax(0, 1fr); }
+  #scoutingWorkspace .scouting-list-profile .scouting-list-identity .scouting-record-avatar { display: none; }
+  #scoutingWorkspace .scouting-list-players button.scouting-list-profile { padding-inline: 2px; }
+}

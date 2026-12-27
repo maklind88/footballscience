@@ -2,6 +2,7 @@ import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import { dateLabel } from "./medical-rtp-program-resources-renderer.mjs";
 import { renderPlayerHistory } from "./medical-player-history.mjs";
+import { renderSavedPlan } from "./medical-saved-plans.mjs";
 
 export function createMedicalRecommendationRenderer({
   escapeHtml = defaultEscapeHtml,
@@ -154,32 +155,6 @@ ${isFallback ? "Not logged" : `${value}%`}
     return plans.find((plan) => hasRtpProgram(plan) && isMedicalInjuryPlanActive(plan, clinicalDate)) || plans.find(hasRtpProgram) || null;
   };
 
-  const renderPlanProgramLine = (label, items = []) =>
-    items.length ? `<small><strong>${escapeHtml(label)}:</strong> ${escapeHtml(items.join(" / "))}</small>` : "";
-
-  const renderPlanRtpProgramMini = (plan = {}) => {
-    const gateCriteria = getRtpProgramItems(plan.rtpProgramGateCriteria, 2);
-    const exercises = getRtpProgramItems(plan.rtpProgramExercises, 1);
-    const nextSteps = getRtpProgramItems(plan.rtpProgramNextSteps, 2);
-    const holdRules = getRtpProgramItems(plan.rtpProgramHoldRules, 1);
-    const trackerSummary = getMedicalRtpTrackerSummary(plan);
-    const hasProgram = hasRtpProgram(plan);
-    if (!hasProgram) {
-      return "";
-    }
-    return `
-<section class="medical-rtp-plan-source">
-<span>RTP Library source</span>
-<strong>${escapeHtml(plan.rtpLibraryProfileName || "Medical starter")}</strong>
-${plan.rtpLibraryEvidenceLevel ? `<small>Evidence: ${escapeHtml(plan.rtpLibraryEvidenceLevel)}</small>` : ""}
-${trackerSummary.total ? `<small><strong>Tracker:</strong> ${escapeHtml(trackerSummary.completionLabel)} / ${escapeHtml(trackerSummary.nextDecision)}</small>` : ""}
-${renderPlanProgramLine("Gate criteria", gateCriteria)}
-${renderPlanProgramLine("Exercise starters", exercises)}
-${renderPlanProgramLine("Next step", nextSteps)}
-${renderPlanProgramLine("Hold", holdRules)}
-</section>
-`;
-  };
 
   const renderRtpProgramSummarySection = (title, items = []) => `
 <section>
@@ -232,54 +207,30 @@ ${
 `;
   };
 
-  const renderInjuryPlanList = (player) => {
-    const plans = player ? getMedicalPlayerInjuryPlans(player.id) : [];
-    if (!plans.length) {
-      return `<div class="medical-log-empty">No active medical plan.</div>`;
-    }
-    return plans
-      .map((plan) => {
-        const status = getMedicalStatusOption(plan.status);
-        const isActive = isMedicalInjuryPlanActive(plan, getMedicalClinicalDateValue());
-        const phase = getMedicalRtpPhaseOption(plan.rtpPhase);
-        const isCleared = isMedicalPlanCleared(plan);
-        return `
-<article class="medical-plan-item${isActive ? " is-active" : ""}">
-<div>
-<span class="medical-status-chip medical-tone-${escapeHtml(status.tone)}">${escapeHtml(isActive ? "Active" : status.label)}</span>
-<strong>${escapeHtml(plan.injuryType)}</strong>
-<small>${escapeHtml(formatMedicalDateLabel(plan.startDate))} - ${escapeHtml(formatMedicalDateLabel(plan.endDate))} / ${plan.participation}%</small>
-<small>${escapeHtml(phase.label)} / ${isCleared ? "cleared gates" : "clearance pending"}</small>
-${plan.bodyArea || plan.reviewDate ? `<small>${escapeHtml([plan.bodyArea, plan.reviewDate ? `Review ${formatMedicalDateLabel(plan.reviewDate)}` : ""].filter(Boolean).join(" / "))}</small>` : ""}
-${renderPlanRtpProgramMini(plan)}
-${plan.comment ? `<p>${escapeHtml(plan.comment)}</p>` : ""}
-</div>
-${
-  canEditMedicalTeam()
-    ? `<div class="medical-plan-actions">
-<button type="button" class="medical-plan-edit" data-medical-edit-injury-plan="${escapeHtml(plan.id)}" aria-label="Edit availability plan">Edit</button>
-<button type="button" class="medical-log-delete" data-medical-delete-injury-plan="${escapeHtml(plan.id)}" aria-label="Archive injury plan">Archive</button>
-</div>`
-    : ""
-}
-</article>
-`;
-      })
-      .join("");
+  const renderInjuryPlanList = (player, plans = player ? getMedicalPlayerInjuryPlans(player.id) : []) => {
+    if (!plans.length) return '<p class="saved-empty">No saved plans for this player.</p>';
+    const context = {
+      today: getMedicalClinicalDateValue(),
+      canEdit: canEditMedicalTeam(),
+      isActive: isMedicalInjuryPlanActive,
+      cleared: isMedicalPlanCleared,
+      status: getMedicalStatusOption,
+      phase: getMedicalRtpPhaseOption,
+      hasProgram: hasRtpProgram,
+    };
+    return plans.map(plan => renderSavedPlan(plan, context)).join("");
   };
 
   const renderPlanListCard = (player) => {
-    const activeCount = getMedicalPlayerInjuryPlans(player.id).length;
-    const archivedCount = getMedicalPlayerInjuryPlans(player.id, { includeArchived: true }).filter(isMedicalItemArchived).length;
-    return `
-<article id="medicalSavedPlans" class="medical-side-card medical-plan-list-card">
-<div class="medical-card-headline">
-<h2>Medical Plans</h2>
-<span>${activeCount}${archivedCount ? ` / ${archivedCount} archived` : ""}</span>
-</div>
-<div class="medical-plan-list">${renderInjuryPlanList(player)}</div>
-</article>
-`;
+    const plans = getMedicalPlayerInjuryPlans(player.id);
+    const archived = getMedicalPlayerInjuryPlans(player.id, { includeArchived: true }).filter(isMedicalItemArchived).length;
+    return `<section id="medicalSavedPlans" class="medical-plan-list-card" aria-label="Saved plans">
+      <header class="saved-heading">
+        <h2>Medical Plans <span>${plans.length}${archived ? ` / ${archived} archived` : ""}</span></h2>
+        <button type="button" class="medical-plan-return" data-medical-plan-jump aria-controls="medicalPlanInjury">Back to plan</button>
+      </header>
+      ${renderInjuryPlanList(player, plans)}
+    </section>`;
   };
 
   const renderLogCard = (player, { standalone = false, preview = false } = {}) => {

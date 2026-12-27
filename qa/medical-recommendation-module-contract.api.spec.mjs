@@ -108,3 +108,42 @@ test("Medical recommendation renderer keeps log, preset, and plan contracts", ()
   expect(renderer.renderPlanListCard(player)).toContain("Medical Plans");
   expect(renderer.renderLogCard(player)).toContain("Medical Log");
 });
+
+test("Saved plans distinguish time from clearance and keep each private program with its own injury", () => {
+  const player = { id: "p" };
+  const plan = {
+    id: "current", injuryType: "Ankle <test>", startDate: "2026-12-26", endDate: "2027-01-22",
+    participation: 0, rtpProgramExercises: ["First starter"], comment: "<private>",
+  };
+  const old = { ...plan, id: "previous", startDate: "2025-01-01", endDate: "2025-01-10",
+    reviewDate: "2025-01-09", injuryType: "Knee", rtpProgramExercises: ["Second starter"] };
+  const future = { ...plan, id: "next", startDate: "2027-02-01", endDate: "2027-02-01" };
+  const render = (plans, date, canEdit = false) => createMedicalRecommendationRenderer({
+    getMedicalPlayerInjuryPlans: () => plans,
+    getMedicalClinicalDateValue: () => date,
+    getSelectedDate: () => "2025-01-02",
+    isMedicalInjuryPlanActive: (item, today) => item.startDate <= today && today <= item.endDate,
+    isMedicalPlanCleared: () => false,
+    getMedicalStatusOption: () => ({ label: "Unavailable" }),
+    getMedicalRtpPhaseOption: () => ({ label: "Rehab" }),
+    canEditMedicalTeam: () => canEdit,
+  }).renderInjuryPlanList(player);
+
+  const list = render([plan, future, old], "2026-12-26");
+  expect(list).toContain("Day 1 of 28");
+  expect(list).toContain("22 Jan 2027");
+  expect(list).toContain("Upcoming");
+  expect(list).toContain("Period ended");
+  expect(list).not.toContain("Review overdue");
+  expect(list).not.toContain("Checks passed");
+  expect(list).toContain("&lt;private&gt;");
+  expect(list).not.toContain("<test>");
+  expect(list).not.toContain("<button");
+  expect(list.split("</article>")[0]).not.toContain("Second starter");
+  expect(list.split("</article>")[2]).toContain("Second starter");
+  expect(render([plan], "2027-01-22", true)).toContain("Day 28 of 28");
+  expect(render([plan], "2027-01-22", true)).toContain("Set review date");
+  expect(render([future], "2027-02-01")).toContain("Day 1 of 1");
+  expect(render([old], "2026-12-26", true)).toContain('data-medical-edit-injury-plan="previous"');
+  expect(render([], "2026-12-26")).toContain("No saved plans");
+});

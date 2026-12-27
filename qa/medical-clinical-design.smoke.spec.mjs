@@ -2297,3 +2297,45 @@ for (const width of [1470, 820, 390, 320]) {
     await verifyExercisePicker(page, testInfo);
   });
 }
+
+for (const width of [1470, 820, 390, 320]) {
+  test(`Medical saved plans keep dates, program and edits together at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    await openMedical(page);
+    if (width === 820 || width === 320) await setMedicalTheme(page, true);
+    const plans = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")).injuryPlans);
+    const before = await plans();
+    await page.locator('[data-medical-roster-row="qa-design-0"] .medical-roster-player-cell').click();
+    const dialog = page.locator(".medical-player-dialog");
+    await dialog.getByRole("tab", { name: "Medical Plan" }).click();
+    await choosePlanSection(dialog, "Saved plans");
+    const saved = dialog.locator("#medicalSavedPlans");
+    const plan = saved.getByRole("article", { name: "Knee injury" });
+    await expect(plan).toContainText("Day 8 of 92");
+    await expect(plan.locator("time")).toHaveText(["1 Sept 2026", "1 Dec 2026"]);
+    await expect(plan.locator(".saved-overdue")).toContainText("Review overdue");
+    await expect(plan.locator(".saved-facts")).toContainText("Pending");
+    await expect(plan.getByText("ACL Reconstruction RTP")).toBeHidden();
+    await dialog.screenshot({ path: testInfo.outputPath("saved.png") });
+    await plan.locator("summary").filter({ hasText: "RTP program" }).click();
+    await expect(plan.getByText("ACL Reconstruction RTP")).toBeVisible();
+    expect(await dialog.locator(".medical-plan-scroll").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expectDialogFits(page, dialog);
+    const edit = plan.getByRole("button", { name: "Edit availability plan" });
+    await edit.click();
+    const form = dialog.locator("#medicalInjuryPlanForm");
+    await expect(form.locator("[name=planId]")).toHaveValue("qa-design-case");
+    const injury = form.locator("[name=injuryType]");
+    await expect(injury).toHaveValue("Knee injury");
+    await injury.fill("Unsaved change");
+    await choosePlanSection(dialog, "Saved plans");
+    await plan.getByRole("button", { name: /Edit review date/ }).click();
+    await expect(form.locator("[name=reviewDate]")).toBeFocused();
+    await choosePlanSection(dialog, "Saved plans");
+    await expect(plan).toBeVisible();
+    await edit.click();
+    await expect(injury).toBeVisible();
+    await expect(injury).toHaveValue("Unsaved change");
+    expect(await plans()).toEqual(before);
+  });
+}

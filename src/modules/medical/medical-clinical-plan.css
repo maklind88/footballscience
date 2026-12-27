@@ -5,6 +5,7 @@
 @import url("./medical-rehab-resources.css");
 @import url("./medical-exercise-bank.css");
 @import url("./medical-plan-workspace.css");
+@import url("./medical-saved-plans.css");
 
 #medicalTeamWorkspace .medical-modal-body-plan :is(.medical-modal-main, .medical-modal-side) {
   padding: .85rem 1.25rem;
@@ -141,15 +142,6 @@
   gap: .6rem;
 }
 #medicalTeamWorkspace .medical-clearance-card select { width: 100%; }
-#medicalTeamWorkspace .medical-modal-body-plan .medical-saved-program {
-  padding-block: .3rem;
-  border-block: 1px solid var(--medical-line);
-}
-#medicalTeamWorkspace .medical-saved-program > summary {
-  padding: .8rem 0;
-  font-weight: 600;
-  cursor: pointer;
-}
 
 #medicalTeamWorkspace .medical-plan-program-section > summary::after {
   content: "";

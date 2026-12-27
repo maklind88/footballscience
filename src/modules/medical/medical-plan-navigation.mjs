@@ -91,8 +91,7 @@ export function mountPlanNavigation(panel, previousPanel, savedForPlayer) {
     progress.textContent = step <= 3 ? menu.previousElementSibling.textContent : "";
     main.hidden = !main.contains(section);
     records.hidden = !main.hidden;
-    const program = records.querySelector(".medical-saved-program");
-    if (program) program.hidden = id !== "medicalSavedPlans";
+    records.querySelector(":scope > .medical-plan-return").hidden = id !== "medicalPlanClearance";
     for (const { button, target } of links) {
       target.hidden = target !== section;
       if (target === section) button.setAttribute("aria-current", "location");
@@ -125,6 +124,16 @@ export function mountPlanNavigation(panel, previousPanel, savedForPlayer) {
     else if (form.reportValidity()) show("medicalPlanAvailability");
   });
   panel.addEventListener("click", event => {
+    // Reopening this same plan must not reload its saved values over a live draft.
+    const edit = event.target.closest("#medicalSavedPlans [data-medical-edit-injury-plan]");
+    if (edit && edit.dataset.medicalEditInjuryPlan === form.elements.planId.value) {
+      event.stopPropagation();
+      if (edit.dataset.medicalRtpFocus === "review-date") {
+        show("medicalPlanAvailability");
+        form.elements.reviewDate.focus();
+      } else show("medicalPlanInjury");
+      return;
+    }
     const jump = event.target.closest("[data-medical-plan-jump]");
     if (jump) show(jump.getAttribute("aria-controls"));
   });

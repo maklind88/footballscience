@@ -267,7 +267,6 @@ ${renderMedicalLogCard(player, { preview: true })}
 `;
     }
     if (activeTab === "plan") {
-      const savedProgram = renderMedicalRtpProgramCard(player, true);
       return `
 <div id="medicalModalPanel" class="medical-modal-body medical-modal-body-plan" role="tabpanel" aria-label="${escapeHtml(activeTabLabel)}">
 ${renderPlanNavigation()}
@@ -278,7 +277,6 @@ ${renderMedicalInjuryPlanForm(player, canEdit, options)}
 <aside class="medical-modal-side" aria-label="Saved plans and clearance">
 ${renderMedicalClearanceChecklist(player, canEdit)}
 ${renderMedicalPlanListCard(player)}
-${savedProgram ? `<details class="medical-saved-program"><summary>Saved RTP program</summary>${savedProgram}</details>` : ""}
 <button class="medical-plan-return" type="button" data-medical-plan-jump aria-controls="medicalPlanInjury">Back to plan</button>
 </aside>
 </div>

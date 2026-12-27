@@ -96,7 +96,9 @@ test("Medical player modal renderer keeps edit and coach-safe modal contracts", 
     canEditMedicalTeam: () => true,
     getPlayerModalTab: () => "plan",
   });
-  expect(planTabRenderer.renderPlayerModal()).toContain("data-rtp-program-card");
+  // Each saved plan now owns its program, never a second player-level selection.
+  expect(planTabRenderer.renderPlayerModal()).toContain("data-plan-list");
+  expect(planTabRenderer.renderPlayerModal()).not.toContain("data-rtp-program-card");
 
   const profileTabRenderer = createMedicalPlayerModalRenderer({
     ...baseOptions,

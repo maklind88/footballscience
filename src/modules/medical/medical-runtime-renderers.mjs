@@ -431,11 +431,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     renderMedicalLog: (player) => medicalRecommendationRenderer.renderLog(player),
     renderMedicalNewPlayerCard: () => medicalRosterRenderer.renderNewPlayerCard(),
     renderMedicalPlanListCard: (player) => medicalRecommendationRenderer.renderPlanListCard(player),
-    renderMedicalRtpProgramCard: (player, forPlan = false) => {
-      if (!forPlan) return medicalRecommendationRenderer.renderRtpProgramSummaryCard(player);
-      const plan = medicalPlanFormRenderer.getSavedPlan(player);
-      return plan ? medicalRecommendationRenderer.renderRtpProgramSummaryCard(player, plan) : "";
-    },
+    renderMedicalRtpProgramCard: player => medicalRecommendationRenderer.renderRtpProgramSummaryCard(player),
     renderMedicalActualParticipationOptions,
     renderMedicalParticipationOptions,
     renderMedicalPlayerAvatar,

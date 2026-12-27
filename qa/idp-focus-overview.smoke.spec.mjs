@@ -581,12 +581,15 @@ for (const width of [1450, 768, 390]) {
     const titleBox = await title.boundingBox();
     expect(noteBox.x).toBeCloseTo(rowBox.x);
     expect(noteBox.width).toBeCloseTo(rowBox.width);
-    expect(dateBox.x - (titleBox.x + titleBox.width)).toBeCloseTo(6);
-    expect(dateBox.y + dateBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+    expect(dateBox.x + dateBox.width).toBeCloseTo(rowBox.x + rowBox.width);
+    expect(dateBox.y).toBeGreaterThanOrEqual(titleBox.y);
+    expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(titleBox.y + titleBox.height);
     expect(dateBox.y + dateBox.height).toBeLessThanOrEqual(noteBox.y);
     const options = heading.getByLabel("More observation actions", { exact: true });
     const focusEdit = overview.locator("[data-idp-edit-focus]").first();
     const editBox = await options.boundingBox();
+    expect(titleBox.x + titleBox.width).toBeLessThan(editBox.x);
+    expect(editBox.x + editBox.width).toBeLessThan(dateBox.x);
     expect(editBox.width).toBeCloseTo((await focusEdit.boundingBox()).width);
     expect(editBox.height).toBeCloseTo((await focusEdit.boundingBox()).height);
     await expect(options).toHaveCSS("opacity", "1");
@@ -656,6 +659,9 @@ for (const width of [1450, 768, 390]) {
 test("single and read-only focus overviews do not invent or lose focuses", async ({ page }) => {
   const { writes } = await mount(page, { rows: [focuses[0]], canEdit: false });
   await expect(page.locator(".idp-signal-stream-panel").getByRole("button", { name: "Add observation" })).toHaveCount(0);
+  const note = page.locator(".idp-stream-item");
+  await expect(note.locator(".idp-stream-actions")).toHaveCount(0);
+  expect(await note.evaluate(el => el.getBoundingClientRect().right - el.querySelector("time").getBoundingClientRect().right)).toBeCloseTo(0);
   const overview = page.getByRole("region", { name: "Development focuses" });
   await expect(overview.getByRole("heading", { name: /^Development focuses/ })).toHaveCount(0);
   await expect(overview.locator(":scope > :first-child")).toHaveClass("idp-focus-card-grid");
@@ -790,9 +796,11 @@ test("focus and observation share icons have a tooltip and open the existing pre
 
   expect(await actions.evaluate((group) => {
     const header = group.closest(".idp-stream-heading");
-    const rightEdge = Math.abs(header.getBoundingClientRect().right - group.getBoundingClientRect().right) < 1;
+    const date = header.querySelector("time").getBoundingClientRect();
+    const rightEdge = Math.abs(header.getBoundingClientRect().right - date.right) < 1;
     const message = header.parentElement.querySelector(":scope > span");
-    return rightEdge && group.getBoundingClientRect().bottom <= message.getBoundingClientRect().top;
+    const actions = group.getBoundingClientRect();
+    return rightEdge && actions.right < date.left && actions.bottom <= message.getBoundingClientRect().top;
   })).toBe(true);
   await observationShare.press("Tab");
   await expect(observationOptions).toBeFocused();
@@ -1069,8 +1077,11 @@ test("Observations and Player reflections share compact rows even when either me
     expect(left[0].height).toBeLessThanOrEqual(68);
     expect(left[1].height).toBeGreaterThan(left[0].height);
     expect(right[2].height).toBeGreaterThan(right[0].height);
-    if (width > 900) expect(left).toEqual(right);
-    else expect(left[2].height).toBeLessThan(right[2].height);
+    if (width > 900) {
+      expect(left).toEqual(right);
+      const dates = rows => bounds(rows.locator(".idp-stream-heading time"));
+      expect(await dates(notes)).toEqual(await dates(reflections));
+    } else expect(left[2].height).toBeLessThan(right[2].height);
     await board.screenshot({ path: testInfo.outputPath(`paired-streams-${width}.png`) });
   }
   await page.setViewportSize({ width: 1180, height: 763 });

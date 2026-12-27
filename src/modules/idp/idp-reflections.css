@@ -16,21 +16,9 @@
 }
 .idp-player-reflection .idp-stream-heading {
   flex: 0 0 100%;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 2px 8px;
-  line-height: 1.4;
 }
 .idp-reflection-label { min-width: 0; }
-.idp-player-reflection .idp-stream-heading time {
-  min-height: 0;
-  font-size: .75rem;
-  white-space: nowrap;
-  background: transparent;
-  color: var(--idp-muted);
-  font-weight: 500;
-  padding: 0;
-}
 .idp-reflection-body > p {
   flex: 1 1 7rem;
   margin: 0;

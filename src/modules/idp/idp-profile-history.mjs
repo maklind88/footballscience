@@ -148,8 +148,8 @@ function renderProfileObservationItem(item = {}, canEdit = false, focuses = [], 
     <div class="idp-stream-item" data-idp-focus-target="observation:${escapeHtml(item.id)}" tabindex="-1">
       <div class="idp-stream-heading">
         <strong title="${escapeHtml(type)}">${escapeHtml(linkedFocus?.title || type)}</strong>
-        ${renderObservationDate(item.createdAt)}
         ${renderObservationButtons(item, canEdit, canShare)}
+        ${renderObservationDate(item.createdAt)}
       </div>
       <span>${escapeHtml(item.note || item.sourceModule || "Observation logged")}</span>
       ${canShare ? `<small class="idp-player-seen" data-idp-player-seen data-idp-source-version="${escapeHtml(item.rowVersion || "")}" hidden></small>` : ""}

@@ -118,51 +118,38 @@
   min-width: 0;
 }
 
-.idp-stream-heading time {
-  align-items: center;
-  background: #eef4ff;
-  border-radius: 6px;
-  color: #2457a6;
-  display: inline-flex;
-  flex: none;
-  font-size: .74rem;
-  font-weight: 900;
-  min-height: 24px;
-  padding: 2px 7px;
-  white-space: nowrap;
-}
-
 .idp-stream-heading {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: baseline;
+  gap: 2px 8px;
+  line-height: 1.4;
+}
+
+.idp-stream-heading time {
+  flex: none;
+  font-size: .75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--idp-muted);
+  text-align: end;
 }
 
 .idp-stream-actions {
   flex: 0 0 auto;
-  margin-inline-start: auto;
+  align-self: start;
   /* Keep the full hit area above the note without adding a third line. */
   margin-block: -7px;
 }
 
 .idp-stream-item .idp-stream-heading strong {
   font-size: .9rem;
-  line-height: 1.4;
+  margin-inline-end: auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.idp-stream-item .idp-stream-heading time {
-  min-height: 0;
-  background: transparent;
-  color: var(--idp-profile-muted);
-  font-weight: 500;
-  padding: 0;
-}
-
-.idp-stream-item time::before {
-  content: "·";
-  margin-inline-end: 6px;
+.idp-stream-actions + time {
+  min-inline-size: 3rem;
 }
 
 .idp-observation-options { position: relative; }

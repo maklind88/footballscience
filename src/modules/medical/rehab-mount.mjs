@@ -3,7 +3,8 @@ import { uuidPattern } from "./medical-wellness-body-report-model.mjs";
 import { dailyBoards } from "./medical-field-state.mjs";
 import { createMedicalRehabFieldRenderer } from "./medical-rehab-field-renderer.mjs";
 import { getSelectedMedicalProgramId } from "./medical-program-selection.mjs";
-import { action, calendar, daily, issueDetails, label, monday, outsidePlan, shift } from "./rehab-calendar.mjs";
+import { action, calendar, clipboardBar, copySelection, daily, issueDetails, label, monday, outsidePlan,
+  pasteBlock, shift } from "./rehab-calendar.mjs";
 import { createRehabDialog } from "./rehab-dialog.mjs";
 import { mountRehabAgenda } from "./medical-player-rehab-agenda.mjs";
 
@@ -34,6 +35,10 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
   const active = () => head.isConnected && selected();
   let seq = 0;
 
+  function updateClipboard() {
+    head.querySelector(".rx-clipboard").innerHTML = clipboardBar(state);
+  }
+
   function display() {
     const outside = outsidePlan(state.date, plan);
     panel.classList.toggle("rx-follow", !state.templates && (outside || Boolean(state.follow)));
@@ -47,6 +52,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
       dailyBoards.delete(overlay);
       return;
     }
+    updateClipboard();
     dayPanel.innerHTML = daily(state);
     if (!pitch || !overlay) return;
     if (outside) {
@@ -109,11 +115,18 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     const date = command.day || state.date;
     const revision = state.days.find(x => x.day === date)?.revision ?? 0;
     state.busy = true;
+    const paste = command.action === "paste" && head.querySelector("[data-rx=paste]");
+    if (paste) {
+      paste.disabled = true;
+      paste.textContent = "Pasting...";
+    }
     try {
       const data = await request({ ...target, day: date, revision, ...command }, true);
       if (!active()) return false;
-      await load(date, command.action === "review" ? "Reviewed" : command.action === "board" ?
-        "Drawing saved for staff." : data.connected ? "Saved · " + data.count + (data.count === 1 ? " day" : " days") + " updated in FS Player." : "Saved");
+      const message = command.action === "review" ? "Reviewed" : command.action === "board" ?
+        "Drawing saved for staff." : paste ? "Pasted to " + label(date) + " · Updated in FS Player." :
+          "Saved · " + data.count + (data.count === 1 ? " day" : " days") + " updated in FS Player.";
+      await load(date, data.connected ? message : "Saved");
       return true;
     } catch (error) {
       if (active()) {
@@ -123,6 +136,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
       }
       return false;
     } finally {
+      if (paste?.isConnected) updateClipboard();
       state.busy = false;
     }
   }
@@ -133,6 +147,19 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     const [key, index] = button.dataset.rx.split(":");
     const date = state.date || clamp(state.today, plan);
     if (key === "retry") return load(index || date);
+    if (key === "copy-day" || key === "copy-exercise" || key === "clear-copy") {
+      state.clipboard = key === "clear-copy" ? null : copySelection(state.days.find(x => x.day === date), index);
+      updateClipboard();
+      const week = head.querySelector(".rx-week");
+      week.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      if (state.clipboard) week.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (key === "paste") {
+      if (!state.clipboard || pasteBlock(state)) return;
+      const { source, sourceRevision, exerciseId } = state.clipboard;
+      return save({ action: "paste", source, sourceRevision, exerciseId });
+    }
     if (key === "jump") {
       const input = head.querySelector('input[type="date"]');
       input.value = date;
@@ -156,6 +183,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     else return show(key, index);
     notice.textContent = "";
     display();
+    if (key === "day") head.querySelector('.rx-day[aria-pressed="true"]')?.focus({ preventScroll: true });
   }
   head.addEventListener("change", event => {
     const input = event.target;
@@ -168,7 +196,10 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     void load(input.value, "", "jump");
   });
   for (const el of [head, dayPanel, notice]) el.addEventListener("click", click);
-  return () => load(state.date || clamp(state.today, plan));
+  return () => {
+    state.clipboard = null;
+    return load(state.date || clamp(state.today, plan));
+  };
 }
 
 function openLink(row, plans, text = "Open rehab") {

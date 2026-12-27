@@ -54,9 +54,42 @@ export function calendar({ date, today, plan, days, follow }) {
       <input type="date" value="${escape(date)}" aria-label="Go to date" tabindex="-1" min="${min}" max="${max}">
     </div>${arrow("next", "Next week", end >= max)}
     ${action("today", "Today", "rx-link")}</div><div>
-    ${action("copy", "Copy", "rx-copy", outsidePlan(date, plan) ? "disabled" : "")}${action("follow", follow ? "Day view" : "Weekly follow-up")}
+    ${action("copy", "Copy to date", "rx-copy", outsidePlan(date, plan) ? "disabled" : "")}${action("follow", follow ? "Day view" : "Weekly follow-up")}
     ${action("templates", "Program templates", "rx-link")}</div></div>
-    <div class="rx-week">${nav}</div>`;
+    <div class="rx-week">${nav}</div><div class="rx-clipboard" aria-live="polite"></div>`;
+}
+
+export function copySelection(row, index) {
+  if (!row || (!row.rest && !row.drawing && !row.exercises.length)) return null;
+  const exercise = row.exercises[index];
+  if (index !== undefined && !exercise?.id) return null;
+  const count = row.exercises.length;
+  const summary = row.rest ? "Rest day" : [count && count + (count === 1 ? " exercise" : " exercises"),
+    row.drawing && "Field board"].filter(Boolean).join(" + ");
+  return { source: row.day, sourceRevision: row.revision, exerciseId: exercise?.id ?? null,
+    title: exercise?.name || summary };
+}
+
+export function pasteBlock({ date, plan, today, days, clipboard }) {
+  const row = days.find(x => x.day === date);
+  if (outsidePlan(date, plan)) return "Outside plan";
+  if (date === clipboard.source) return "Paste";
+  if (date < today) return "Past day";
+  if (row?.rest) return "Rest day";
+  if (clipboard.exerciseId === null) return row?.drawing || row?.exercises.length ? "Day already planned" : "";
+  if (row?.exercises.some(x => x.name.toLowerCase() === clipboard.title.toLowerCase())) return "Already scheduled";
+  return row?.exercises.length >= 32 ? "Day full" : "";
+}
+
+export function clipboardBar(state) {
+  const { date, clipboard } = state;
+  if (!clipboard || state.follow) return "";
+  const blocked = pasteBlock(state);
+  const from = weekDays[weekday(clipboard.source)] + " " + label(clipboard.source);
+  const to = weekDays[weekday(date)] + " " + label(date);
+  return `<div><strong>${escape(clipboard.title)}</strong><small>Copied from ${from}</small></div>
+    ${action("paste", blocked || "Paste to " + to, "rx-paste", blocked ? "disabled" : "")}
+    ${action("clear-copy", "", "rx-close", 'aria-label="Clear copy" title="Clear copy"')}`;
 }
 
 function rowView(x, i, editable) {
@@ -67,7 +100,7 @@ function rowView(x, i, editable) {
     ? action("image:" + i, "Image", "rx-image", `aria-label="View image for ${escape(x.name)}"`)
     : video ? action("play:" + i, `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${video}/hqdefault.jpg">`, "rx-video", `aria-label="Play ${escape(x.name)}"`)
     : '<span class="rehab-custom-visual" aria-hidden="true"></span>';
-  const edit = (key, name, css) => action(key + ":" + i, "", "rehab-icon " + css,
+  const tool = (key, name, css) => action(key + ":" + i, "", "rehab-icon " + css,
     `aria-label="${name} ${escape(x.name)}" title="${name} exercise"`);
   return `<article class="rehab-exercise">
     <div class="medical-program-exercise-visual">${visual}</div>
@@ -76,7 +109,8 @@ function rowView(x, i, editable) {
     <div class="rehab-volume"><strong>${escape(x.dose)}</strong>
       ${response === "issue" ? action("report:" + i, "Problem", "rx-link issue") :
         `<small class="${response || ""}">${response ? "Done" : "Planned"}</small>`}</div>
-    <div class="rehab-row-tools">${editable && !response ? edit("edit", "Edit", "rehab-edit") + edit("remove", "Remove", "rehab-remove") : ""}</div>
+    <div class="rehab-row-tools">${tool("copy-exercise", "Copy", "rx-copy-exercise")}
+      ${editable && !response ? tool("edit", "Edit", "rehab-edit") + tool("remove", "Remove", "rehab-remove") : ""}</div>
   </article>`;
 }
 export function daily(state) {
@@ -102,7 +136,9 @@ export function daily(state) {
   }).join("")}`;
   const n = items.filter(x => x.response?.state === "done").length;
   return `<header><h3>${title} ${items.length ? `<small>${n}/${items.length}</small>` : ""}</h3>
-    ${editable && !row?.rest ? action("add", "Add exercise", "rx-primary") : ""}</header>
+    <div class="rx-day-actions">
+      ${items.length || row?.drawing || row?.rest ? action("copy-day", "Copy day", "rx-copy-day") : ""}
+      ${editable && !row?.rest ? action("add", "Add exercise", "rx-primary") : ""}</div></header>
     ${items.length ? items.map((x, i) => rowView(x, i, editable)).join("") :
       `<div class="rx-empty"><strong>${row?.rest ? "Planned rest day" : row?.drawing ? "Field only" : "No plan yet"}</strong>
         ${!editable || row?.drawing ? "" : action(row?.rest ? "unset" : "rest", row?.rest ? "Remove rest day" : "Set rest day")}</div>`}`;

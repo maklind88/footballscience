@@ -121,6 +121,84 @@
   background: var(--medical-surface-muted);
 }
 #medicalTeamWorkspace .rx-header .rx-week button.rx-day:hover { border-color: var(--medical-action); }
+#medicalTeamWorkspace .rx-day-actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+#medicalTeamWorkspace .rx-date .rx-copy-exercise,
+#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-day {
+  --rehab-icon: url("./icons/copy.svg");
+}
+#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-day {
+  color: var(--medical-ink);
+  background: var(--medical-surface);
+  border-color: var(--medical-line);
+}
+#medicalTeamWorkspace .rx-clipboard:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .75rem;
+  padding: .45rem .5rem .45rem 1rem;
+  background: color-mix(in srgb, var(--medical-action) 6%, var(--medical-surface));
+  border-radius: 6px;
+}
+#medicalTeamWorkspace .rx-clipboard :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#medicalTeamWorkspace .rx-header .rx-clipboard button.rx-close {
+  background: transparent;
+  border-color: transparent;
+  color: var(--medical-muted);
+}
+#medicalTeamWorkspace .rx-header .rx-clipboard button.rx-paste {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  color: var(--medical-action-ink);
+  background: var(--medical-action);
+  border-color: transparent;
+}
+#medicalTeamWorkspace .rx-clipboard button.rx-paste:enabled::before {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  background: currentColor;
+  mask: url("./icons/clipboard-paste.svg") center / contain no-repeat;
+}
+#medicalTeamWorkspace .rx-header .rx-clipboard button.rx-paste:disabled {
+  background: transparent;
+  color: var(--medical-muted);
+  cursor: default;
+}
+@container rehab (width > 42rem) {
+  #medicalTeamWorkspace .rx-date .rehab-row-tools { min-width: 8rem; }
+}
+@container rehab (max-width: 42rem) {
+  #medicalTeamWorkspace .rx-date .rehab-exercise:has(.rehab-edit) .rehab-volume {
+    margin-right: 9.25rem;
+    flex-wrap: wrap;
+  }
+  #medicalTeamWorkspace .rx-date .rx-day-actions button:not(.rehab-icon) { padding-inline: .55rem; }
+  #medicalTeamWorkspace .rx-clipboard:not(:empty) { grid-template-columns: minmax(0,1fr) auto; padding: .55rem; }
+  #medicalTeamWorkspace .rx-clipboard .rx-close { grid-area: 1 / 2; }
+  #medicalTeamWorkspace .rx-clipboard .rx-paste { grid-column: 1 / -1; }
+}
+@container rehab (max-width: 29rem) {
+  #medicalTeamWorkspace .rx-date .rx-day-actions { width: 100%; }
+  #medicalTeamWorkspace .rx-date .rx-day-actions button:not(.rehab-icon) {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 2.75rem;
+    padding-inline: .3rem;
+    gap: .3rem;
+  }
+}
 #medicalTeamWorkspace :is(.rx-day,.rx-reports,.rx-dialog,.rx-header) small,
 #medicalTeamWorkspace .rx-state {
   color: var(--medical-muted);

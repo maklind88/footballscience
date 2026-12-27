@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
 import { verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
+import { verifyRehabCopy } from "./helpers/medical-rehab-copy.mjs";
 
 test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
@@ -571,6 +572,15 @@ for (const width of [1406, 820, 390]) {
     await detail.locator("[data-rx=schedule]").click();
     await detail.locator('[data-rx="edit:0"]').click();
     await expect(dialog.locator("[name=dose]")).toHaveValue("QA dose");
+  });
+}
+
+for (const width of [1470, 820, 390, 320]) {
+  test(`Medical Rehab pastes a day and a single exercise across weeks at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    if (width === 820) await setMedicalTheme(page, true);
+    await verifyRehabCopy(page, testInfo);
   });
 }
 

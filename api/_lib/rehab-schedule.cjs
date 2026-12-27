@@ -29,12 +29,24 @@ function planWindow(body, today) {
   const { day, until = day, action } = body;
   check(isDay(day) && isDay(until) && day <= until && until <= shift(day, 90));
   check(day >= today && day <= shift(today, 730), "Only today and future dates can be planned.");
+  if (action === "paste") {
+    check(isDay(body.source) && body.source !== day && until === day &&
+      (body.exerciseId === null || id(body.exerciseId)) && Number.isInteger(body.sourceRevision));
+    return [day, day];
+  }
   if (action === "copy") {
     check(isDay(body.source) && [1, 7].includes(body.span));
     check(body.span === 1 || (!weekday(body.source) && !weekday(day)), "Choose a Monday.");
     return [day, shift(day, body.span - 1)];
   }
   return [day, until];
+}
+
+function checkExercise(next, item, match) {
+  check(!next.rest, "A selected day is marked for rest. Remove rest first or change the repeat days.");
+  check(match || next.exercises.length < 32, "A day can have up to 32 exercises.");
+  check(!next.exercises.some(x => x.id !== item.id && x.name.toLowerCase() === item.name.toLowerCase()),
+    "Exercise already scheduled on " + next.day + ". Edit it instead.");
 }
 
 // Only apply typed commands. Incoming form data can never supply response fields.
@@ -45,12 +57,26 @@ function changeSchedule(body, snapshot, library, source = [], media) {
     const old = rows.get(key);
     return { day: key, revision: old?.revision ?? 0, exercises: old?.exercises || [], rest: old?.rest || false };
   };
-  if (action === "copy") {
+  if (action === "paste") {
+    const original = source.find(row => row.day === body.source && row.playerId === body.playerId && row.planId === body.planId);
+    check(original && original.revision === body.sourceRevision, "The original day changed. Copy it again.", 409);
+    version(rows.get(day), body.revision);
+    if (exerciseId !== null) {
+      const exercise = original.exercises.find(item => item.id === exerciseId);
+      check(exercise, "Exercise not found. Copy it again.", 409);
+      const item = { id: randomUUID(), ...prescription(exercise, library, exercise.media) };
+      const next = read(day);
+      checkExercise(next, item);
+      return [{ ...next, exercises: [...next.exercises, item] }];
+    }
+    source = [original];
+  }
+  if (action === "copy" || action === "paste") {
     const repeated = new Map();
     const changes = [];
     for (const row of source) {
       const offset = (Date.parse(row.day) - Date.parse(body.source)) / 86400000;
-      check(offset >= 0 && offset < body.span);
+      check(offset >= 0 && offset < (action === "paste" ? 1 : body.span));
       const next = read(shift(day, offset));
       if (next.rest || next.exercises.length || rows.get(next.day)?.drawing || (!row.rest && !row.exercises.length && !row.drawing)) continue;
       next.exercises = row.exercises.map(item => {
@@ -94,10 +120,7 @@ function changeSchedule(body, snapshot, library, source = [], media) {
       if (match) changes.push({ ...next, exercises: next.exercises.filter(x => x.id !== item.id) });
       continue;
     }
-    check(!next.rest, "A selected day is marked for rest. Remove rest first or change the repeat days.");
-    check(match || next.exercises.length < 32, "A day can have up to 32 exercises.");
-    check(!next.exercises.some(x => x.id !== item.id && x.name.toLowerCase() === item.name.toLowerCase()),
-      "Exercise already scheduled on " + d + ". Edit it instead.");
+    checkExercise(next, item, match);
     next.exercises = match ? next.exercises.map(x => x === match ? item : x) : [...next.exercises, item];
     changes.push(next);
   }

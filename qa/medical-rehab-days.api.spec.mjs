@@ -35,6 +35,46 @@ test("Only validated demonstrations follow an exercise across dates and copies",
   expect(days[1].exercises[0].media).toEqual({ video });
 });
 
+test("Rehab paste only uses the selected plan, day and revision; copies never inherit reports", () => {
+  const image = { image: "private-demo" };
+  const item = { ...exercise, id: "one", media: image, response: { state: "issue", note: "private" } };
+  const source = { ...target, revision: 7, rest: false, drawing: { version: 1 }, exercises: [
+    item, { ...exercise, name: "Other", id: "two", media: { video: "A-_01234567" } },
+  ] };
+  const day = "2027-01-01";
+  const paste = { ...target, day, action: "paste", source: today, sourceRevision: 7, exerciseId: null };
+  const single = { ...paste, exerciseId: "one", revision: 1 };
+  const row = { day, revision: 1, exercises: [{ id: "original", name: "Saved", response: { state: "done" } }] };
+  const apply = (body, days = []) => changeSchedule(body, { days }, new Map(), [source])[0];
+  expect(planWindow(single, today)).toEqual([day, day]);
+  const copied = apply(paste);
+  expect(copied.drawing).toEqual(source.drawing);
+  expect(copied.exercises.map(x => x.media)).toEqual(source.exercises.map(x => x.media));
+  expect(copied.exercises[0].id).not.toBe(item.id);
+  expect(copied.exercises[0].response).toBeUndefined();
+  const appended = apply({ ...single, exercise: { name: "Ignore" } }, [row]);
+  expect(appended.exercises).toHaveLength(2);
+  expect(appended.exercises[0]).toEqual(row.exercises[0]);
+  expect(appended.exercises[1]).toMatchObject({ name: item.name, dose: item.dose, note: item.note, media: image });
+  expect(appended.exercises[1].id).not.toBe(item.id);
+  expect(appended.exercises[1].response).toBeUndefined();
+  expect(appended).not.toHaveProperty("drawing");
+  expect(item.response.state).toBe("issue");
+  for (const invalid of [{ day: today }, { day: "2026-12-25" }, { exerciseId: "" }, { until: "2027-01-02" }]) {
+    expect(() => planWindow({ ...single, ...invalid }, today)).toThrow();
+  }
+  for (const invalid of [{ playerId: "other" }, { planId: "other" }, { sourceRevision: 6 }, { revision: 2 },
+    { source: "2026-12-27" }, { exerciseId: "missing" }]) {
+    expect(() => apply({ ...single, ...invalid }, [row])).toThrow();
+  }
+  expect(() => apply(single, [appended])).toThrow(/already scheduled/);
+  expect(() => apply(single, [{ ...row, rest: true, exercises: [] }])).toThrow(/rest/);
+  expect(() => apply({ ...paste, revision: 1 }, [row])).toThrow(/overwritten/);
+  expect(() => apply({ ...paste, revision: 1 }, [{ ...row, drawing: {}, exercises: [] }])).toThrow(/overwritten/);
+  const rest = { ...source, rest: true, drawing: null, exercises: [] };
+  expect(changeSchedule(paste, initial, new Map(), [rest])).toMatchObject([{ day, rest: true, exercises: [] }]);
+});
+
 test("Clean up new images on a known conflict, not an ambiguous timeout", async () => {
   for (const status of [409, 504]) {
     const calls = [];

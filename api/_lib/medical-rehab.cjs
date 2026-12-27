@@ -111,7 +111,9 @@ function staffHandler({ rpc = callCheckinRpc, roster = defaultReadRoster, identi
       const before = await db(first, last);
       check(before.today === current, "Reload today's plan.", 409);
       let source = [];
-      if (body.action === "copy") {
+      if (body.action === "paste") {
+        source = (await db(body.source, body.source)).days;
+      } else if (body.action === "copy") {
         source = (await db(body.source, shift(body.source, body.span - 1))).days;
       }
       const upload = prepareMedia(body);

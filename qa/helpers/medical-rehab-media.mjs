@@ -3,9 +3,11 @@ import { Readable } from "node:stream";
 import { staffHandler, playerHandler } from "../../api/_lib/medical-rehab.cjs";
 
 const today = "2026-09-08", playerId = "qa-design-0", planId = "qa-design-case";
-function fixture() {
+function fixture(seed = []) {
   const storage = new Map();
-  let days = [], failed = true;
+  const days = seed.map(row => ({ playerId, planId, revision: 1, rest: false, ...row }));
+  const writes = [];
+  let failed = true;
   const deps = {
     roster: async () => [{ id: playerId }], today: () => today,
     store: async (method, key, bytes) => {
@@ -18,8 +20,17 @@ function fixture() {
     },
     rpc: async (_, p) => {
       if (p.p_player && p.p_player !== playerId) throw Error("Other player");
-      if (p.p_changes) days = p.p_changes.map(row => ({ ...row, playerId, planId, revision: row.revision + 1 }));
-      return structuredClone({ today, days, connected: true });
+      if (p.p_changes) {
+        if (p.p_plan !== planId || p.p_player !== playerId) throw Error("Wrong assignment");
+        writes.push(p.p_changes);
+        for (const row of p.p_changes) {
+          const old = days.find(x => x.day === row.day);
+          if (old) Object.assign(old, row, { revision: old.revision + 1 });
+          else days.push({ ...row, playerId, planId, revision: 1 });
+        }
+      }
+      const range = days.filter(x => x.day >= p.p_first && x.day <= p.p_last);
+      return structuredClone({ today, days: range, connected: true });
     },
   };
   const staff = staffHandler({ ...deps, identity: actor => ({ ok: true, actor, scope: { memberships: [] } }),
@@ -33,11 +44,11 @@ function fixture() {
     await handler(req, res, { id: "medical", role: "medical", status: "active" }, new URL(url, "https://qa.invalid").searchParams);
     return { status: res.statusCode, data: res.data };
   }
-  return { storage, staff: (url, body) => call(staff, url, body), player: body => call(player, "/", JSON.stringify(body)) };
+  return { writes, storage, staff: (url, body) => call(staff, url, body), player: body => call(player, "/", JSON.stringify(body)) };
 }
 
-async function openExerciseForm(page) {
-  const api = fixture();
+export async function openRehabSchedule(page, seed) {
+  const api = fixture(seed);
   await page.exposeFunction("testSchedule", api.staff);
   await page.route("https://i.ytimg.com/**", route => route.fulfill({ path: "assets/pwa/icon-192.png", contentType: "image/png" }));
   await page.getByRole("button", { name: "Rehab", exact: true }).click();
@@ -62,6 +73,11 @@ async function openExerciseForm(page) {
   });
   await page.locator('[data-medical-program-list-panel] [data-medical-open-program-detail="qa-design-case"]').first().click();
   const panel = page.locator("[data-medical-rehab-program-panel]:visible");
+  return { panel, api };
+}
+
+async function openExerciseForm(page) {
+  const { panel, api } = await openRehabSchedule(page);
   const button = name => panel.getByRole("button", { name, exact: true });
   const dialog = panel.locator(".rx-dialog");
   await button("Add exercise").click();

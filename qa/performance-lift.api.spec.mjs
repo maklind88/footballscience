@@ -41,6 +41,7 @@ async function request(handler, url, body, { method = body === undefined ? "GET"
 }
 
 function fixture({ role = "performance", tenant = true, active = true, demo = false, linked = true,
+  now = () => new Date("2026-12-28T02:59:00Z"),
   readRows = async () => ({ ok: true, rows: [] }), readActivities, scheduleTimeout,
   result = { today, sessions: [stored] }, error } = {}) {
   const calls = [];
@@ -67,7 +68,7 @@ function fixture({ role = "performance", tenant = true, active = true, demo = fa
   });
   const player = playerHandler({
     readRows, readActivities, scheduleTimeout,
-    config: () => ({}), rpc, readRoster: roster, now: () => new Date("2026-12-28T02:59:00Z"),
+    config: () => ({}), rpc, readRoster: roster, now,
     bind: auth => readBoundPlayer(auth, {
       readActor: async token => token && { id: userId, status: "active", role: "guest", playerOnly: true },
       rpc: async () => linked ? { playerId: demo ? "performance-qa-" + userId : playerId, demo } : null,
@@ -75,7 +76,7 @@ function fixture({ role = "performance", tenant = true, active = true, demo = fa
   });
   return { calls,
     staff: (body, options = {}) => request(staff, options.url ?? staffUrl, body, options),
-    player: (body, options) => request(player, playerUrl, body, options),
+    player: (body, options = {}) => request(player, options.url ?? playerUrl, body, options),
   };
 }
 
@@ -156,6 +157,53 @@ test("FS Player projects only the bound player's published current and next week
 const account = { organization_id: organizationId, team_id: teamId, player_id: playerId };
 const scheduleRows = async table => ({ ok: true, rows: table === "performance_player_accounts" ? [account] : [{ id: teamId }] });
 
+test("Lift history returns one past club week with the player's recorded checks and visible Schedule days", async () => {
+  const first = "2026-12-28", last = "2027-01-03", current = "2027-01-04";
+  const done = { ...exercise, done: true };
+  const monday = { ...stored, day: first, exercises: [done], recipient: userId };
+  const reads = [];
+  const { player, calls } = fixture({
+    now: () => new Date(current + "T05:01:00Z"),
+    result: { today: current, sessions: [
+      stored, monday, { ...stored, day: "2026-12-29", status: "withdrawn" },
+      { ...stored, day: "2026-12-30", playerId: players[1].id }, { ...stored, day: "2026-12-31", status: "draft" },
+      { ...stored, day: last }, { ...stored, day: current },
+    ] },
+    readRows: scheduleRows,
+    readActivities: async (from, end) => {
+      reads.push([from, end]);
+      return [{ date: today }, { date: first }, { date: "2026-12-29", private: true },
+        { date: "2027-01-01" }, { date: last }, { date: current }]
+        .map((fields, i) => ({ id: "lift-" + i, type: "training", title: "Lift", ...fields }));
+    },
+  });
+  const response = await player(undefined, { url: playerUrl + "&week=" + first });
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual({ ok: true, today: current, week: first, scheduledDays: [first, "2027-01-01", last],
+    sessions: [{ ...published, day: first, exercises: [done] }, { ...published, day: last }] });
+  expect(reads).toEqual([[first, current]]);
+  expect(calls).toEqual([{ name: "performance_lift_access", fields: {
+    p_actor: userId, p_team: null, p_player: playerId, p_mode: "player", p_first: first, p_last: last, p_change: null,
+  } }]);
+});
+
+test("Lift history accepts only past Mondays and never writes or reads another player's data", async () => {
+  const { player, calls } = fixture();
+  for (const date of ["", "invalid", "2026-02-30", "2026-12-15", week, "2026-12-28"]) {
+    expect((await player(undefined, { url: playerUrl + "&week=" + date })).status).toBe(400);
+  }
+  expect(calls).toEqual([]);
+  const url = playerUrl + "&week=2026-12-14";
+  expect((await request(playerEndpoint, url, complete)).status).toBe(400);
+  for (const variant of [{ demo: true }, { active: false }, { linked: false }]) {
+    const account = fixture(variant);
+    const result = await account.player(undefined, { url });
+    if (variant.linked === false) expect(result.status).toBe(403);
+    else expect(result.body.sessions).toEqual([]);
+    expect(account.calls).toEqual([]);
+  }
+});
+
 test("Lift includes only distinct player-visible Schedule dates in the current and next club weeks", async () => {
   const lift = { type: "training", title: "Lift", date: "2026-12-22", privateNote: "staff only" };
   const events = [
@@ -223,7 +271,7 @@ test("FS Player can complete or undo only today's exercise with its current revi
 });
 
 test("FS Player rejects identity overrides, inactive players, missing links and demo writes", async () => {
-  for (const suffix of ["&playerId=other", "&teamId=x", "&week=" + week, "&operation=lift"]) {
+  for (const suffix of ["&playerId=other", "&teamId=x", "&week=2026-12-14&week=" + week, "&operation=lift"]) {
     expect((await request(playerEndpoint, playerUrl + suffix)).status).toBe(400);
   }
   expect((await request(playerEndpoint, playerUrl, complete, { type: "text/plain" })).status).toBe(415);

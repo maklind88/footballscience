@@ -96,13 +96,12 @@ function playerChange(body, today) {
 
 // A calendar marker is independent of the player's published prescription.
 // Keep the latter available even when the Schedule snapshot is slow or unavailable.
-async function scheduleDays({ actorId, playerId, week, readRows, readActivities, scheduleTimeout }) {
+async function scheduleDays({ actorId, playerId, week, end, readRows, readActivities, scheduleTimeout }) {
   const deadline = AbortSignal.timeout(scheduleTimeout);
   const expired = new Promise(resolve => deadline.addEventListener("abort", () => resolve(), { once: true }));
   try {
     const scope = await Promise.race([verifyPlayerScheduleScope(readRows, actorId, playerId), expired]);
     if (!scope || deadline.aborted) return;
-    const end = shift(week, 14);
     const data = await Promise.race([expired, Promise.all([
       readActivities(week, end),
       import("../../src/modules/session-planner/session-player-sharing.mjs"),
@@ -118,14 +117,14 @@ async function scheduleDays({ actorId, playerId, week, readRows, readActivities,
   }
 }
 
-async function respond(res, rpc, fields, { players, schedule } = {}) {
+async function respond(res, rpc, fields, { players, schedule, currentWeek } = {}) {
   const result = await rpc("performance_lift_access", fields);
   if (result?.unlinked) return fail(res, 409, "Link this player to FS Player before publishing. You can save a draft.");
   if (result?.conflict) return fail(res, 409, changed);
   if (!isDay(result?.today) || !Array.isArray(result.sessions)) return fail(res, 503, unavailable);
 
   const staff = fields.p_mode === "staff";
-  if (!staff && (result.today < fields.p_first || result.today > shift(fields.p_first, 6))) {
+  if (!staff && (result.today < currentWeek || result.today > shift(currentWeek, 6))) {
     return fail(res, 409, "The week has changed. Refresh your Lift sessions.");
   }
   const eligible = staff ? new Set(players.map(player => player.id)) : new Set([fields.p_player]);
@@ -143,7 +142,8 @@ async function respond(res, rpc, fields, { players, schedule } = {}) {
   }
   const scheduledDays = await schedule;
   return sendJson(res, 200, { ok: true, today: result.today, sessions,
-    ...(staff && { week: fields.p_first, players }), ...(scheduledDays && { scheduledDays }) });
+    ...(staff && { players }), ...((staff || fields.p_first < currentWeek) && { week: fields.p_first }),
+    ...(scheduledDays && { scheduledDays }) });
 }
 
 async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
@@ -193,20 +193,31 @@ function playerHandler({ config, bind = readBoundPlayer, readRoster = activeRost
     try {
       const instant = now();
       const today = playerDay(instant);
-      const week = playerWeek(instant);
+      const currentWeek = playerWeek(instant);
       const write = req.method === "POST";
+      // Explicit weeks are read-only history. Keep the existing two-week window
+      // for the default read and for today's completion / undo responses.
+      const params = new URL(req.url, "http://localhost").searchParams;
+      const history = params.get("week");
+      if (history !== null && (write || params.getAll("week").length !== 1 ||
+          !checkinWeekEnd(history) || history < "0001-01-01" || history >= currentWeek)) {
+        return fail(res, 400, "Choose the Monday of a previous Lift week.");
+      }
+      const week = history ?? currentWeek;
+      const last = shift(week, history ? 6 : 13);
       const change = write ? playerChange(await parseJsonBody(req, { maxBytes: 4096 }), today) : null;
       if (write && !change) return fail(res, 400, "Select one of today's Lift exercises.");
       if (demo || !playerKey(playerId) || !(await readRoster()).some(({ id }) => id === playerId)) {
-        return write ? rejectPlayer(res) : sendJson(res, 200, { ok: true, today, sessions: [] });
+        return write ? rejectPlayer(res) : sendJson(res, 200, { ok: true, today, sessions: [],
+          ...(history && { week }) });
       }
       const schedule = write ? undefined : scheduleDays({
-        actorId: actor.id, playerId, week, readRows, readActivities, scheduleTimeout,
+        actorId: actor.id, playerId, week, end: shift(last, 1), readRows, readActivities, scheduleTimeout,
       });
       return await respond(res, rpc, {
         p_actor: actor.id, p_team: null, p_player: playerId,
-        p_first: week, p_last: shift(week, 13), p_mode: "player", p_change: change,
-      }, { schedule });
+        p_first: week, p_last: last, p_mode: "player", p_change: change,
+      }, { schedule, currentWeek });
     } catch (error) {
       return handleError(res, error);
     }

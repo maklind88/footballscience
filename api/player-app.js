@@ -65,6 +65,7 @@ module.exports = async function playerApp(req, res) {
   if (!guardApiRequest(req, res, { route, logLifecycle: endpoint.logLifecycle }).ok) return;
 
   const allowedParams = operation === "checkins" ? ["operation", "view", "week"]
+    : operation === "lift" && req.method === "GET" ? ["operation", "week"]
     : operation === "idp-feedback" && req.method === "GET" ? ["operation", "clipId", "sharedAt"]
     : operation === "videos" && params.get("library") === "1" ? ["operation", "library", "id"]
     : operation === "video-playback" ? ["operation", "id"] : ["operation"];

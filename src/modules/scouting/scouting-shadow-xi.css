@@ -4,16 +4,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 6px;
-  padding: 6px 2px;
+  gap: 6px;
+  padding: 9px 2px;
   border-bottom: 1px solid var(--scout-line);
 }
 
 #scoutingWorkspace .scouting-shadow-favorite-profile {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-columns: 36px minmax(0, 1fr);
   align-items: center;
-  gap: 7px;
+  gap: 10px;
   min-width: 0;
   min-height: 38px;
   padding: 0;
@@ -23,21 +23,35 @@
   text-align: left;
 }
 
-#scoutingWorkspace .scouting-shadow-favorite-profile .scouting-record-avatar {
-  width: 28px;
-  height: 28px;
+#scoutingWorkspace :is(.scouting-shadow-favorite-profile, .scouting-shadow-tile-label) .scouting-record-avatar {
+  width: 36px;
+  height: 36px;
+  background: var(--fs-control-selection);
+  border: 0;
+}
+
+#scoutingWorkspace :is(.scouting-shadow-favorite-profile, .scouting-shadow-tile-label) .scouting-record-avatar-fallback {
+  color: var(--rail-accent, var(--fs-control-action));
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#scoutingWorkspace :is(.scouting-shadow-favorite-profile, .scouting-shadow-tile-label) img + .scouting-record-avatar-fallback {
+  display: none;
 }
 
 #scoutingWorkspace .scouting-shadow-favorite-copy > * {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-#scoutingWorkspace .scouting-shadow-favorite-copy strong { font-size: 12px; }
-#scoutingWorkspace .scouting-shadow-favorite-copy span { color: var(--scout-muted); font-size: 11px; }
-#scoutingWorkspace .scouting-shadow-favorite-copy small { color: var(--rail-accent); font-size: 10px; }
+#scoutingWorkspace .scouting-shadow-favorite-copy strong { font-size: 14px; font-weight: 650; }
+#scoutingWorkspace .scouting-shadow-favorite-copy span { color: var(--scout-muted); font-size: 12px; font-weight: 450; }
+#scoutingWorkspace .scouting-shadow-favorite-copy small { color: var(--rail-accent); font-size: 12px; font-weight: 550; }
 #scoutingWorkspace .scouting-shadow-favorite-placement { display: contents; }
 
 #scoutingWorkspace .scouting-shadow-rail-status {
@@ -51,10 +65,26 @@
   outline-offset: 1px;
 }
 
-body.is-dark-mode #scoutingWorkspace .scouting-shadow-layout > .scouting-shadow-rail {
-  --rail-surface: var(--scout-panel);
-  --rail-control: var(--scout-panel-strong);
-  --rail-accent: var(--fs-control-action);
+@container squad-board (width < 870px) {
+  #scoutingWorkspace .scouting-squad-board .scouting-shadow-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  #scoutingWorkspace .scouting-shadow-summary .scouting-squad-board-controls {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+
+@container squad-board (width < 470px) {
+  #scoutingWorkspace .scouting-squad-board .scouting-shadow-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #scoutingWorkspace .scouting-squad-board .scouting-shadow-summary-stats > div:first-child {
+    padding-left: 0;
+  }
 }
 
 @media (max-width: 980px) {
@@ -69,6 +99,7 @@ body.is-dark-mode #scoutingWorkspace .scouting-shadow-layout > .scouting-shadow-
   }
 
   #scoutingWorkspace .scouting-shadow-rail-section + .scouting-shadow-rail-section {
+    padding: 0 4px 6px 14px;
     border-top: 0;
     border-left: 1px solid var(--scout-line);
   }
@@ -96,6 +127,7 @@ body.is-dark-mode #scoutingWorkspace .scouting-shadow-layout > .scouting-shadow-
   }
 
   #scoutingWorkspace .scouting-shadow-rail-section + .scouting-shadow-rail-section {
+    padding: 10px 4px;
     border-top: 1px solid var(--scout-line);
     border-left: 0;
   }
@@ -109,14 +141,6 @@ body.is-dark-mode #scoutingWorkspace .scouting-shadow-layout > .scouting-shadow-
 @media (max-width: 560px) {
   #scoutingWorkspace .scouting-shadow-summary {
     padding: 12px;
-  }
-
-  #scoutingWorkspace .scouting-shadow-summary-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  #scoutingWorkspace .scouting-shadow-summary-stats div {
-    padding: 7px 4px;
   }
 
   #scoutingWorkspace .scouting-shadow-layout:not(.scouting-my-team-layout) > .scouting-shadow-pitch {
@@ -160,138 +184,249 @@ body.is-dark-mode #scoutingWorkspace .scouting-shadow-layout:not(.scouting-my-te
   background: var(--scout-panel);
 }
 
-body.is-dark-mode #scoutingWorkspace .scouting-shadow-summary-stats {
-  border-color: var(--scout-line);
-  background: var(--scout-line);
-}
-
-body.is-dark-mode #scoutingWorkspace .scouting-shadow-summary-stats div {
-  background: var(--scout-panel-strong);
-}
-
 body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .scouting-shadow-summary-stats dd) {
   color: var(--scout-strong);
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch.scouting-my-team-pitch {
-  --shadow-tile-height: 58px;
-  --shadow-tile-width: min(15.2%, 152px);
+  --scout-pitch-bg: #105646;
+  --scout-pitch-lines: #dbfff580;
   height: var(--scout-pitch-height);
   min-height: var(--scout-pitch-height);
   border: 1px solid var(--scout-line);
   background: var(--scout-pitch-bg);
 }
 
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-field path:first-child {
+  stroke-opacity: .09;
+}
+
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.scouting-my-team-slot {
-  top: clamp(36px, var(--y), calc(100% - 36px));
-  left: clamp(var(--shadow-tile-width) / 2 + 6px, var(--x), 100% - var(--shadow-tile-width) / 2 - 6px);
-  width: var(--shadow-tile-width);
-  min-width: 0;
+  container: shadow-role / inline-size;
+  justify-items: center;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board > .scouting-formation-4-3-3.scouting-my-team-pitch {
+  --slot-width: min(202px, 20.5%);
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-pitch-tile {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 20px minmax(0, 1fr);
-  align-items: center;
-  gap: 1px 3px;
   width: 100%;
-  height: var(--shadow-tile-height);
   min-width: 0;
-  min-height: var(--shadow-tile-height);
-  padding: 4px 8px;
-  border: 1px solid var(--scout-line-strong);
-  border-radius: 7px;
-  background: var(--scout-panel);
-  color: var(--scout-strong);
-  text-align: left;
-  box-shadow: var(--scout-shadow);
+  height: 58px;
+  display: grid;
+  align-items: center;
   backdrop-filter: none;
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-filled > .scouting-shadow-pitch-tile.is-compact {
-  padding: 4px 8px;
-  border-color: var(--scout-line-strong);
-  background: var(--scout-panel-strong);
-}
-
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target {
-  border: 1px dashed #e0fffbbd;
-  background: #0b443ec9;
+  justify-self: center;
+  justify-content: center;
+  justify-items: center;
+  grid-template-columns: auto;
+  grid-template-rows: 36px 20px;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: white;
   box-shadow: none;
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot .scouting-shadow-find-target:hover,
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-selected .scouting-shadow-find-target {
-  border: 1px solid white;
-  background: var(--scout-panel-strong);
-  color: var(--scout-strong);
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile :is(.scouting-shadow-tile-role, .scouting-shadow-tile-label) {
-  display: block;
-  max-width: 100%;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 3px;
-  background: none;
-  color: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-shadow-tile-role {
-  justify-self: start;
-  padding-inline: 3px;
-  background: var(--fs-control-muted);
-  color: var(--scout-strong);
-  font-size: 10px;
-  font-weight: 720;
-  line-height: 18px;
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-find-target .scouting-shadow-tile-role {
-  background: transparent;
-  color: inherit;
-  font-size: 13px;
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile .scouting-shadow-tile-label {
-  grid-column: 1 / -1;
-  font-size: 12px;
-  font-weight: 670;
-  line-height: 21px;
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-find-target .scouting-shadow-tile-label {
-  font-weight: 520;
-}
-
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-tile-add {
-  font-size: 16px;
+#scoutingWorkspace .scouting-shadow-find-target .scouting-shadow-tile-add {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px dashed #ffffffb3;
+  background: #073e35;
+  font-size: 22px;
+  font-weight: 400;
   line-height: 1;
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-tile-count {
-  justify-self: end;
-  padding-inline-end: 3px;
-  color: var(--scout-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+#scoutingWorkspace .scouting-shadow-find-target .scouting-shadow-tile-role {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #105646;
+  color: inherit;
+  font-weight: 650;
+  font-size: 13px;
+  line-height: 18px;
 }
 
-#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile button:hover {
+#scoutingWorkspace .scouting-shadow-find-target:is(:hover, :focus-visible) .scouting-shadow-tile-add,
+#scoutingWorkspace .scouting-shadow-slot.is-selected .scouting-shadow-tile-add {
+  background: white;
+  color: #105646;
+  border-style: solid;
+}
+
+#scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-filled > .scouting-shadow-pitch-tile.is-compact {
+  position: relative;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--scout-panel-strong);
+  color: var(--scout-strong);
+  box-shadow: 0 1px 2px #03251c38, 0 4px 10px #03251c24;
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile button.scouting-shadow-tile-role {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  z-index: 1;
+  min-width: 30px;
+  height: 20px;
+  margin-bottom: 3px;
+  padding-inline: 3px;
+  border-radius: 5px;
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+  box-shadow: 0 0 0 1px var(--scout-panel-strong);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile button.scouting-shadow-tile-label {
+  grid-area: 1 / 1 / 2 / -1;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 6px;
+  row-gap: 2px;
+  height: 100%;
+  text-align: left;
+}
+
+#scoutingWorkspace .scouting-shadow-player.is-compact .scouting-shadow-tile-label .scouting-record-avatar {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  width: 36px;
+  height: 36px;
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile .scouting-shadow-tile-label :is(strong, small) {
+  grid-column: 2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--scout-strong);
+  font-size: 13px;
+  font-weight: 670;
+  line-height: 17px;
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile .scouting-shadow-tile-label small {
+  color: var(--scout-muted);
+  font-size: 12px;
+  font-weight: 480;
+}
+
+@container shadow-role (width >= 156px) {
+  #scoutingWorkspace .scouting-shadow-tile-role + .scouting-shadow-tile-label small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 15px;
+  }
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile button.scouting-slot-depth-count {
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--fs-control-action);
+  background: var(--fs-control-selection);
+}
+
+#scoutingWorkspace .scouting-slot-depth-count + .scouting-shadow-tile-label small {
+  margin-right: 28px;
+}
+
+#scoutingWorkspace .scouting-slot-depth-count + .scouting-shadow-tile-label {
+  grid-template-rows: repeat(2, 17px);
+}
+
+#scoutingWorkspace .scouting-shadow-pitch-tile button:hover {
   text-decoration: underline;
+}
+
+@container shadow-role (width < 156px) {
+  #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot.is-filled > .scouting-shadow-pitch-tile.is-compact {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 22px minmax(0, 1fr);
+    gap: 0;
+    padding: 2px 6px;
+  }
+
+  #scoutingWorkspace .scouting-shadow-pitch-tile button.scouting-shadow-tile-role {
+    justify-self: start;
+    margin: 0;
+  }
+
+  #scoutingWorkspace .scouting-shadow-pitch-tile button.scouting-slot-depth-count {
+    position: static;
+    grid-area: 1 / 2;
+    height: 22px;
+  }
+
+  #scoutingWorkspace .scouting-shadow-pitch-tile button.scouting-shadow-tile-label {
+    grid-area: 2 / 1 / 3 / 3;
+    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 0;
+  }
+
+  #scoutingWorkspace .scouting-slot-depth-count + .scouting-shadow-tile-label small {
+    margin-right: 0;
+  }
+
+  #scoutingWorkspace .scouting-shadow-tile-label .scouting-record-avatar {
+    display: none;
+  }
+
+  #scoutingWorkspace .scouting-shadow-pitch-tile .scouting-shadow-tile-label :is(strong, small) {
+    font-size: 11px;
+    line-height: 15px;
+  }
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile:focus-visible,
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-pitch-tile button:focus-visible {
   outline: 2px solid var(--fs-control-action);
   outline-offset: 2px;
+}
+
+@media (min-width: 761px) {
+  #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-find-target:focus-visible {
+    outline-color: white;
+    border-radius: 8px;
+  }
 }
 
 #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot-pin {
@@ -311,11 +446,34 @@ body.is-dark-mode #scoutingWorkspace :where(.scouting-shadow-summary-copy h2, .s
 
 @media (max-width: 760px) {
   #scoutingWorkspace .scouting-shadow-tactical-board .scouting-shadow-slot button.scouting-shadow-find-target {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--scout-line);
+    border-radius: 8px;
+    background: var(--scout-panel-strong);
     color: var(--scout-strong);
   }
+
+  #scoutingWorkspace .scouting-shadow-slot button.scouting-shadow-find-target .scouting-shadow-tile-add {
+    width: 26px;
+    height: 26px;
+    border: none;
+    color: var(--fs-control-action);
+    background: var(--fs-control-selection);
+    font-size: 18px;
+  }
+
+  #scoutingWorkspace .scouting-shadow-find-target .scouting-shadow-tile-role {
+    padding: 0;
+    background: none;
+  }
+
   #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch.scouting-my-team-pitch {
+    border: 0;
+    background: transparent;
     gap: 8px;
-    padding: 8px;
+    padding: 0;
   }
 
   #scoutingWorkspace .scouting-shadow-tactical-board > .scouting-shadow-pitch::before {

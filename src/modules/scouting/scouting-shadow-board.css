@@ -1,25 +1,19 @@
 /* Shadow XI uses the same quiet board language as My Team without sharing state or behavior. */
 #scoutingWorkspace .scouting-shadow-layout:not(.scouting-my-team-layout) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 248px;
+  grid-template-columns: minmax(0, 1fr) clamp(252px, 25%, 340px);
   grid-template-areas:
     "summary summary"
     "pitch side";
-  gap: 12px;
+  gap: 12px 16px;
   align-items: start;
 }
 
-#scoutingWorkspace .scouting-shadow-summary {
+#scoutingWorkspace .scouting-squad-board .scouting-shadow-summary {
   grid-area: summary;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 14px 16px;
-  border: 1px solid var(--scout-line);
-  border-radius: 8px;
-  background: #ffffff;
+  grid-template-columns: fit-content(32%) minmax(max-content, 1fr) auto;
+  padding-bottom: 4px;
 }
 
 #scoutingWorkspace .scouting-shadow-summary-copy {
@@ -43,37 +37,29 @@
 }
 
 #scoutingWorkspace .scouting-shadow-layout .scouting-shadow-summary-stats {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
   margin: 0;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
 }
 
-#scoutingWorkspace .scouting-shadow-summary-stats div {
-  min-width: 0;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 8px 12px;
-  background: #f8faf9;
+#scoutingWorkspace .scouting-squad-board .scouting-shadow-summary-stats > div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 12px;
 }
 
 #scoutingWorkspace .scouting-shadow-summary-stats dt {
   color: var(--scout-muted);
-  font-size: 10px;
-  font-weight: 620;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 #scoutingWorkspace .scouting-shadow-summary-stats dd {
   margin: 0;
   color: var(--scout-ink);
-  font-size: 16px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  font-weight: 720;
+  font-weight: 650;
   line-height: 1;
 }
 
@@ -155,19 +141,17 @@
 }
 
 #scoutingWorkspace .scouting-shadow-layout > .scouting-shadow-rail {
-  --rail-surface: #fff;
-  --rail-control: #f5f7f6;
-  --rail-accent: #1c4d3e;
-  gap: 0;
+  --rail-control: var(--scout-panel-strong);
+  --rail-accent: var(--fs-control-action);
   height: auto;
   min-height: 0;
   max-height: none;
   padding: 0;
   overflow: visible;
   align-self: start;
-  border: 1px solid var(--scout-line);
-  border-radius: 8px;
-  background: var(--rail-surface);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 #scoutingWorkspace .scouting-shadow-rail-section {
@@ -175,10 +159,11 @@
   display: grid;
   align-content: start;
   gap: 8px;
-  padding: 12px;
+  padding: 0 4px 6px;
 }
 
 #scoutingWorkspace .scouting-shadow-rail-section + .scouting-shadow-rail-section {
+  padding-top: 10px;
   border-top: 1px solid var(--scout-line);
 }
 
@@ -196,13 +181,13 @@
   min-height: 32px;
   margin: 0;
   color: var(--scout-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 680;
 }
 
 #scoutingWorkspace .scouting-shadow-rail-heading h3 span {
   color: var(--scout-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -216,7 +201,7 @@
   background: var(--rail-control);
   color: var(--scout-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
 }
 
@@ -236,7 +221,7 @@
   align-items: center;
   gap: 8px;
   color: var(--scout-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 #scoutingWorkspace .scouting-shadow-rail :is(.scouting-shadow-new-board, .scouting-shadow-favorite-placement) {
@@ -253,9 +238,9 @@
   height: 32px;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--scout-line);
-  border-radius: 7px;
-  background: var(--rail-control);
+  border: 0;
+  border-radius: 50%;
+  background: var(--fs-control-selection);
   color: var(--rail-accent);
   font: inherit;
   font-size: 20px;
@@ -265,6 +250,12 @@
 }
 
 #scoutingWorkspace .scouting-shadow-rail summary::-webkit-details-marker { display: none; }
+
+#scoutingWorkspace .scouting-shadow-rail summary:hover,
+#scoutingWorkspace .scouting-shadow-rail details[open] summary {
+  background: var(--rail-accent);
+  color: var(--fs-control-action-text);
+}
 
 #scoutingWorkspace .scouting-shadow-new-board summary {
   justify-self: end;
@@ -286,7 +277,7 @@
   border: 0;
   border-radius: 7px;
   background: var(--rail-accent);
-  color: var(--rail-surface);
+  color: var(--fs-control-action-text);
   font: inherit;
   font-weight: 650;
 }

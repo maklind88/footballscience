@@ -623,6 +623,37 @@ test("Scouting profile favorite and Shadow XI actions stay stable", async ({ pag
   await expect(page.locator(".scouting-shadow-player").first()).toBeVisible({ timeout: 30_000 });
 });
 
+test("Scouting Shadow XI shows a single favorite without search and supports dragging it onto the pitch", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await seedScoutingAccess(page, {
+    activeTab: "shadow-xi",
+    favoriteRecordIds: ["qa-wing"],
+    playerSnapshots: {
+      "qa-wing": { recordId: "qa-wing", name: "Luany", club: "Atletico Madrid Femenino", position: "RW / RWB", season: "2026" },
+    },
+  });
+  const boot = await bootApp(page);
+  await openWorkspace(page, "scouting");
+  const sidebar = page.getByRole("complementary", { name: "Shadow XI boards and favorites" });
+  await expect(sidebar.getByRole("textbox", { name: "Search favorites" })).toHaveCount(0);
+  const favorite = sidebar.locator('[data-scouting-drag-favorite-record="qa-wing"]');
+  const wing = page.locator('[data-shadow-slot-role="rw"]');
+  await favorite.dragTo(wing);
+  await expect(wing.getByRole("button", { name: "Luany", exact: true })).toBeVisible();
+  await expect(favorite.getByText("On board: RW")).toBeVisible();
+  for (const width of [1470, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 763 });
+    const club = wing.getByText("Atletico Madrid Femenino", { exact: true });
+    await expect(club).toBeVisible();
+    expect(await club.evaluate((node) => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`shadow-one-favorite-${width}.png`) });
+  }
+  await wing.getByRole("button", { name: "Find targets for RW" }).press("Enter");
+  await expect(page.locator(".scouting-tab.is-active")).toHaveText("Database");
+  await expect(page.locator('[data-scouting-filter="position"]')).toHaveValue("RW");
+  expect(boot.pageErrors).toEqual([]);
+});
+
 test("Scouting Shadow XI sidebar switches boards, scopes sharing, and places favorites on touch and keyboard", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1418, height: 756 });
@@ -671,6 +702,10 @@ test("Scouting Shadow XI sidebar switches boards, scopes sharing, and places fav
   const pitch = page.locator(".scouting-shadow-pitch");
   const rightWing = pitch.locator('[data-shadow-slot-role="rw"]');
   await expect(rightWing.getByRole("button", { name: "Al\u00edcia Silva" })).toBeVisible();
+  await expect(rightWing.getByText("North Carolina Courage", { exact: true })).toBeVisible();
+  await expect(rightWing.getByRole("button", { name: "Find targets for RW" })).toHaveText("RW");
+  await expect(page.getByLabel("Shadow XI overview")).toContainText("1 / 11");
+  await page.screenshot({ path: testInfo.outputPath("shadow-filled-mobile.png") });
   await expect(sidebar.getByText("On board: RW")).toBeVisible();
   await expect(placement).toBeFocused();
   await placement.press("Enter");
@@ -1290,6 +1325,8 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
             clippedRoles: roles.filter(({ rect }) => rect.left < pitchRect.left - 1 || rect.right > pitchRect.right + 1 ||
               rect.top < pitchRect.top - 1 || rect.bottom > pitchRect.bottom + 1).map(({ id }) => id),
             collisions,
+            clippedLabels: Array.from(pitch.querySelectorAll(".scouting-shadow-tile-role"))
+              .filter((label) => label.scrollWidth > label.clientWidth + 1).map((label) => label.textContent),
           };
         }, summarySelector);
 
@@ -1300,6 +1337,7 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
           wholePitchVisible: true,
           clippedRoles: [],
           collisions: [],
+          clippedLabels: [],
         });
       }
     }
@@ -1307,6 +1345,13 @@ test("Scouting squad boards fit every formation and keep full depth accessible",
     await formation.selectOption("4-3-3");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath(`${tabId}-pitch.png`) });
+    if (tabId === "shadow-xi") {
+      const slot = layout.locator('[data-shadow-slot-role="lcmf"]');
+      await expect(slot.getByRole("button", { name: "Find targets for LCMF" })).toHaveText("LCMF");
+      await slot.getByRole("button", { name: "LCMF: 3 targets, show depth" }).click();
+      await expect(slot.locator(".scouting-shadow-player-row")).toHaveCount(3);
+      await layout.getByRole("button", { name: "Pitch", exact: true }).click();
+    }
     await layout.getByRole("button", { name: "Depth", exact: true }).click();
     await expect(layout.getByRole("button", { name: "Depth", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(layout.locator(".scouting-my-team-player.is-compact")).toHaveCount(33);
@@ -1374,6 +1419,7 @@ test("Scouting Shadow XI opens a position search from the entire vacant role", a
 
   const pitch = page.locator(".scouting-shadow-tactical-board .scouting-shadow-pitch");
   await expect(pitch.getByRole("button", { name: /find targets for/i })).toHaveCount(11);
+  await expect(pitch.getByText("Find target", { exact: true })).toHaveCount(0);
   await expect(page.locator(".scouting-shadow-summary-stats")).toContainText("0 / 11");
   await page.screenshot({ path: testInfo.outputPath("shadow-xi-vacant.png") });
   await expect(pitch).toBeInViewport({ ratio: 0.99 });

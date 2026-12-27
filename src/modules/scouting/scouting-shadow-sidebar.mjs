@@ -98,9 +98,9 @@ function renderFavorites(state, slots, canEdit, deps) {
     <section class="scouting-shadow-rail-section" aria-labelledby="scouting-shadow-favorites-heading">
       <div class="scouting-shadow-rail-heading"><h3 id="scouting-shadow-favorites-heading">Favorites <span>${favoriteIds.length}</span></h3></div>
       ${favoriteIds.length ? `
-        <input type="text" inputmode="search" class="scouting-shadow-favorite-search"
+        ${favoriteIds.length > 1 || query ? `<input type="text" inputmode="search" class="scouting-shadow-favorite-search"
           value="${deps.escapeHtml(query)}" maxlength="80" autocomplete="off" aria-label="Search favorites"
-          placeholder="Search favorites" data-scouting-shadow-favorite-search />
+          placeholder="Search favorites" data-scouting-shadow-favorite-search />` : ""}
         <div class="scouting-shadow-favorites-list">
           ${records.map((record) => renderFavorite(record, slots, canEdit, deps)).join("")}
         </div>

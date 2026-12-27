@@ -231,7 +231,7 @@ export function renderPerformanceRoom(ctx) {
     coach: () => renderBriefing(ctx),
     microcycle: () => `
       <div class="pr-microcycle-grid">${dayChart(ctx)}${weekLoad(ctx)}</div>${sessionDetails(ctx)}`,
-    "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins, participation: ctx.participation }),
+    "load-plan": () => renderLoadPlanning({ ...ctx.planning, escape, canRead:ctx.canRead, liftEnabled:ctx.liftEnabled, checkinsEnabled: ctx.checkinsEnabled, reviewCheckins: ctx.reviewCheckins, participation: ctx.participation }),
     session: () => sessionDetails(ctx),
     season: () => renderAnalysis(ctx, action),
     players: () => renderPlayers(ctx, action, sourceLink(ctx, "medical-team", "Medical Team", ctx.date)),

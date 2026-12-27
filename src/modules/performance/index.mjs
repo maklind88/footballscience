@@ -1,3 +1,4 @@
+import { createSessionTools } from "./performance-session-tools.mjs";
 import { countAvailability, createPerformanceOverview, isValidDate, shiftDate, summarizePlannedRange, weekDates } from "./performance-overview.mjs";
 import { filterRoster } from "./performance-players.mjs";
 import { createPerformancePlatformAdapter } from "./performance-platform-adapter.mjs";
@@ -47,16 +48,8 @@ export function createPerformanceSurface(context) {
   });
   let balance;
   let overviewMetric = "distance";
-  let position = "";
-  function applyPosition() {
-    const filter = root.querySelector("[data-pr-position]");
-    if (!filter) return;
-    if (![...filter.options].some(o => o.value === position)) position = "";
-    filter.value = position;
-    for (const cell of root.querySelectorAll("[data-pr-group]")) {
-      cell.hidden = !!position && ![position,"Squad avg"].includes(cell.dataset.prGroup);
-    }
-  }
+  let coachPlayer = "";
+  const sessionTools = createSessionTools(root);
   let trend = "distance";
   let checkinPlayer = "";
   let scope;
@@ -72,7 +65,7 @@ export function createPerformanceSurface(context) {
   function render() {
     if (!isActive()) {
       lift.reset();
-      position = "";
+      sessionTools.reset();
       meeting?.reset();
       gpsHistory?.reset();
       gpsRange?.reset();
@@ -88,9 +81,10 @@ export function createPerformanceSurface(context) {
     const activeScope = getScope();
     if (scope !== activeScope) {
       lift.reset();
-      position = "";
+      sessionTools.reset();
       meeting?.reset();
       scope = activeScope;
+      coachPlayer = "";
       const profileId = context.initialLoadPlanPlayer?.();
       view = loadPlan && (profileId || context.isSampleLoadPlan || context.openTeamWeek) ? "load-plan" : "overview";
       if (!profileId && context.openCoach?.()) view = "coach";
@@ -142,7 +136,7 @@ export function createPerformanceSurface(context) {
       planning.teamView === "review" && planning.review.activity;
     const comparing = view === "load-plan" && planning?.phase === "ready" && planning.canEdit &&
       planning.mode === "team" && planning.teamView === "compare" && canOpenCheckins();
-    const participation = minutes.get(comparing ? planning.week : "");
+    const participation = minutes.get(comparing || (reviewingSession && planning.canEdit && canOpenCheckins()) ? planning.week : "");
     let checkinView = null;
     let reviewCheckins = null;
     if (view === "checkins" || ((reviewingSession || comparing || view === "overview" || view === "exposure") && canOpenCheckins())) {
@@ -159,14 +153,14 @@ export function createPerformanceSurface(context) {
     const previousMatrix = root.querySelector(".pr-week-grid-wrap");
     const matrixScroll = previousMatrix ? { left: previousMatrix.scrollLeft, top: previousMatrix.scrollTop } : null;
     root.innerHTML = renderPerformanceRoom({
-      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, playerFilters,
+      overview, sources, summary, measuredRange, date, today: getToday(), view, metric, overviewMetric, balance, trend, range, playerId, playerFilters, coachPlayer,
       canRead: context.isSampleLoadPlan ? () => false : canRead,
       escape: context.escapeHtml, teamName: getTeamName(), teamLogo: getLogo(team || {}),
       liftEnabled: canOpenLift(),
       planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
     if (view === "players") filterRoster(root, playerFilters);
-    applyPosition();
+    if (view === "load-plan") sessionTools.mount(planning);
     lift.mount(root.querySelector("[data-pr-lift]"), date);
     mountTargetHistory(root,context.getLoadPlanToken,isActive);
     meeting?.mount(context.canUseBriefing?.() ? root.querySelector("[data-pr-meeting]") : null, planning, view === "coach");
@@ -197,6 +191,11 @@ export function createPerformanceSurface(context) {
       case "source":
         openSource(prValue, isValidDate(prDate) ? prDate : undefined);
         return;
+      case "player-lift":
+        if (!canOpenLift() || !prValue) return;
+        lift.selectPlayer(prValue);
+        view = "lift";
+        break;
       case "player-tests":
         if (!canOpenCheckins()) return;
         registerPlayer = prValue;
@@ -214,6 +213,10 @@ export function createPerformanceSurface(context) {
         if (prValue === "players" && view !== "player") playerFilters = emptyFilters();
         view = prValue;
         if (view === "checkins") checkinPlayer = "";
+        break;
+      case "pitch-player":
+        if (view !== "coach") return;
+        coachPlayer = prValue;
         break;
       case "overview-metric":
         if (!["overview","coach"].includes(view) || !["distance", "hsr", "sprint"].includes(prValue)) return;
@@ -292,9 +295,9 @@ export function createPerformanceSurface(context) {
         date = prValue;
         break;
       case "quality-day":
-        if (!isValidDate(prValue)) return;
+        if (!isValidDate(prDate || prValue) || (prDate && !loadPlan?.requestReviewJump(prDate,prValue))) return;
         view = "data";
-        date = prValue;
+        date = prDate || prValue;
         break;
       case "day":
         if (!isValidDate(prValue)) return;
@@ -410,10 +413,6 @@ export function createPerformanceSurface(context) {
 
   root.addEventListener("change", (event) => {
     if (event.target.matches("[data-pr-group]") && isActive()) return filterRoster(root, playerFilters);
-    if (event.target.matches("[data-pr-position]")) {
-      position = event.target.value;
-      return applyPosition();
-    }
     if (!isActive()) return;
     if (event.target.matches("[data-pr-date-picker]") && isValidDate(event.target.value)) {
       if ((view === "lift" && !lift.canLeave()) || (view === "gps-devices" && !register.canLeave())) {

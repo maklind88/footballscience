@@ -12,7 +12,7 @@ function perMinute(key) {
   };
 }
 
-const measures = [
+export const measures = [
   ["GPS time", "min", 1, 1, (record) => record?.sessionDurationMinutes],
   ["Distance", "km", 1000, 2, (record) => record?.metrics?.distance],
   ["HML", "m", 1, 0, (record) => record?.metrics?.hml],
@@ -35,7 +35,7 @@ function groupOf(player) {
   return squadRoleGroups.includes(group) ? group : "";
 }
 
-function valueLabel(value, { display, scale }) {
+export function valueLabel(value, { display, scale }) {
   return Number.isFinite(value) ? display.format(value / scale) : "—";
 }
 
@@ -43,6 +43,30 @@ function averageCell(measure, roster, getActual, label) {
   const values = roster.map(({ id }) => measure.read(getActual(id))).filter(Number.isFinite);
   const average = values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
   return `<td data-pr-group="${label}"><strong>${valueLabel(average, measure)}</strong><small title="${values.length} of ${roster.length} measured">${values.length} / ${roster.length}</small></td>`;
+}
+
+
+function comparisonPlot(selected, groups, get, escape) {
+  if (!selected) return "";
+  const roster = [{label:escape(selected.name),roster:[selected]}, ...groups];
+  const panels = [1,3,4,7,8,9].map(i => {
+    const m = measures[i];
+    const rows = roster.map(({label,roster}) => {
+      const known = roster.map(p=>m.read(get(p.id))).filter(Number.isFinite);
+      const avg = known.length ? known.reduce((a,b)=>a+b,0)/known.length : null;
+      return {label,avg,coverage:known.length+" / "+roster.length};
+    });
+    const max = Math.max(0,...rows.map(r=>r.avg));
+    return `<div data-pr-display="${i}" ${i===1?"":"hidden"}>
+      ${rows.map(({label,avg,coverage},idx)=>`<div class="pr-compare-bar" ${idx ? `data-pr-group="${label}"`:""}>
+        <span>${label}</span><i><b style="width:${max && avg ? 100*avg/max : 0}%"></b></i>
+        <strong>${valueLabel(avg,m)}${avg===null?"":" "+m.unit}</strong><small>${coverage}</small></div>`).join("")}
+    </div>`;
+  });
+  return `<section class="pr-compare-plot" data-pr-switch>
+    <header><h3>Player and group averages</h3>
+      <select aria-label="Chart measure" data-pr-choice>${[1,3,4,7,8,9].map(i=>`<option value="${i}">${measures[i].label.replace(" rate","")} · ${measures[i].unit}</option>`).join("")}</select>
+    </header>${panels.join("")}<small>Measured / group · rates use individual GPS time.</small></section>`;
 }
 
 export function renderComparisonTable({ review, players, selected, gps, escape, reviewCheckins, participation }) {
@@ -79,6 +103,7 @@ export function renderComparisonTable({ review, players, selected, gps, escape, 
   </div>
   ${held ? `<p class="pr-quality-note">Unconfirmed speed zones · HSR or sprint excluded for ${held} ${held === 1 ? "player" : "players"}.
     <button class="pr-link" type="button" data-pr-action="view" data-pr-value="data">Review data ›</button></p>` : ""}
+  ${collected ? comparisonPlot(selected,groups,getActual,escape) : ""}
   ${sections.some(section => section.measures.length) ? `<div class="pr-comparison-scroll" tabindex="0" role="region" aria-label="Scrollable GPS comparison">
     <table class="pr-table pr-comparison-table">
       <caption class="pr-visually-hidden">GPS comparison for the selected activity</caption>

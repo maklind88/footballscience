@@ -85,10 +85,9 @@ export function renderDayLoad(ctx) {
       : "";
   const canPlan = planning.canEdit && planning.teamPlayers.length && planning.editableActivity(activity.id);
   const edit = canPlan ? activityAction(ctx, activity, "open-targets", metrics.hasPlan ? "Edit targets" : "Set targets") : "";
-  const review = activityAction(ctx, activity, "open-review", "Review players");
   return `${sessions}${metrics.html}
     <div class="pr-day-actions">
-      ${metrics.hasGps ? review + edit : edit + review}
+      ${edit}
       ${activityAction(ctx, activity, "open-compare", "Compare")}
     </div>`;
 }
@@ -116,7 +115,7 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
   const series = days.map((day, i) => (metric ? week[i][loadMetrics.indexOf(metric)] : { plan: day.plan?.minutes }));
   const max = Math.max(0, ...series.flatMap((row) => [row.plan, row.gps]).filter(Number.isFinite));
   const known = series.filter((row) => Number.isFinite(row.plan) || Number.isFinite(row.gps)).length;
-  const chart = known > 1;
+  const chart = known > 1 || (known === 1 && Boolean(metric));
   const format = (value) => (metric ? formatGpsValue(value, metric) : `${value} min`);
   const bar = (key, value) =>
     Number.isFinite(value) && value > 0 ? `<i class="pr-column-${key}" style="height:${max ? (100 * value) / max : 0}%"></i>` : "";

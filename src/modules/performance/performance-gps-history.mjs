@@ -69,6 +69,15 @@ function formatMetric(value, divisor, formatter) {
   return Number.isFinite(value) ? formatter.format(value / divisor) : "—";
 }
 
+function provenance(row, escape) {
+  const linked = row.link === "linked";
+  const source = linked ? "Squad and Schedule linked at import. Active membership and metric definitions still apply." :
+    "Kept in history. Excluded from linked session totals.";
+  return `<details class="pr-trace"><summary>${links[row.link] || links.review}</summary>
+    <strong>Workbook → ${escape(row.player)}</strong><p>${dateLabel(row.date)} · ${escape(row.type)} · ${source}</p>
+    <button class="pr-link" type="button" data-pr-action="${linked?"open-week":"quality-day"}" data-pr-value="${escape(row.date)}">${linked?"Open day":"Review day"} ›</button></details>`;
+}
+
 export function renderGpsHistory({ week, status, rows, player, review }, escape) {
   const players = [...new Set(rows.map((row) => row.player))].sort((first, second) => first.localeCompare(second));
   const selected = players.includes(player) ? player : "";
@@ -96,7 +105,7 @@ export function renderGpsHistory({ week, status, rows, player, review }, escape)
       <th scope="row"><time datetime="${escape(row.date)}">${dateLabel(row.date)}</time></th>
       <td>${escape(row.player)}</td><td>${row.type === "match" ? escape(row.opponent || "Match") : "Training"}</td>
       ${archiveColumns.map(({ key, divisor, formatter }) => `<td>${formatMetric(row.metrics[key], divisor, formatter)}</td>`).join("")}
-      <td>${links[row.link] || links.review}${matchingSpeedValues(row.metrics) ? "<small> · Identical HSR and sprint</small>" : ""}</td></tr>`).join("")}</tbody></table></div>`
+      <td>${provenance(row,escape)}${matchingSpeedValues(row.metrics) ? "<small> · Identical HSR and sprint</small>" : ""}</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="pr-placeholder" role="status">${rows.length ? "No records match the filters." : messages[status] || messages.unavailable}</p>${retry}`;
   return `<section class="pr-panel">
     <header class="pr-panel-head"><div><h2>GPS History</h2><p>${weekLabel}${rows.length ? ` · ${visible.length} of ${rows.length} records` : ""}</p></div>${controls}</header>

@@ -62,6 +62,25 @@ function qualityRows(records, escape) {
   }).join("");
 }
 
+
+function weeklyReview({planning,escape,today}) {
+  const {teamPlayers,days,gps,review} = planning;
+  if (planning.phase!=="ready" || gps.status!=="ready" || !teamPlayers.length) return "";
+  const sessions = days.flatMap(d=>d.activities);
+  if (!sessions.length) return "";
+  return `<details class="pr-roster-tool" ${!review.activity?"open":""}><summary>Week coverage · ${sessions.length} ${sessions.length===1?"session":"sessions"}</summary>
+    <div class="pr-table-wrap" tabindex="0"><table class="pr-table"><thead><tr><th scope="col">Schedule</th><th scope="col">Linked / squad</th>
+      <th scope="col">GPS time</th><th scope="col">Distance</th><th scope="col">Speed to review</th></tr></thead>
+      <tbody>${sessions.map(a=>{
+        const rows = teamPlayers.map(p=>gps.getActual(p.id,a.id)).filter(Boolean);
+        const title = escape([dateLabel(a.date),a.time,a.title || a.type].filter(Boolean).join(" · "));
+        const cells = a.date > today && !rows.length ? '<td colspan="4">Upcoming</td>' :
+          `<td>${rows.length} / ${teamPlayers.length}</td><td>${rows.filter(r=>finite(r.sessionDurationMinutes)).length}</td>
+           <td>${rows.filter(r=>finite(r.metrics.distance)).length}</td><td>${rows.filter(speedNeedsReview).length}</td>`;
+        return `<tr><th scope="row"><button type="button" class="pr-link" data-pr-action="quality-day" data-pr-date="${a.date}" data-pr-value="${escape(a.id)}" aria-pressed="${a.id===review.activity?.id}">${title}</button></th>${cells}</tr>`;
+      }).join("")}</tbody></table></div><p>Counts show linked player records, independent of attendance. Open a session to inspect its source values.</p></details>`;
+}
+
 export function renderQuality(ctx) {
   const { planning, escape } = ctx;
   if (!planning) return "";
@@ -80,6 +99,7 @@ export function renderQuality(ctx) {
   return `<section class="pr-panel pr-quality"><header class="pr-panel-head"><div>
     <h2>GPS checks</h2><p>${dateLabel(ctx.date)}${activity ? " · " + escape(activity.title || activity.type) : ""}</p></div>
     ${ctx.gpsHistoryEnabled ? '<button type="button" class="pr-link" data-pr-action="view" data-pr-value="gps-history">Review source records ›</button>' : ""}</header>
+    ${weeklyReview(ctx)}
     ${selector}
     ${detached && ctx.canRead?.("schedule") ? `<p class="pr-quality-note">Session Planner · ${detached.blocks.length} unlinked blocks${detached.minutes != null ? " · " + detached.minutes + " min" : ""}.
       No scheduled training or recovery on this date. Excluded from weekly and season totals.

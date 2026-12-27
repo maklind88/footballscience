@@ -1,0 +1,66 @@
+#performanceWorkspace [data-pr-display][hidden] { display:none; }
+.pr-room :is(.pr-compare-plot,.pr-dose) header, .pr-sources nav {
+  display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:space-between;
+  margin-bottom:16px;
+}
+.pr-room :is(.pr-compare-plot,.pr-dose) h3 { margin:0; font-size:18px; letter-spacing:-.02em; }
+.pr-room .pr-sources nav { justify-content:start; margin:14px 0 5px; }
+.pr-room .pr-sources input { width:80px; }
+.pr-sources output { color:var(--pr-blue); padding-left:14px; }
+.pr-sources small { display:block; margin-top:6px; font-size:13px; color:var(--pr-muted); }
+.pr-blocks { display:flex; gap:3px; height:18px; border-radius:5px; overflow:hidden; margin:10px 0 16px; }
+.pr-blocks span { background:var(--pr-blue); }
+.pr-blocks span:nth-child(2n) { opacity:.48; }
+.pr-blocks span:nth-child(3n) { opacity:.75; }
+.pr-room .pr-roster-tool { font-size:14px; border-bottom:1px solid var(--pr-line); padding:0; }
+.pr-room .pr-roster-tool header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+@media(max-width:620px) {
+  #performanceWorkspace .pr-room .pr-cycle .pr-plan-switches { flex-wrap:wrap; }
+  #performanceWorkspace .pr-room .pr-cycle .pr-plan-switches button { font-size:12px; min-height:36px; padding-inline:7px; }
+}
+.pr-room .pr-roster-tool summary, .pr-room .pr-trace summary { cursor:pointer; padding:12px 0; font-weight:560; color:var(--pr-blue); }
+.pr-trace[open] { min-width:190px; max-width:255px; white-space:normal; text-align:start; }
+.pr-room .pr-roster-tool > p,.pr-room .pr-trace p, .pr-room .pr-dose small, .pr-room .pr-compare-plot small {
+  font-size:13px; line-height:1.5; color:var(--pr-muted);
+}
+.pr-room .pr-roster-tool .pr-table-wrap { max-height:480px; overflow:auto; margin-top:12px; }
+.pr-room .pr-roster-tool table :is(th,td) { white-space:nowrap; padding:11px 14px; font-size:14px; text-align:end; }
+.pr-room .pr-roster-tool table th:first-child { text-align:start; position:sticky; left:0; background:var(--pr-bg); }
+.pr-room .pr-roster-tool table thead th { position:sticky; top:0; z-index:1; background:var(--pr-surface); color:var(--pr-muted); }
+.pr-room .pr-roster-tool table thead th:first-child { z-index:2; }
+.pr-week-grid :is(small,td span) { display:block; }
+.pr-week-grid td span + span { color:var(--pr-blue); }
+.pr-week-grid tbody tr:first-child,.pr-week-grid td:last-child { font-weight:630; }
+.pr-room .pr-roster-tool :is(table,select),.pr-room .pr-compare-plot,.pr-room .pr-dose { font-variant-numeric:tabular-nums; }
+.pr-room .pr-compare-plot,.pr-room .pr-dose { margin:12px 0; padding:16px 0; border-block:1px solid var(--pr-line); }
+.pr-room :is(.pr-compare-plot,.pr-dose,.pr-roster-tool) select { max-width:100%; padding:8px 24px 8px 10px; min-height:36px; font-size:14px; }
+.pr-compare-bar { display:grid; grid-template-columns:minmax(130px,1fr) 3fr 105px 65px; align-items:center; gap:15px; padding:9px 0; font-size:14px; }
+.pr-compare-bar :is(small,strong) { text-align:end; }
+.pr-compare-bar i { display:block; height:10px; background:var(--pr-line); border-radius:5px; }
+.pr-compare-bar i b { display:block; height:100%; border-radius:inherit; background:color-mix(in srgb,var(--pr-muted) 74%,transparent); }
+.pr-compare-bar:first-child i b { background:var(--pr-blue); }
+.pr-room .pr-individual { display:grid; grid-template-columns:minmax(320px,2fr) minmax(520px,3fr); gap:28px; border-top:1px solid var(--pr-line); padding-top:18px; }
+#performanceWorkspace .pr-individual .pr-plan-context { align-content:start; justify-content:start; gap:12px; }
+#performanceWorkspace .pr-individual .pr-plan-context :is(.pr-plan-select,[data-pr-reference-player]) { flex:1 1 100%; max-width:100%; overflow-wrap:anywhere; }
+.pr-room .pr-individual > .pr-dose { border:0; margin:0; padding:0; min-width:0; }
+#performanceWorkspace .pr-individual .pr-dose select, #performanceWorkspace .pr-compare-plot select, #performanceWorkspace .pr-roster-tool select {
+  background:var(--pr-bg); color:var(--pr-text); border:1px solid var(--pr-line); border-radius:9px; font-weight:500; }
+#performanceWorkspace .pr-individual .pr-dose label { grid-template-columns:72px minmax(74px,1fr) 87px 135px; gap:10px; }
+@media(max-width:1080px) {
+  .pr-room .pr-individual { grid-template-columns:minmax(0,1fr); gap:12px; }
+}
+.pr-room .pr-dose label { display:grid; grid-template-columns:100px minmax(90px,1fr) 104px 165px; gap:14px; align-items:center; font-size:14px; }
+#performanceWorkspace .pr-dose input[type=range] { width:100%; min-width:0; height:42px; padding:0; margin:0; background:transparent; box-shadow:none; border:0; appearance:auto; accent-color:var(--pr-blue); cursor:pointer; }
+.pr-dose b { text-align:end; font-weight:620; }
+.pr-room [data-pr-impact] > div { display:flex; gap:14px; justify-content:space-between; flex-wrap:wrap; margin:10px 0; font-size:12px; color:var(--pr-muted); }
+.pr-room [data-pr-impact] strong { display:block; margin:4px 0; font-size:15px; color:var(--pr-text); }
+.pr-room .pr-dose p { margin:12px 0 4px; font-size:14px; line-height:1.55; }
+@media(max-width:740px) {
+  #performanceWorkspace .pr-individual .pr-dose label { grid-template-columns:1fr auto; gap:0 8px; padding:8px 0; }
+  .pr-room .pr-dose input { grid-row:2; grid-column:1/-1; }
+  .pr-room .pr-dose label small { grid-column:1/-1; }
+  .pr-compare-bar { grid-template-columns:1fr auto auto; gap:6px; font-size:13px; }
+  .pr-compare-bar i { grid-column:1/-1; grid-row:2; }
+  .pr-room .pr-roster-tool table :is(th,td) { padding:9px 7px; font-size:13px; }
+  .pr-room .pr-roster-tool table th:first-child { white-space:normal; max-width:125px; }
+}

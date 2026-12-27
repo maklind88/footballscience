@@ -102,7 +102,7 @@ export function createLoadPlanController(seed, isSample, persistence, render) {
   }
 
   function selectTeamView(value) {
-    if (mode !== "team" || current?.saving || !["review", "compare", "activities", "players"].includes(value)) return false;
+    if (mode !== "team" || current?.saving || !["review", "grid", "compare", "activities", "players"].includes(value)) return false;
     teamView = value;
     return true;
   }

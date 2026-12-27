@@ -1,3 +1,4 @@
+import { doseControls } from "./performance-training.mjs";
 import { reasonField } from "./performance-target-history.mjs";
 import { dateLabel } from "./performance-overview.mjs";
 import { activityInputPrefix, formatLoad, loadMetrics, planningRole, summarizePlayerWeek } from "./performance-load-plan.mjs";
@@ -31,12 +32,12 @@ export function referenceStrip(reference, id, escape) {
     ${loadMetrics.map((metric) => {
       const resolved = reference[metric.key];
       return `<div><dt>${metric.short} reference</dt>
-        <dd${resolved?.source === "Player" ? "" : ` data-pr-reference-key="${metric.key}"`}>${resolved ? `${formatLoad(resolved.value, metric)} ${metric.unit} <small>${resolved.source}</small>` : "Not set"}</dd></div>`;
+        <dd data-pr-base="${metric.key}" data-pr-value="${resolved?.value ?? ""}"${resolved?.source === "Player" ? "" : ` data-pr-reference-key="${metric.key}"`}>${resolved ? `${formatLoad(resolved.value, metric)} ${metric.unit} <small>${resolved.source}</small>` : "Not set"}</dd></div>`;
     }).join("")}
   </dl><p class="pr-footnote" data-pr-reference-note></p></div>`;
 }
 
-function playerPlan({ escape, draft, selected, players, days, canEdit, playerUnavailable, gps, checkinsEnabled }) {
+function playerPlan({ escape, draft, selected, players, days, canEdit, playerUnavailable, gps, checkinsEnabled, liftEnabled, review }) {
   if (playerUnavailable) return `
     <p class="pr-placeholder">This Squad profile is unavailable for the selected week.</p>
     ${players.length ? playerSelector(players, null, escape) : ""}`;
@@ -62,19 +63,22 @@ function playerPlan({ escape, draft, selected, players, days, canEdit, playerUna
       }).join("")}</tr>`;
     });
   }).join("");
-  return `<div class="pr-plan-context">${playerSelector(players, selected, escape)}${referenceStrip(draft.getReference(selected), selected.id, escape)}
+  return `<form data-pr-load-form="player" novalidate><div class="pr-individual"><div class="pr-plan-context">${playerSelector(players, selected, escape)}${referenceStrip(draft.getReference(selected), selected.id, escape)}
       <button type="button" data-pr-action="plan-reference" data-pr-value="${escape(`player:${selected.id}`)}" class="pr-plan-reference-link">${canEdit ? "Edit player baselines" : "View player baselines"}</button>
-      ${checkinsEnabled ? `<button type="button" class="pr-source" data-pr-action="player-checkins" data-pr-value="${escape(selected.id)}">Wellness &amp; RPE ›</button>` : ""}
+      ${liftEnabled ? `<button type="button" class="pr-source" data-pr-action="player-lift" data-pr-value="${escape(selected.id)}">Lift ›</button>`:""}
+      ${checkinsEnabled ? `<button type="button" class="pr-source" data-pr-action="player-tests" data-pr-value="${escape(selected.id)}">Testing ›</button>
+      <button type="button" class="pr-source" data-pr-action="player-checkins" data-pr-value="${escape(selected.id)}">Wellness &amp; RPE ›</button>` : ""}
     </div>
+    ${canEdit ? doseControls(activities,review,escape) : ""}</div>
     <div class="pr-plan-week-totals">
-      <section><h3>Training planned</h3>${weeklyLoads(totals.training, "Player training totals")}</section>
-      <section><h3>Match estimates</h3>${weeklyLoads(totals.matches, "Player match totals")}</section>
+      <section><h3>Saved training targets</h3>${weeklyLoads(totals.training, "Player training totals")}</section>
+      <section><h3>Saved match estimates</h3>${weeklyLoads(totals.matches, "Player match totals")}</section>
     </div>
     ${measured ? `<div class="pr-player-gps-summary"><h3>Measured this week</h3>
       <dl>${loadMetrics.map((metric) => `<div><dt>${metric.short}</dt><dd><strong>${formatGpsValue(measured.week[metric.key].total, metric)}</strong>
         <small>${measured.week[metric.key].count} of ${activities.length} activities</small></dd></div>`).join("")}</dl>
       <p>Totals include linked activities with confirmed definitions. Baselines above are separate references.</p></div>` : ""}
-    <form data-pr-load-form="player" novalidate>
+
       <div class="pr-plan-table-wrap"><table class="pr-plan-table"><thead><tr><th scope="col">Activity · Periodization</th>${metricHeader()}</tr></thead>
       <tbody>${rows}</tbody></table></div>
       <div class="pr-plan-form-foot"><span>Blank means no target set. Use 0 for planned zero.</span>

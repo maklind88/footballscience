@@ -1,3 +1,4 @@
+import { weekGrid } from "./performance-training.mjs";
 import { reasonField } from "./performance-target-history.mjs";
 import { positionGroup } from "./performance-squad-roster.mjs";
 import { availabilityLabels, dateLabel, participationStatus } from "./performance-overview.mjs";
@@ -198,7 +199,7 @@ export function teamViewTools({ teamView, goalsOpen, canEdit, teamPlayers, showG
   const editLayout = teamView === "activities" || teamView === "players";
   return `<div class="pr-team-view-tools">
       <div class="pr-plan-switches" role="group" aria-label="Team week layout">
-        ${[["review", "Session review"], ["compare", "Compare"], ["activities", "By activity"], ["players", "By player"]].map(([id, label]) =>
+        ${[["review", "Session review"], ["grid","Week grid"], ["compare", "Compare"], ["activities", "By activity"], ["players", "By player"]].map(([id, label]) =>
           `<button type="button" data-pr-action="plan-team-view" data-pr-value="${id}" data-pr-focus="team-view:${id}" aria-pressed="${teamView === id}">${label}</button>`
         ).join("")}
       </div>
@@ -206,7 +207,7 @@ export function teamViewTools({ teamView, goalsOpen, canEdit, teamPlayers, showG
         data-pr-focus="week-goals" aria-expanded="${goalsOpen}" aria-controls="pr-week-goals-panel">
         ${goalsOpen ? "Hide goals" : canEdit && teamPlayers.length ? "Edit weekly goals" : "View weekly goals"}
       </button>` : ""}
-      ${editLayout ? `<button class="pr-team-secondary pr-team-gps-toggle" type="button" data-pr-action="plan-team-gps" data-pr-focus="team-gps" aria-pressed="${showGps}">Plan vs GPS</button>` : ""}
+      ${editLayout || teamView==="grid" ? `<button class="pr-team-secondary pr-team-gps-toggle" type="button" data-pr-action="plan-team-gps" data-pr-focus="team-gps" aria-pressed="${showGps}">Plan vs GPS</button>` : ""}
     </div>`;
 }
 
@@ -220,6 +221,6 @@ export function renderTeamWeek(context) {
   const paired = actualWeeks && gps.hasRows ? pairedSquadWeeks(players, activities, draft.getTargets, gps) : null;
   return `${teamView !== "compare" ? weekGoals(context, plannedWeeks.training) : ""}
     ${editLayout && showGps ? renderGpsAvailability(gps) : ""}
-    ${teamView === "review" ? renderSessionReview(context, activityEditor) : teamView === "compare" ? renderSessionComparison(context) : teamView === "players"
+    ${teamView === "grid" ? weekGrid(context) : teamView === "review" ? renderSessionReview(context, activityEditor) : teamView === "compare" ? renderSessionComparison(context) : teamView === "players"
       ? renderTeamWeekMatrix(context) : renderActivitySummary(context, activities, plannedWeeks, actualWeeks, getActual, paired)}`;
 }

@@ -58,7 +58,8 @@ export function renderDayHeading(ctx, day, activity, sessionCount) {
   const scheduled = day.events.some(event => types.has(event.type));
   const rest = !ready ? "" : scheduled ? "No verified session for this date"
     : "No training or match scheduled";
-  const action = activity ? '<button type="button" class="pr-link" data-pr-action="view" data-pr-value="session">Session details</button>'
+  const action = activity ? `<button type="button" class="pr-link" data-pr-action="view" data-pr-value="session">Session details</button>
+      <button type="button" class="pr-start" data-pr-action="open-review" data-pr-date="${date}" data-pr-value="${escape(activity.id)}">Review players</button>`
     : canRead("schedule") ? `<button type="button" class="pr-link" data-pr-action="source" data-pr-date="${date}" data-pr-value="schedule">Open Schedule <span aria-hidden="true">↗</span></button>` : "";
   return `<header class="pr-brief-head"><div>
     ${activity ? `<p>${dayLabel}</p>` : ""}

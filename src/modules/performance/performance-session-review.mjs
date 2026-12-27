@@ -1,3 +1,4 @@
+import { sessionTools, daySources } from "./performance-session-tools.mjs";
 import { sessionResponses } from "./performance-session-responses.mjs";
 import { loadMetrics, planningRole, previewTeamTargets } from "./performance-load-plan.mjs";
 import { availabilityLabels, dateLabel, participationStatus } from "./performance-overview.mjs";
@@ -128,11 +129,13 @@ export function matchExposure(gps, playerId, match) {
   return Number.isFinite(duration) ? `${timeFormat.format(duration)} min` : "—";
 }
 
-function renderDayPlan(day, activity, escape) {
+function renderDayPlan(context) {
+  const {review:{day,activity},escape} = context;
   const blocks = day.plan?.blocks;
   if (activity.type === "match" || !blocks?.length) return "";
   return `<details class="pr-review-day-plan">
     <summary>Day plan <span>· Session Planner · ${blocks.length} blocks</span></summary>
+    ${daySources(context)}
     <ul>${blocks.map(({ title, minutes }) => `<li><span>${escape(title)}</span>
       <span>${minutes == null ? "—" : `${timeFormat.format(minutes)} min`}</span></li>`).join("")}</ul>
   </details>`;
@@ -214,9 +217,10 @@ export function renderSessionReview(context, renderEditor) {
     ${header}
     ${analysis({ ...context, players }, metric, comparison)}
     <div class="pr-session-extras">
-      ${renderDayPlan(day, activity, context.escape)}
+      ${renderDayPlan(context)}
       ${renderSessionRpe(reviewCheckins, responses, rpeActivity, context.escape)}
     </div>
+    ${sessionTools(context,responses.ratings)}
     ${context.review.match ? '<p class="pr-review-minute-note">Match GPS time is the recorded device session. Official playing minutes are unavailable.</p>' : ""}
     ${players.length ? comparisonTable(context, metric, comparison, responses.ratings) : '<p class="pr-review-empty">No Squad players for this week.</p>'}
   </section>`;

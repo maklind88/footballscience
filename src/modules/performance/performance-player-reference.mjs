@@ -31,7 +31,9 @@ export function createPlayerReference(read) {
       source.textContent = `GPS history · ${value.count} sessions`;
       cell.textContent = `${formatLoad(value.average, metric)} ${metric.unit} `;
       cell.append(source);
+      cell.dataset.prValue = String(value.average);
     }
+    host.dispatchEvent(new Event("pr-reference-ready"));
     if (history.byType && !host.querySelector("[data-pr-split]")) {
       const detail = host.ownerDocument.createElement("details");
       detail.dataset.prSplit = "";

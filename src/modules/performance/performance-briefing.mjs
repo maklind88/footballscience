@@ -1,3 +1,4 @@
+import { dailyCoverage, coachPitch, agendaActions } from "./performance-matchday.mjs";
 import { renderAgenda, renderDayHeading } from "./performance-overview-agenda.mjs";
 import { sessionResponses } from "./performance-session-responses.mjs";
 import { renderDayLoad, renderWeekPlot } from "./performance-day-load.mjs";
@@ -192,12 +193,12 @@ export function renderBriefing(ctx) {
     const agenda = ready && !activity ? renderAgenda(ctx) : "";
     const checkins = checkinSummary(ctx, activity);
     const squad = planning?.phase === "loading" ? "" : activity ? checkins + availability(ctx) : availability(ctx) + checkins;
-    const followUp = activity ? renderFollowUp(ctx) : "";
-    const content = ready ? `${activity ? renderDayLoad(ctx) : agenda}
+    const followUp = activity ? renderFollowUp(ctx) + agendaActions(ctx) : "";
+    const content = ready ? `${!activity ? agenda : ""}${hasWeek ? renderWeekPlot(ctx) : ""}${activity ? renderDayLoad(ctx) : ""}
       ${activity ? extraAverages(planning.teamPlayers.map(p => planning.gps.getActual(p.id, activity.id)).filter(Boolean)) : ""}
       ${!activity && previous ? `<p class="pr-last-session">${reviewLink(previous, escape,
         "Last measured session · " + dateLabel(previous.date) + " · " + escape(previous.title || previous.type) + " ›")}</p>` : ""}
-      ${hasWeek ? renderWeekPlot(ctx) : ""}`.trim()
+      `.trim()
       : `<p role="status">${missing} ${planning?.phase === "error" ? action("plan-reload", "", "Retry") : ""}</p>`;
     return `<section class="pr-brief pr-panel pr-overview">
       ${renderDayHeading(ctx, day, activity, activities.length)}
@@ -205,13 +206,15 @@ export function renderBriefing(ctx) {
       <div class="pr-brief-body">
         ${content ? `<div>${content}</div>` : ""}
         ${squad || activity ? `<aside>${followUp}
-          ${squad ? `<div class="pr-roundup">${squad}</div>` : ""}
           ${activity ? '<div data-pr-meeting></div>' : ""}
+          ${!activity && squad ? `<div class="pr-roundup">${squad}</div>` : ""}
         </aside>` : ""}
       </div>
+      ${activity ? dailyCoverage(ctx) : ""}
+      ${activity && squad ? `<div class="pr-roundup pr-details-row">${squad}</div>` : ""}
     </section>`;
   }
-  return `<section class="pr-brief pr-panel">
+  return `<section class="pr-brief pr-panel pr-coaching">
     <header class="pr-brief-head">
       <div><p>Coach view${ready && planning.gps.sample ? " · Example GPS data" : ""} · ${dateLabel(date, { weekday: "long", day: "numeric", month: "long" })}</p>
       <h2>${escape((ready ? activities : day.events).filter(event => ["training", "recovery", "match"].includes(event.type))
@@ -221,7 +224,7 @@ export function renderBriefing(ctx) {
     ${ready && activities.length > 1 ? `<div class="pr-day-options" role="group" aria-label="Briefing session">${activities.map(a =>
       action("overview-activity",escape(a.id),escape([a.time,a.title || a.type].filter(Boolean).join(" · ")),
         'aria-pressed="'+(a.id === planning.review.activity?.id)+'"')).join("")}</div>` : ""}
-    ${ready && planning.review.activity ? `<div class="pr-coach-note"><div data-pr-meeting></div></div>` : ""}
+    ${ready && planning.review.activity ? `<section class="pr-coach-top">${coachPitch(ctx)}<div class="pr-coach-note"><div data-pr-meeting></div>${renderFollowUp(ctx)}</div></section>` : ""}
     ${ready && activities.length ? briefingCoverage(planning,activities,date,ctx.today,day) : ""}
     <div class="pr-brief-body"><div>
       ${ready ? activities.map(item => sessionSummary(item, planning, escape)).join("") :
@@ -231,7 +234,7 @@ export function renderBriefing(ctx) {
       <p class="pr-footnote">When players have both a plan and verified GPS, the session row compares those players. All other averages show their own coverage.</p>
     </div><aside>
       ${ready && activities.length ? `<div class="pr-day-options">${loadMetrics.map(m => action("overview-metric",m.key,m.short,'aria-pressed="'+(m.key === ctx.overviewMetric)+'"')).join("")}</div>` : ""}
-      ${ready ? renderFollowUp(ctx) : ""}
+      ${ready && !planning.review.activity ? renderFollowUp(ctx) : ""}
       ${planning?.phase === "loading" ? "" : availability(ctx)}
       ${day.plan?.blocks.length ? `<details class="pr-brief-blocks"><summary>Session Planner · ${day.plan.blocks.length} blocks</summary>
         ${day.plan.blocks.map(block => `<div>${escape(block.title)} <b>${block.minutes == null ? "—" : block.minutes + " min"}</b></div>`).join("")}</details>` : ""}

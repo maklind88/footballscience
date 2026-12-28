@@ -14,7 +14,10 @@ export function createPresentationSlideOrder(editor) {
     const current = () => state.isOpen && !state.presenting && state.dragSlideIndex === null
       && dateValue === state.dateValue && meetingType === state.meetingType;
     const changed = { error: "Slides have changed. Review your selection and try again." };
-    const ids = slides.filter(slide => !slide.readOnly && slide.infoSlide?.id && keys.has(slide.id)).map(slide => slide.id);
+    const deleting = action === "delete";
+    const hideOverview = deleting && keys.has("overview") && slides.some(slide => slide.removableOverview);
+    const ids = slides.filter(slide => !slide.readOnly && keys.has(slide.id)
+      && (slide.infoSlide?.id || (hideOverview && slide.removableOverview))).map(slide => slide.id);
     if (!current() || !ids.length || ids.length !== keys.size || !["duplicate", "delete"].includes(action)) return changed;
     editor.text.textEditing.leave();
     const records = new Set(ids.map(id => `${dateValue}:${meetingType}:${id}`));
@@ -24,6 +27,7 @@ export function createPresentationSlideOrder(editor) {
     const previous = editor.decks.getDeckForDate();
     const order = slides.filter(slide => !slide.readOnly).map(slide => slide.id);
     const inSync = deck => {
+      if (hideOverview && editor.model.hasTraining(dateValue)) return false;
       const resolved = editor.navigation.getResolvedSlideOrderForDate(deck, dateValue);
       return resolved.length === order.length && resolved.every((id, index) => id === order[index]);
     };
@@ -36,13 +40,19 @@ export function createPresentationSlideOrder(editor) {
     // Confirmation can stay open while another tab edits this meeting.
     return { commit() {
       if (!current() || editor.text.textEditing.hasPendingChanges() || editor.text.textEditing.hasUnresolvedDrafts(records)) return changed;
-      const deleting = action === "delete";
       const finishHistory = deleting && editor.text.textEditing.beforeHistory(dateValue, meetingType);
       let result;
       editor.decks.writeDeckForDate(dateValue, deck => {
         if (!inSync(deck) || !editor.decks.decksMatch(previous, deck, dateValue, meetingType)) return deck;
-        result = deleting ? { deck: removePresentationSlides(deck, keys), copies: [] }
-          : duplicatePresentationSlides(deck, order, keys, dateValue);
+        if (deleting) {
+          // Overview belongs to the meeting. Keep its content and position
+          // available for a restore or a training that is scheduled later.
+          const removed = new Set(keys);
+          if (hideOverview) removed.delete("overview");
+          const next = removePresentationSlides(deck, removed);
+          if (hideOverview) next.overviewHidden = true;
+          result = { deck: next, copies: [] };
+        } else result = duplicatePresentationSlides(deck, order, keys, dateValue);
         return result?.deck || deck;
       }, { recordHistory: false });
       if (!result) {
@@ -164,5 +174,5 @@ export function createPresentationSlideOrder(editor) {
     return true;
   }
 
-  return { finderOrder, reorderSlides };
+  return { finderOrder, prepareSlideBatch, reorderSlides };
 }

@@ -25,6 +25,7 @@ import { createPresentationSetPiecePlayback } from "./presentation-set-piece-pla
 import { createPresentationLocalMediaActions } from "./presentation-local-media-actions.mjs";
 import { createPresentationSlideOrder } from "./presentation-slide-order.mjs";
 import { createPresentationTextInput } from "./presentation-text-input.mjs";
+import { createPresentationAccess } from "./presentation-access.mjs";
 import { createPresentationPointerInput } from "./presentation-pointer-input.mjs";
 export { presentationTextDraftStorageKey };
 export { mergeDashboardPresentationStatePreservingLocalEdits } from "./presentation-deck-merge.mjs";
@@ -144,6 +145,7 @@ export function createPresentationModeController(dependencies = {}) {
   editor.media = createPresentationLocalMediaActions(editor);
   editor.order = createPresentationSlideOrder(editor);
   editor.text = createPresentationTextInput(editor);
+  editor.access = createPresentationAccess(editor);
   editor.pointer = createPresentationPointerInput(editor);
 
   function bindInteractions() {
@@ -182,7 +184,7 @@ export function createPresentationModeController(dependencies = {}) {
     documentRef.addEventListener("drop", editor.drag.handleSlideDrop);
     documentRef.addEventListener("dragend", editor.drag.handleSlideDragEnd);
     documentRef.addEventListener("fullscreenchange", () => {
-      if (!state.isOpen) {
+      if (!state.isOpen || editor.access?.viewing()) {
         return;
       }
       if (view.renderedModel?.dualDisplay) { editor.stage.scheduleStageMetrics(); return; }

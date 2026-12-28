@@ -752,6 +752,18 @@ renderDashboardCards();
 }
 },
 getDraftScope: () => getCurrentPlatformUser?.()?.id || "",
+accessServices: win.platformAuthStore?.isDevMode?.() ? null : {
+  getUser: () => win.platformAuthStore?.getCurrentUser?.(),
+  canManage: user => win.platformAuthStore?.canPreviewWorkspaces?.(user) === true,
+  getTeamId: user => getUserTeamId(user) || getPlatformTeamDisplayTeam()?.id || "",
+  getToken: getPlatformApiAccessToken,
+  bridge: getCentralStateBridge,
+  flush: flushCentralStateWrites,
+  pending: () => {
+    const entry = readDataSafetyManifest()?.entries?.[dashboardPresentationStorageKey];
+    return entry?.pendingCentralSync || entry?.localWritePrepared;
+  },
+},
 });
 presentationModeController.bindInteractions();
 const dashboardChatAttachmentRenderer = createDashboardChatAttachmentRenderer({

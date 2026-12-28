@@ -1,4 +1,6 @@
 import { createArchivedPlayerVisibility } from "../squad/archived-player-visibility.mjs";
+import { isScheduleTrainingEvent } from "../schedule/events.mjs";
+import { isTrainingDay } from "../periodization/periodization-reuse.mjs";
 import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { presentationPlayers } from "./presentation-object-tools.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
@@ -229,7 +231,15 @@ export function createPresentationSlideModel(editor) {
     };
   }
 
-  function buildSlides(deck, session, dateValue, matchContext = null, birthdayCalendar = {}) {
+  // Even an empty date has a generated Session Planner object. A meeting can
+  // also share its date with a training event that is not the main event.
+  function hasTraining(dateValue, session = getSessionForDate(dateValue),
+    events = getScheduleEventsForDate(dateValue), periodization = getPeriodizationDay(dateValue)) {
+    return Boolean(session?.blocks?.length || events?.some(event => event && isScheduleTrainingEvent(event))
+      || isTrainingDay(periodization));
+  }
+
+  function buildSlides(deck, session, dateValue, matchContext = null, birthdayCalendar = {}, training = hasTraining(dateValue, session)) {
     const blocks = Array.isArray(session?.blocks) ? session.blocks : [];
     const lineupPlayerOptions = getLineupPlayerOptions(dateValue);
     const isArchived = createArchivedPlayerVisibility(getPlayerProfilesState());
@@ -306,7 +316,9 @@ export function createPresentationSlideModel(editor) {
         }
         return baseSlide;
       }),
-      applySlideStyle(deck, { id: "overview", type: "overview", label: "Overview" }, { accentColor: "#22c55e" }),
+      ...(training || !deck.overviewHidden ? [applySlideStyle(deck, {
+        id: "overview", type: "overview", label: "Overview", removableOverview: !training,
+      }, { accentColor: "#22c55e" })] : []),
       ...blocks.map((block, index) =>
         applySlideStyle(
           deck,
@@ -353,7 +365,8 @@ export function createPresentationSlideModel(editor) {
     const blocks = Array.isArray(session.blocks) ? session.blocks : [];
     const matchContext = getNextMatchContext(dateValue);
     const birthdayCalendar = meetingConfig.id === "team" ? getBirthdayCalendar(dateValue) || {} : {};
-    const slides = buildSlides(deck, session, dateValue, matchContext, birthdayCalendar);
+    const training = hasTraining(dateValue, session, events, periodization);
+    const slides = buildSlides(deck, session, dateValue, matchContext, birthdayCalendar, training);
     state.slideIndex = Math.min(Math.max(0, state.slideIndex), Math.max(0, slides.length - 1));
     const trainingTitle = String(session.title || getScheduledSessionTitle(dateValue) || event?.title || "Training Session").trim();
     const title = meetingConfig.coverTitle || trainingTitle;
@@ -383,7 +396,11 @@ export function createPresentationSlideModel(editor) {
       medicalRecommendations: getMedicalRecommendationsForDate(dateValue),
       matchContext,
       meetingLabel: meetingConfig.label,
+      viewOnly: Boolean(editor.access?.viewing()),
+      canManageAccess: Boolean(editor.access?.canManage()) && !state.presenting,
+      restrictedAccess: Boolean(deck.access),
       meetingType: meetingConfig.id,
+      overviewHidden: !training && Boolean(deck.overviewHidden),
       passTypeLabel,
       passes: getResolvedPasses(dateValue),
       periodization,
@@ -402,5 +419,5 @@ export function createPresentationSlideModel(editor) {
     };
   }
 
-  return { getNextMatchContext, applySlideStyle, buildSlides, buildModel };
+  return { getNextMatchContext, applySlideStyle, hasTraining, buildSlides, buildModel };
 }

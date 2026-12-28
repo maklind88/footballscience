@@ -233,6 +233,8 @@ export function normalizeDeck(deck = {}, dateValue = "", meetingType = "team") {
   return {
     updatedAt: String(deck.updatedAt || "").trim(),
     infoSlides: hasSavedInfoSlides ? infoSlides : createDefaultInfoSlides(dateValue, meetingType),
+    ...(deck.overviewHidden === true ? { overviewHidden: true } : {}),
+    ...(deck.access ? { access: normalizeAccess(deck.access) } : {}),
     slideOrder: normalizeSlideOrder(deck.slideOrder),
     shapes: normalizeShapes(deck.shapes),
     slideStyles: normalizeSlideStyles(deck.slideStyles),
@@ -243,7 +245,21 @@ export function normalizeDeck(deck = {}, dateValue = "", meetingType = "team") {
   };
 }
 
-export function normalizeStore(store = {}) {
+function normalizeAccess({ mode, userId, version } = {}) {
+  if (userId && version && (mode === "owner" || mode === "viewer")) return { mode, userId, version };
+  return { mode: "blocked", version };
+}
+
+function storedDeck(deck, date, type, userId) {
+  if (deck?.access) {
+    const access = normalizeAccess(deck.access);
+    if (userId !== undefined && access.userId !== userId) return { access: { mode: "blocked", version: access.version } };
+    if (access.mode !== "owner") return { access };
+  }
+  return normalizeDeck(deck, date, type);
+}
+
+export function normalizeStore(store = {}, userId) {
   const decks = store?.decks && typeof store.decks === "object" && !Array.isArray(store.decks) ? store.decks : {};
   const meetingDecks =
     store?.meetingDecks && typeof store.meetingDecks === "object" && !Array.isArray(store.meetingDecks) ? store.meetingDecks : {};
@@ -257,13 +273,13 @@ export function normalizeStore(store = {}) {
     decks: Object.fromEntries(
       Object.entries(decks)
         .filter(([dateValue]) => /^\d{4}-\d{2}-\d{2}$/.test(dateValue))
-        .map(([dateValue, deck]) => [dateValue, normalizeDeck(deck, dateValue, "team")])
+        .map(([dateValue, deck]) => [dateValue, storedDeck(deck, dateValue, "team", userId)])
     ),
     meetingDecks: {
       technical: Object.fromEntries(
         Object.entries(technicalDecks)
           .filter(([dateValue]) => /^\d{4}-\d{2}-\d{2}$/.test(dateValue))
-          .map(([dateValue, deck]) => [dateValue, normalizeDeck(deck, dateValue, "technical")])
+          .map(([dateValue, deck]) => [dateValue, storedDeck(deck, dateValue, "technical", userId)])
       ),
     },
   };

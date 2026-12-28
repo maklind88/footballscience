@@ -4,16 +4,16 @@ const originalOrder = ["cover", "a", "b", "c", "d", "overview", "drill"];
 const afterDelete = ["cover", "b", "d", "overview", "drill"];
 const perSlide = ["slideStyles", "shapes", "textBoxes", "textFieldStyles", "textOverrides", "textOverrideUpdatedAt"];
 
-async function openFinder(page, type = "team", conflict = false) {
+async function openDeck(page, { type = "technical", conflict = false, kickoff = false } = {}) {
   await page.route("**/presentation-batch-harness", route => route.fulfill({
     contentType: "text/html",
     body: '<!doctype html><html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/presentation-mode.css"></head><body></body></html>',
   }));
   await page.goto("/presentation-batch-harness");
-  await page.evaluate(async ({ type, slideOrder, conflict }) => {
+  await page.evaluate(async ({ type, slideOrder, conflict, kickoff }) => {
     const { createPresentationModeController, createPresentationModeRenderer, dashboardPresentationStorageKey: key } =
       await import("/src/modules/presentation-mode/index.mjs");
-    const date = "2026-09-23";
+    const date = kickoff ? "2027-01-03" : "2026-09-23";
     // Neither storage order nor click order matches the slide order.
     const deck = {
       slideOrder,
@@ -35,19 +35,23 @@ async function openFinder(page, type = "team", conflict = false) {
       textOverrides: { a: { "info.body": "Close down the ball" }, cover: { "cover.title": "Team talk" } },
       textOverrideUpdatedAt: { a: { "info.body": "2026-09-22T12:00:00.000Z" } },
     };
-    const store = type === "technical" ? { meetingDecks: { technical: { [date]: deck } } } : { decks: { [date]: deck } };
+    const saved = kickoff ? { textOverrides: { overview: { "overview.title": "Preseason" } } } : deck;
+    const store = type === "technical" ? { meetingDecks: { technical: { [date]: saved } } } : { decks: { [date]: saved } };
     localStorage.setItem(key, JSON.stringify(store));
     if (conflict) sessionStorage.setItem("football-presentation-text-drafts-v1", JSON.stringify({
       version: 1, entries: [{ scope: "coach-a", recordId: `${date}:${type}:b`, field: "info.body",
         baseValue: "Old text", value: "Unsaved tactical note" }],
     }));
     const stats = { writes: 0, fail: false };
+    const day = { blocks: kickoff ? [] : [{ id: "drill", label: "Block 1" }], events: [], periodization: {} };
     const controller = createPresentationModeController({
       documentRef: document, win: window, renderer: createPresentationModeRenderer(),
       getTodayValue: () => date,
       getDraftScope: () => "coach-a",
       localMediaStore: { resolve: async () => ({ status: "missing" }) },
-      getSessionForDate: () => ({ blocks: [{ id: "drill", label: "Block 1" }] }),
+      getSessionForDate: () => ({ title: "Session", blocks: day.blocks }),
+      getScheduleEventsForDate: forDate => forDate === date ? day.events : [],
+      getPeriodizationDay: () => day.periodization,
       readJson: (name, fallback) => JSON.parse(localStorage.getItem(name)) ?? fallback,
       writeJson: (name, value) => {
         if (stats.fail) throw new Error("Storage full");
@@ -57,8 +61,12 @@ async function openFinder(page, type = "team", conflict = false) {
     });
     controller.bindInteractions();
     controller.open(date, type);
-    window.batchHarness = { controller, date, type, key, stats };
-  }, { type, slideOrder: originalOrder, conflict });
+    window.batchHarness = { controller, date, type, key, stats, day };
+  }, { type, slideOrder: originalOrder, conflict, kickoff });
+}
+
+async function openFinder(page, type = "team", conflict = false) {
+  await openDeck(page, { type, conflict });
   await page.getByRole("button", { name: "Go to Press", exact: true }).click();
   await page.locator("[data-slide-jump]").click();
   await action(page, "Select").click();
@@ -96,6 +104,107 @@ function expectPressContent(deck, id) {
   expect(deck.textOverrides[id]["info.body"]).toBe("Close down the ball");
   expect(deck.textOverrideUpdatedAt[id]["info.body"]).toBe("2026-09-22T12:00:00.000Z");
 }
+
+const overviewTab = page => page.locator('[data-presentation-slide-tab][data-slide-key="overview"]');
+const more = page => page.getByLabel("Slide actions", { exact: true });
+
+test("Kickoff can remove Technical Notes and Overview together, undo, reopen, restore and keep other meetings", async ({ page }) => {
+  await openDeck(page, { kickoff: true });
+  const notes = "technical-2027-01-03-main";
+  const initial = ["cover", notes, "overview"];
+  await page.locator("[data-slide-jump]").click();
+  await action(page, "Select").click();
+  expect(await keys(page)).toEqual(initial);
+  await select(page, "overview");
+  await expect(action(page, "Duplicate")).toBeDisabled();
+  await expect(action(page, "Delete")).toBeEnabled();
+  await select(page, notes, "cover");
+  await action(page, "Delete").click();
+  await action(page, "Delete 2 slides").click();
+  expect(await keys(page)).toEqual(["cover"]);
+  const { deck, writes } = await readSaved(page);
+  expect(writes).toBe(1);
+  expect(deck.infoSlides).toEqual([]);
+  expect(deck.overviewHidden).toBe(true);
+  expect(deck.textOverrides.overview).toEqual({ "overview.title": "Preseason" });
+  await page.keyboard.press("Control+z");
+  expect(await keys(page)).toEqual(initial);
+  await page.keyboard.press("Control+Shift+z");
+  expect(await keys(page)).toEqual(["cover"]);
+  for (const [date, type, count] of [["2027-01-03", "team", 3], ["2027-01-04", "technical", 3], ["2027-01-03", "technical", 1]]) {
+    await page.evaluate(([date, type]) => {
+      const { controller } = window.batchHarness;
+      controller.close();
+      controller.open(date, type);
+    }, [date, type]);
+    await expect(page.locator("[data-presentation-slide-tab]")).toHaveCount(count);
+  }
+  await more(page).click();
+  await page.getByRole("button", { name: "Restore Overview", exact: true }).click();
+  await expect(overviewTab(page)).toHaveAttribute("aria-current", "page");
+  expect((await readSaved(page)).deck.overviewHidden).toBeFalsy();
+});
+
+test("More allows Overview removal without training, preserving it when a session is added", async ({ page }) => {
+  await openDeck(page, { type: "team", kickoff: true });
+  await overviewTab(page).click();
+  await more(page).click();
+  await page.locator("[data-presentation-delete-slide]").click();
+  await expect(overviewTab(page)).toHaveCount(0);
+  await expect(page.locator("[data-presentation-slide-tab]")).toHaveCount(2);
+  for (const training of [
+    { events: [{ type: "meeting" }, { type: "training" }] },
+    { periodization: { daySchedule: "Training + Travel", sessionType: "Training" } },
+    { blocks: [{ id: "drill" }] },
+  ]) {
+    await page.evaluate(training => {
+      const { day, controller } = window.batchHarness;
+      Object.assign(day, { events: [], blocks: [], periodization: {} }, training);
+      controller.render();
+    }, training);
+    await expect(overviewTab(page)).toHaveCount(1);
+    await overviewTab(page).click();
+    await more(page).click();
+    await expect(page.locator("[data-presentation-delete-slide]")).toHaveCount(0);
+    await expect(page.locator("[data-presentation-restore-overview]")).toHaveCount(0);
+  }
+  expect((await readSaved(page)).writes).toBe(1);
+});
+
+test("a new training during deletion confirmation cancels the entire removal", async ({ page }) => {
+  await openDeck(page, { kickoff: true });
+  await page.locator("[data-slide-jump]").click();
+  await action(page, "Select").click();
+  await select(page, "technical-2027-01-03-main", "overview");
+  await action(page, "Delete").click();
+  await page.evaluate(() => { window.batchHarness.day.events = [{ type: "training" }]; });
+  await action(page, "Delete 2 slides").click();
+  await expect(finder(page).getByRole("alert")).toContainText("changed");
+  expect((await readSaved(page)).writes).toBe(0);
+  expect(await keys(page)).toEqual(["cover", "technical-2027-01-03-main", "overview"]);
+});
+
+test("More can start from just Cover and add a custom slide without bringing back deleted defaults", async ({ page }) => {
+  await openDeck(page, { kickoff: true });
+  for (const name of ["Technical Notes", "Overview"]) {
+    await page.getByRole("button", { name: `Go to ${name}`, exact: true }).click();
+    await more(page).click();
+    await page.locator("[data-presentation-delete-slide]").click();
+  }
+  await expect(page.locator("[data-presentation-slide-tab]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Choose new slide layout", exact: true }).click();
+  await page.locator('.presentation-slide-chooser [data-presentation-add-info="title"]').click();
+  await page.getByRole("button", { name: "Add slide", exact: false }).click();
+  await expect(page.locator("[data-presentation-slide-tab]")).toHaveCount(2);
+  const added = (await readSaved(page)).deck.infoSlides[0].id;
+  await page.locator("[data-slide-jump]").click();
+  await action(page, "Select").click();
+  await select(page, added);
+  await action(page, "Duplicate").click();
+  expect((await keys(page)).slice(0, 2)).toEqual(["cover", added]);
+  expect(await keys(page)).toHaveLength(3);
+  await expect(overviewTab(page)).toHaveCount(0);
+});
 
 async function undoRedoAndReopen(page, changed) {
   await card(page, "b").press("Control+z");

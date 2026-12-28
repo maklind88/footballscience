@@ -20,6 +20,7 @@ const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/ses
 const { operationIdentity, findSessionReceipt, commitSessionReceipt, sessionEventId } = require("./_lib/session-save-receipts.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { homeTasksStorageKey, homeTaskPolicyUnavailable, protectHomeTaskWrite, projectHomeTaskEntry } = require("./_lib/home-task-authorization.js");
+const presentation = require("./_lib/presentation-access.js");
 const { protectGameplanStateWrite } = require("./_lib/gameplan-state-authorization.js");
 const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authorization.js");
 const { hasSquadArchiveHistory, reconcileSquadArchive } = require("./_lib/squad-roster-archive.js");
@@ -3020,6 +3021,9 @@ async function appendDataSafetyWriteAudit(actor, previousEntry, nextEntry, merge
 }
 
 async function authorizeStateWrite(actor, key, rawValue, removed = false, context = {}) {
+  if (key === presentation.key) {
+    return presentation.protect(actor, rawValue, { ...context, removed, databaseEnabled: isAppStateDatabaseEnabled() });
+  }
   if (key === homeTasksStorageKey) {
     return protectHomeTaskWrite(actor, rawValue, { ...context, removed, databaseEnabled: isAppStateDatabaseEnabled() });
   }
@@ -3169,10 +3173,17 @@ async function checkWarmUpAccess(actor, accessConfig) {
 
 async function filterStateEntriesForActor(actor, entries = {}) {
   const accessConfig = getWorkspaceAccessConfigFromHubValue(entries[WORKSPACE_HUB_KEY]);
+  const presentationEntry = Object.hasOwn(entries, presentation.key)
+    ? await presentation.project(actor, { key: presentation.key, value: entries[presentation.key] }).catch(() => null)
+    : null;
   const homeEntry = Object.hasOwn(entries, homeTasksStorageKey)
     ? await projectHomeTaskEntry(actor, { key: homeTasksStorageKey, value: entries[homeTasksStorageKey] })
     : null;
   return Object.entries(entries).reduce((filtered, [key, value]) => {
+    if (key === presentation.key) {
+      if (!presentationEntry) return filtered;
+      value = presentationEntry.value;
+    }
     if (key === PERIODIZATION_KEY) value = weekTemplates.sharedPlan(value);
     if (key === homeTasksStorageKey) {
       if (homeEntry) filtered[key] = homeEntry.value;
@@ -3220,7 +3231,8 @@ async function filterStateEntriesForActor(actor, entries = {}) {
   }, {});
 }
 
-function projectWriteEntry(actor, entry) {
+function projectWriteEntry(actor, entry, accessFor) {
+  if (entry.key === presentation.key) return presentation.project(actor, entry, accessFor);
   if (entry.key !== PERIODIZATION_KEY) return projectHomeTaskEntry(actor, entry);
   const value = weekTemplates.sharedPlan(entry.value);
   return { ...entry, value, hash: hashStateValue(value) };
@@ -3233,7 +3245,7 @@ function filterStateMetadataForEntries(metadata = {}, entries = {}) {
     filtered[key] = {
       ...(baseMetadata.removed === true ? { removed: true } : {}),
       updatedAt: baseMetadata.updatedAt || "",
-      updatedBy: key === homeTasksStorageKey ? "" : baseMetadata.updatedBy || "",
+      updatedBy: key === homeTasksStorageKey || key === presentation.key ? "" : baseMetadata.updatedBy || "",
       revision: getStateEntryRevision(baseMetadata),
       organizationId: baseMetadata.organizationId || "global",
       moduleId: baseMetadata.moduleId || dataSafetyRegistry.getByKey(key)?.moduleId || "",
@@ -3620,6 +3632,7 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
       // processing the remaining keys; genuine content-safety or write
       // failures for keys the actor can access still abort as before.
       if (isBatchSeedAccessDenial(authorization) ||
+          (normalizedKey === presentation.key && authorization.skipSeed) ||
           (normalizedKey === homeTasksStorageKey && (authorization.skipSeed || authorization.status === 403))) {
         skipped.push({ key: normalizedKey, reason: authorization.reason });
         continue;
@@ -3813,6 +3826,12 @@ module.exports = async (req, res) => {
   }
 
   const params = new URL(req.url || "/", "http://localhost").searchParams;
+  if (params.has("presentationAccess") || params.has("presentationGate")) {
+    return presentation.serve(req, res, actor, params, {
+      databaseEnabled: isAppStateDatabaseEnabled(), readStateObject, normalizeStateEntry,
+      writeStateObject: entry => writeStateObject(entry, measure), appendDataSafetyWriteAudit,
+    });
+  }
   if (params.has("homeMedical")) {
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Read only." });
     if (!validHomeMedicalQuery(params, MEDICAL_TEAM_KEY)) {
@@ -3908,14 +3927,16 @@ module.exports = async (req, res) => {
       // Probe only absent registered keys through the same server-side read policy.
       const missingKeys = (stateObjects.absentKeys || []).filter((key) =>
         CENTRAL_STATE_KEYS.has(key) && (!requestedKeys || requestedKeys.includes(key)) && !Object.hasOwn(stateObjects.entries, key));
+      const probeEntries = { ...stateObjects.entries };
+      delete probeEntries[presentation.key];
       const readableMissing = await filterStateEntriesForActor(actor, {
-        ...stateObjects.entries, ...Object.fromEntries(missingKeys.map((key) => [key, "{}"])),
+        ...probeEntries, ...Object.fromEntries(missingKeys.map((key) => [key, "{}"])),
       });
       const absentKeys = missingKeys.filter((key) => Object.hasOwn(readableMissing, key));
       // Explicit read-policy evidence; an omitted response alone is not revocation.
       const libraryKeys = [SESSION_EXERCISE_LIBRARY_KEY, SESSION_EXERCISE_LIBRARY_FOLDERS_KEY]
         .filter(key => !requestedKeys || requestedKeys.includes(key));
-      const libraryAccess = await filterStateEntriesForActor(actor, { ...stateObjects.entries,
+      const libraryAccess = await filterStateEntriesForActor(actor, { ...probeEntries,
         ...Object.fromEntries(libraryKeys.map(key => [key, "[]"])) });
       const deniedKeys = libraryKeys.filter(key => !Object.hasOwn(libraryAccess, key));
       const requestsWarmUp = !requestedKeys ||
@@ -4134,11 +4155,13 @@ module.exports = async (req, res) => {
     } else {
       incomingValue = key === SESSION_PLANNER_KEY ? await decodeSessionStateValue(key, body?.value) : body?.value;
     }
+    const accessFor = key === presentation.key ? presentation.resolveAccess(actor) : undefined;
     const authorization = delegatedWarmUp ? { ok: true, value: incomingValue, merged: true }
       : await measure("authorize", () => authorizeStateWrite(actor, key, incomingValue, false, {
         previousEntry,
         clientBaseRevision,
         libraryChange,
+        accessFor,
       }));
     if (!authorization.ok) {
       return sendJson(res, authorization.status || 403, { ok: false, ...authorization });
@@ -4175,7 +4198,7 @@ module.exports = async (req, res) => {
     }
 
     const entry = normalizeStateEntry(key, authorization.value, actor, false, previousEntry);
-    const visibleEntry = await projectWriteEntry(actor, entry);
+    const visibleEntry = await projectWriteEntry(actor, entry, accessFor);
     if (!visibleEntry) return sendJson(res, 503, { ok: false, reason: homeTaskPolicyUnavailable });
     // Verify the reply fits before committing, not after a durable write has succeeded.
     const responseValue = sessionChange || setPieceChange
@@ -4210,7 +4233,7 @@ module.exports = async (req, res) => {
     if (!result.ok) {
       return sendJson(res, result.status || 400, {
         ok: false,
-        currentRevision: result.currentRevision,
+        currentRevision: key === presentation.key ? undefined : result.currentRevision,
         reason: result.reason || "Could not sync central state.",
       });
     }
@@ -4277,7 +4300,7 @@ module.exports = async (req, res) => {
       ...(libraryChange ? { libraryChange: { id: libraryChange.id } } : {}),
       ...(dateReceipt ? { sessionChange: encodedReceipt } : {}),
       ...(setPieceReceipt ? { setPieceChange: setPieceReceipt } : {}),
-      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry)),
+      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry, accessFor)),
       merged: Boolean(authorization.merged),
     });
   } catch (error) {

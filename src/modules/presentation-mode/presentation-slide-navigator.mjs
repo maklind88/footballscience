@@ -13,7 +13,7 @@ function renderTab(slide, index, active, escape) {
   return `<button type="button" class="${active ? "is-active" : ""}" ${active ? 'aria-current="page"' : 'tabindex="-1"'}
     data-presentation-goto="${index}" data-presentation-slide-tab data-presentation-slide-index="${index}"
     data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}"
-    data-editable="${Boolean(slide.infoSlide?.id && !slide.readOnly)}"
+    data-editable="${slide.removableOverview ? "delete" : Boolean(slide.infoSlide?.id && !slide.readOnly)}"
     data-presentation-slide-read-only="${Boolean(slide.readOnly)}" draggable="${!slide.readOnly}"
     aria-label="${escape(`Go to ${slide.label}`)}" aria-description="${escape(hint)}">
     <i class="presentation-slide-mini" aria-hidden="true" inert style="--mini-bg:${escape(slide.style?.backgroundColor || "#27333b")}"></i>

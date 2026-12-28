@@ -188,4 +188,4 @@ async function manageReaders(ctx, body, write = writeAppStateRecord) {
   return result(entry.revision, body.readerIds);
 }
 
-module.exports = { canReadCoaches, namesForCoaches, manageReaders, isOwner, coachingDirectory };
+module.exports = { canReadCoaches, namesForCoaches, manageReaders, isOwner, coachingDirectory, directory, matches };

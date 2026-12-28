@@ -1,0 +1,223 @@
+const { randomUUID } = require("node:crypto");
+const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
+const { staffContext } = require("./home-staff-context.js");
+const { isOwner, directory, matches } = require("./reflection-readers.js");
+const { isUuid } = require("./leaderboard-contract.js");
+const { parseJsonBody, sendJson } = require("./supabase-admin.js");
+
+const key = "football-dashboard-presentation-mode-v1";
+const policy = "presentation-access-v1";
+const unavailable = "Presentation access could not be verified.";
+const conflict = "The presentation changed. Reload before saving.";
+const denied = "You do not have access to this presentation change.";
+const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const uuid = v => typeof v === "string" && v.trim() === v && isUuid(v);
+const staff = actor => actor?.status === "active" && !actor.playerOnly && actor.appMetadataRole === actor.role &&
+  hasModulePermission({ role: actor.appMetadataRole }, "home", "write");
+const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString().slice(0, 10) === value;
+
+function parseStore(value) {
+  let store;
+  try { store = JSON.parse(value); } catch { return null; }
+  if (!object(store) || ("meetingDecks" in store && !object(store.meetingDecks))) return null;
+  for (const bucket of [store.decks, store.meetingDecks?.technical]) {
+    if (bucket === undefined) continue;
+    if (!object(bucket) || Object.entries(bucket).some(([date, deck]) => !day(date) || !object(deck))) return null;
+  }
+  return store;
+}
+
+function savedStore(entry) {
+  if (!entry || entry.removed) return { schema: "footballscience-presentation-mode-v1", version: 1 };
+  const store = parseStore(entry.value);
+  if (!store) throw new Error(unavailable);
+  return store;
+}
+
+function decks(store, type) {
+  if (type === "team") return store.decks ??= {};
+  store.meetingDecks ??= {};
+  return store.meetingDecks.technical ??= {};
+}
+
+// A projection must never be interpreted as an open or writable policy.
+function readPolicy(deck) {
+  if (!deck || !Object.hasOwn(deck, "access")) return null;
+  const acl = deck.access;
+  if (acl?.policy !== policy || !uuid(acl.ownerId) || !uuid(acl.teamId) || !uuid(acl.organizationId) ||
+      !uuid(acl.version) || !Array.isArray(acl.grants) || acl.grants.length > 500 ||
+      acl.grants.some(g => !uuid(g?.id) || !uuid(g.membershipId) || typeof g.role !== "string" ||
+        typeof g.updatedAt !== "string" || !Number.isFinite(Date.parse(g.updatedAt))) ||
+      new Set(acl.grants.map(g => g.id)).size !== acl.grants.length) throw new Error(unavailable);
+  return acl;
+}
+
+// The presentation store is a legacy global record. Resolve its owning team
+// independently of the client selector before trusting any staff membership.
+async function teamContext(actor, selector) {
+  if (!staff(actor) || !uuid(actor.id)) return null;
+  const ctx = await staffContext(actor, selector, { config: () => [], getAccess: async () => ({}) });
+  if (!ctx) return null;
+  const resolved = await ctx.deps.resolveTeam(ctx.platform, "read");
+  return resolved?.actor?.id === actor.id && resolved.teamId === ctx.team.id &&
+    resolved.organizationId === ctx.team.organizationId ? ctx : null;
+}
+
+function belongsTo(acl, ctx) {
+  return ctx && acl.teamId === ctx.team.id && acl.organizationId === ctx.team.organizationId;
+}
+
+// Request-local only. Revalidate membership and grant stamps on each request.
+function resolveAccess(actor) {
+  let context, person;
+  return async acl => {
+    const blocked = { mode: "blocked", version: acl.version };
+    const owner = actor.id === acl.ownerId && isOwner(actor);
+    const grant = acl.grants.find(g => g.id === actor.id);
+    if (!owner && !grant) return blocked;
+    const ctx = await (context ??= teamContext(actor, acl.teamId));
+    if (!belongsTo(acl, ctx)) return blocked;
+    if (!owner) {
+      const people = await (person ??= directory(ctx, [actor.id]));
+      if (!matches(grant, people.get(actor.id))) return blocked;
+    }
+    return { mode: owner ? "owner" : "viewer", userId: actor.id, version: acl.version };
+  };
+}
+
+// Never sync viewer content to the shared cache. The checked single-date GET
+// is the only response that carries that content to an authorized viewer.
+async function project(actor, entry, accessFor = resolveAccess(actor)) {
+  const store = savedStore(entry);
+  let restricted = false;
+  for (const bucket of [store.decks, store.meetingDecks?.technical]) {
+    for (const [date, deck] of Object.entries(bucket || {})) {
+      const acl = readPolicy(deck);
+      if (!acl) continue;
+      restricted = true;
+      // A temporary membership outage must not expose content or disable
+      // unrelated workspaces sharing this hydration response.
+      const access = await accessFor(acl).catch(() => ({ mode: "blocked", version: acl.version }));
+      bucket[date] = access.mode === "owner" ? { ...deck, access } : { access };
+    }
+  }
+  return restricted ? { ...entry, value: JSON.stringify(store), updatedBy: "", hash: "" } : entry;
+}
+
+function validProjection(marker, actor, acl) {
+  if (!object(marker) || marker.version !== acl.version) return false;
+  if (marker.mode === "blocked") return Object.keys(marker).length === 2;
+  return ["owner", "viewer"].includes(marker.mode) && marker.userId === actor.id && Object.keys(marker).length === 3;
+}
+
+async function protect(actor, value, {
+  removed, previousEntry, clientBaseRevision, batchSeed, databaseEnabled, accessFor = resolveAccess(actor),
+}) {
+  const reject = (status, reason) => ({ ok: false, status, reason, skipSeed: Boolean(batchSeed) });
+  if (removed || !staff(actor)) return reject(403, denied);
+  if (!databaseEnabled) return reject(503, unavailable);
+  if ((batchSeed && previousEntry) || (previousEntry?.revision || 0) !== (clientBaseRevision ?? 0))
+    return reject(409, conflict);
+  const incoming = parseStore(value);
+  if (!incoming) return reject(400, "Invalid presentation data.");
+  try {
+    const previous = savedStore(previousEntry);
+    let merged = false;
+    for (const type of ["team", "technical"]) {
+      const current = decks(previous, type);
+      const next = decks(incoming, type);
+      for (const [date, deck] of Object.entries(next)) {
+        if (Object.hasOwn(deck, "access") && !readPolicy(current[date])) return reject(403, denied);
+      }
+      for (const [date, deck] of Object.entries(current)) {
+        const acl = readPolicy(deck);
+        if (!acl) continue;
+        const candidate = next[date];
+        const marker = candidate?.access;
+        if (marker !== undefined && !validProjection(marker, actor, acl)) return reject(409, conflict);
+        if (candidate && isOwner(actor) && actor.id === acl.ownerId) {
+          if (marker?.mode !== "owner" || (await accessFor(acl)).mode !== "owner") return reject(409, conflict);
+          candidate.access = acl;
+        } else {
+          if (marker?.mode === "owner") return reject(403, denied);
+          next[date] = deck;
+          merged = true;
+        }
+      }
+    }
+    return { ok: true, value: JSON.stringify(incoming), merged };
+  } catch { return reject(503, unavailable); }
+}
+
+function validChange(body) {
+  return object(body) && Object.keys(body).length === 3 && Number.isSafeInteger(body.revision) && body.revision >= 0 &&
+    typeof body.restricted === "boolean" && Array.isArray(body.viewerIds) && body.viewerIds.length <= 500 &&
+    (body.restricted || !body.viewerIds.length) && body.viewerIds.every(uuid) &&
+    new Set(body.viewerIds).size === body.viewerIds.length;
+}
+
+async function serve(req, res, actor, params, deps) {
+  const fail = (status, reason) => sendJson(res, status, { ok: false, reason });
+  const gate = params.has("presentationGate");
+  const selector = params.get("presentationAccess");
+  const date = params.get("date");
+  const type = params.get("meetingType");
+  if (params.size !== 3 || !day(date) || !["team", "technical"].includes(type) ||
+      (gate ? params.get("presentationGate") !== "1" : !selector || selector.length > 100))
+    return fail(400, "Check the presentation date and meeting type.");
+  if (req.method !== "GET" && (gate || req.method !== "POST")) return fail(405, "Method not allowed.");
+  if (!deps.databaseEnabled) return fail(503, unavailable);
+  if (!gate && !isOwner(actor)) return fail(403, denied);
+  try {
+    let change;
+    if (req.method === "POST") {
+      if (!/^application\/json(?:;|$)/i.test(req.headers?.["content-type"] || "")) return fail(415, "Expected JSON.");
+      change = object(req.body) ? req.body : await parseJsonBody(req, { maxBytes: 24000 });
+      if (!validChange(change)) return fail(400, "Check your selection.");
+    }
+    const previous = await deps.readStateObject(key, { fresh: true });
+    let revision = previous?.revision || 0;
+    const store = savedStore(previous);
+    const bucket = decks(store, type);
+    const deck = bucket[date] || {};
+    const acl = readPolicy(deck);
+    if (gate) {
+      const access = acl ? await resolveAccess(actor)(acl) : { mode: "open", version: "" };
+      return sendJson(res, 200, { ok: true, revision, userId: actor.id, ...access,
+        ...(access.mode === "open" && !staff(actor) && { readOnly: true }),
+        ...(access.mode === "viewer" && { deck: { ...deck, access } }) });
+    }
+    const ctx = await teamContext(actor, selector);
+    if (!ctx || (acl && (!belongsTo(acl, ctx) || acl.ownerId !== actor.id))) return fail(403, denied);
+    if (change && change.revision !== revision) return fail(409, conflict);
+    const people = await directory(ctx);
+    people.delete(actor.id);
+    if (change) {
+      if (change.viewerIds.some(id => !people.has(id))) return fail(400, "Check your selection.");
+      if (change.restricted) {
+        const grants = change.viewerIds.map(id => {
+          const { membershipId, role, updatedAt } = people.get(id);
+          return { id, membershipId, role, updatedAt };
+        });
+        deck.access = { policy, version: randomUUID(), ownerId: actor.id,
+          teamId: ctx.team.id, organizationId: ctx.team.organizationId, grants };
+      } else delete deck.access;
+      bucket[date] = deck;
+      const entry = deps.normalizeStateEntry(key, JSON.stringify(store), actor, false, previous);
+      const saved = await deps.writeStateObject(entry);
+      if (!saved.ok && (saved.status === 409 || saved.conflict)) return fail(409, conflict);
+      if (!saved.ok || saved.entry?.revision !== entry.revision || saved.entry?.value !== entry.value)
+        return fail(503, unavailable);
+      revision = saved.entry.revision;
+      await deps.appendDataSafetyWriteAudit(actor, previous, saved.entry);
+    }
+    const viewerIds = (deck.access?.grants || []).filter(g => matches(g, people.get(g.id))).map(g => g.id);
+    return sendJson(res, 200, { ok: true, revision, restricted: Boolean(deck.access), ownerId: actor.id, viewerIds,
+      people: [...people.values()].map(({ id, name, role }) => ({ id, name, role })).sort((a, b) => a.name.localeCompare(b.name)) });
+  } catch (error) {
+    return fail(error?.code === "BODY_TOO_LARGE" ? 413 : 503, unavailable);
+  }
+}
+
+module.exports = { key, project, protect, resolveAccess, serve };

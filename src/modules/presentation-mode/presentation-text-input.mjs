@@ -216,6 +216,7 @@ export function createPresentationTextInput(editor) {
     if (!nextDate || nextDate === state.dateValue) {
       return;
     }
+    if (editor.access) return editor.navigation.open(nextDate, state.meetingType);
     state.activeTextTarget = null;
     state.activeShapeTarget = null;
     editor.decks.resetEditorInteractions();

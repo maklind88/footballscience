@@ -7,6 +7,7 @@ export function renderSlideActionsContent(model, slide, escapeHtml) {
       ${icon(symbol)}<span><strong>${label}</strong><small>${detail}</small></span>
     </button>`;
   return `<div class="presentation-slide-actions">
+    ${model.canManageAccess ? action('Presentation access', model.restrictedAccess ? 'Restricted · Manage viewers' : 'Who can view this meeting', 'lock', 'data-presentation-access aria-haspopup="dialog"') : ''}
     ${editable ? `
       ${action('Duplicate slide', 'Add a copy after this slide', 'duplicate', `data-presentation-duplicate-info="${escapeHtml(slide.infoSlide.id)}"`)}
       <section class="presentation-slide-copy" aria-label="Copy to another meeting">
@@ -18,11 +19,13 @@ export function renderSlideActionsContent(model, slide, escapeHtml) {
         </div>
         <p>The original stays in this meeting.</p>
       </section>
-      <div class="presentation-slide-delete">${action('Delete slide', 'Restore with Undo', 'trash', 'data-presentation-delete-slide', true)}</div>
     ` : `
-      <p class="presentation-slide-fixed-note">${slide.readOnly ? 'This slide is read-only.' : 'This slide is generated from the meeting. It cannot be duplicated or deleted here.'}</p>
+      ${slide.removableOverview ? '' : `<p class="presentation-slide-fixed-note">${slide.readOnly ? 'This slide is read-only.' : 'This slide is generated from the meeting. It cannot be duplicated or deleted here.'}</p>`}
       ${slide.readOnly ? '' : action('New slide', 'Choose a layout', 'slideAdd', 'data-presentation-add-info-menu')}
     `}
+    ${model.overviewHidden && !slide.readOnly ? action('Restore Overview', 'Show in this meeting', 'undo', 'data-presentation-restore-overview') : ''}
+    ${editable || slide.removableOverview ? `<div class="presentation-slide-delete">${action('Delete slide',
+      slide.removableOverview ? 'Remove Overview from this meeting' : 'Restore with Undo', 'trash', 'data-presentation-delete-slide', true)}</div>` : ''}
     <p class="presentation-slide-action-error" data-presentation-slide-action-error role="alert" hidden></p>
   </div>`;
 }

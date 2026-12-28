@@ -138,6 +138,7 @@ export function createPresentationSlideEditing(editor) {
     const variant = play?.variants.find((item) => item.id === String(reference.variantId || "").trim()) || null;
     if (!dateValue || !play || !variant) return null;
     const currentDeck = editor.decks.getDeckFromStore(editor.decks.readStore(), dateValue, "team");
+    if (!editor.decks.canWrite(currentDeck)) return null;
     const existing = currentDeck.infoSlides.find((slide) => (
       slide.layout === "set-piece" &&
       slide.setPiecePlayId === play.id &&
@@ -161,10 +162,7 @@ export function createPresentationSlideEditing(editor) {
         slideOrder: normalizeSlideOrder([...(deck.slideOrder || []), slideId]),
       }), { meetingType: "team", recordHistory: false });
     }
-    editor.navigation.open(dateValue, "team");
-    const model = editor.model.buildModel();
-    state.slideIndex = Math.max(0, model.slides.findIndex((slide) => slide.id === slideId));
-    editor.stage.render();
+    editor.navigation.open(dateValue, "team", { slideId });
     return { dateValue, slideId };
   }
 
@@ -208,15 +206,35 @@ export function createPresentationSlideEditing(editor) {
   }
 
   function deleteCurrentSlide() {
-    const currentSlide = editor.model.buildModel().slides[state.slideIndex];
+    const currentSlide = view.renderedModel?.slides[state.slideIndex];
+    if (currentSlide?.removableOverview) {
+      const request = editor.order.prepareSlideBatch("delete", new Set([currentSlide.id]));
+      return request.error ? request : request.commit();
+    }
     if (!currentSlide?.infoSlide?.id || currentSlide.readOnly) {
       return;
     }
     deleteInfoSlide(currentSlide.infoSlide.id);
   }
 
+  function restoreOverview() {
+    const { dateValue, meetingType } = state;
+    const model = view.renderedModel;
+    if (!state.isOpen || state.presenting || !model?.overviewHidden ||
+      model.dateValue !== dateValue || model.meetingType !== meetingType) return;
+    let previous;
+    editor.decks.writeDeckForDate(dateValue, deck => {
+      if (!deck.overviewHidden) return deck;
+      previous = deck;
+      return { ...deck, overviewHidden: false };
+    }, { recordHistory: false });
+    if (editor.decks.getDeckForDate().overviewHidden) return { error: "Could not restore Overview. Please try again." };
+    if (previous) editor.decks.pushUndoSnapshot(dateValue, previous, meetingType);
+    editor.navigation.goToSlide(editor.model.buildModel().slides.findIndex(slide => slide.type === "overview"));
+  }
+
   return {
     getNewSlideDefaultTitle, openSlideChooser, addSetPieceVariantToTeamMeeting, duplicateInfoSlide,
-    deleteInfoSlide, deleteCurrentSlide,
+    deleteInfoSlide, deleteCurrentSlide, restoreOverview,
   };
 }

@@ -135,12 +135,20 @@ function mergePresentationDeckBucket(localDecks = {}, syncedDecks = {}, meetingT
       return;
     }
     if (!hasSyncedDeck) {
+      if (localDecks[dateValue]?.access) return;
       decks[dateValue] = normalizeDeck(localDecks[dateValue], dateValue, meetingType);
       return;
     }
 
     const localDeck = normalizeDeck(localDecks[dateValue], dateValue, meetingType);
     const syncedDeck = normalizeDeck(syncedDecks[dateValue], dateValue, meetingType);
+    // Never merge cached text across a lock, a change of viewers or an unlock.
+    if ((syncedDeck.access || localDeck.access) && !(syncedDeck.access?.mode === "owner"
+      && localDeck.access?.mode === "owner" && syncedDeck.access.userId === localDeck.access.userId
+      && syncedDeck.access.version === localDeck.access.version)) {
+      decks[dateValue] = syncedDeck;
+      return;
+    }
     const localUpdatedAt = getPresentationTimestampMs(localDeck.updatedAt);
     const syncedUpdatedAt = getPresentationTimestampMs(syncedDeck.updatedAt);
     const baseDeck = syncedUpdatedAt > localUpdatedAt ? syncedDeck : localDeck;

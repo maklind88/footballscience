@@ -7,7 +7,12 @@ export function createPresentationDeckHistory(editor) {
   const { documentRef, storageKey, readJson, writeJson, onDeckChange, state } = editor;
 
   function readStore() {
-    return normalizeStore(readJson(storageKey, {}));
+    return normalizeStore(readJson(storageKey, {}), editor.dependencies.accessServices?.getUser()?.id || "");
+  }
+
+  function canWrite({ access }) {
+    return !editor.access?.viewing() && (!access || (access.mode === "owner"
+      && access.userId === editor.dependencies.accessServices?.getUser()?.id));
   }
 
   function getSetPieceReferenceUsage(reference = {}) {
@@ -47,6 +52,11 @@ export function createPresentationDeckHistory(editor) {
   }
 
   function writeDeckToStore(store = {}, dateValue = state.dateValue, deck = {}, meetingType = state.meetingType) {
+    const previous = getDeckFromStore(store, dateValue, meetingType);
+    if (!canWrite(previous)) throw new Error("You cannot edit this meeting.");
+    // Undo, redo and copy transfer content only. Access is controlled by the server.
+    const { access, ...content } = deck;
+    deck = previous.access ? { ...content, access: previous.access } : content;
     const safeMeetingType = normalizePresentationMeetingType(meetingType);
     if (safeMeetingType === "technical") {
       return {
@@ -70,7 +80,7 @@ export function createPresentationDeckHistory(editor) {
   }
 
   function getDeckForDate(dateValue = state.dateValue, meetingType = state.meetingType) {
-    return getDeckFromStore(readStore(), dateValue, meetingType);
+    return editor.access?.viewerDeck(dateValue, meetingType) || getDeckFromStore(readStore(), dateValue, meetingType);
   }
 
   function getHistoryDeckSnapshot(deck = {}, dateValue = "", meetingType = state.meetingType) {
@@ -219,6 +229,7 @@ export function createPresentationDeckHistory(editor) {
     const store = readStore();
     const meetingType = normalizePresentationMeetingType(options.meetingType || state.meetingType);
     const currentDeck = getDeckFromStore(store, dateValue, meetingType);
+    if (!canWrite(currentDeck)) throw new Error("You cannot edit this meeting.");
     const nextDeck = normalizeDeck(updater(currentDeck), dateValue, meetingType);
     if (decksMatch(currentDeck, nextDeck, dateValue, meetingType)) {
       return;
@@ -241,7 +252,7 @@ export function createPresentationDeckHistory(editor) {
   }
 
   return {
-    readStore, getSetPieceReferenceUsage, writeStore, getDeckFromStore, writeDeckToStore,
+    readStore, getSetPieceReferenceUsage, writeStore, getDeckFromStore, writeDeckToStore, canWrite,
     getDeckForDate, resetUndoHistory, decksMatch, pushUndoSnapshot, resetEditorInteractions,
     clearEditorInteractionClasses, undoDeckChange, redoDeckChange, isUndoShortcut, isRedoShortcut,
     writeDeckForDate,

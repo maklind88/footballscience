@@ -26,6 +26,7 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
   }
 
   function renderControlBar(model = {}) {
+    if (model.viewOnly) return "";
     const slide = model.slides[model.slideIndex] || model.slides[0];
     const readOnlySlide = Boolean(slide?.readOnly);
     return `
@@ -34,7 +35,7 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
           ${renderLogo(model.brand)}
           <div>
             <strong>Presentation Mode</strong>
-            <small>${escapeHtml(model.meetingLabel || "Team Meeting")}</small>
+            <small>${model.restrictedAccess ? '<span class="presentation-access-lock" role="img" aria-label="Restricted" title="Restricted">' + renderToolbarIcon("lock") + '</span>' : ""}${escapeHtml(model.meetingLabel || "Team Meeting")}</small>
           </div>
         </div>
         <div class="presentation-control-edit-slot">
@@ -219,9 +220,10 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
 
   function renderFooter(model = {}) {
     if (!model.presenting) return renderSlideNavigator(model, escapeHtml);
+    const exitLabel = model.viewOnly ? "Close presentation" : model.dualDisplay ? "End presentation" : "Exit fullscreen";
     return `
       <footer class="presentation-footer-nav">
-        ${model.dualDisplay ? '<strong class="presentation-desk-title">Presenter Display</strong>' : `<button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>`}
+        ${model.viewOnly ? '<strong>View only</strong>' : model.dualDisplay ? '<strong class="presentation-desk-title">Presenter Display</strong>' : `<button type="button" data-session-switch>${model.presenter ? "Audience" : "Presenter"}</button>`}
         <span data-session-progress></span>
         <button type="button" data-session-replay hidden>Replay</button>
         <div class="presentation-footer-pager">
@@ -231,7 +233,7 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
             <span>/ ${escapeHtml(String(model.slides.length))}</span>
           </div>
           <button type="button" class="presentation-nav-button" data-presentation-next ${model.slideIndex >= model.slides.length - 1 ? "disabled" : ""} aria-label="Next slide" title="Next slide">&rarr;</button>
-          <button type="button" class="presentation-icon-button" data-presentation-exit-fullscreen aria-label="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}" title="${model.dualDisplay ? "End presentation" : "Exit fullscreen"}">×</button>
+          <button type="button" class="presentation-icon-button" data-presentation-exit-fullscreen aria-label="${exitLabel}" title="${exitLabel}">×</button>
         </div>
       </footer>
     `;

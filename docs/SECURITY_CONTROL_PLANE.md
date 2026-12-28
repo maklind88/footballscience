@@ -27,6 +27,12 @@ Leaderboard is a stricter server-only data path. `/api/leaderboard` resolves fre
 
 Its public tables have RLS enabled but no direct browser policies. `public`, `anon`, and `authenticated` have no table or RPC privileges; only `service_role` receives the minimum table grants and execution rights for `security invoker` RPCs. Point and audit rows are append-only, corrections are compensating transactions, and all write batches are atomic and idempotent. Reversal replay also compares a normalized event/reason request hash, and historical months are denied writes at SQL execution. Event activity exposes only the staff member's server-owned display name plus immutable player name/id snapshots and award values; it does not expose staff email, auth metadata, or roster metadata.
 
+### Presentation access
+
+The versioned Home presentation record holds a separate policy for each date and meeting type. Missing policies keep the existing shared meeting behavior. Only the configured platform owner with verified admin and active staff membership for the owning team can change a policy. The dedicated app-state action validates the current revision, team directory, and selected staff memberships before a conditional write. An empty restricted list grants access to the owner alone. Default access removes the restriction.
+
+Normal sync only returns restricted content to the verified owner. Other users receive a marker. An invited staff member opens a read-only, in-memory snapshot through the authenticated single-meeting endpoint. Access is rechecked on focus, visibility and at intervals while the meeting is open. Changing the membership stamp invalidates an invitation. Ordinary deck saves, seeding and undo cannot grant access or replace a restricted meeting belonging to someone else. Access changes cannot recall earlier copies, screenshots, or backups. Media stored on another device stays local.
+
 ## Abuse Protection
 
 The API guard applies per-route, per-action rate limits and returns stable `X-RateLimit-*` headers. Login, chat, uploads, central app-state, backup, and restore endpoints have stricter limits than normal reads.

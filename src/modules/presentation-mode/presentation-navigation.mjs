@@ -50,7 +50,7 @@ export function createPresentationNavigation(editor) {
     const naturalSlideIds = [
       "cover",
       ...deck.infoSlides.map((slide) => slide.id).filter(Boolean),
-      "overview",
+      ...(!deck.overviewHidden || editor.model.hasTraining(dateValue, session) ? ["overview"] : []),
       ...blocks.map((block, index) => block.id || `block-${index + 1}`),
     ];
     const naturalSlideIdSet = new Set(naturalSlideIds);
@@ -80,7 +80,8 @@ export function createPresentationNavigation(editor) {
         showError("Your text could not be saved. It remains as a recoverable draft. Try again before changing this slide.");
         return;
       }
-      action();
+      const result = action();
+      if (result?.error) showError(result.error);
     } catch {
       showError("The slide could not be saved. Please try again. Your original slide is still available.");
     }
@@ -100,6 +101,7 @@ export function createPresentationNavigation(editor) {
     const store = editor.decks.readStore();
     const sourceDeck = editor.decks.getDeckFromStore(store, sourceDate, meetingType);
     const targetDeck = editor.decks.getDeckFromStore(store, targetDate, meetingType);
+    if (!editor.decks.canWrite(targetDeck)) return { error: "You cannot edit that meeting." };
     const timestamp = Date.now();
     const copied = copyPresentationSlideToDeck({
       sourceDeck,
@@ -128,17 +130,22 @@ export function createPresentationNavigation(editor) {
         meetingType
       )
     );
-    open(targetDate, meetingType);
-    const copiedSlideIndex = editor.model.buildModel().slides.findIndex((slide) => slide.id === copied.copiedSlideId);
-    if (copiedSlideIndex >= 0) {
-      goToSlide(copiedSlideIndex);
-    }
+    open(targetDate, meetingType, { slideId: copied.copiedSlideId });
     return { copiedSlideId: copied.copiedSlideId, dateValue: targetDate, ok: true };
   }
 
   let cancelOpening;
   function open(dateValue = "", meetingType = "team", options = {}) {
     cancelOpening?.();
+    const target = {
+      dateValue: normalizeDateValue(dateValue, getTodayValue()),
+      meetingType: normalizePresentationMeetingType(meetingType),
+    };
+    const ready = () => openVerified(target, options);
+    return editor.access ? editor.access.authorize(target, ready) : ready();
+  }
+
+  function openVerified({ dateValue, meetingType }, options) {
     view.slideFinder?.close();
     view.cancelDatePicker?.();
     editor.player.playbackSession.reset();
@@ -151,17 +158,20 @@ export function createPresentationNavigation(editor) {
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
     editor.decks.resetEditorInteractions();
-    state.dateValue = normalizeDateValue(dateValue, getTodayValue());
-    state.meetingType = normalizePresentationMeetingType(meetingType);
+    state.dateValue = dateValue;
+    state.meetingType = meetingType;
+    state.presenting = Boolean(editor.access?.viewing());
     state.slideIndex = 0;
     state.editorOpen = false;
     editor.leaderboard.clearLeaderboardRefresh();
     view.leaderboardRefreshAttempts = 0;
     editor.decks.resetUndoHistory();
     const slideType = normalizeOpenSlideType(options.slideType);
-    if (slideType) {
+    if (options.slideId) {
+      state.slideIndex = Math.max(0, editor.model.buildModel().slides.findIndex(slide => slide.id === options.slideId));
+    } else if (slideType) {
       let slideIndex = findOpenSlideIndex(editor.model.buildModel(), slideType);
-      if (slideIndex < 0 && options.createIfMissing === true) {
+      if (slideIndex < 0 && options.createIfMissing === true && !state.presenting) {
         createOpenTargetSlide(slideType);
         slideIndex = findOpenSlideIndex(editor.model.buildModel(), slideType);
       }
@@ -192,6 +202,7 @@ export function createPresentationNavigation(editor) {
     state.activeTextTarget = null;
     editor.decks.resetEditorInteractions();
     state.isOpen = false;
+    editor.access?.reset();
     editor.player.thumbnails.reset();
     view.renderedModel = null;
     state.dragSlideModel = null;
@@ -244,6 +255,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function exitFullscreen() {
+    if (editor.access?.viewing()) return close();
     view.fullscreenIntent = false;
     documentRef.exitFullscreen?.().catch?.(noop);
     state.presenting = false;

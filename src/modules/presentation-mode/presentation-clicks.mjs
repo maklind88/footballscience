@@ -10,6 +10,12 @@ export function createPresentationClicks(editor) {
     if (!state.isOpen || !view.root?.contains(event.target)) {
       return;
     }
+    const accessButton = event.target.closest("[data-presentation-access]");
+    if (accessButton) {
+      accessButton.closest("details")?.removeAttribute("open");
+      editor.access?.manage();
+      return;
+    }
     if (editor.tools.inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;
     if (editor.player.playbackSession.click(event)) return;
     if (editor.tools.stylePanel.handle(event)) return;
@@ -194,7 +200,11 @@ export function createPresentationClicks(editor) {
       return;
     }
     if (event.target.closest("[data-presentation-delete-slide]")) {
-      editor.navigation.runSlideAction(() => editor.slides.deleteCurrentSlide());
+      editor.navigation.runSlideAction(editor.slides.deleteCurrentSlide);
+      return;
+    }
+    if (event.target.closest("[data-presentation-restore-overview]")) {
+      editor.navigation.runSlideAction(editor.slides.restoreOverview);
       return;
     }
     const duplicateButton = event.target.closest("[data-presentation-duplicate-info]");

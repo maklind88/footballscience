@@ -81,7 +81,7 @@ export function createPresentationStageRendering(editor) {
   }
 
   function render() {
-    if (!state.isOpen || !renderer) {
+    if (!state.isOpen || !renderer || (editor.access && !editor.access.canRender())) {
       return;
     }
     // Async media/leaderboard refreshes must not remove the native drag source.

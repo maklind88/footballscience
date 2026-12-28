@@ -14,7 +14,8 @@ export function createSlideBatchControls(dialog, list, order, onComplete) {
   dialog.append(bar);
   const status = bar.querySelector("span");
   const [copy, remove, confirm, cancel] = bar.querySelectorAll("button");
-  let editable = new Set();
+  let duplicable = new Set();
+  let removable = new Set();
   let protectedCount = 0;
   let pending = null;
 
@@ -22,24 +23,28 @@ export function createSlideBatchControls(dialog, list, order, onComplete) {
     pending = request;
     copy.hidden = remove.hidden = Boolean(request);
     cancel.hidden = confirm.hidden = !request;
-    copy.disabled = remove.disabled = !editable.size;
-    const quantity = `${editable.size} slide${editable.size === 1 ? "" : "s"}`;
+    copy.disabled = !duplicable.size;
+    remove.disabled = !removable.size;
+    const quantity = `${removable.size} slide${removable.size === 1 ? "" : "s"}`;
     confirm.textContent = `Delete ${quantity}`;
-    if (protectedCount) {
-      status.textContent = `${editable.size} editable · ${protectedCount} protected`;
+    if (removable.size !== duplicable.size && !request) {
+      status.textContent = `${removable.size} removable · ${duplicable.size} can be copied`;
+    } else if (protectedCount) {
+      status.textContent = `${removable.size} editable · ${protectedCount} protected`;
     } else if (request) {
       status.textContent = "Remove from this meeting?";
     } else {
-      status.textContent = editable.size ? "Drag to move" : "Select slides";
+      status.textContent = removable.size ? "Drag to move" : "Select slides";
     }
   }
 
   function update(active, selected) {
     bar.hidden = !active;
-    editable = new Set([...list.children]
-      .filter(row => row.dataset.editable === "true" && selected.has(row.dataset.slideKey))
-      .map(row => row.dataset.slideKey));
-    protectedCount = selected.size - editable.size;
+    const rows = [...list.children].filter(row => selected.has(row.dataset.slideKey));
+    duplicable = new Set(rows.filter(row => row.dataset.editable === "true").map(row => row.dataset.slideKey));
+    removable = new Set(duplicable);
+    for (const row of rows) if (row.dataset.editable === "delete") removable.add(row.dataset.slideKey);
+    protectedCount = selected.size - removable.size;
     show();
   }
 
@@ -51,10 +56,11 @@ export function createSlideBatchControls(dialog, list, order, onComplete) {
   }
 
   function run(action) {
-    if (!editable.size || bar.hidden || list.classList.contains("is-reordering")) return;
+    const targets = action === "duplicate" ? duplicable : removable;
+    if (!targets.size || bar.hidden || list.classList.contains("is-reordering")) return;
     notice.hidden = true;
     try {
-      const request = action === "confirm" ? pending : order.prepareBatch(action, editable);
+      const request = action === "confirm" ? pending : order.prepareBatch(action, targets);
       if (!request) return;
       if (!request.error && action === "delete") {
         show(request);

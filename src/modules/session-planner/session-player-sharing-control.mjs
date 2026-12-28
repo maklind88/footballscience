@@ -1,5 +1,5 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
-import { hasShareableExercises } from "./session-player-sharing.mjs";
+import { hasShareableExercises, playerPlanFieldsVersion } from "./session-player-sharing.mjs";
 
 export function renderPlayerSharingControl(session, event) {
   const shared = session.shareWithPlayers === true;
@@ -8,6 +8,8 @@ export function renderPlayerSharingControl(session, event) {
   const paused = shared && (!canShare || session.sharedActivityId !== event.id);
   const details = paused
     ? "Sharing paused. Turn off to unlink the previous training."
+    : shared && session.playerPlanFieldsVersion !== playerPlanFieldsVersion
+    ? "Only Sub-Phase, Load and Pitch are shared. Turn sharing off and on to include exercise text."
     : !event ? "Schedule one team training on this date to share the plan."
     : !canShare ? "Share a plan with up to 40 blocks and at least one named exercise."
     : "";
@@ -15,7 +17,7 @@ export function renderPlayerSharingControl(session, event) {
     ? 'aria-describedby="session-player-sharing-details"'
     : `aria-description="${defaultEscapeHtml([event.title, event.time].filter(Boolean).join(" · "))}"`;
   return `<div class="session-player-sharing">
-    <label>Share plan in FS Player
+    <label title="Sub-Phase, Load, Pitch, Objective, Why, Organization and Measure &amp; Material">Share plan in FS Player
       <input type="checkbox" role="switch" data-session-player-sharing ${description}
         ${shared ? "checked" : ""} ${!canShare && !shared ? "disabled" : ""}>
     </label>

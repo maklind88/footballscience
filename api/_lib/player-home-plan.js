@@ -84,7 +84,7 @@ function playerBoard(block, helpers, budget) {
   return board;
 }
 
-function playerBlocks(session, helpers, budget) {
+function privatePracticeBlocks(session, helpers, budget) {
   const { playerPlanBlockTitle, getSessionPlannerMedicalBlockRule, periodizationOptionLibrary: options } = helpers;
   const blocks = [];
   let slot = 0;
@@ -112,37 +112,41 @@ function playerBlocks(session, helpers, budget) {
   return blocks;
 }
 
-function projectPlans(shared, periodization, activities, helpers) {
-  const { createPeriodizationStateAdapter, periodizationOptionLibrary: options, teamEvent } = helpers;
-  const events = activities.filter(teamEvent);
-  const adapter = createPeriodizationStateAdapter({
-    getAllScheduleEvents: () => events,
-    getScheduleEventsForDate: date => events.filter(event => event.date === date),
-  });
+// A shared Team plan never enters the private practice diagram renderer.
+// Select each field explicitly so additions to Staff blocks remain private.
+function projectTeamPlans(shared, periodization, calendar, sharing) {
+  const { periodizationOptionLibrary: options, createPeriodizationStateAdapter } = calendar;
+  const { isPeriodizationOffDay } = createPeriodizationStateAdapter();
   const plans = new Map();
-  const budget = { bytes: 512 * 1024 };
   for (const { event, session } of shared) {
     const { date, id } = event;
     const saved = periodization.days[date] === undefined ? {} : periodization.days[date];
-    if (!teamEvent(saved) || (saved.date !== undefined && saved.date !== date) || adapter.isPeriodizationOffDay(saved)) continue;
-    const blocks = playerBlocks(session, helpers, budget);
+    if (!sharing.teamEvent(saved) || (saved.date !== undefined && saved.date !== date) || isPeriodizationOffDay(saved)) continue;
+    const allowText = session.playerPlanFieldsVersion === sharing.playerPlanFieldsVersion;
+    const blocks = session.blocks.filter(sharing.playerPlanBlockTitle).map(block => ({
+      subPhases: terms(block.subPhase, options.subPhases, /[,;|/\n]/),
+      objective: allowText ? exerciseText(block.objective) : "",
+      why: allowText ? exerciseText(block.why) : "",
+      organization: allowText ? exerciseText(block.organization) : "",
+      material: allowText ? exerciseText(block.material) : "",
+    }));
     if (!blocks.length) continue;
-    // Match-day offsets follow Staff's calendar. Do not invent unsaved load or pitch defaults.
-    const day = adapter.getPeriodizationDay(date, periodization);
     plans.set(id, {
-      matchDay: option(day.matchDay, options.matchDay),
       physicalLoad: option(saved.physicalLoad, options.physicalLoad),
       pitchSize: option(saved.pitchSize, options.pitchSize),
-      phases: terms(day.matchPhases, options.matchPhases),
-      subPhases: terms(day.subPhases, options.subPhases),
-      principles: terms(day.teamPrinciples, options.teamPrinciples),
+      subPhases: terms(saved.subPhases, options.subPhases, "|"),
       blocks,
     });
   }
   return plans;
 }
 
-async function loadPlanHelpers() {
+function exerciseText(value) {
+  if (typeof value !== "string" || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)) return "";
+  return value.trim().slice(0, 4000);
+}
+
+async function loadPrivatePracticeHelpers() {
   const [calendar, labels, renderer, strokes, agility, tactical] = await Promise.all([
     import("../../src/modules/periodization/periodization-state.mjs"),
     import("../../src/modules/session-planner/session-planner-medical-block-rules.mjs"),
@@ -156,15 +160,29 @@ async function loadPlanHelpers() {
     tacticalStrokeKind: strokes.tacticalStrokeKind, agilityKind: agility.agilityKind };
 }
 
-// Use the same field and diagram projection for a single private plan without
-// querying the team's calendar, periodization or training snapshots.
+// The separate test account uses a synthetic practice with its own diagrams.
+// It never reads team sessions or periodization snapshots.
 async function projectPrivatePlan({ event, session, day }) {
+  if (event?.test !== true) return null;
   const sharing = await import("../../src/modules/session-planner/session-player-sharing.mjs");
   if (sharing.eligiblePlayerPlanEvent([event], event.date) !== event || !sharing.hasShareableExercises(session)
     || sharing.playerPlanShareFields(session, event.date).sharedActivityId !== event.id || day?.date !== event.date) return null;
-  const plans = projectPlans([{ event, session }], { days: { [event.date]: day } }, [event],
-    { ...await loadPlanHelpers(), ...sharing });
-  return plans.get(event.id);
+  const helpers = { ...await loadPrivatePracticeHelpers(), ...sharing };
+  const { createPeriodizationStateAdapter, periodizationOptionLibrary: options } = helpers;
+  const adapter = createPeriodizationStateAdapter({
+    getAllScheduleEvents: () => [event], getScheduleEventsForDate: date => event.date === date ? [event] : [],
+  });
+  if (!sharing.teamEvent(day) || adapter.isPeriodizationOffDay(day)) return null;
+  const focus = adapter.getPeriodizationDay(event.date, { days: { [event.date]: day } });
+  return {
+    matchDay: option(focus.matchDay, options.matchDay),
+    physicalLoad: option(day.physicalLoad, options.physicalLoad),
+    pitchSize: option(day.pitchSize, options.pitchSize),
+    phases: terms(focus.matchPhases, options.matchPhases),
+    subPhases: terms(focus.subPhases, options.subPhases),
+    principles: terms(focus.teamPrinciples, options.teamPrinciples),
+    blocks: privatePracticeBlocks(session, helpers, { bytes: 512 * 1024 }),
+  };
 }
 
 async function readPlayerHomePlans({ week, activities }, { readRecord = readAppStateRecord } = {}) {
@@ -182,11 +200,12 @@ async function readPlayerHomePlans({ week, activities }, { readRecord = readAppS
       .filter(({ event, session }) => hasShareableExercises(session) &&
         playerPlanShareFields(session, event.date).sharedActivityId === event.id);
     if (!shared.length) return new Map();
-    const [periodization, helpers] = await Promise.all([
-      snapshot(readRecord, periodizationKey, "days", teamEvent), loadPlanHelpers(),
+    const [periodization, calendar] = await Promise.all([
+      snapshot(readRecord, periodizationKey, "days", teamEvent),
+      import("../../src/modules/periodization/periodization-state.mjs"),
     ]);
     if (!periodization) return new Map();
-    return projectPlans(shared, periodization, activities, { ...helpers, ...sharing });
+    return projectTeamPlans(shared, periodization, calendar, sharing);
   } catch {
     // Schedule and check-ins continue working when plan data is unavailable.
     return new Map();

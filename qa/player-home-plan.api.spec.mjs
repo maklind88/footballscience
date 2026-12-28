@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { projectPlayerSharingWrite } from "../src/modules/session-planner/session-player-sharing.mjs";
 
-const { readPlayerHomePlans } = createRequire(import.meta.url)("../api/_lib/player-home-plan.js");
+const { readPlayerHomePlans, projectPrivatePlan } = createRequire(import.meta.url)("../api/_lib/player-home-plan.js");
 const week = "2026-12-07";
 const date = "2026-12-13";
 const training = { id: "training-1", type: "training", date, time: "10:00", title: "Team training" };
@@ -15,7 +15,8 @@ const player = {
   playerIdentity: { squadPlayerId: "private", name: "private", photoUrl: "private" }, playerDisplay: "photo",
 };
 const exercise = { id: "block-1", title: "Pressing", minutes: "12", intensity: 4, pitchSize: "30m x 24m" };
-const session = { date, shareWithPlayers: true, sharedActivityId: training.id, blocks: [exercise] };
+const session = { date, shareWithPlayers: true, sharedActivityId: training.id, playerPlanFieldsVersion: 2, blocks: [exercise] };
+const emptyBlock = { subPhases: [], objective: "", why: "", organization: "", material: "" };
 
 function fixture({ activities = [training], sessions = { [date]: session }, days = {}, override, start = week } = {}) {
   const calls = [];
@@ -30,12 +31,15 @@ function fixture({ activities = [training], sessions = { [date]: session }, days
 
 test("published session uses real blocks in order and only approved periodization and exercise fields", async () => {
   const blocks = [
-    { id: "warm-up", title: "Activation", minutes: 10, intensity: 2, pitchSize: "20m x 20m" },
+    { id: "warm-up", title: "Activation", minutes: 10, intensity: 2, pitchSize: "20m x 20m", objective: "Prepare" },
     { ...exercise, phase: "Out of Possession, In Possession", subPhase: "Block Defending / High Press",
+      objective: "  Close space  ", why: " Win the ball back\n", organization: "  Two teams\nRotate  ", material: "  4 cones  ",
+      tacticalFrames: [{ id: "private-frame", elements: [player] }], tacticalElements: [player],
       principles: "Protect the goal\nprivate-coaching-point", notes: "private-note",
       postSessionNotes: "private-post", visualImage: "private-image", playerBoardCustomPeople: ["private-player"] },
-    { id: "block-2", title: "New Exercise" },
-    { id: "block-3", title: "private-drill", visibility: "staff" },
+    { id: "block-2", title: "New Exercise", objective: "private-placeholder" },
+    { id: "block-3", title: "private-drill", visibility: "staff", why: "private-reason" },
+    { id: "block-4", title: "Hidden", private: true, material: "private-equipment" },
     { id: "game", title: "Game Form", pitchSize: "Half pitch", principles: "private-tactics" },
   ];
   const days = { [date]: {
@@ -48,34 +52,48 @@ test("published session uses real blocks in order and only approved periodizatio
   const plans = await run();
   expect(calls).toEqual([plannerKey, dayKey]);
   expect([...plans.keys()]).toEqual([training.id]);
-  expect(plans.get(training.id)).toEqual({
-    matchDay: "Match Day -2", physicalLoad: "Hard", pitchSize: "SSG",
-    phases: ["In Possession"], subPhases: ["Build Up", "Build with GK"], principles: [principle],
+  expect(plans.get(training.id)).toStrictEqual({
+    physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up", "Build with GK"],
     blocks: [
-      { label: "Warm Up", participationMin: 10, title: "Activation", minutes: 10, intensity: 2, pitchSize: "20m x 20m",
-        phases: [], subPhases: [], principles: [] },
-      { label: "Block 1", participationMin: 25, title: "Pressing", minutes: 12, intensity: 4, pitchSize: "30m x 24m",
-        phases: ["Out of Possession", "In Possession"], subPhases: ["Block Defending", "High Press"],
-        principles: ["Protect the goal"] },
-      { label: "Game", participationMin: 100, title: "Game Form", minutes: null, intensity: null, pitchSize: "Half Pitch",
-        phases: [], subPhases: [], principles: [] },
+      { ...emptyBlock, objective: "Prepare" },
+      { subPhases: ["Block Defending", "High Press"], objective: "Close space", why: "Win the ball back",
+        organization: "Two teams\nRotate", material: "4 cones" },
+      emptyBlock,
     ],
   });
 });
 
-test("player blocks use Staff rules before hidden blocks are removed or a numbered drill is labelled Game", async () => {
-  const blocks = [
-    { id: "block-4", label: "Game", title: "Finishing", participationMin: 10 },
-    { id: "warm-up", title: "Activation" },
-    { id: "other", title: "Private", visibility: "staff" },
-    { id: "game", title: "Possession" },
-  ];
-  const plans = await fixture({ sessions: { [date]: { ...session, blocks } } }).run();
-  const published = plans.get(training.id).blocks;
-  expect(published.map(b => [b.label, b.participationMin])).toEqual([
-    ["Game", 100], ["Warm Up", 10], ["Game", 75],
-  ]);
-  expect(JSON.stringify(published)).not.toContain("Private");
+test("existing shares keep only previously authorized fields until explicit consent for exercise text", async () => {
+  const blocks = [{ ...exercise, subPhase: "High Press", objective: "private-objective", why: "private-why",
+    organization: "private-organization", material: "private-material", tacticalElements: [player] }];
+  const days = { [date]: { physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"] } };
+  for (const playerPlanFieldsVersion of [undefined, null, 1, "2", true, 3]) {
+    const sessions = { [date]: { ...session, playerPlanFieldsVersion, blocks } };
+    const plans = await fixture({ sessions, days }).run();
+    expect(plans.get(training.id)).toStrictEqual({
+      physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"],
+      blocks: [{ ...emptyBlock, subPhases: ["High Press"] }],
+    });
+  }
+});
+
+test("malformed exercise fields cannot expose nested content or unknown periodization values", async () => {
+  const blocks = [{ ...exercise, subPhase: "private-topic", objective: { value: "private-objective" },
+    why: ["private-why"], organization: "private\u0000organization", material: 123 }];
+  const days = { [date]: { physicalLoad: "private-load", pitchSize: "private-pitch", subPhases: ["private-topic"] } };
+  const plans = await fixture({ sessions: { [date]: { ...session, blocks } }, days }).run();
+  expect(plans.get(training.id)).toStrictEqual({
+    physicalLoad: "", pitchSize: "", subPhases: [], blocks: [emptyBlock],
+  });
+});
+
+test("test flags in Team records cannot opt a real session into the private drawing projection", async () => {
+  const blocks = [{ ...exercise, test: true, tacticalElements: [player] }];
+  const sessions = { [date]: { ...session, test: true, blocks } };
+  const plans = await fixture({ activities: [{ ...training, test: true }], sessions }).run();
+  expect(plans.get(training.id)).toStrictEqual({
+    physicalLoad: "", pitchSize: "", subPhases: [], blocks: [emptyBlock],
+  });
 });
 
 test("cannot attach a plan to an ambiguous, non-team, off, deleted, foreign or out-of-week event", async () => {
@@ -100,7 +118,7 @@ test("cannot attach a plan to an ambiguous, non-team, off, deleted, foreign or o
   }
 });
 
-test("no legacy, implicit or stale consent and no unnecessary periodization reads", async () => {
+test("no implicit or stale consent and no unnecessary periodization reads", async () => {
   for (const change of [
     { date: week }, { date: undefined }, { shareWithPlayers: undefined }, { shareWithPlayers: 1 },
     { shareWithPlayers: false }, { sharedActivityId: "old" }, { sharedActivityId: undefined },
@@ -114,7 +132,8 @@ test("no legacy, implicit or stale consent and no unnecessary periodization read
 });
 
 test("the same Staff session appears on sharing and is withdrawn on revocation without a new schedule", async () => {
-  const saved = { selectedDate: date, sessions: { [date]: { id: "session", date, blocks: [exercise] } } };
+  const blocks = [{ ...exercise, objective: "Press together" }];
+  const saved = { selectedDate: date, sessions: { [date]: { id: "session", date, blocks } } };
   const published = projectPlayerSharingWrite(saved, saved, { date, activityId: training.id });
   const withdrawn = projectPlayerSharingWrite(published, published, { date, activityId: null });
   const records = [saved, published, withdrawn];
@@ -122,7 +141,7 @@ test("the same Staff session appears on sharing and is withdrawn on revocation w
     if (key === plannerKey) return { ok: true, entry: { ...entry, value: JSON.stringify(records.shift()) } };
   } });
   expect((await run()).size).toBe(0);
-  expect((await run()).get(training.id).blocks[0].title).toBe(exercise.title);
+  expect((await run()).get(training.id).blocks[0]).toStrictEqual({ ...emptyBlock, objective: "Press together" });
   expect((await run()).size).toBe(0);
   expect(records).toEqual([]);
 });
@@ -144,34 +163,49 @@ test("fail closed on either invalid snapshot without exposing private diagnostic
   }
 });
 
-test("Staff overrides win and private or cancelled matches never produce implied offsets", async () => {
+test("manual and inferred match days are omitted and unsaved load and pitch remain blank", async () => {
   const days = { [date]: { matchDay: "Match Day +1", fieldUpdatedAt: { matchDay: "2026-12-01T12:00:00Z" } } };
   const manual = await fixture({ activities: [training, match], days }).run();
-  expect(manual.get(training.id).matchDay).toBe("Match Day +1");
+  expect(manual.get(training.id)).not.toHaveProperty("matchDay");
   const implicit = await fixture({ activities: [training, { ...match, private: true },
     { ...match, id: "cancelled", status: "cancelled" }, { ...match, id: "other", teamId: "other" }] }).run();
-  expect(implicit.get(training.id)).toMatchObject({ matchDay: "", physicalLoad: "", pitchSize: "" });
+  expect(implicit.get(training.id)).toStrictEqual({ physicalLoad: "", pitchSize: "", subPhases: [], blocks: [emptyBlock] });
 });
 
 test("one snapshot pair for the week, with independent consent and no sharing across dates", async () => {
   const monday = { ...training, date: week, id: "monday" };
   const next = { ...training, date: "2026-12-14", id: "next" };
   const sessions = Object.fromEntries([training, monday, next].map(event => [
-    event.date, { ...session, date: event.date, sharedActivityId: event.id, blocks: [{ title: event.date }] },
+    event.date, { ...session, date: event.date, sharedActivityId: event.id, blocks: [{ ...exercise, objective: event.date }] },
   ]));
   const { run, calls } = fixture({ activities: [monday, training, next], sessions });
   const plans = await run();
   expect([...plans.keys()]).toEqual([monday.id, training.id]);
-  expect(plans.get(monday.id).blocks[0].title).toBe(week);
-  expect(plans.get(training.id).blocks[0].title).toBe(date);
+  expect(plans.get(monday.id).blocks[0].objective).toBe(week);
+  expect(plans.get(training.id).blocks[0].objective).toBe(date);
   expect(calls).toEqual([plannerKey, dayKey]);
 });
 
+// Only the private test training can include a diagram. The Team plan has no drawing fields.
 async function withDiagram(changes) {
   const blocks = [{ ...exercise, ...changes }];
-  const plans = await fixture({ sessions: { [date]: { ...session, blocks } } }).run();
-  return plans.get(training.id).blocks[0];
+  const plan = await projectPrivatePlan({ event: { ...training, test: true }, session: { ...session, blocks }, day: { date } });
+  return plan.blocks[0];
 }
+
+test("the private test plan retains staff participation thresholds when omitting hidden blocks", async () => {
+  const blocks = [
+    { id: "block-4", label: "Game", title: "Finishing", participationMin: 10 },
+    { id: "warm-up", title: "Activation" },
+    { id: "other", title: "Private", visibility: "staff" },
+    { id: "game", title: "Possession" },
+  ];
+  const plan = await projectPrivatePlan({ event: { ...training, test: true }, session: { ...session, blocks }, day: { date } });
+  expect(plan.blocks.map(b => [b.label, b.participationMin])).toEqual([
+    ["Game", 100], ["Warm Up", 10], ["Game", 75],
+  ]);
+  expect(JSON.stringify(plan.blocks)).not.toContain("Private");
+});
 
 test("real tactical frame order and geometry survive, private references, labels and text do not", async () => {
   const block = await withDiagram({

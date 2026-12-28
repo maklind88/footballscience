@@ -32,7 +32,7 @@ test("Staff shares and withdraws one scheduled team plan via the Sessions journa
   await expect(details).toHaveCount(0);
   await toggle.click();
   await expect.poll(() => server.state.sessions[date]).toEqual({
-    ...session, shareWithPlayers: true, sharedActivityId: training.id,
+    ...session, shareWithPlayers: true, sharedActivityId: training.id, playerPlanFieldsVersion: 2,
   });
   await expect(toggle).toBeChecked();
   await expect(details).toHaveCount(0);

@@ -17,7 +17,7 @@ const event = { type: "training", date, id: "training-a", title: "Training" };
 const exercise = { id: "possession", title: "3 v 3", minutes: 15, postSessionNotes: "Staff only" };
 const session = { id: "session-a", date, blocks: [exercise] };
 const state = { selectedDate: date, sessions: { [date]: session } };
-const visibility = { shareWithPlayers: true, sharedActivityId: event.id };
+const visibility = { shareWithPlayers: true, sharedActivityId: event.id, playerPlanFieldsVersion: 2 };
 const shared = { ...session, ...visibility };
 const sharedState = { selectedDate: date, sessions: { [date]: shared } };
 
@@ -68,6 +68,19 @@ test("edits preserve an active choice but copies, restores and stale edits canno
   expect(createSessionPlannerSessionFactory().createSessionForNewPlan(other).shareWithPlayers).toBeUndefined();
   expect(playerPlanShareFields({ ...shared, blocks: [] }, date)).toEqual({});
   expect(playerPlanShareFields({ ...shared, shareWithPlayers: "true" }, date)).toEqual({});
+});
+
+test("previous shares stay limited on ordinary edits until explicitly withdrawn and shared again", () => {
+  const helpers = createSessionPlannerStateMergeHelpers();
+  const legacy = { ...session, shareWithPlayers: true, sharedActivityId: event.id };
+  expect(renderPlayerSharingControl(legacy, event)).toContain("Turn sharing off and on");
+  expect(renderPlayerSharingControl(shared, event)).not.toContain("Turn sharing off and on");
+  const stored = { ...state, sessions: { [date]: legacy } };
+  const edited = helpers.mergeSessionPlannerStateForWrite(stored, sharedState).sessions[date];
+  expect(edited.sharedActivityId).toBe(event.id);
+  expect(edited).not.toHaveProperty("playerPlanFieldsVersion");
+  const revoked = projectPlayerSharingWrite(stored, stored, { date, activityId: null });
+  expect(projectPlayerSharingWrite(revoked, revoked, { date, activityId: event.id })).toEqual(sharedState);
 });
 
 test("sharing skips private blocks and placeholders and escapes the calendar title", () => {

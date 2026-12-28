@@ -47,14 +47,19 @@ export function hasShareableExercises(session) {
     && session.blocks.some(playerPlanBlockTitle);
 }
 
+// Earlier shares did not include any of the four free-text exercise fields.
+// Never grant that permission on a normal save, restore or copy.
+export const playerPlanFieldsVersion = 2;
+
 export function playerPlanShareFields(session, date) {
   return session?.date && session.date === date && session.blocks?.length && session.shareWithPlayers === true
     && validActivityId(session.sharedActivityId)
-    ? { shareWithPlayers: true, sharedActivityId: session.sharedActivityId }
+    ? { shareWithPlayers: true, sharedActivityId: session.sharedActivityId,
+      ...(session.playerPlanFieldsVersion === playerPlanFieldsVersion && { playerPlanFieldsVersion }) }
     : {};
 }
 
-export function privateSession({ shareWithPlayers, sharedActivityId, ...session }) {
+export function privateSession({ shareWithPlayers, sharedActivityId, playerPlanFieldsVersion: version, ...session }) {
   return session;
 }
 
@@ -70,7 +75,7 @@ export function projectPlayerSharingWrite(stored, state, { date, activityId }) {
     throw new Error("Training changed. Check the session before sharing.");
   }
   const session = privateSession(saved);
-  if (activityId !== null) Object.assign(session, { shareWithPlayers: true, sharedActivityId: activityId });
+  if (activityId !== null) Object.assign(session, { shareWithPlayers: true, sharedActivityId: activityId, playerPlanFieldsVersion });
   return { ...stored, selectedDate: date, sessions: { ...stored.sessions, [date]: session } };
 }
 

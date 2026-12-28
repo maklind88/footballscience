@@ -3,6 +3,8 @@ import scheduleRpe from "../api/_lib/performance-rpe-schedule.js";
 import performanceSources from "../api/_lib/performance-load-sources.js";
 import staffCheckins from "../api/_lib/performance-checkins.js";
 import playerRpe from "../api/performance-rpe.js";
+import playerHomePlan from "../api/_lib/player-home-plan.js";
+import { projectPlayerSharingWrite } from "../src/modules/session-planner/session-player-sharing.mjs";
 import { renderPerformanceCheckins } from "../src/modules/performance/performance-checkins.mjs";
 
 const { canRateScheduledActivity } = scheduleRpe;
@@ -292,7 +294,7 @@ test("Home shows a club week of team events, separate from Performance ratings a
     value: JSON.stringify(key === "football-player-profiles-v1" ? { players: [{ id: playerId }] } : { events: homeActivities }),
   }), { includeHome: true });
   expect(source.activities.map(row => row.title)).toEqual(["Lift", "Training"]);
-  const plan = { matchDay: "MD-3", blocks: [{ label: "Warm up", title: "Ball control" }] };
+  const plan = { physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"], blocks: [] };
   const readPlans = async () => new Map([["training", plan], ["flight", plan]]);
   const result = await readHome(source.activities, { homeActivities: source.homeActivities, readPlans });
   expect(result.homeSchedule.week).toBe(week);
@@ -307,6 +309,30 @@ test("Home shows a club week of team events, separate from Performance ratings a
   expect(JSON.stringify(result.homeSchedule)).not.toContain("secret");
   expect(result.todaySchedule.activities).toHaveLength(2);
   expect(result.rpe).toEqual([]);
+});
+
+test("FS Player Home returns only the shared session fields and removes the plan on withdrawal", async () => {
+  const { date } = training;
+  const block = { title: "secret title", minutes: 20, subPhase: "High Press", phase: "Out of Possession",
+    objective: "Press", why: "Regain", organization: "Two teams", material: "4 balls",
+    principles: "Protect the goal", postSessionNotes: "secret note", playerNumber: 9 };
+  const session = { id: "session", date, blocks: [block, { ...block, private: true, objective: "secret" }] };
+  const state = { selectedDate: date, sessions: { [date]: session } };
+  const day = { physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"], matchDay: "Match Day -2" };
+  let saved = projectPlayerSharingWrite(state, state, { date, activityId: training.id });
+  const readPlans = args => playerHomePlan.readPlayerHomePlans(args, { readRecord: async key => ({
+    ok: true, entry: { key, organizationId: "global", value: JSON.stringify(
+      key === "football-session-planner-v3" ? saved : { days: { [date]: day } }) },
+  }) });
+  const read = () => readHome([training], { homeActivities: [training], readPlans });
+  const result = await read();
+  expect(result.homeSchedule.days[1].activities[0].plan).toStrictEqual({
+    physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"],
+    blocks: [{ subPhases: ["High Press"], objective: "Press", why: "Regain", organization: "Two teams", material: "4 balls" }],
+  });
+  expect(JSON.stringify(result)).not.toContain("secret");
+  saved = projectPlayerSharingWrite(saved, saved, { date, activityId: null });
+  expect((await read()).homeSchedule.days[1].activities[0]).not.toHaveProperty("plan");
 });
 
 test("Home plans require current week, active Courage Squad binding and player app. Read failures keep check-ins", async () => {

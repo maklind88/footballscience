@@ -41,6 +41,10 @@ const canView = (actor, key, access) => hasModulePermission(actor, key, "read")
 const canEdit = (actor, key, access) => hasModulePermission(actor, key, "write")
   && canView(actor, key, access) && access[key]?.edit?.includes(actor.role);
 
+function canReflectRole(role, access) {
+  return coachRoles.has(role) && canEdit({ role }, "session-planner", access) && canView({ role }, "schedule", access);
+}
+
 // Verify the actual owner before reading any of the legacy, globally keyed snapshots.
 async function permissions(ctx, deps) {
   const { actor, role, platform, team } = ctx;
@@ -58,8 +62,7 @@ async function permissions(ctx, deps) {
   if (owner?.teamId !== team.id || owner.organizationId !== team.organizationId) return null;
   const read = deps.readRecord || readAppStateRecord;
   const access = await workspaceAccess(read);
-  if (![member, actor].every(person =>
-    canEdit(person, "session-planner", access) && canView(person, "schedule", access))) return null;
+  if (![member, actor].every(person => canReflectRole(person.role, access))) return null;
   return { read, access };
 }
 
@@ -161,7 +164,19 @@ async function trainingNotices(ctx, deps = {}) {
   // training day can retire both without the coaching staff submitting them.
   const rows = (await dueDays(ctx, auth.read)).filter(day => day.teamPending || day.personalPending);
   if (!rows.length || !await tacticalAccess(ctx, auth.access, deps)) return rows;
-  const store = (await stateRecord(auth.read, planKey))?.[deliveryKey];
+  return withoutCancelled(ctx, auth.read, rows);
+}
+
+// Season Review uses the same completed training days and start of tracking as Home.
+async function reviewDays(ctx) {
+  const auth = await permissions(ctx, ctx.deps);
+  if (!auth || !ctx.canView("periodization")) throw new Error("Training days unavailable.");
+  const days = await dueDays(ctx, auth.read);
+  return days.length ? withoutCancelled(ctx, auth.read, days) : days;
+}
+
+async function withoutCancelled(ctx, read, rows) {
+  const store = (await stateRecord(read, planKey))?.[deliveryKey];
   if (!store) return rows;
   if (store.teamId !== ctx.team.id || store.organizationId !== ctx.team.organizationId || !store.days) {
     throw new Error("Invalid team review.");
@@ -199,4 +214,4 @@ async function trainingContext(ctx, date, deps = {}) {
   return { notes, plan };
 }
 
-module.exports = { trainingAccess, getEligibleDays, trainingNotices, trainingContext, workspaceAccess };
+module.exports = { trainingAccess, canReflectRole, getEligibleDays, trainingNotices, trainingContext, workspaceAccess, reviewDays };

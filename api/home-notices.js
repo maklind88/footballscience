@@ -7,6 +7,7 @@ const { healthNotices } = require("./_lib/home-health-notices.js");
 const { scheduleNotices } = require("./_lib/home-schedule-notices.js");
 const { trainingAccess, trainingNotices } = require("./_lib/home-training-notices.js");
 const { completedDates, personalDates } = require("./_lib/session-reflections.js");
+const { withReminders } = require("./_lib/coach-reflection-reminders.js");
 const { canReadCoaches } = require("./_lib/reflection-readers.js");
 
 const coachRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
@@ -38,6 +39,7 @@ function project(ctx, row) {
   } else if (kind === "training-review") {
     item.teamPending = row.teamPending === true;
     item.personalPending = row.personalPending === true;
+    if (item.personalPending && Number.isSafeInteger(row.remindedAt)) item.remindedAt = row.remindedAt;
     if (!item.teamPending && !item.personalPending) return null;
     if (row.start && row.end) Object.assign(item, { start: row.start, end: row.end });
   } else {
@@ -53,7 +55,7 @@ function project(ctx, row) {
 
 async function collect(ctx, {
   coach = coachNotices, health = healthNotices, training = trainingNotices,
-  access = trainingAccess, completed = completedDates, personal = personalDates, schedule = scheduleNotices,
+  access = trainingAccess, completed = completedDates, personal = personalDates, schedule = scheduleNotices, listReminders,
 } = {}) {
   let canReflect = false;
   const deps = ctx.canView("player-profiles") ? ctx.deps : { ...ctx.deps, participation: async () => null };
@@ -65,7 +67,9 @@ async function collect(ctx, {
       canReflect = await access(ctx, ctx.deps);
       if (!canReflect) return [];
       const [completedDates, personalDates] = await Promise.all([completed(ctx), personal(ctx)]);
-      return training({ ...ctx, completedDates, personalDates }, ctx.deps);
+      const tasks = await training({ ...ctx, completedDates, personalDates }, ctx.deps);
+      // A failed optional highlight must not hide a coach's regular tasks.
+      return withReminders(ctx, tasks, listReminders).catch(() => tasks);
     });
   } else if ((ctx.role === "medical" && ctx.canView("medical-team")) ||
       (ctx.role === "performance" && ctx.canView("performance-room"))) {

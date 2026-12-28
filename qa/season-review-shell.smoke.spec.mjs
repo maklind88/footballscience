@@ -258,6 +258,111 @@ test("Season Review keeps Coaches read-only, season-scoped and separate from the
   expect(calls.resolve).toEqual([]);
 });
 
+async function responseOverview(page) {
+  const { root, calls, actorId } = await fixture(page, { workspace: "season-review" });
+  const staff = ["Erin Brooks", "Jules Hart", "Lucas Almeida", "Maya Park", "Sam Rivera"];
+  const days = [
+    { date: "2026-12-28", names: staff.slice(0, 3) },
+    { date: "2026-12-26", names: [] },
+    { date: "2026-12-23", names: staff.slice() },
+    { date: "2026-12-21", names: staff.slice(2) },
+  ].map(day => ({ ...day, tracked: true, pending: staff.filter(name => !day.names.includes(name)) }));
+  const reminders = [];
+  await page.route("**/api/session-reflections**", route => {
+    const request = route.request();
+    const query = new URL(request.url()).searchParams;
+    const date = query.get("date") || days[0].date;
+    expect(request.headers().authorization).toMatch(/^Bearer .+/);
+    expect(query.get("view")).toBe("coaches");
+    expect(query.get("teamId")).toBe(teamId);
+    const identity = { ok: true, userId: actorId, teamId, date };
+    const day = days.find(d => d.date === date);
+    if (request.method() === "POST") {
+      expect(query.get("date")).toBe(days[0].date);
+      // The server resolves recipients at send time. No identities or answer text can be submitted.
+      expect(request.postDataJSON()).toEqual({ action: "remind-pending", teamId, date });
+      reminders.push(date);
+      return route.fulfill({ json: { ...identity, reminded: day.pending.length, remindedAt: Date.now() } });
+    }
+    expect(request.method()).toBe("GET");
+    const coaches = day.names.map((name, i) => ({ name, entries: [{
+      at: Date.parse(date + "T16:12:00Z") + i * 180000,
+      performance: "I gave players more time to solve the press.",
+      next: "Ask the midfielders to describe the passing options.",
+    }] }));
+    return route.fulfill({ json: { ...identity, view: "coaches", overview: true, days, coaches } });
+  });
+  await root.getByRole("button", { name: "Coaches", exact: true }).click();
+  const panel = root.locator("[data-sr-day-answers]");
+  await expect(panel.locator(".sr-coach-answer")).toHaveCount(3);
+  return { root, calls, days, staff, reminders, panel };
+}
+
+test("Coaches overview includes unanswered days, season rates and an explicit reminder confirmation", async ({ page }, info) => {
+  const { root, calls, days, staff, reminders, panel } = await responseOverview(page);
+  const day = index => root.locator('[data-sr-coach-day="' + days[index].date + '"]');
+  const remind = page.getByRole("button", { name: /Remind pending/ });
+  await expect(root.locator("[data-sr-coach-day]")).toHaveCount(4);
+  await expect(panel).toContainText("Completed");
+  await expect(panel).toContainText("Pending");
+  for (const name of staff) await expect(panel).toContainText(name);
+  await expect(panel).toContainText("50%");
+  await expect(panel).toContainText("75%");
+  await expect(root).not.toContainText(privateText);
+  await expect(remind).toBeVisible();
+  for (const width of [1470, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1470 ? 763 : 844 });
+    await expect(remind).toBeVisible();
+    expect(await root.evaluate(el => Math.max(...[document.documentElement, el, el.querySelector(".sr-content")]
+      .map(node => node.scrollWidth - node.clientWidth)))).toBeLessThanOrEqual(1);
+    if (width !== 320) await page.screenshot({ path: info.outputPath("coaches-overview-" + width + ".png"), animations: "disabled" });
+    if (width === 390) {
+      await panel.screenshot({ path: info.outputPath("coaches-rows-mobile.png"), animations: "disabled" });
+      const compact = root.locator('[name="training-day"]');
+      await compact.selectOption(days[1].date);
+      await expect(panel.locator(".sr-response-state.is-pending")).toHaveCount(5);
+      await compact.selectOption(days[0].date);
+      await expect(panel.locator(".sr-response-state.is-pending")).toHaveCount(2);
+    }
+  }
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await day(1).click();
+  await expect(panel.locator(".sr-coach-answer")).toHaveCount(0);
+  for (const name of staff) await expect(panel).toContainText(name);
+  await day(2).click();
+  await expect(panel.locator(".sr-coach-answer")).toHaveCount(5);
+  await expect(remind).toBeHidden();
+  await day(0).click();
+  await expect(panel.locator(".sr-coach-answer")).toHaveCount(3);
+  await remind.click();
+  const send = page.getByRole("button", { name: /Send reminder/ });
+  await expect(send).toBeVisible();
+  expect(reminders).toEqual([]);
+  await send.click();
+  await expect.poll(() => reminders).toEqual([days[0].date]);
+  await expect(root).toContainText(/Reminder sent[^\d]*2/);
+  expect(calls.resolve).toEqual([]);
+});
+
+test("Coaches overview refreshes a new response without changing the selected training day", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-28T18:00:00Z") });
+  const { root, days, reminders, panel } = await responseOverview(page);
+  const selected = days[1];
+  await root.locator('[data-sr-coach-day="' + selected.date + '"]').click();
+  await expect(panel).toContainText(selected.pending[0]);
+  await expect(panel.locator(".sr-coach-answer")).toHaveCount(0);
+  const name = selected.pending.shift();
+  selected.names.push(name);
+  await page.clock.fastForward(65000);
+  const answer = panel.locator(".sr-coach-answer").filter({ hasText: name });
+  await expect(answer).toHaveCount(1);
+  await expect(root.locator("[data-sr-coach-day][aria-current=date]")).toHaveAttribute("data-sr-coach-day", selected.date);
+  if (!await answer.evaluate(el => el.open)) await answer.locator("summary").click();
+  await expect(answer.locator("dd")).toHaveText(["I gave players more time to solve the press.",
+    "Ask the midfielders to describe the passing options."]);
+  expect(reminders).toEqual([]);
+});
+
 test("Season Review rejects Coaches data for another team or account", async ({ page }) => {
   const { root, access, tab } = await coachArchive(page);
   for (const key of ["teamId", "userId"]) {

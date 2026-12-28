@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 
-const { trainingAccess, trainingNotices, trainingContext, getEligibleDays } =
+const { trainingAccess, trainingNotices, trainingContext, getEligibleDays, reviewDays } =
   createRequire(import.meta.url)("../api/_lib/home-training-notices.js");
 const date = "2027-01-21";
 const pending = { teamPending: true, personalPending: true };
@@ -40,6 +40,23 @@ function fixture(role = "coach") {
   };
   return { ctx, deps, schedule, plan, session, member, hub, reads };
 }
+
+test("Season Review tracks only completed, non-cancelled training days since Home tracking began", async () => {
+  const { ctx, deps, schedule, plan } = fixture("admin");
+  const review = { ...ctx, deps, canView: key => key === "periodization" };
+  schedule.events.push(
+    { ...training, date: "2026-12-20" }, { ...training, date: "2026-12-21" },
+    { ...training, date: "2027-01-15" }, { ...training, date: "2027-01-22" },
+    { ...training, time: "16:00-17:15" }
+  );
+  plan.days["2027-01-15"] = { events: [{ result: { status: "cancelled" } }] };
+  const dates = async () => (await reviewDays(review)).map(row => row.date);
+  expect(await dates()).toEqual(["2026-12-21"]);
+  review.now = now("17:15");
+  expect(await dates()).toEqual([date, "2026-12-21"]);
+  review.canView = () => false;
+  await expect(dates()).rejects.toThrow("Training days unavailable.");
+});
 
 test("My reflection opens at the final training end in New York, while the team keeps its own reminder time", async () => {
   const { ctx, deps, schedule } = fixture();

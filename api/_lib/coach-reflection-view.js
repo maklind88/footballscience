@@ -1,7 +1,8 @@
 const { validDate } = require("./periodization-history.js");
 const { isUuid } = require("./leaderboard-contract.js");
 const { fetchRows } = require("./leaderboard-database.js");
-const { canReadCoaches, namesForCoaches } = require("./reflection-readers.js");
+const { canReadCoaches, namesForCoaches, isOwner } = require("./reflection-readers.js");
+const { expectedResponses, distinctNames } = require("./coach-response-overview.js");
 const { myPrefix, parseDay, personalAnswers, success, fail } = require("./session-reflections.js");
 
 // Build the season index from record keys. Only the requested day needs answer text.
@@ -26,7 +27,7 @@ async function coachDays(rows, filters, prefix, range) {
 
 // Keep author IDs, the shared reflection and exercise notes out of the reader.
 async function readCoaches(ctx, requestedDate, {
-  allowed = canReadCoaches, names = namesForCoaches, rows = fetchRows, range,
+  allowed = canReadCoaches, names = namesForCoaches, rows = fetchRows, range, roster, training,
 } = {}) {
   if (await allowed(ctx) !== true) return fail(403, "Reader access required.");
   if (requestedDate && !validDate(requestedDate)) return fail(400, "Choose a date.");
@@ -37,13 +38,21 @@ async function readCoaches(ctx, requestedDate, {
     organization_id: "eq." + ctx.team.organizationId, module_id: "eq.session-planner", removed: "eq.false",
     order: "state_key.desc",
   };
-  // The legacy day picker needs its full list on each response. Season Review
-  // requests the index once and rechecks reader access for each subsequent day.
-  const dates = range && requestedDate ? new Map() : await coachDays(rows, filters, prefix, range);
+  // Only the owner's season view includes the coaching roster. Granted readers
+  // continue to receive the saved-answer archive, without the attendance list.
+  const ownerView = range && isOwner(ctx.actor);
+  const [dates, overview] = await Promise.all([
+    !ownerView && range && requestedDate ? new Map() : coachDays(rows, filters, prefix, range),
+    ownerView ? expectedResponses(ctx, range, { roster, training }).catch(() => null) : null,
+  ]);
+  const status = overview ? { overview: true } : ownerView ? { overviewUnavailable: true } : {};
+  if (overview) for (const day of overview.expected.keys()) {
+    if (!dates.has(day)) dates.set(day, new Set());
+  }
   if (requestedDate && !dates.has(requestedDate)) dates.set(requestedDate, new Set());
   const days = [...dates.keys()].sort().reverse().map(date => ({ date }));
   const date = requestedDate || days[0]?.date;
-  if (!date) return success(ctx, { view: "coaches", days, coaches: [] });
+  if (!date) return success(ctx, { view: "coaches", days, coaches: [], ...status });
   const keyPrefix = prefix + date + ":";
   const result = await rows("platform_app_state_records", {
     ...filters, state_key: "like." + keyPrefix + "*", limit: "201",
@@ -62,16 +71,34 @@ async function readCoaches(ctx, requestedDate, {
   }
   const authors = new Set(records.keys());
   if (range) for (const ids of dates.values()) for (const id of ids) authors.add(id);
-  const labels = authors.size ? await names(ctx, [...authors]) : new Map();
-  const label = id => labels.get(id) || (id === ctx.actor.id ? "You" : "Coach");
+  const unknown = [...authors].filter(id => !overview?.byId.has(id));
+  const labels = unknown.length ? await names(ctx, unknown) : new Map();
+  const nameOf = id => overview?.byId.get(id)?.name || labels.get(id) || (id === ctx.actor.id ? "You" : "Coach");
+  if (overview) for (const id of overview.byId.keys()) authors.add(id);
+  const distinct = overview && distinctNames(authors, nameOf);
+  const label = id => distinct?.get(id) || nameOf(id);
   if (range) {
     dates.set(date, new Set(records.keys()));
-    for (const day of days) day.names = [...dates.get(day.date)].map(label).sort((a, b) => a.localeCompare(b));
+    const sorted = ids => [...ids].map(label).sort((a, b) => a.localeCompare(b));
+    for (const day of days) {
+      const saved = dates.get(day.date);
+      day.names = sorted(saved);
+      if (!overview) continue;
+      const expected = overview.expected.get(day.date);
+      day.tracked = Boolean(expected);
+      day.pending = sorted((expected || []).filter(id => !saved.has(id)));
+      // Keep historic submissions readable without inventing a perfect season
+      // rate for former staff whose expected dates are no longer known.
+      if (expected) {
+        const extra = [...saved].filter(id => !expected.includes(id));
+        if (extra.length) day.outsideRoster = sorted(extra);
+      }
+    }
   }
   const coaches = Array.from(records, ([id, entries]) => ({
     name: label(id), entries,
   })).sort((a, b) => a.name.localeCompare(b.name));
-  return success(ctx, { view: "coaches", days, date, coaches });
+  return success(ctx, { view: "coaches", days, date, coaches, ...status });
 }
 
 module.exports = { readCoaches };

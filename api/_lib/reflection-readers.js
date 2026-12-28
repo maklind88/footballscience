@@ -49,22 +49,29 @@ async function linkedPlayers(ctx, ids) {
   return new Set(links.map(row => row.user_id));
 }
 
-async function directory(ctx, requested) {
+async function directory(ctx, requested, coaching = false) {
   const { team } = ctx;
   const scopes = ["scope.eq.organization", "and(scope.eq.team,team_id.eq." + team.id + ")"];
   if (team.clubId) scopes.push("and(scope.eq.club,club_id.eq." + team.clubId + ")");
   const members = await rows(ctx, "platform_memberships", {
-    select: "id,user_id,organization_id,club_id,team_id,scope,role,status,relationship,updated_at",
+    select: "id,user_id,organization_id,club_id,team_id,scope,role,status,relationship,updated_at" +
+      (coaching ? ",accepted_at,created_at" : ""),
     organization_id: "eq." + team.organizationId, status: "eq.active", relationship: "eq.staff",
     deleted_at: "is.null", role: "neq.guest", or: "(" + scopes.join(",") + ")",
     ...(requested && { user_id: "in.(" + requested.join(",") + ")" }),
   });
   const byUser = new Map();
+  const appointments = new Map();
   for (const row of members) {
-    if (!uuid(row.user_id) || (requested && !requested.includes(row.user_id))) continue;
+    if (row.deleted_at || !uuid(row.user_id) || (requested && !requested.includes(row.user_id))) continue;
     const m = { id: row.id, organizationId: row.organization_id, clubId: row.club_id, teamId: row.team_id,
       scope: row.scope, role: row.role, status: row.status, relationship: row.relationship, updatedAt: row.updated_at };
     if (!eligible(m, team)) continue;
+    // A staff member can have both an administrator grant and a separate coaching appointment.
+    if (coaching) {
+      if (!appointments.has(row.user_id)) appointments.set(row.user_id, []);
+      appointments.get(row.user_id).push({ role: m.role, since: row.accepted_at || row.created_at });
+    }
     const current = byUser.get(row.user_id);
     if (!current || platformRoles.indexOf(m.role) < platformRoles.indexOf(current.role) ||
       (m.role === current.role && m.id < current.id)) byUser.set(row.user_id, m);
@@ -74,19 +81,27 @@ async function directory(ctx, requested) {
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
     const [profiles, players] = await Promise.all([
-      rows(ctx, "platform_user_profiles", { select: "user_id,display_name,first_name,last_name,status",
+      rows(ctx, "platform_user_profiles", { select: "user_id,display_name,first_name,last_name,status" + (coaching ? ",title" : ""),
         user_id: "in.(" + batch.join(",") + ")", status: "eq.active", deleted_at: "is.null" }),
       linkedPlayers(ctx, batch),
     ]);
     for (const p of profiles) {
       const id = p.user_id;
-      if (!batch.includes(id) || players.has(id) || p.status !== "active") continue;
-      const name = nameOf(p.display_name, p.first_name, p.last_name);
+      if (!batch.includes(id) || players.has(id) || p.status !== "active" || p.deleted_at) continue;
+      const name = nameOf(coaching && p.display_name?.includes("@") ? "" : p.display_name, p.first_name, p.last_name);
       const m = byUser.get(id);
-      if (name) people.set(id, { id, name, role: m.role, membershipId: m.id, updatedAt: m.updatedAt });
+      if (coaching) {
+        people.set(id, { id, name: name && !name.includes("@") ? name : "Coach",
+          title: normalizeText(p.title), appointments: appointments.get(id) });
+      } else if (name) people.set(id, { id, name, role: m.role, membershipId: m.id, updatedAt: m.updatedAt });
     }
   }
   return people;
+}
+
+async function coachingDirectory(ctx) {
+  if (!activeTeam(ctx) || !isOwner(ctx.actor)) throw new Error("Staff directory unavailable.");
+  return directory(ctx, undefined, true);
 }
 
 function matches(grant, person) {
@@ -173,4 +188,4 @@ async function manageReaders(ctx, body, write = writeAppStateRecord) {
   return result(entry.revision, body.readerIds);
 }
 
-module.exports = { canReadCoaches, namesForCoaches, manageReaders, isOwner };
+module.exports = { canReadCoaches, namesForCoaches, manageReaders, isOwner, coachingDirectory };

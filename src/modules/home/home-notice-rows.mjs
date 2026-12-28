@@ -102,6 +102,12 @@ export function noticeRows(feed, api) {
       row.time = undefined;
       row.personalPending = item.personalPending === true;
       if (row.personalPending) row.priority = item.date === feed.today ? -1 : 0;
+      if (row.personalPending && Number.isSafeInteger(item.remindedAt)) {
+        row.title = "My reflection · Reminder";
+        row.tone = "hot";
+        row.priority = -2;
+        row.remindedAt = item.remindedAt;
+      }
     }
     if (item.kind === "schedule-change") row.changed = item.previous ? "New time" : "New location";
     if (item.kind === "reflections" && Array.isArray(item.playerIds) && allowed.has("player-profiles")) {
@@ -109,5 +115,5 @@ export function noticeRows(feed, api) {
     }
     rows.push(row);
   }
-  return rows.sort((a, b) => a.priority - b.priority);
+  return rows.sort((a, b) => a.priority - b.priority || (b.remindedAt || 0) - (a.remindedAt || 0));
 }

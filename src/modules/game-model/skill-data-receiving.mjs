@@ -260,7 +260,7 @@ export const receivingSkills = [
     definition: "Drive a long pass on a low, fast flight.",
     coachingPoints: "Plant close. Strike just below centre with a firm instep and finish through the target.",
     whatGoodLooksLike: "The ball clears the first line and arrives quickly at a playable height.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -271,7 +271,7 @@ export const receivingSkills = [
     definition: "Lift a long pass above pressure and bring it down near the target.",
     coachingPoints: "Plant just behind the ball. Swing through the lower half with the instep.",
     whatGoodLooksLike: "The ball clears the nearest challenge and drops within the receiver’s reach.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -282,7 +282,7 @@ export const receivingSkills = [
     definition: "Lift a pass just over a nearby defender with a short swing.",
     coachingPoints: "Cut under the ball with a firm ankle and stop the follow-through early.",
     whatGoodLooksLike: "The ball clears the reach of the defender and drops to the next player.",
-    qualityIds: ["pass-weight", "accuracy", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -293,7 +293,7 @@ export const receivingSkills = [
     definition: "Pop the ball up and down steeply into a small space.",
     coachingPoints: "Slip the toe under the ball. Lift the instep sharply with little backswing.",
     whatGoodLooksLike: "The ball drops behind the obstacle before a second defender can reach it.",
-    qualityIds: ["pass-weight", "accuracy", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -304,7 +304,7 @@ export const receivingSkills = [
     definition: "Lift the pass over the last defender into a runner’s path.",
     coachingPoints: "Get under the ball enough to clear the line. Take pace off for the space behind.",
     whatGoodLooksLike: "The runner arrives before the keeper and can control the first bounce.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -315,7 +315,7 @@ export const receivingSkills = [
     definition: "Send the incoming ball over distance without a setup touch.",
     coachingPoints: "Adjust the last two steps to the feed. Set the standing foot level and swing through cleanly.",
     whatGoodLooksLike: "The first strike reaches the distant target without a second contact.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
 ];

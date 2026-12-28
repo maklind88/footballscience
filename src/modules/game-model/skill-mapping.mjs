@@ -1,12 +1,14 @@
 import { attackingSkills } from "./skill-mapping-attack.mjs";
 import { defendingSkills } from "./skill-mapping-defence.mjs";
 import { restartSkills } from "./skill-mapping-restarts.mjs";
+import { principleActionSkills } from "./principle-actions.mjs";
 
 // These are coaching suggestions. Saved team links and the session-only GK titles stay independent.
 export const actionSkillMap = {
   ...attackingSkills,
   ...defendingSkills,
   ...restartSkills,
+  ...principleActionSkills,
 
   // Goalkeepers
   "gk-action-set-before-shot": {
@@ -103,23 +105,11 @@ export const principleSkillMap = {
   },
   "mini-game-principle-build-up-11": {
     skillIds: [],
-    note: "Staff clip needed. Identify the BU Player and the corridor boundaries before choosing a technique.",
-  },
-  "mini-game-principle-build-up-15": {
-    skillIds: [],
-    note: "Staff clip needed. Show who starts SOP with Missile and which contact matters.",
+    note: "Judge the width of the Build Up unit, the passing distances and the numbers around the ball.",
   },
   "mini-game-principle-creating-phase-4": {
     skillIds: [],
-    note: "Staff clip needed. Compare a Split and a Double. Identify the first movement and the next contact.",
-  },
-  "mini-game-principle-creating-phase-8": {
-    skillIds: [],
-    note: "Staff clip needed. Show the trigger, target and ball flight for Air Gate.",
-  },
-  "mini-game-principle-creating-phase-10": {
-    skillIds: [],
-    note: "Staff clip needed. Show who changes the rhythm and what the first player does in SOP with Rytm.",
+    note: "Check both players’ width and height. Either the winger or fullback can start the Split.",
   },
   "mini-game-principle-finishing-phase-1": {
     skillIds: ["controlled-attacking-approach", "body-feint", "1v1-change-of-pace", "explosive-exit", "stop-accelerate", "nutmeg"],
@@ -141,30 +131,6 @@ export const principleSkillMap = {
     skillIds: [],
     note: "Check the agreed team response and timing on video. Keep the collective timing separate from individual technique.",
   },
-  "mini-game-principle-high-press-vs-gk-4": {
-    skillIds: [],
-    note: "Staff clip needed. Which first touch after the GK pass starts the duel, and which contact counts as 1 touch smash?",
-  },
-  "mini-game-principle-high-press-vs-gk-7": {
-    skillIds: [],
-    note: "Staff clip needed. Identify the Zero player and the +1 before and after a long GK pass.",
-  },
-  "mini-game-principle-high-press-vs-gk-8": {
-    skillIds: [],
-    note: "Staff clip needed. Show which player acts on Break pass and when the action starts on the GK release.",
-  },
-  "mini-game-principle-high-press-4": {
-    skillIds: [],
-    note: "Staff clip needed. In open play, show the touch that triggers 1 touch smash and the contact that completes it.",
-  },
-  "mini-game-principle-high-press-7": {
-    skillIds: [],
-    note: "Staff clip needed. Identify the Zero player and the +1 as a teammate jumps to press in open play.",
-  },
-  "mini-game-principle-high-press-8": {
-    skillIds: [],
-    note: "Staff clip needed. Show the start and end of Break pass in open play before assigning a technique.",
-  },
   "mini-game-principle-block-defending-7": {
     skillIds: [],
     note: "Check when the whole line steps. A call or a collective movement alone needs no technical grade.",
@@ -172,10 +138,6 @@ export const principleSkillMap = {
   "mini-game-principle-box-defending-2": {
     skillIds: ["punching"],
     note: "For the GK only, punch a contested delivery clear if a clean catch is unavailable.",
-  },
-  "mini-game-principle-box-defending-5": {
-    skillIds: [],
-    note: "Staff clip needed. Freeze before the cross and after first contact. Identify both references in 2-ball orientation.",
   },
   "mini-game-principle-offensive-transition-1": {
     skillIds: ["underarm-roll", "overarm-throw", "sidearm-throw", "side-volley", "drop-kick"],

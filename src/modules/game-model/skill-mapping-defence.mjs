@@ -4,13 +4,13 @@ export const defendingSkills = {
   "high-press-vs-gk-cb-prepare-duel-and-cover": {
     direct: [],
     conditional: ["defensive-header", "jumping-header", "heading-under-contact", "establishing-position-before-contact", "winning-position-in-aerial-duels", "maintaining-balance-through-contact"],
-    principleIds: ["mini-game-principle-high-press-vs-gk-6"],
+    principleIds: ["mini-game-principle-high-press-vs-gk-6", "mini-game-principle-high-press-vs-gk-7"],
     note: "One attacks the ball. One covers. Grade the first contact only for the player contesting it.",
   },
   "high-press-vs-gk-fb-close-the-receiver-as-the-ball-travels": {
     direct: ["controlled-1v1-approach", "deceleration", "defensive-feet-position"],
     conditional: ["side-on-body-position", "lateral-shuffle", "standing-tackle"],
-    principleIds: ["mini-game-principle-high-press-vs-gk-1", "mini-game-principle-high-press-vs-gk-3", "mini-game-principle-high-press-vs-gk-2"],
+    principleIds: ["mini-game-principle-high-press-vs-gk-1", "mini-game-principle-high-press-vs-gk-3", "mini-game-principle-high-press-vs-gk-2", "mini-game-principle-high-press-vs-gk-4"],
     note: "Arrive balanced. If the receiver has their back to you, keep them facing away.",
   },
   "high-press-vs-gk-6-protect-the-central-pass-behind-them": {
@@ -71,9 +71,9 @@ export const defendingSkills = {
   },
   "high-press-10-close-the-receiver-or-intercept": {
     direct: ["controlled-1v1-approach", "stepping-in", "clean-interception"],
-    conditional: ["deceleration", "defensive-feet-position", "inside-foot-interception", "outside-foot-interception", "interception-into-forward-action"],
-    principleIds: ["mini-game-principle-high-press-3", "mini-game-principle-high-press-1"],
-    note: "Close the receiver or cut out the pass. If neither is on, judge the screen.",
+    conditional: ["deceleration", "defensive-feet-position", "inside-foot-interception", "outside-foot-interception", "interception-into-forward-action", "interception-pass"],
+    principleIds: ["mini-game-principle-high-press-3", "mini-game-principle-high-press-1", "mini-game-principle-high-press-8"],
+    note: "Can you step in front and find a teammate first time? If the pass gets through, close the receiver.",
   },
   "high-press-w-shift-and-press-on-the-trigger": {
     direct: ["controlled-1v1-approach", "deceleration", "defensive-feet-position"],
@@ -160,7 +160,7 @@ export const defendingSkills = {
   "box-defending-10-close-the-receiver-of-the-second-ball": {
     direct: ["controlled-1v1-approach", "deceleration", "defensive-feet-position"],
     conditional: ["shot-block", "cross-block", "standing-block", "turning-block"],
-    principleIds: [],
+    principleIds: ["mini-game-principle-box-defending-5"],
     note: "Close before the next strike. Block the shot or renewed delivery with the surface available.",
   },
   "box-defending-w-pressure-the-delivery": {

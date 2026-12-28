@@ -760,6 +760,93 @@ test("skill filters cover midfield roles, aliases and GK links with read-only ac
   expect(writes).toHaveLength(0);
 });
 
+test("Break pass and 2-ball orientation show the definition and open a player action in the same sub-phase", async ({ page }) => {
+  const { writes } = await mockCatalog(page, { items: defaultGameModelItems });
+  const workspace = await openGameModel(page);
+  for (const [phase, title, actionTitle, cue] of [
+    ["high-press-vs-gk", "Break pass", "Break pass", "Intercept before she receives"],
+    ["high-press", "Break pass", "Break pass", "Intercept before she receives"],
+    ["box-defending", "2-ball orientation", "Win the second ball", "anticipate where the second ball will drop"],
+  ]) {
+    await workspace.locator(`[data-gm-subphase="${phase}"]`).click();
+    await workspace.getByRole("button", { name: "Mini-Game Principles", exact: true }).click();
+    const seed = defaultGameModelItems.find((item) => item.subPhaseId === phase && item.title === title
+      && item.kind === "mini-game-principle");
+    expect(seed?.detail).toContain(cue);
+    const principle = workspace.locator(`[data-gm-item-id="${seed.id}"]`);
+    await expect(principle.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(principle.getByText(seed.detail, { exact: true })).toBeVisible();
+    await expect(workspace.getByText(/Staff clip needed/i)).toHaveCount(0);
+    await principle.locator("[data-gm-edit]").click();
+    const editor = workspace.getByRole("form", { name: "Edit principle" });
+    await expect(editor.getByRole("textbox", { name: "Detail" })).toHaveValue(seed.detail);
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await principle.getByText(/^Player actions/).click();
+    const linked = defaultGameModelItems.find((item) => item.kind === "individual-action" &&
+      item.subPhaseId === phase && item.title === actionTitle && !item.archived);
+    expect(linked).toBeDefined();
+    await principle.locator(`[data-gm-linked-item="${linked.id}"]`).click();
+    const action = workspace.locator(`[data-gm-item-id="${linked.id}"]`);
+    await expect(action.getByRole("heading", { name: linked.title, exact: true })).toBeFocused();
+    await expect(action.locator(".gm-cue:not(.gm-related-principle) dd")).toHaveText(linked.when);
+    await expect(action.locator(".gm-item-detail")).toHaveText(linked.detail);
+    await action.locator(".gm-related-principle summary").click();
+    await expect(action.locator(".gm-related-principle p")).toHaveText(seed.detail);
+    if (title === "Break pass") await expect(action.getByText("Interception Pass", { exact: true })).toBeVisible();
+  }
+  expect(writes).toHaveLength(0);
+});
+
+test("staff can find and edit Interception Pass and the Ball Flight quality on Driven Switch", async ({ page }) => {
+  const { writes } = await mockCatalog(page, { items: defaultGameModelItems });
+  const workspace = await openGameModel(page);
+  const library = workspace.getByRole("region", { name: "Technical Skills", exact: true });
+  const openSkills = workspace.getByRole("button", { name: "Technical Skills", exact: true });
+  const search = library.getByRole("searchbox", { name: "Search skills" });
+  const editor = library.getByRole("form", { name: "Edit skill" });
+  const save = editor.getByRole("button", { name: "Save changes" });
+  const interception = library.locator('[data-gm-skill="interception-pass"]');
+  const drivenSwitch = library.locator('[data-gm-skill="driven-switch"]');
+  const qualities = drivenSwitch.locator('dt:has-text("Technical qualities") + dd');
+
+  await openSkills.click();
+  await search.fill("Interception Pass");
+  await expect(drivenSwitch).toHaveCount(0);
+  await interception.getByText("Interception Pass", { exact: true }).click();
+  await interception.getByRole("button", { name: "Edit Interception Pass", exact: true }).click();
+  const cue = "Guide the first contact into the teammate’s stride.";
+  await editor.getByRole("textbox", { name: "Coaching points" }).fill(cue);
+  await save.click();
+  await expect(interception.getByText(cue, { exact: true })).toBeVisible();
+  expect(writes[0].skill).toMatchObject({ id: "interception-pass", coachingPoints: cue, revision: 0 });
+
+  await search.fill("Ball Flight");
+  await expect(interception).toHaveCount(0);
+  await drivenSwitch.getByText("Driven Switch", { exact: true }).click();
+  await expect(qualities).toContainText("Ball Flight");
+  await drivenSwitch.getByRole("button", { name: "Edit Driven Switch", exact: true }).click();
+  const flight = editor.getByRole("checkbox", { name: "Ball Flight", exact: true });
+  await expect(flight).toBeChecked();
+  await expect(flight).toHaveAttribute("value", "ball-flight");
+  await flight.uncheck();
+  await save.click();
+  await expect(qualities).toBeVisible();
+  await expect(qualities).not.toContainText("Ball Flight");
+  expect(writes[1].skill.id).toBe("driven-switch");
+  expect(writes[1].skill.qualityIds).not.toContain("ball-flight");
+
+  await openGameModel(page);
+  await openSkills.click();
+  await search.fill("Interception Pass");
+  await interception.getByText("Interception Pass", { exact: true }).click();
+  await expect(interception.getByText(cue, { exact: true })).toBeVisible();
+  await search.fill("Driven Switch");
+  await drivenSwitch.getByText("Driven Switch", { exact: true }).click();
+  await expect(qualities).toBeVisible();
+  await expect(qualities).not.toContainText("Ball Flight");
+  expect(writes).toHaveLength(2);
+});
+
 test("the action picker keeps hidden links, allows other roles and can show only selected skills", async ({ page }) => {
   const { writes } = await mockCatalog(page, { items: defaultGameModelItems });
   const workspace = await openGameModel(page);

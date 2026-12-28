@@ -32,7 +32,7 @@ test("the team catalogue starts with existing principles and keeps every IDP rol
 });
 
 test("the technical skills catalogue keeps core and position priorities distinct", () => {
-  expect(gameModelTechnicalSkills).toHaveLength(186);
+  expect(gameModelTechnicalSkills).toHaveLength(187);
   expect(gameModelTechnicalSkills.filter(({ core }) => core)).toHaveLength(5);
   expect(new Set(gameModelTechnicalSkills.map(({ id }) => id)).size).toBe(gameModelTechnicalSkills.length);
 

@@ -31,6 +31,7 @@ export const skillQualities = Object.freeze([
   Object.freeze({ id: "pass-weight", title: "Pass Weight" }),
   Object.freeze({ id: "accuracy", title: "Accuracy" }),
   Object.freeze({ id: "ball-speed", title: "Ball Speed" }),
+  Object.freeze({ id: "ball-flight", title: "Ball Flight" }),
   Object.freeze({ id: "execution-speed", title: "Execution Speed" }),
   Object.freeze({ id: "consistency", title: "Consistency" }),
 ]);
@@ -140,7 +141,7 @@ const originalSkills = [
     coachingPoints: "Shape the contact to bend around the presser and bring the ball back into the receiving lane.",
     whatGoodLooksLike: "The ball bypasses the presser and reaches the teammate at a usable pace.",
     existingPractice: "Build-up Rhythm",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -167,7 +168,7 @@ const originalSkills = [
     coachingPoints: "Strike through the ball. Match the height and pace to the lane across the pitch.",
     whatGoodLooksLike: "The far-side player can use their first touch before the block arrives.",
     existingPractice: "Build-up Rhythm",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -223,7 +224,7 @@ const originalSkills = [
     coachingPoints: "Use clean contact and shape the delivery so the runner can attack it before the line sets.",
     whatGoodLooksLike: "The ball reaches the runner’s path behind the line with a playable height and pace.",
     existingPractice: "",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -237,7 +238,7 @@ const originalSkills = [
     coachingPoints: "Play the forward angle towards the second post at a pace the arriving runner can meet.",
     whatGoodLooksLike: "The delivery reaches the forward path into the second-post zone at the right pace.",
     existingPractice: "",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -278,7 +279,7 @@ const originalSkills = [
     coachingPoints: "Set the ball within striking distance and put the supporting foot beside the ball.",
     whatGoodLooksLike: "The shot travels cleanly through the open lane towards the intended part of goal.",
     existingPractice: "",
-    qualityIds: ["accuracy", "ball-speed", "consistency"],
+    qualityIds: ["accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {

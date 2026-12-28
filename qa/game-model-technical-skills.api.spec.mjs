@@ -24,7 +24,7 @@ const index = buildSkillIndex(defaultGameModelItems);
 
 test("every technique has a reusable definition, quality and position vocabulary", () => {
   expect(skillCategories).toHaveLength(19);
-  expect(skillQualities.map((q) => q.title).sort()).toEqual(["Accuracy","Ball Speed","Consistency","Execution Speed","Pass Weight"]);
+  expect(skillQualities.map((q) => q.title).sort()).toEqual(["Accuracy","Ball Flight","Ball Speed","Consistency","Execution Speed","Pass Weight"]);
   expect(skillVariations.map((q) => q.title).sort()).toEqual(["At Speed","First Time","Left Foot","Right Foot","Under Contact","Under Pressure"]);
   expect(new Set(skills.map((s) => s.title.toLowerCase())).size).toBe(skills.length);
   expect(skills.map((s) => s.id)).toEqual(gameModelTechnicalSkills.map((s) => s.id));
@@ -44,7 +44,7 @@ test("all active actions, skills and MG entries resolve in both directions, incl
   const outfield = defaultGameModelItems.filter((item) => item.kind === "individual-action");
   const ids = [...outfield, ...goalkeeperActions].map((item) => item.id);
   expect(Object.keys(actionSkillMap).sort()).toEqual(ids.sort());
-  expect(index.byAction.size).toBe(149);
+  expect(index.byAction.size).toBe(ids.length);
   expect(index.byPrinciple.size).toBe(111);
   for (const [id, row] of Object.entries(actionSkillMap)) {
     const action = outfield.find((item) => item.id === id);
@@ -54,7 +54,8 @@ test("all active actions, skills and MG entries resolve in both directions, incl
     expect(new Set(wanted).size, id).toBe(wanted.length);
     expect(wanted.length, id).toBeLessThanOrEqual(64);
     expect(wanted.every((skill) => skillIds.has(skill)), id).toBe(true);
-    expect(mapped.principles.map((p) => p.id).sort(), id).toEqual([...row.principleIds].sort());
+    const related = new Set([action?.relatedPrincipleId, ...row.principleIds].filter(Boolean));
+    expect(mapped.principles.map((p) => p.id).sort(), id).toEqual([...related].sort());
     expect(mapped.direct.map((s) => s.id).sort(), id).toEqual([...row.direct].sort());
     expect(mapped.conditional.map((s) => s.id).sort(), id).toEqual([...row.conditional].sort());
     if (action) {
@@ -82,6 +83,79 @@ test("all active actions, skills and MG entries resolve in both directions, incl
   expect(index.byAction.get(balance).conditional.map((s) => s.id)).toEqual(expect.arrayContaining(["stepping-in","defensive-header","directed-clearance"]));
   expect(index.byAction.get(sweet).direct.map((s) => s.id)).toEqual(expect.arrayContaining(["through-pass","directional-first-touch","close-control-carrying"]));
   expect(index.byAction.get(sweet).principles.map((p) => p.id)).toEqual(expect.arrayContaining([mg+"3",mg+"4"]));
+});
+
+test("all twelve clarified MG slots retain their names and lead to editable, role-specific IDP actions", () => {
+  const pressing = [
+    [4, "1v1 duels > 1 touch smash", ["deceleration", "poke-tackle"]],
+    [7, "Zero player in +1", ["establishing-position-before-contact", "directional-first-touch"]],
+    [8, "Break pass", ["stepping-in", "interception-pass"]],
+  ];
+  const phases = {
+    "build-up": [[11, "BU Player in 2.5 corridors", []], [15, "SOP with Missile", ["driven-switch", "aerial-first-touch"]]],
+    "creating-phase": [[4, "Split / Double", []], [8, "Air Gate", ["clipped-pass", "chipped-pass", "aerial-first-touch"]],
+      [10, "SOP with Rytm", ["one-touch-pass", "driven-ground-pass", "open-body-receiving"]]],
+    "high-press": pressing, "high-press-vs-gk": pressing,
+    "box-defending": [[5, "2-ball orientation", ["first-time-clearance", "shot-block"]]],
+  };
+  const primary = [];
+  for (const [subPhaseId, entries] of Object.entries(phases)) {
+    for (const [slot, title, required] of entries) {
+      const id = `mini-game-principle-${subPhaseId}-${slot}`;
+      const mgItem = defaultGameModelItems.find((item) => item.id === id);
+      expect(mgItem).toMatchObject({ kind: "mini-game-principle", title, subPhaseId, revision: 0 });
+      expect(mgItem.detail.trim(), title).toBeTruthy();
+      const entry = index.byPrinciple.get(id);
+      expect(entry.note).not.toContain("Staff clip needed");
+      const attached = entry.actions.filter((action) => action.relatedPrincipleId === id);
+      expect(attached.length, title).toBeGreaterThan(0);
+      const linked = entry.skills.map((s) => s.id);
+      if (required.length) expect(linked, title).toEqual(expect.arrayContaining(required));
+      else expect(linked, title).toEqual([]);
+      if (title === "SOP with Rytm") expect(linked).not.toContain("driven-switch");
+      for (const action of attached) {
+        primary.push(action.id);
+        expect(action.when.trim() && action.detail.trim() && actionSkillMap[action.id].note.trim()).toBeTruthy();
+        expect(action.positionIds.length).toBeGreaterThan(0);
+        for (const role of action.positionIds) {
+          expect(gameModelActionForFocus(defaultGameModelItems, action.id, role)).toMatchObject({
+            actionId: action.id, title: action.title, positionId: role, detail: action.detail, when: action.when,
+          });
+        }
+      }
+    }
+  }
+  expect(new Set(primary).size).toBe(19);
+  for (const [slot] of pressing) {
+    const detail = (phase) => defaultGameModelItems.find((i) => i.id === `mini-game-principle-${phase}-${slot}`).detail;
+    expect(detail("high-press")).toBe(detail("high-press-vs-gk"));
+  }
+  for (const phase of ["high-press", "high-press-vs-gk"]) {
+    const zero = index.byAction.get(phase + "-zero-the-direct-opponent");
+    const spare = index.byAction.get(phase + "-cover-and-collect-as-plus-one");
+    expect(zero.direct.map((s) => s.id)).toContain("using-body-to-separate-opponent-from-ball");
+    expect(spare.conditional.map((s) => s.id)).toContain("directional-first-touch");
+    expect(index.byAction.get(phase + "-break-pass").direct.map((s) => s.id)).toContain("interception-pass");
+  }
+  const updated = defaultGameModelItems.map((item) => item.id === "high-press-break-pass"
+    ? { ...item, relatedPrincipleId: null, technicalSkillIds: [] } : item);
+  const changed = buildSkillIndex(updated);
+  expect(changed.byAction.get("high-press-break-pass")).toMatchObject({ principles: [], direct: [], conditional: [] });
+  expect(changed.byAction.get("high-press-vs-gk-break-pass").principles).toHaveLength(1);
+});
+
+test("Ball Flight is selectable with all five earlier qualities and stays off ground-only passes", async () => {
+  const flight = skills.filter((skill) => skill.qualityIds.includes("ball-flight")).map((skill) => skill.id);
+  expect(flight).toEqual(expect.arrayContaining(["driven-switch", "clipped-pass", "chipped-pass", "lofted-pass",
+    "long-pass-over-the-backline", "early-cross", "inswinging-delivery", "driven-goal-kick"]));
+  expect(flight).not.toContain("driven-ground-pass");
+  expect(flight).not.toContain("interception-pass");
+  const qualityIds = skillQualities.map((q) => q.id);
+  const skill = { ...skills.find((s) => s.id === "driven-switch"), qualityIds };
+  const options = { config, fetchImpl: async (_path, init) => Response.json([JSON.parse(init.body)]) };
+  expect(await saveGameModelSkill(scope, skill, options)).toMatchObject({ ok: true, skill: { qualityIds } });
+  expect(await saveGameModelSkill(scope, { ...skill, qualityIds: [...qualityIds, "ball-flight"] }, options))
+    .toMatchObject({ status: 400 });
 });
 
 test("inherited links keep the original action revision and IDP selection, explicit clears and archives stay cleared", async () => {

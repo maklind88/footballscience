@@ -264,6 +264,17 @@ export const defendingSkills = [
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
+    id: "interception-pass",
+    title: "Interception Pass",
+    category: "Interceptions",
+    positionIds: ["LB", "CB", "RB", "CMF-6", "CMF-8", "CMF-10", "LW", "RW", "9"],
+    definition: "Intercept the pass to your direct opponent and redirect it to a teammate in one touch to start our attack.",
+    coachingPoints: "Step in front as the ball travels. Set the angle of your foot early and use the pace of the pass to find your teammate.",
+    whatGoodLooksLike: "The first contact beats your direct opponent and lets a teammate attack without breaking stride.",
+    qualityIds: ["pass-weight", "accuracy", "execution-speed", "consistency"],
+    variationIds: ["left-foot", "right-foot", "under-pressure", "under-contact", "at-speed", "first-time"],
+  },
+  {
     id: "shot-block",
     title: "Shot Block",
     category: "Blocking",

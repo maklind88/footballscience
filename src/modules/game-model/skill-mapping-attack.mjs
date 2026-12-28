@@ -120,7 +120,7 @@ export const attackingSkills = {
   "build-up-w-make-change-corridor-possible": {
     direct: [],
     conditional: ["receiving-on-the-move", "cushion-touch", "aerial-first-touch", "chest-control", "thigh-control"],
-    principleIds: ["mini-game-principle-build-up-6"],
+    principleIds: ["mini-game-principle-build-up-6", "mini-game-principle-build-up-15"],
     note: "Hold the far side. Meet a flat ball in stride or cushion the dropping switch.",
   },
   "build-up-w-threaten-the-space-behind": {

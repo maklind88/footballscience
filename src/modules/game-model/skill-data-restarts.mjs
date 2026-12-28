@@ -7,7 +7,7 @@ export const restartsSkills = [
     definition: "Bend a stationary free kick round or over the wall.",
     coachingPoints: "Approach at an angle. Wrap the instep around the outer panel and finish across the body.",
     whatGoodLooksLike: "The ball clears the wall and curves into the selected target.",
-    qualityIds: ["accuracy", "ball-speed", "execution-speed", "consistency"],
+    qualityIds: ["accuracy", "ball-speed", "execution-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
   {
@@ -18,7 +18,7 @@ export const restartsSkills = [
     definition: "Strike a free kick with a fast, direct flight.",
     coachingPoints: "Use a compact approach. Lock the ankle and drive through the ball with the laces.",
     whatGoodLooksLike: "The strike travels at pace through the target line without floating over it.",
-    qualityIds: ["accuracy", "ball-speed", "consistency"],
+    qualityIds: ["accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
   {
@@ -29,7 +29,7 @@ export const restartsSkills = [
     definition: "Finish directly from a free kick into a chosen part of goal.",
     coachingPoints: "Set the approach for the target corner. Match the contact height to the wall and keep the standing foot steady.",
     whatGoodLooksLike: "The ball beats the wall and reaches the intended part of goal.",
-    qualityIds: ["accuracy", "ball-speed", "consistency"],
+    qualityIds: ["accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
   {
@@ -40,7 +40,7 @@ export const restartsSkills = [
     definition: "Curl a stationary delivery in towards goal for an attacking runner.",
     coachingPoints: "Use the left foot from the right or right foot from the left. Wrap the instep under and around the ball.",
     whatGoodLooksLike: "The flight bends towards goal and drops into the assigned run beyond the first defender.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
   {
@@ -51,7 +51,7 @@ export const restartsSkills = [
     definition: "Curl a stationary delivery away from goal towards the attacking run.",
     coachingPoints: "Use the right foot from the right or left foot from the left. Sweep through the outer panel.",
     whatGoodLooksLike: "The ball moves away from the keeper and reaches the runner at a playable height.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
   {
@@ -62,7 +62,7 @@ export const restartsSkills = [
     definition: "Drive a restart into the target zone on a fast, flatter flight.",
     coachingPoints: "Plant level and drive the instep through just below centre. Keep the follow-through on the target line.",
     whatGoodLooksLike: "The delivery clears the first defender and reaches the designated zone before the line can step out.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
   {
@@ -106,7 +106,7 @@ export const restartsSkills = [
     definition: "Add distance to a two-handed overhead throw with the whole body.",
     coachingPoints: "Transfer weight from back to front through the hips and trunk. Keep both feet down through release.",
     whatGoodLooksLike: "The ball reaches the distant target without losing direction or lifting a foot at release.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["under-pressure"],
   },
   {
@@ -326,7 +326,7 @@ export const restartsSkills = [
     definition: "Throw over the shoulder into the path of a breaking runner.",
     coachingPoints: "Step with the opposite foot. Drive the throwing arm over the shoulder and follow the run.",
     whatGoodLooksLike: "The ball clears the nearest opponent and the runner receives in stride.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["under-pressure", "at-speed"],
   },
   {
@@ -337,7 +337,7 @@ export const restartsSkills = [
     definition: "Release a fast throw from the side of the body on a low flight.",
     coachingPoints: "Step towards the receiver. Sweep the throwing arm through beside the hip and finish towards the target.",
     whatGoodLooksLike: "The ball travels quickly past the first opponent at a controllable height.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "execution-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "execution-speed", "ball-flight", "consistency"],
     variationIds: ["under-pressure", "at-speed"],
   },
   {
@@ -348,7 +348,7 @@ export const restartsSkills = [
     definition: "Strike the ball from the hands on a low, fast side-on flight.",
     coachingPoints: "Release across the body. Tilt the trunk and swing the instep through the ball before it drops.",
     whatGoodLooksLike: "The kick travels flat beyond the press and reaches the intended runner.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -359,7 +359,7 @@ export const restartsSkills = [
     definition: "Strike the ball from the hands just after it bounces.",
     coachingPoints: "Drop the ball ahead of the kicking foot. Plant beside the bounce and strike through the first rise.",
     whatGoodLooksLike: "The kick carries cleanly towards the target without a second bounce before contact.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -370,7 +370,7 @@ export const restartsSkills = [
     definition: "Drive a stationary goal kick into the planned receiving or duel area.",
     coachingPoints: "Use a consistent angled run-up. Plant beside the ball and drive the instep through just below centre.",
     whatGoodLooksLike: "The ball reaches the named target with support close enough to contest the next touch.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot"],
   },
 ];

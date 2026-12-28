@@ -5,6 +5,7 @@ import {
 import { additionalGameModelActions } from "./additional-actions.mjs";
 import { actionSubPhases, individualActions } from "./default-actions.mjs";
 import { recommendedSkillIds } from "./skill-index.mjs";
+import { principleActions, principleDetails } from "./principle-actions.mjs";
 
 export { gameModelTechnicalSkills } from "./technical-skills.mjs";
 
@@ -44,12 +45,10 @@ function principleDefaults(kind, source) {
     const names = new Set([...direct, ...shared]);
     // These keys identify the seed slots. Keep the original order in the seed
     // lists so team overrides continue to target the same item across releases.
-    return [...names].map((title, index) => defaultItem({
-      id: `${kind}-${subPhase.id}-${index + 1}`,
-      kind,
-      subPhaseId: subPhase.id,
-      title,
-    }));
+    return [...names].map((title, index) => {
+      const id = `${kind}-${subPhase.id}-${index + 1}`;
+      return defaultItem({ id, kind, subPhaseId: subPhase.id, title, detail: principleDetails[id] });
+    });
   });
 }
 
@@ -67,6 +66,10 @@ export const defaultGameModelItems = Object.freeze([
     positionIds: rolesToPositions[action.role],
   }))),
   ...additionalGameModelActions.map(actionWithSkills),
+  ...principleActions.map((action) => actionWithSkills({
+    ...defaultItem({ ...action, kind: "individual-action" }),
+    relatedPrincipleId: action.relatedPrincipleId,
+  })),
 ]);
 
 export function gameModelActionForFocus(items, actionId, positionId) {

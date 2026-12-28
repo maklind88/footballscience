@@ -41,4 +41,19 @@ test("the skill migration is repeatable, preserves coaching choices and prevents
   assert.equal(await statementOutcome(db, insert(101,301,"other-skill"), service), "23505");
   assert.equal(await statementOutcome(db, insert(101,302), service), "23503");
   assert.equal(await statementOutcome(db, "delete from public.game_model_skill_overrides", service), "42501");
+
+  const qualityFiles = readdirSync(root).filter((name) => name.endsWith("_game_model_ball_flight_quality.sql"));
+  assert.equal(qualityFiles.length, 1);
+  const all = ["pass-weight", "accuracy", "ball-speed", "execution-speed", "consistency", "ball-flight"];
+  const update = (array) => `update public.game_model_skill_overrides set quality_ids=${array} where team_id='${id(301)}'`;
+  const values = `array['${all.join("','")}']`;
+  assert.equal(await statementOutcome(db, update(values), service), "23514");
+  await apply(qualityFiles[0]);
+  await sql(`set role service_role; ${update(values)};`);
+  await apply(qualityFiles[0]);
+  const saved = await sql("select json_agg(quality_ids order by team_id) from public.game_model_skill_overrides");
+  assert.deepEqual(JSON.parse(saved), [all, ["accuracy"]]);
+  assert.equal(await statementOutcome(db, update(`${values} || array['extra']`), service), "23514");
+  assert.equal(await statementOutcome(db, update("array['accuracy',null]"), service), "23514");
+  assert.equal(await statementOutcome(db, update(values), { role: "authenticated" }), "42501");
 });

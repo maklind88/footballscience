@@ -7,7 +7,7 @@ export const finishingSkills = [
     definition: "Drive a fast cross across the face of goal.",
     coachingPoints: "Plant beside the ball and punch the instep through centre with a short follow-through.",
     whatGoodLooksLike: "The ball beats the first defender and reaches the target at pace.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -18,7 +18,7 @@ export const finishingSkills = [
     definition: "Bend the cross around a defender and back into the runner’s path.",
     coachingPoints: "Approach at an angle. Wrap the instep around the outside panel.",
     whatGoodLooksLike: "The flight curves clear of the blocker and meets the intended run.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -29,7 +29,7 @@ export const finishingSkills = [
     definition: "Lift the ball over the nearest defenders for a runner attacking the far side.",
     coachingPoints: "Plant just behind the ball. Strike underneath with a smooth follow-through.",
     whatGoodLooksLike: "The cross clears the first line and drops on the far-side run.",
-    qualityIds: ["pass-weight", "accuracy", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -51,7 +51,7 @@ export const finishingSkills = [
     definition: "Cross an incoming pass without settling the ball.",
     coachingPoints: "Adjust while the ball travels. Set the standing foot early and swing through the moving ball.",
     whatGoodLooksLike: "The first contact reaches the target run before the block arrives.",
-    qualityIds: ["pass-weight", "accuracy", "execution-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "execution-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed", "first-time"],
   },
   {
@@ -62,7 +62,7 @@ export const finishingSkills = [
     definition: "Deliver a cross without breaking running rhythm.",
     coachingPoints: "Set the last touch one stride ahead. Take a short plant step and whip through on the run.",
     whatGoodLooksLike: "The delivery reaches the runner without a stop to reset the feet.",
-    qualityIds: ["pass-weight", "accuracy", "execution-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "execution-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -73,7 +73,7 @@ export const finishingSkills = [
     definition: "Bend a live cross in towards the goalmouth.",
     coachingPoints: "Open the approach and wrap the inside instep round the ball towards goal.",
     whatGoodLooksLike: "The ball bends behind the line and the runner reaches it before the keeper.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -84,7 +84,7 @@ export const finishingSkills = [
     definition: "Bend a live cross away from the keeper towards an arriving attacker.",
     coachingPoints: "Open the hip and sweep the instep through the outer panel to curl away from goal.",
     whatGoodLooksLike: "The ball moves away from the keeper into the attacker’s path.",
-    qualityIds: ["pass-weight", "accuracy", "ball-speed", "consistency"],
+    qualityIds: ["pass-weight", "accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -128,7 +128,7 @@ export const finishingSkills = [
     definition: "Bend a controlled finish round the keeper into a corner.",
     coachingPoints: "Open the hip and brush the inside instep round the side of the ball.",
     whatGoodLooksLike: "The ball curls beyond the keeper and inside the chosen post.",
-    qualityIds: ["accuracy", "ball-speed", "consistency"],
+    qualityIds: ["accuracy", "ball-speed", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {
@@ -161,7 +161,7 @@ export const finishingSkills = [
     definition: "Lift a soft finish over a closing keeper.",
     coachingPoints: "Shorten the last stride. Slide under the ball and lift with a brief follow-through.",
     whatGoodLooksLike: "The shot clears the keeper and drops under the bar.",
-    qualityIds: ["accuracy", "consistency"],
+    qualityIds: ["accuracy", "ball-flight", "consistency"],
     variationIds: ["left-foot", "right-foot", "under-pressure", "at-speed"],
   },
   {

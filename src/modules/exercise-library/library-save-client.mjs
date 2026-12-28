@@ -7,13 +7,33 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
   const baselines = new Map(), deniedReads = new Set();
   // A different module's refresh can trigger replay before we have read the
   // library revision that rejected this operation. Never rebase the edit.
-  const awaitingRead = new Map();
+  const awaitingRead = new Map(), reviewKeys = new Set();
   const current = expected => Boolean(expected) && expected === getScope();
   const failed = (reason, extra = {}) => ({ saved: false, reason, ...extra });
   function activate(expected) {
-    if (scope !== expected) { baselines.clear(); deniedReads.clear(); awaitingRead.clear(); scope = expected; }
+    if (scope !== expected) { baselines.clear(); deniedReads.clear(); awaitingRead.clear(); reviewKeys.clear(); scope = expected; }
   }
-  function publish(key, result, expected) { if (current(expected)) onState(key, result); }
+  function publish(key, result, expected) {
+    if (!current(expected)) return;
+    if (result.conflicts?.length) reviewKeys.add(key);
+    else if (!result.storageUnavailable) reviewKeys.delete(key);
+    onState(key, result);
+  }
+
+  async function repeatedConflict(key, change, expected) {
+    // A second click in an editor is a new save call, not replay(). Only
+    // reuse the most recent overlapping edit, including its exact predecessor.
+    const ids = new Set(change.records.map(record => record.id));
+    const rows = await store.list(expected).catch(() => []);
+    const last = rows.reverse().find(row => row.key === key && row.change.records.some(record => ids.has(record.id)));
+    if (!current(expected) || !last || last.imported || last.status === "review" ||
+        JSON.stringify(last.change.records) !== JSON.stringify(change.records)) return null;
+    const view = await project(key, expected);
+    if (!view?.conflicts.includes(last.change.id)) return null;
+    return failed("This edit is already retained for review.", {
+      ...view, locallySaved: true, centrallySaved: false, conflict: true,
+    });
+  }
 
   async function project(key, expected = getScope()) {
     if (!current(expected)) return null;
@@ -110,6 +130,11 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
         const view = await project(key, expected);
         return view ? { saved: true, centrallySaved: !view.pending, ...view } : failed("Account or team changed.");
       }
+      if (reviewKeys.has(key)) {
+        const existing = await repeatedConflict(key, change, expected);
+        if (!current(expected) || !canWrite(key) || !baselines.has(key)) return failed("Account, team or edit permission changed.");
+        if (existing) { publish(key, existing, expected); return existing; }
+      }
       let row = { scope: expected, key, change, baseRevision: baselines.get(key).revision, createdAt: (lastCreatedAt = Math.max(Date.now(), lastCreatedAt + 1)) };
       let durable = false;
       try { row = await store.putPending(row); durable = true; } catch {}
@@ -164,7 +189,7 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     serial = work; return work;
   }
 
-  async function resolvePending(row, choice, expectedCentralValue) {
+  async function resolvePending(row, choice, expectedCentralValue, review = null) {
     const expected = getScope();
     if (!current(expected) || row.scope !== expected || !canWrite(row.key) || !baselines.has(row.key)) return failed("Account or edit permission changed.");
     if (expectedCentralValue !== undefined && baselines.get(row.key).value !== expectedCentralValue) return failed("The central library changed. Reopen this review before choosing a version.");
@@ -180,7 +205,11 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
       const result = await save(row.key, before, JSON.stringify([...records.values()]));
       if (!result.saved || !current(expected)) return result;
     }
-    await store.archivePending(row);
+    if (review && choice === "central") {
+      await store.archivePending(row, { copies: review.copies, active: () => current(expected) && review.active() &&
+        canWrite(row.key) && baselines.get(row.key)?.value === expectedCentralValue });
+      for (const copy of review.copies) awaitingRead.delete(copy.id);
+    } else await store.archivePending(row);
     if (!current(expected)) return failed("Account changed. The reviewed version was archived.");
     const view = await project(row.key, expected);
     publish(row.key, { ...view, serverBacked: true }, expected);

@@ -726,8 +726,14 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const libraryPending = library.some(state => state.pending);
     const libraryReview = library.some(state => state.pending && (state.conflict || state.conflicts?.length));
     const period = manifest.entries?.["football-periodization-v2"];
+    // After a restart the previous 409 is no longer in memory. Only attribute a
+    // newer revision to this user's own pending Period edit.
+    const periodRevision = centralStatus.metadata?.["football-periodization-v2"]?.revision;
     const periodReview = owner && period?.principalScope === owner && period.pendingCentralSync &&
-      centralStatus.periodReview?.scope === owner && centralStatus.periodReview.baseRevision === period.pendingBaseRevision;
+      ((centralStatus.periodReview?.scope === owner && centralStatus.periodReview.baseRevision === period.pendingBaseRevision) ||
+       (centralStatus.lastFetchedScope === owner && String(manifest.lastCentralError).startsWith("Stale periodization data ") &&
+        Number.isSafeInteger(period.pendingBaseRevision) && period.pendingBaseRevision >= 0 &&
+        Number.isSafeInteger(periodRevision) && periodRevision > period.pendingBaseRevision));
     const syncError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
       centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
       (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "");
@@ -739,11 +745,25 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const hasPendingCentralSync = libraryPending || scoped.pending;
     const isOffline = navigatorRef?.onLine === false;
     const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && medicalCacheNotice(manifest);
-    const warn = !allowed && owner && win.platformAuthStore?.getCurrentUser?.()?.status === "active";
+    const active = owner && win.platformAuthStore?.getCurrentUser?.()?.status === "active";
+    const warn = !allowed && active;
+    const review = active && libraryReview && bridge?.canReviewLibraryConflict?.() ? async event => {
+      if (owner !== bridge.getReadScope() || !bridge.canReviewLibraryConflict()) return;
+      const button = event.currentTarget;
+      const opened = await bridge.reviewLibraryConflict();
+      if (opened === false && owner === bridge.getReadScope() && button.isConnected) {
+        button.textContent = "Library review unavailable. Try again";
+      }
+    } : null;
+    if (ui.profileLibraryReview) {
+      ui.profileLibraryReview.hidden = !review;
+      ui.profileLibraryReview.onclick = review;
+    }
     renderSaveWarning(ui.platformSaveWarning, {
       save: warn && error && !cacheNotice,
       sync: warn && (syncError || libraryReadError || libraryReadDenied),
       libraryReview: warn && libraryReview,
+      review,
       periodReview: warn && periodReview,
       offline: warn && isOffline && (libraryPending || scoped.ownedPending),
     });

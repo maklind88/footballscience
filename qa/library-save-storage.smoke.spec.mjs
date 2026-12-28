@@ -113,6 +113,30 @@ test("library recovery review applies an explicitly selected version and archive
 });
 
 
+test("a library conflict cannot archive another tab's new edit or any independent pending record", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const { createLibrarySaveStore } = await import("/src/modules/exercise-library/library-save-store.mjs");
+    const key = "football-session-exercise-library-v1", databaseName = "qa-library-stale-review-" + crypto.randomUUID();
+    const store = createLibrarySaveStore({ databaseName }), other = createLibrarySaveStore({ databaseName });
+    const pending = (target, id, record, title) => target.putPending({ key, scope: "owner", createdAt: 1,
+      change: { id, key, schema: 1, records: [{ id: record, before: null, after: { id: record, title } }] } });
+    try {
+      const first = await pending(store, "a", "entry", "local");
+      await pending(other, "b", "independent", "draft");
+      await pending(other, "c", "entry", "later");
+      const reviewed = await store.archivePending(first, { copies: [first], active: () => true }).then(() => true, () => false);
+      const retained = await store.exportScope("owner");
+      return { reviewed, pending: retained.pending.map(row => row.change.id).sort(), archived: retained.recovery.length };
+    } finally {
+      await store.close();
+      await other.close();
+      indexedDB.deleteDatabase(databaseName);
+    }
+  });
+  expect(result).toEqual({ reviewed: false, pending: ["a", "b", "c"], archived: 0 });
+});
+
 test("an uncached central receipt keeps the exact pending generation for offline recovery", async ({page}) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {

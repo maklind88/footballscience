@@ -136,6 +136,27 @@ test("library refresh does not resend rejected records and still syncs independe
   expect(restarted.states.at(-1)[1]).toMatchObject({ pending: true, conflicts: [retained[0].change.id] });
 });
 
+test("submitting the same rejected library change again retains one exact copy before and after a fresh read", async () => {
+  const h = harness();
+  const local = [{ ...initial[0], title: "draft" }, initial[1]];
+  const team = [{ ...initial[0], title: "team" }, initial[1]];
+  await h.client.observe(key, text(initial), 1);
+  h.server(team);
+  const save = () => h.client.save(key, text(initial), text(local));
+  expect(await save()).toMatchObject({ conflict: true, locallySaved: true });
+  const pending = await h.store.list("owner");
+  const attempts = await Promise.all([save(), save(), save()]);
+  for (const result of attempts) expect(result).toMatchObject({ saved: false, conflict: true, locallySaved: true, centrallySaved: false });
+  await h.client.observe(key, text(team), 2);
+  await save();
+  expect(h.sent).toHaveLength(1);
+  expect(await h.store.list("owner")).toEqual(pending);
+  expect(h.value()).toEqual(team);
+  const distinct = [{ ...local[0], title: "different draft" }, initial[1]];
+  expect(await h.client.save(key, text(initial), text(distinct))).toMatchObject({ conflict: true, locallySaved: true });
+  expect((await h.store.list("owner")).map(row => row.change.records[0].after.title)).toEqual(["draft", "different draft"]);
+});
+
 test("a rejected library batch blocks dependent edits transitively even if their own record still matches", async () => {
   const h = harness();
   const original = [...initial, { id: "c", title: "C" }];

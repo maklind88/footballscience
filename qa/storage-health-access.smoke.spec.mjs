@@ -153,9 +153,12 @@ test(`a retained library conflict is identified outside Sessions without replay 
   const key = "football-session-exercise-library-v1";
   const version = title => JSON.stringify([{ id: "example", title }]);
   let value = version("initial"), revision = 5, attempts = 0;
+  let deniedRead = false, freshReads = 0;
   await page.route("**/api/app-state**", async route => {
     const request = route.request();
     if (request.method() === "GET") {
+      if (request.headers()["x-footballscience-fresh-state"] === "1") freshReads++;
+      if (deniedRead) return route.fulfill({ json: { ok: true, entries: {}, deniedKeys: [key] } });
       return route.fulfill({ json: { ok: true, entries: { [key]: value }, metadata: { [key]: { revision } } } });
     }
     if (request.postDataJSON().key !== key) return route.fallback();
@@ -168,6 +171,9 @@ test(`a retained library conflict is identified outside Sessions without replay 
   const result = await page.evaluate(([key, before, after]) =>
     window.footballScienceCentralState.saveLibrary(key, before, after), [key, version("initial"), version("local")]);
   expect(result).toMatchObject({ conflict: true, locallySaved: true, centrallySaved: false });
+  const repeated = await page.evaluate(([key, before, after]) =>
+    window.footballScienceCentralState.saveLibrary(key, before, after), [key, version("initial"), version("local")]);
+  expect(repeated).toMatchObject({ saved: false, conflict: true, locallySaved: true, centrallySaved: false });
   const warning = page.locator("#platformSaveWarning");
   await expect(warning).toContainText("Exercise Library");
   for (let i = 0; i < 3; i++) await refresh();
@@ -183,12 +189,179 @@ test(`a retained library conflict is identified outside Sessions without replay 
     return { pending: rows.length, local: rows[0]?.change.records[0].after.title, team: JSON.parse(bridge.getLibrarySaveState(key).value)[0].title };
   }, key);
   expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
+  const review = warning.getByRole("button", { name: "Review changes" });
+  const dialog = page.getByRole("dialog", { name: "Exercise Library", exact: true });
+  const compare = dialog.getByRole("button", { name: "Keep team version" });
+  const archive = dialog.getByRole("button", { name: "Archive local edit" });
+  const close = dialog.getByRole("button", { name: "Close" });
+  const otherFailure = async active => page.evaluate(active => {
+    const bridge = window.footballScienceCentralState;
+    window.originalStatus ||= bridge.getStatus;
+    bridge.getStatus = () => ({ ...window.originalStatus(), lastWriteError: active ? "private separate failure" : "" });
+    window.footballScienceDataSafety.refreshStatus();
+  }, active);
+  await otherFailure(true);
+  await expect(warning).toContainText("Sync failed");
+  await expect(warning).not.toContainText("private");
+  const firstReads = freshReads;
+  await review.click();
+  await expect(dialog).toContainText("On this device · local");
+  await expect(dialog).toContainText("Team · team");
+  await expect(dialog.locator("input,pre")).toHaveCount(0);
+  await expect(dialog.getByText(/Use my retained version/)).toHaveCount(0);
+  expect(freshReads).toBeGreaterThan(firstReads);
+  await compare.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await close.click();
+  expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
+  if (!performance) {
+    await page.evaluate(() => {
+      const add = IDBObjectStore.prototype.add;
+      let archived = 0;
+      IDBObjectStore.prototype.add = function(...args) {
+        if (this.name === "recovery" && args[0]?.reason === "explicit-library-review" && ++archived === 2) {
+          IDBObjectStore.prototype.add = add;
+          this.transaction.abort();
+          return;
+        }
+        return add.apply(this, args);
+      };
+    });
+    // Simulate a second copy left by a version without repeat protection.
+    await page.evaluate(async () => {
+      const { createLibrarySaveStore } = await import("/src/modules/exercise-library/library-save-store.mjs");
+      const store = createLibrarySaveStore();
+      const [row] = await store.list(window.footballScienceCentralState.getReadScope());
+      await store.putPending({ ...row, change: { ...row.change, id: "legacy-copy" } });
+      await store.close();
+    });
+    await refresh();
+    await review.click();
+    await expect(dialog).toContainText("2 identical local copies");
+    await compare.click();
+    await archive.click();
+    await expect(dialog).toContainText("Could not confirm the local archive");
+    expect(await read()).toEqual({ pending: 2, local: "local", team: "team" });
+    expect(await page.evaluate(async () => (await window.footballScienceCentralState.exportLibraryRecovery()).recovery
+      .filter(row => row.reason === "explicit-library-review").length)).toBe(0);
+    await close.click();
+  }
+  if (performance) {
+    await page.locator("#profileMenuButton").click();
+    await page.getByRole("menuitem", { name: "Review Exercise Library" }).click();
+    await compare.click();
+    value = version("newer"); revision++;
+    await archive.click();
+    await expect(dialog).toContainText("Reopen the review");
+    await close.click();
+    expect((await read()).pending).toBe(1);
+    deniedRead = true;
+    await review.click();
+    await expect(dialog).toContainText("Could not verify");
+    await expect(dialog).not.toContainText("On this device");
+    await expect(compare).toHaveCount(0);
+    await close.click();
+    deniedRead = false;
+    await refresh();
+  }
+  await review.click();
+  await compare.click();
+  const beforeConfirm = freshReads;
+  await archive.click();
+  await expect(dialog).toContainText("archived on this device");
+  expect(freshReads).toBeGreaterThan(beforeConfirm);
+  await close.click();
+  await expect(warning).not.toContainText("Exercise Library");
+  await expect(warning).toContainText("Sync failed");
+  await expect(warning.locator("button")).toHaveCount(0);
+  await expect(page.locator("#profileLibraryReview")).toBeHidden();
+  await otherFailure(false);
+  await expect(warning).toBeHidden();
+  expect(await read()).toMatchObject({ pending: 0, team: performance ? "newer" : "team" });
+  expect(await page.evaluate(async () => (await window.footballScienceCentralState.exportLibraryRecovery()).recovery
+    .filter(row => row.reason === "explicit-library-review").map(row => row.change.records[0].after.title))).toEqual(performance ? ["local"] : ["local", "local"]);
+  if (!performance) {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForStorageHealthApp(page);
+    expect(await page.evaluate(async () => (await window.footballScienceCentralState.exportLibraryRecovery()).recovery
+      .filter(row => row.reason === "explicit-library-review").map(row => row.change.records[0].after.title))).toEqual(["local", "local"]);
+  }
+  await refresh();
+  await expect(warning).toBeHidden();
   expect(attempts).toBe(1);
   expect(roomWrites).toEqual([]);
   await page.evaluate(() => window.platformAuthStore.clearCurrentUser());
   await expect(warning).toHaveText("");
 });
 }
+
+test("a retained Period conflict after restart requires matching team and newer revision", async ({ page, baseURL }) => {
+  await page.clock.install();
+  await start(page, baseURL, "coach", { workspace: "home" });
+  await page.clock.fastForward(16000);
+  const seed = async (owner, revision) => page.evaluate(([owner, revision]) => {
+    const key = "football-periodization-v2", bridge = window.footballScienceCentralState;
+    const scope = bridge.getReadScope();
+    window.verifiedStatus ||= bridge.getStatus;
+    bridge.getStatus = () => ({ ...window.verifiedStatus(), lastFetchedScope: scope, metadata: { [key]: { revision } } });
+    const manifest = JSON.parse(localStorage.getItem("football-data-safety-v1"));
+    manifest.lastCentralError = "Stale periodization data was not saved because the central state is already newer.";
+    manifest.entries[key] = { principalScope: owner ? scope : "another team", pendingCentralSync: true, pendingBaseRevision: 9 };
+    localStorage.setItem("football-data-safety-v1", JSON.stringify(manifest));
+    window.footballScienceDataSafety.refreshStatus();
+  }, [owner, revision]);
+  const warning = page.locator("#platformSaveWarning");
+  const update = async (owner, revision) => {
+    await seed(owner, revision);
+    // refreshStatus is debounced. Never assert a negative against the previous frame.
+    await page.clock.runFor(220);
+    await expect(warning).toContainText("Sync failed");
+  };
+  await update(false, 10);
+  await expect(warning).not.toContainText("Period has a newer team version");
+  await update(true, 9);
+  await expect(warning).not.toContainText("Period has a newer team version");
+  await update(true, 10);
+  await expect(warning).toContainText("Period has a newer team version");
+  await expect(warning.locator("button")).toHaveCount(0);
+});
+
+test("library conflict review from Account is scoped and closes if the team changes", async ({ page, baseURL }) => {
+  await start(page, baseURL, "admin", { workspace: "home" });
+  const key = "football-session-exercise-library-folders-v1";
+  const folder = name => JSON.stringify([{ id: "folder", name }]);
+  let writes = 0;
+  await page.route("**/api/app-state**", async route => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: { ok: true, entries: { [key]: folder("Team folder") }, metadata: { [key]: { revision: 5 } } } });
+    }
+    if (route.request().postDataJSON().key !== key) return route.fallback();
+    writes++;
+    return route.fulfill({ status: 409, json: { ok: false, conflicts: ["folder"], currentRevision: 5 } });
+  });
+  await page.evaluate(async ([key, before, after]) => {
+    const bridge = window.footballScienceCentralState;
+    await bridge.hydrate({ keys: [key], fresh: true });
+    await bridge.saveLibrary(key, before, after);
+  }, [key, folder("Initial"), folder("Local folder")]);
+  await expect(page.locator("#platformSaveWarning")).toBeHidden();
+  await page.locator("#profileMenuButton").click();
+  await page.getByRole("menuitem", { name: "Review Exercise Library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Exercise Library", exact: true });
+  await expect(dialog).toContainText("On this device · Local folder");
+  await dialog.getByRole("button", { name: "Keep team version" }).click();
+  await page.evaluate(() => {
+    const auth = window.platformAuthStore, user = auth.getCurrentUser();
+    const stale = document.querySelector("dialog[data-library-conflicts] section button:last-child");
+    auth.writeUsers([{ ...user, teamId: "second-team" }]);
+    auth.setCurrentUser(user.id);
+    stale.click();
+  });
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("#profileLibraryReview")).toBeHidden();
+  expect(writes).toBe(1);
+  expect(await page.evaluate(async () => (await window.footballScienceCentralState.exportLibraryRecovery()).pending.length)).toBe(0);
+});
 
 for (const competing of [false, true]) {
 test(`Period editor keeps the next note while saving (competing team edit: ${competing})`, async ({ page, baseURL }) => {

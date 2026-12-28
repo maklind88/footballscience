@@ -118,10 +118,31 @@ export function createLibrarySaveStore({ indexedDB = globalThis.indexedDB, datab
         JSON.stringify(persisted.recoveryIdentity) !== JSON.stringify(identity)) throw new Error("Recovery copy could not be verified.");
     return persisted;
   }
-  async function archivePending(original) {
+  async function archivePending(original, review = null) {
     validContext(original.scope, original.key);
     await transaction(["pending", "recovery"], "readwrite", tx => {
-      const pending = tx.objectStore("pending"), request = pending.get(original.id);
+      const pending = tx.objectStore("pending");
+      if (review) {
+        // Another tab may have queued an overlapping change since confirmation.
+        // Compare the entire reviewed group and archive all copies or none.
+        const ids = new Set(original.change.records.map(record => record.id));
+        const expected = new Map(review.copies.map(row => [row.id, JSON.stringify(row)]));
+        const request = pending.index("scopeKey").getAll([original.scope, original.key]);
+        request.onsuccess = () => {
+          const rows = request.result.filter(row => row.change.records.some(record => ids.has(record.id)));
+          if (!review.active() || !expected.has(original.id) || rows.length !== expected.size ||
+              rows.some(row => row.imported || row.status === "review" || JSON.stringify(row) !== expected.get(row.id) ||
+                JSON.stringify(row.change.records) !== JSON.stringify(original.change.records))) {
+            tx.abort(); return;
+          }
+          for (const row of rows) {
+            tx.objectStore("recovery").add({ ...row, resolvedAt: Date.now(), reason: "explicit-library-review" });
+            pending.delete(row.id);
+          }
+        };
+        return;
+      }
+      const request = pending.get(original.id);
       request.onsuccess = () => {
         const row = request.result;
         if (!row || row.scope !== original.scope || JSON.stringify(row.change) !== JSON.stringify(original.change)) { tx.abort(); return; }

@@ -109,6 +109,44 @@
       finally { record.running = false; }
     }, 0);
   }
+  function libraryConflictKeys() {
+    const user = authState.currentUser;
+    if (!librarySaveBridge?.client || !getCentralReadScope() || authState.devMode ||
+        authState.isSigningOut || profileReverificationNeeded || user?.status !== "active" ||
+        !user.teamId || user.playerOnly || user.id !== authState.session?.user?.id) return [];
+    return ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"].filter(key => {
+      const state = librarySaveBridge.state(key);
+      return librarySaveBridge.handles(key) && state?.pending && state.conflicts?.length &&
+        !state.readDenied && !state.readError && !state.storageUnavailable &&
+        (isPerformanceSessionActor() ? key === "football-session-exercise-library-v1" && canManageSessionWarmUp()
+          : canCurrentUserAutomaticallyWriteCentralStateKey(key));
+    });
+  }
+  async function reviewLibraryConflict() {
+    const scope = getCentralReadScope(), session = authState.session, keys = libraryConflictKeys();
+    const current = () => scope && scope === getCentralReadScope() && session === authState.session &&
+      authState.currentUser?.status === "active" && !authState.isSigningOut && !profileReverificationNeeded;
+    if (!keys.length) return;
+    try {
+      const { openLibraryConflictReview } = await import("./src/core/library-conflict-review.mjs");
+      if (!current()) return;
+      return await openLibraryConflictReview({ win: window, scope, current, keys, client: librarySaveBridge.client,
+        // Hydration would schedule a replay of other edits. This review only reads.
+        read: async key => {
+          const allowed = () => current() && libraryConflictKeys().includes(key);
+          if (!allowed()) return null;
+          const { ok, payload } = await readCentralStateBatches({ keys: [key], fresh: true, isCurrent: allowed });
+          const metadata = payload.metadata[key], value = payload.entries[key];
+          if (!allowed() || !ok || payload.deniedKeys.length || payload.absentKeys.length ||
+              (isPerformanceSessionActor() && !payload.canManageSessionWarmUp) || metadata?.removed ||
+              !Number.isSafeInteger(metadata?.revision) || metadata.revision < 1 || typeof value !== "string") return null;
+          return { value, revision: metadata.revision };
+        },
+      });
+    } catch {
+      if (current()) return false;
+    }
+  }
   function getLibrarySaveBridge() {
     if (!librarySaveBridgePromise) librarySaveBridgePromise = import("./src/modules/exercise-library/library-save-bridge.mjs").then(({ createLibrarySaveBridge }) => {
       librarySaveBridge = createLibrarySaveBridge({ win: window, getScope: getCentralReadScope,
@@ -3687,6 +3725,8 @@ async function getActiveAccessToken() {
     usesLibraryStorage: key => !authState.devMode && ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"].includes(key) && !readCentralSyncManifestEntries()[key]?.pendingCentralSync,
     saveLibrary: async (key, before, after) => (await getLibrarySaveBridge()).save(key, before, after),
     getLibrarySaveState: key => librarySaveBridge?.state(key),
+    canReviewLibraryConflict: () => libraryConflictKeys().length > 0,
+    reviewLibraryConflict,
     exportLibraryRecovery: async () => (await getLibrarySaveBridge()).exportRecovery(),
     getLibraryStorageMaintenance: () => libraryMaintenance?.scope === getCentralReadScope() && libraryMaintenance.result
       ? { ...libraryMaintenance.result } : null,

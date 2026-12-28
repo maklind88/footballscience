@@ -246,7 +246,7 @@ body.is-dark-mode #profileMenu {
   outline: 1px solid var(--fs-border);
 }
 
-#profileMenu :is(#dataSafetyHealthButton, #profileStorageButton, #profileBackupOptions)[hidden] {
+#profileMenu :is(#dataSafetyHealthButton, #profileStorageButton, #profileBackupOptions, #profileLibraryReview)[hidden] {
   display: none !important;
 }
 
@@ -277,6 +277,49 @@ body.is-dark-mode #platformSaveWarning:not([hidden]) {
   color: #ffdcd6;
   background: #412327;
   border-color: #944540;
+}
+
+#platformSaveWarning button {
+  display: block;
+  margin: 4px auto 0;
+  min-height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
+dialog[data-library-conflicts] {
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 32px));
+  max-height: 80dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 22px;
+  border: 1px solid var(--fs-border);
+  border-radius: 18px;
+  background: var(--fs-panel-bg-strong);
+  color: var(--fs-text-strong);
+  font: inherit;
+}
+
+dialog[data-library-conflicts]::backdrop { background: #10182855; }
+dialog[data-library-conflicts] h2 { margin: 0; font-size: 1.25rem; }
+dialog[data-library-conflicts] p { margin: 6px 0; line-height: 1.45; font-size: .9375rem; }
+dialog[data-library-conflicts] section { padding: 14px 0; border-block-start: 1px solid var(--fs-border); }
+dialog[data-library-conflicts] button {
+  padding: 9px 14px;
+  min-height: 42px;
+  background: var(--fs-control-muted);
+  color: var(--fs-text-strong);
+  margin: 8px 6px 0 0;
+  border-radius: 10px;
+}
+dialog[data-library-conflicts] section button:last-child {
+  background: var(--fs-control-action);
+  color: var(--fs-control-action-text);
 }
 
 #profileMenu #dataSafetyHealthButton {

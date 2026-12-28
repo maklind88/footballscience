@@ -85,9 +85,6 @@
 #performanceWorkspace .pr-day-options button { color: var(--pr-muted); padding: 7px 11px; border-radius: 8px; font-size: 13px; }
 #performanceWorkspace .pr-day-options button[aria-pressed=true] { color: var(--pr-blue); background: var(--pr-tint); font-weight: 570; }
 #performanceWorkspace .pr-day-options button:hover { color: var(--pr-blue); }
-.pr-room .pr-week-plot { border-top: 1px solid var(--pr-rule); margin-top: 24px; }
-.pr-room .pr-week-plot:first-child { border: none; margin-top: 0; }
-.pr-room .pr-week-plot header { align-items: center; gap: 8px; }
 .pr-room .pr-week-plot footer, .pr-room .pr-day-key {
   display: flex; gap: 5px 14px; align-items: center; font-size: 12px; color: var(--pr-muted);
   margin: 6px 0; flex-wrap: wrap;
@@ -177,8 +174,6 @@
   #performanceWorkspace .pr-day-actions button { font-size: 13px; }
   #performanceWorkspace .pr-day-actions button:first-child { padding: 9px 11px; }
   #performanceWorkspace .pr-day-chart :is(small,.pr-day-amount) { font-size: 10px; }
-  #performanceWorkspace .pr-week-plot { margin-top: 16px; }
-  #performanceWorkspace .pr-week-plot header { padding: 10px 0 0; }
   #performanceWorkspace .pr-week-plot .pr-day-options button { padding: 6px 8px; font-size: 12px; }
   #performanceWorkspace .pr-plan-switches button { padding: 7px 3px; font-size: clamp(10px,2.9vw,13px); }
   #performanceWorkspace .pr-plan-heading:has(.pr-week-tools) { flex-direction: row; align-items: center; }

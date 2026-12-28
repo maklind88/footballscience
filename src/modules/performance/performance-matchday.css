@@ -51,11 +51,26 @@
 #performanceWorkspace .pr-reading .pr-zone-link { text-wrap: pretty; margin-top: 3px; }
 #performanceWorkspace .pr-reading .pr-zone-link button { white-space: normal; }
 
-/* Secondary bars give context to the selected day. Keep plan ticks distinct from GPS. */
-#performanceWorkspace .pr-overview .pr-week-plot { margin-top: 18px; }
-#performanceWorkspace .pr-overview .pr-week-plot:first-child { margin-top: 0; }
-#performanceWorkspace .pr-overview .pr-week-plot header { padding: 14px 0 0; gap: 5px 14px; }
-.pr-overview .pr-week-plot .pr-day-options { margin-right: auto; }
+/* The calendar stays in place as the selected day's details change below it. */
+#performanceWorkspace .pr-room[data-pr-screen="overview"] .pr-toolbar { grid-template-columns: 1fr auto; }
+.pr-overview .pr-week-plot { padding-bottom: 14px; border-bottom: 1px solid var(--pr-rule); }
+#performanceWorkspace .pr-overview .pr-week-plot + .pr-brief-head { padding-top: 16px; }
+.pr-overview .pr-week-plot header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 8px; }
+.pr-week-plot .pr-dates { margin-right: auto; }
+.pr-week-plot .pr-date-picker { position: relative; width: 222px; min-width: 0; }
+.pr-week-plot .pr-week-range { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 620; letter-spacing: -.025em; }
+.pr-week-range svg { color: var(--pr-muted); flex-shrink: 0; }
+#performanceWorkspace .pr-week-plot .pr-date-picker:hover { background: var(--pr-hover); }
+#performanceWorkspace .pr-week-plot .pr-date-picker input {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; opacity: 0; cursor: pointer;
+}
+.pr-week-plot .pr-date-picker input::-webkit-calendar-picker-indicator {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer;
+}
+/* Keep the native fields visible during keyboard date entry. */
+.pr-week-plot .pr-date-picker:has(input:focus-visible) .pr-week-range { visibility: hidden; }
+#performanceWorkspace .pr-week-plot .pr-date-picker input:focus-visible { opacity: 1; }
+.pr-week-plot .pr-day-options { margin-left: auto; }
 #performanceWorkspace .pr-overview .pr-week-plot .pr-day-options button { font-size: 12px; padding: 6px 9px; }
 #performanceWorkspace .pr-overview .pr-day-key { margin: 5px 0 10px; }
 #performanceWorkspace .pr-overview .pr-day-key .pr-key-plan::before { height: 3px; width: 12px; background: var(--pr-text); }
@@ -86,8 +101,6 @@
   #performanceWorkspace .pr-room .pr-overview.pr-brief { padding-block: 18px; }
   #performanceWorkspace .pr-overview .pr-reading header { padding-top: 10px; }
   #performanceWorkspace .pr-overview .pr-reading > dl { margin: 10px 0; }
-  #performanceWorkspace .pr-overview .pr-week-plot { margin-top: 12px; }
-  #performanceWorkspace .pr-overview .pr-week-plot header { padding-top: 9px; }
   #performanceWorkspace .pr-overview .pr-brief-body aside { padding-top: 15px; }
 }
 
@@ -128,7 +141,15 @@
   #performanceWorkspace .pr-overview .pr-reading > dl dt + dd { font-size: clamp(18px,4.9vw,23px); }
   #performanceWorkspace .pr-overview .pr-reading > dl[data-figures="4"] dt + dd { font-size: 23px; }
   .pr-overview .pr-day-actions { gap: 12px; }
-  .pr-overview .pr-week-plot .pr-day-options { order: 2; width: 100%; }
+  .pr-week-plot .pr-dates { width: 100%; justify-content: space-between; }
+  .pr-week-plot .pr-date-picker { flex: 1; width: auto; }
+  #performanceWorkspace .pr-week-plot .pr-dates button[data-pr-action="week"] { width: 34px; min-height: 36px; }
+  .pr-week-plot .pr-week-range { font-size: clamp(13px, 4vw, 16px); gap: 5px; }
+  .pr-week-plot .pr-day-options { margin-left: 0; }
+  .pr-week-plot header > button { margin-left: auto; }
+  #performanceWorkspace .pr-overview .pr-week-plot header { gap: 4px; }
+  #performanceWorkspace .pr-overview .pr-week-plot .pr-day-options button { padding-inline: 6px; }
+  #performanceWorkspace .pr-overview .pr-day-bars { height: 66px; }
   #performanceWorkspace .pr-overview .pr-day-weekday b { display: block; }
   #performanceWorkspace .pr-overview .pr-day-chart button > small { min-height: 2.6em; }
   #performanceWorkspace .pr-overview .pr-day-chart[data-samples] .pr-day-amount { min-height: 1.3em; }

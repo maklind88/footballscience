@@ -5,7 +5,7 @@ import { renderBriefing } from "./performance-briefing.mjs";
 import { renderQuality } from "./performance-data-review.mjs";
 import { scheduleEventTypes } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
-import { dateLabel } from "./performance-overview.mjs";
+import { dateLabel, weekRangeLabel } from "./performance-overview.mjs";
 import { renderPerformanceCheckins } from "./performance-checkins.mjs";
 import { renderGpsHistory } from "./performance-gps-history.mjs";
 import { renderAnalysis } from "./performance-analysis.mjs";
@@ -170,8 +170,24 @@ function dataReview(ctx) {
     <div><dt>Official player match minutes</dt><dd>No connected source</dd></div></dl>`, { subtitle: "Source coverage for the selected date" });
 }
 
+function dateControls({ view, overview, date, escape }) {
+  const week = view === "overview";
+  return `<div class="pr-dates">
+    ${action(escape, "week", "-1", "‹", ' aria-label="Previous week"')}
+    <label class="pr-date-picker">
+      ${week ? `<span class="pr-week-range" aria-live="polite">${weekRangeLabel(overview.days)}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>
+        </svg></span>` : ""}
+      <input type="date" aria-label="Selected date" data-pr-date-picker data-pr-focus="date-picker" value="${date}">
+    </label>
+    ${action(escape, "week", "1", "›", ' aria-label="Next week"')}
+    ${action(escape, "today", "", "Today", ' aria-label="Go to current date"')}
+  </div>`;
+}
+
 export function renderPerformanceRoom(ctx) {
-  const { escape, date, teamName, teamLogo, view, overview } = ctx;
+  const { escape, teamName, teamLogo, view, overview } = ctx;
   const nav = navigation(ctx, action);
   const match = overview.nextMatch;
   const heading = performanceViews[view] || (view === "session" ? "Session Details" : "Player Profile");
@@ -180,7 +196,7 @@ export function renderPerformanceRoom(ctx) {
   const views = {
     balance: () => renderBalance(ctx),
     method: () => renderMethod(),
-    overview: () => renderBriefing(ctx),
+    overview: () => renderBriefing(ctx, dateControls(ctx)),
     coach: () => renderBriefing(ctx),
     microcycle: () => `
       <div class="pr-microcycle-grid">${dayChart(ctx)}${weekLoad(ctx)}</div>${sessionDetails(ctx)}`,
@@ -209,12 +225,7 @@ export function renderPerformanceRoom(ctx) {
     <div class="pr-toolbar">
       ${nav.primary ? `<nav class="pr-navigation" aria-label="Performance Room">${nav.primary}</nav>` : ""}
       <div class="pr-tools">${nav.tools}</div>
-      <div class="pr-dates">
-        ${action(escape, "week", "-1", "‹", ' aria-label="Previous week"')}
-        <label class="pr-date-picker"><span class="pr-visually-hidden">Selected date</span><input type="date" data-pr-date-picker data-pr-focus="date-picker" value="${date}"></label>
-        ${action(escape, "week", "1", "›", ' aria-label="Next week"')}
-        ${action(escape, "today", "", "Today", ' aria-label="Go to current date"')}
-      </div>
+      ${view === "overview" ? "" : dateControls(ctx)}
     </div>
     ${nav.links ? `<div class="pr-subnav" role="group" aria-label="Section options">${nav.links}</div>` : ""}
     <section class="pr-content" aria-label="${heading}">

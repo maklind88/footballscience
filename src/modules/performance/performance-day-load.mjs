@@ -133,9 +133,11 @@ function dailyValues(day, planning) {
   });
 }
 
-export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
-  const { days } = planning;
-  const week = days.map((day) => dailyValues(day, planning));
+export function renderWeekPlot({ planning, overview, date, escape, overviewMetric }, dateControls) {
+  const ready = planning?.phase === "ready";
+  const days = ready ? planning.days : overview.days.map(({ date }) => ({ date, activities: [] }));
+  const hasSessions = days.some(day => day.activities.length);
+  const week = hasSessions ? days.map((day) => dailyValues(day, planning)) : [];
   const metrics = loadMetrics.filter((_, i) => week.some((row) => row[i].planned || row[i].measured));
   const metric = metrics.find((item) => item.key === overviewMetric) || metrics[0];
   const series = days.map((day, i) => (metric ? week[i][loadMetrics.indexOf(metric)] : { plan: day.plan?.minutes }));
@@ -168,13 +170,13 @@ export function renderWeekPlot({ planning, date, escape, overviewMetric }) {
       ${known ? `<span class="pr-day-amount" data-measured="${Number.isFinite(gps)}">${number}${sample?`<small class="pr-plot-n">${sample}</small>`:""}</span>` : ""}
       ${chart ? `<span class="pr-day-bars">${bar("plan", plan)}${bar("gps", gps)}</span>` : ""}
       <span class="pr-day-weekday">${dateLabel(day.date, { weekday: "short" })} <b>${dateLabel(day.date, { day: "numeric" })}</b></span>
-      <small>${day.activities.some((a) => a.type === "match") ? "Match" : escape(day.matchContext || (day.activities.length ? "Session" : ""))}</small>
+      ${hasSessions ? `<small>${day.activities.some((a) => a.type === "match") ? "Match" : escape(day.matchContext || (day.activities.length ? "Session" : ""))}</small>` : ""}
     </button>`;
   });
-  return `<section class="pr-week-plot">
-    <header><h3>${dateLabel(days[0].date)} – ${dateLabel(days.at(-1).date)}</h3>
+  return `<section class="pr-week-plot" aria-label="Training week">
+    <header>${dateControls}
       ${metrics.length > 1 ? `<div class="pr-day-options" role="group" aria-label="Weekly measure">${metrics.map((m) => `<button type="button" aria-pressed="${metric === m}" data-pr-action="overview-metric" data-pr-focus="chart:${m.key}" data-pr-value="${m.key}">${m.short}</button>`).join("")}</div>` : ""}
-      <button type="button" data-pr-action="view" data-pr-value="balance">Week balance</button>
+      ${hasSessions ? '<button type="button" data-pr-action="view" data-pr-value="balance">Week balance</button>' : ""}
     </header>
     ${metric ? `<div class="pr-day-key">${metric.short} (${metric.unit}) · daily average incl. matches
       ${plans ? '<span class="pr-key-plan">Plan</span>' : ""}${readings ? '<span class="pr-key-gps">GPS</span>' : ""}</div>`

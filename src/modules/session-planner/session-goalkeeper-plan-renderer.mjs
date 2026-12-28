@@ -40,9 +40,12 @@ export function getGoalkeeperPlanView({
 } = {}) {
   const plan = normalizeGoalkeeperPlan(session.goalkeeperPlan);
   const teamTimeline = getTeamTimeline(session.blocks, goalkeeperAvailability);
-  const handover = teamTimeline.find(({ goalkeeperRequirement, available }) =>
-    available > 0 && goalkeeperRequirement?.count >= available
-  );
+  const handover = teamTimeline.find(({ requested, available, unconfirmed, goalkeeperRequirement }) => {
+    if (available > 0) return requested >= available;
+    // Before Medical reports, only an explicit request for the whole remaining
+    // group sets a planned join. An inherited count may have been capped.
+    return available === 0 && unconfirmed > 0 && requested === unconfirmed && goalkeeperRequirement?.inherited === false;
+  });
   const totalMinutes = plan.blocks.reduce((sum, block) => sum + block.minutes, 0);
   return {
     plan,
@@ -194,6 +197,10 @@ export function formatGoalkeeperHandoverTime(handover) {
   return handover ? formatMinutes(handover.start) : "—";
 }
 
+export function formatGoalkeeperJoinMarker(row, label = "Join") {
+  return row.available === 0 ? "Planned join" : label;
+}
+
 function renderTimingSummary({ handover, teamTimeline, totalMinutes }) {
   const remaining = handover ? handover.start - totalMinutes : 0;
   const headline = !teamTimeline.length ? "No team exercises are planned for this day."
@@ -222,7 +229,7 @@ function renderTimelineRow(row, isHandover) {
         <strong>${escapeHtml(title)}</strong>
         <small>
           <span class="session-gk-team-offset">${formatGoalkeeperInterval(row)}</span>${label === title ? "" : ` · ${escapeHtml(label)}`}
-          ${isHandover ? '<b data-session-gk-team-join-marker>Join</b>' : ""}
+          ${isHandover ? `<b data-session-gk-team-join-marker>${formatGoalkeeperJoinMarker(row)}</b>` : ""}
         </small>
       </th>
       <td>

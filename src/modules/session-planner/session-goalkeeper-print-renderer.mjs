@@ -1,5 +1,7 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
-import { formatGoalkeeperBlockLabel, formatGoalkeeperInterval, formatGoalkeeperMinutes } from "./session-goalkeeper-plan-renderer.mjs";
+import {
+  formatGoalkeeperBlockLabel, formatGoalkeeperInterval, formatGoalkeeperJoinMarker, formatGoalkeeperMinutes,
+} from "./session-goalkeeper-plan-renderer.mjs";
 import { goalkeeperExerciseFields } from "./session-goalkeeper-exercise-fields.mjs";
 import { renderGoalkeeperPitch } from "./session-goalkeeper-pitch.mjs";
 
@@ -52,7 +54,7 @@ function renderTeamRow(row, handover, duration) {
   return `
     <tr${joins ? ' class="is-handover"' : ""}>
       <td>${renderInterval(row, duration)}</td>
-      <td>${escapeHtml(row.title)}${joins ? ' <span class="session-gk-print-join">· Join the team</span>' : ""}</td>
+      <td>${escapeHtml(row.title)}${joins ? ` <span class="session-gk-print-join">· ${formatGoalkeeperJoinMarker(row, "Join the team")}</span>` : ""}</td>
       <td><div class="session-gk-print-count"><span>${row.requested}</span>${shortage}</div></td>
       <td><b>${row.withCoach ?? "—"}</b></td>
     </tr>

@@ -125,7 +125,7 @@ test("advance squad requests survive Medical updates without releasing unconfirm
   }
   expect(updateTeamGoalkeeperRequirement(blocks, "one", 1, unknown)).toBeUndefined();
   expect(view(unknown).teamTimeline.map(row => row.requested)).toEqual([0, 3, 3, 1, 3]);
-  expect(view(unknown).handover).toBeUndefined();
+  expect(view(unknown).handover).toMatchObject({ id: "one", start: 15, available: 0, unconfirmed: 3 });
   expect(view(unknown).teamTimeline[1]).toMatchObject({ withCoach: 0, pending: 3, shortfall: 0 });
   const mixed = status(100, null, 0);
   expect(view(mixed).teamTimeline[1]).toMatchObject({ requested: 3, available: 1, pending: 1, shortfall: 1 });
@@ -138,6 +138,32 @@ test("advance squad requests survive Medical updates without releasing unconfirm
   expect(updateTeamGoalkeeperRequirement(blocks, "one", -1, status())).toEqual({ count: 2, inherit: false });
   expect(updateTeamGoalkeeperRequirement(blocks, "warm-up", 1, status())).toBeUndefined();
   expect(blocks[1]).toMatchObject(requirement(3, true));
+});
+
+test("GK planning uses the first full request before Medical reports and recalculates after confirmation", () => {
+  const blocks = [
+    { ...warmUp, minutes: 10 }, block("one", { minutes: 15 }),
+    block("two", { minutes: 15, ...requirement(1) }),
+    block("three", { minutes: 25, ...requirement(2) }),
+    block("four", requirement(3)),
+  ];
+  const view = (...participation) => getGoalkeeperPlanView({
+    session: { blocks },
+    goalkeeperAvailability: getTeamGoalkeeperAvailability(blocks, participation.map((value) => ({
+      record: value === null ? null : {}, participation: value,
+    }))),
+  });
+  const planned = view(null, null, null);
+  expect(planned.handover).toMatchObject({ id: "four", start: 65, available: 0, unconfirmed: 3 });
+  expect(planned.teamTimeline.map(({ withCoach }) => withCoach)).toEqual([0, 0, 0, 0, 0]);
+  expect(view(100, 100, 100).handover).toMatchObject({ id: "four", start: 65, available: 3 });
+  expect(view(100, 100, 0).handover).toMatchObject({ id: "three", start: 40, available: 2 });
+  expect(view(0, 0, 0).handover).toBeUndefined();
+  expect(view().handover).toBeUndefined();
+  blocks[4].goalkeeperRequirement = null;
+  expect(view(null, null, null).handover).toBeUndefined();
+  blocks[0] = { ...blocks[0], ...requirement(3) };
+  expect(view(null, null, null).handover).toMatchObject({ id: "warm-up", start: 0 });
 });
 
 test("block normalization and local merges keep the optional field and its own edit clock", () => {

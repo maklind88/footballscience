@@ -5,7 +5,7 @@ const date = "2026-05-19";
 const modalSelector = ".session-tacticalboard-modal";
 const markerSelector = '[data-session-tactical-element-id="player"]';
 
-async function bootBoard(page, { training = false, gridLabel = "Training area", legacy = false, pitchMode = "full-wide", frameCount = 2 } = {}) {
+async function bootBoard(page, { timedPass = false, training = false, gridLabel = "Training area", legacy = false, pitchMode = "full-wide", frameCount = 2 } = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const elements = [
@@ -35,6 +35,16 @@ async function bootBoard(page, { training = false, gridLabel = "Training area", 
       })),
     }),
   };
+  if (timedPass) {
+    const [first, last] = block.tacticalFrames;
+    first.elements.push(
+      { id: "pass1", type: "pass", x: 25, y: 44, x2: 40, y2: 59 },
+      { id: "manual", type: "pass", x: 50, y: 60, x2: 70, y2: 65 }
+    );
+    first.timing = { nextFrameId: last.id, durationMs: 1000, flights: [
+      { ballId: "ball", passId: "pass1", fromId: "player", toId: "opponent", releaseMs: 200, arrivalMs: 700 },
+    ] };
+  }
   if (training) {
     const [first, last] = block.tacticalFrames;
     const via = structuredClone(first);
@@ -491,5 +501,28 @@ test("goals keep their native sizes and players do not slide through poles", asy
   }
   await seek(modal, 1);
   expect(await percentage(preview.locator(markerSelector))).toBeCloseTo(35, 1);
+  expect(errors).toEqual([]);
+});
+
+test("only the linked pass arrow appears between release and reception, including on reverse seek", async ({ page }) => {
+  const { modal, errors } = await bootBoard(page, { timedPass: true });
+  const before = await storage(page);
+  const preview = modal.locator(".session-tactical-playback-surface");
+  const pass = preview.locator('.session-tactical-pass[data-session-tactical-element-id="pass1"]');
+  const manual = preview.locator('.session-tactical-pass[data-session-tactical-element-id="manual"]');
+  for (const fraction of [0, 0.199, 0.2, 0.5, 0.699, 0.7, 0.9, 0.25, 0]) {
+    await seek(modal, fraction);
+    await expect(pass).toHaveCSS("visibility", fraction >= 0.2 && fraction < 0.7 ? "visible" : "hidden");
+    await expect(manual).toBeVisible();
+    if (fraction === 0.5) {
+      expect(await pass.evaluate(line => {
+        const id = line.getAttribute("marker-end").slice(5, -1);
+        return document.getElementById(id)?.ownerSVGElement === line.ownerSVGElement;
+      })).toBe(true);
+    }
+  }
+  await modal.locator('[data-session-tactical-playback="stop"]').click();
+  await expect(modal.locator('.session-visual-board-editor .session-tactical-pass[data-session-tactical-element-id="pass1"]')).toBeVisible();
+  expect(await storage(page)).toBe(before);
   expect(errors).toEqual([]);
 });

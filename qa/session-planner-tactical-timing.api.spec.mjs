@@ -6,7 +6,7 @@ import { createTacticalTimeline, normalizeTacticalTiming, tacticalMotionKeyframe
 import { compactTacticalBlock } from "../src/modules/session-planner/session-tactical-storage.mjs";
 
 const helpers = createSessionPlannerTacticalHelpers();
-const pass = { ballId: "one", fromId: "A", toId: "B", releaseMs: 200, arrivalMs: 600 };
+const pass = { ballId: "one", passId: "pass1", fromId: "A", toId: "B", releaseMs: 200, arrivalMs: 600 };
 const shot = { ballId: "two", fromId: "C", releaseMs: 400, arrivalMs: 800 };
 const timing = { nextFrameId: "end", durationMs: 800, flights: [pass, shot] };
 const marker = (id, type, x, y) => ({ id, type, x, y });

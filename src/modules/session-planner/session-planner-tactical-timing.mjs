@@ -13,13 +13,14 @@ export function normalizeTacticalTiming(value) {
   const flights = [];
   const seen = new Set();
   for (const flight of value.flights) {
-    const { ballId, releaseMs, arrivalMs, fromId, toId } = flight ?? {};
+    const { ballId, releaseMs, arrivalMs, fromId, toId, passId } = flight ?? {};
     if (!validId(ballId) || seen.has(ballId)) continue;
     if (!Number.isInteger(releaseMs) || !Number.isInteger(arrivalMs)
       || releaseMs < 0 || arrivalMs > durationMs || arrivalMs <= releaseMs) continue;
     if ((releaseMs && !validId(fromId)) || (arrivalMs < durationMs && !validId(toId))) continue;
     seen.add(ballId);
     flights.push({ ballId, releaseMs, arrivalMs,
+      ...(validId(passId) ? { passId } : {}),
       ...(releaseMs ? { fromId } : {}), ...(arrivalMs < durationMs ? { toId } : {}) });
   }
   if (flights.length) timing.flights = flights;

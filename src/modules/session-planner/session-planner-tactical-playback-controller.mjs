@@ -4,6 +4,8 @@ import { bindFrameDrag } from "./session-planner-frame-drag.mjs";
 import { createTacticalTimeline, getTacticalPlaybackPosition, tacticalMotionKeyframes } from "./session-planner-tactical-timing.mjs";
 export { getTacticalPlaybackPosition, tacticalFrameDurationMs } from "./session-planner-tactical-timing.mjs";
 
+let playbackInstance = 0;
+
 export function createSessionPlannerTacticalPlaybackController({
   win = globalThis,
   getWorkspace,
@@ -15,12 +17,15 @@ export function createSessionPlannerTacticalPlaybackController({
   readOnly = false,
   workspaceId = "session-planner",
 }) {
+  // SVG references resolve across the document, including the hidden source board.
+  const playbackMarkerId = `session-playback-arrow-${++playbackInstance}`;
   let modal = null;
   let surface = null;
   let snapshot = null;
   let timeline = null;
   let source = null;
   let animations = [];
+  let timedPasses = [];
   let locked = [];
   let segment = -1;
   let playing = false;
@@ -50,6 +55,7 @@ export function createSessionPlannerTacticalPlaybackController({
   function cancelAnimations() {
     animations.forEach((animation) => animation.cancel());
     animations = [];
+    timedPasses = [];
   }
   function cancelTick() {
     if (request !== null) win.cancelAnimationFrame(request);
@@ -177,8 +183,15 @@ export function createSessionPlannerTacticalPlaybackController({
       segment = position.index;
       const from = frames[segment];
       const to = frames[position.nextIndex];
-      surface.innerHTML = renderVisual({ ...snapshot, tacticalElements: from.elements }, { large: true });
+      surface.innerHTML = renderVisual({ ...snapshot, tacticalElements: from.elements }, { large: true, playbackMarkerId });
       surface.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
+      // Only explicitly linked pass arrows follow the ball clock. Ordinary drawings stay static.
+      if (step.flights?.some(flight => flight.passId)) {
+        for (const arrow of surface.querySelectorAll(".session-tactical-pass[data-session-tactical-element-id]")) {
+          const flight = step.flights.find(item => item.passId === arrow.dataset.sessionTacticalElementId);
+          if (flight) timedPasses.push({ arrow, flight });
+        }
+      }
       if (!win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches && segment !== position.nextIndex) {
         const destinations = new Map(to.elements.map((element) => [element.id, element]));
         const origins = new Map(from.elements.map((element) => [element.id, element]));
@@ -194,7 +207,12 @@ export function createSessionPlannerTacticalPlaybackController({
         }
       }
     }
-    animations.forEach((animation) => { animation.currentTime = position.progress * step.durationMs; });
+    const localTime = position.time - step.start;
+    animations.forEach((animation) => { animation.currentTime = localTime; });
+    for (const { arrow, flight } of timedPasses) {
+      const visible = localTime >= flight.releaseMs && localTime < flight.arrivalMs;
+      arrow.style.visibility = visible ? "visible" : "hidden";
+    }
     const bar = controls();
     bar.querySelector("[data-session-tactical-playhead]").value = String(position.duration ? position.time / position.duration : 0);
     const output = bar.querySelector("[data-session-tactical-playback-status]");

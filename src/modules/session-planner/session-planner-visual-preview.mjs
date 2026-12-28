@@ -96,7 +96,7 @@ style="left: ${left}%; top: ${top}%;"
   options.editor && getState().selectedElementId
     ? elements.find((element) => element.id === getState().selectedElementId)
     : null;
-    const arrowId = getSessionPlannerVisualElementId(block);
+    const arrowId = options.playbackMarkerId || getSessionPlannerVisualElementId(block);
     const freehandPreview =
   options.editor && getState().freehandState?.points?.length > 1
     ? getState().freehandState.points

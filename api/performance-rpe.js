@@ -9,6 +9,7 @@ const { earlierCheckins } = require("../apps/player/server/home-rpe.cjs");
 const { projectTodaySchedule, projectNextSession } = require("./_lib/player-home-schedule.js");
 const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-profile.js");
 const { readPlayerHomePlans } = require("./_lib/player-home-plan.js");
+const { positionForSquadPlayer } = require("./_lib/game-model-personal-focus.js");
 const { readHomeAgenda } = require("./_lib/player-home-agenda.js");
 const { playerDay } = require("../apps/player/server/player-access.cjs");
 const { ownWeek } = require("./_lib/performance-own-week.js");
@@ -99,7 +100,7 @@ function createRpeResponseHandler({
         }).catch(() => ({ earlierRpeUnavailable: true })) : null;
         const agenda = homeActivities ? readHomeAgenda({
           week, activities: homeActivities, readRows, readPlans, actorId: actor.id, playerId: portal.playerId,
-          today, profileName: profile.name, readTestRecord,
+          today, profileName: profile.name, readTestRecord, goalkeeper: positionForSquadPlayer(player) === "GK",
         }).catch(() => null) : null;
         const load = canUseSchedule ? ownWeek(rpc, actor.id, portal.playerId, week, activities).catch(() => null) : undefined;
         const [modules, history, carry, homeSchedule, loadWeek] = await Promise.all([

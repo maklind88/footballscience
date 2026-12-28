@@ -10,7 +10,10 @@ test("Staff shares and withdraws one scheduled team plan via the Sessions journa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date(date + "T16:00:00Z"));
   const schedule = "football-schedule-v1";
-  const session = { id: "training-example", date, title: "Training", blocks: [block] };
+  const goalkeeperPlan = { joinBlockId: "", blocks: [
+    { id: "gk-1", title: "High ball", minutes: 12, setup: "Two servers", equipment: "Balls" },
+  ] };
+  const session = { id: "training-example", date, title: "Training", blocks: [block], goalkeeperPlan };
   const otherSession = { ...session, date: tomorrow, id: "tomorrow" };
   const server = await useSessionsCentralFixture(page, { [date]: session, [tomorrow]: otherSession }, {
     [schedule]: JSON.stringify({ events: [training, { ...training, id: "lift-1", title: "Lift" }] }),
@@ -27,12 +30,12 @@ test("Staff shares and withdraws one scheduled team plan via the Sessions journa
   const toggle = root.getByRole("switch", { name: "Share Session in Player App", exact: true });
   await expect(toggle).toBeEnabled();
   await expect(toggle).not.toBeChecked();
-  await expect(toggle).toHaveAccessibleDescription("Team training · 10:30");
+  await expect(toggle).toHaveAccessibleDescription("Team training · 10:30 · Goalkeeper training for goalkeepers only");
   const details = root.locator("#session-player-sharing-details");
   await expect(details).toHaveCount(0);
   await toggle.click();
   await expect.poll(() => server.state.sessions[date]).toEqual({
-    ...session, shareWithPlayers: true, sharedActivityId: training.id, playerPlanFieldsVersion: 2,
+    ...session, shareWithPlayers: true, sharedActivityId: training.id, playerPlanFieldsVersion: 3,
   });
   await expect(toggle).toBeChecked();
   await expect(details).toHaveCount(0);

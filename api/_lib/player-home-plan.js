@@ -112,9 +112,20 @@ function privatePracticeBlocks(session, helpers, budget) {
   return blocks;
 }
 
+function projectGoalkeeperBlocks(session, sharing, subPhaseChoices) {
+  if (!subPhaseChoices || session.playerPlanFieldsVersion !== sharing.playerPlanFieldsVersion) return [];
+  return sharing.goalkeeperExercises(session).map(block => ({
+    subPhases: terms(block.subPhase, subPhaseChoices, "|"),
+    objective: exerciseText(block.objective),
+    why: exerciseText(block.why),
+    organization: exerciseText(block.setup),
+    material: exerciseText(block.equipment),
+  })).filter(block => block.subPhases.length || block.objective || block.why || block.organization || block.material);
+}
+
 // A shared Team plan never enters the private practice diagram renderer.
 // Select each field explicitly so additions to Staff blocks remain private.
-function projectTeamPlans(shared, periodization, calendar, sharing) {
+function projectTeamPlans(shared, periodization, calendar, sharing, keeperSubPhases) {
   const { periodizationOptionLibrary: options, createPeriodizationStateAdapter } = calendar;
   const { isPeriodizationOffDay } = createPeriodizationStateAdapter();
   const plans = new Map();
@@ -122,7 +133,7 @@ function projectTeamPlans(shared, periodization, calendar, sharing) {
     const { date, id } = event;
     const saved = periodization.days[date] === undefined ? {} : periodization.days[date];
     if (!sharing.teamEvent(saved) || (saved.date !== undefined && saved.date !== date) || isPeriodizationOffDay(saved)) continue;
-    const allowText = session.playerPlanFieldsVersion === sharing.playerPlanFieldsVersion;
+    const allowText = sharing.canShareTeamText(session);
     const blocks = session.blocks.filter(sharing.playerPlanBlockTitle).map(block => ({
       subPhases: terms(block.subPhase, options.subPhases, /[,;|/\n]/),
       objective: allowText ? exerciseText(block.objective) : "",
@@ -131,11 +142,13 @@ function projectTeamPlans(shared, periodization, calendar, sharing) {
       material: allowText ? exerciseText(block.material) : "",
     }));
     if (!blocks.length) continue;
+    const goalkeeperBlocks = projectGoalkeeperBlocks(session, sharing, keeperSubPhases);
     plans.set(id, {
       physicalLoad: option(saved.physicalLoad, options.physicalLoad),
       pitchSize: option(saved.pitchSize, options.pitchSize),
       subPhases: terms(saved.subPhases, options.subPhases, "|"),
       blocks,
+      ...(goalkeeperBlocks.length ? { goalkeeperBlocks } : {}),
     });
   }
   return plans;
@@ -185,7 +198,7 @@ async function projectPrivatePlan({ event, session, day }) {
   };
 }
 
-async function readPlayerHomePlans({ week, activities }, { readRecord = readAppStateRecord } = {}) {
+async function readPlayerHomePlans({ week, activities, goalkeeper = false }, { readRecord = readAppStateRecord } = {}) {
   if (!checkinWeekEnd(week) || !Array.isArray(activities) || !activities.length) return new Map();
   try {
     const sharing = await import("../../src/modules/session-planner/session-player-sharing.mjs");
@@ -200,12 +213,14 @@ async function readPlayerHomePlans({ week, activities }, { readRecord = readAppS
       .filter(({ event, session }) => hasShareableExercises(session) &&
         playerPlanShareFields(session, event.date).sharedActivityId === event.id);
     if (!shared.length) return new Map();
-    const [periodization, calendar] = await Promise.all([
+    const [periodization, calendar, keeper] = await Promise.all([
       snapshot(readRecord, periodizationKey, "days", teamEvent),
       import("../../src/modules/periodization/periodization-state.mjs"),
+      goalkeeper === true ? import("../../src/modules/session-planner/session-goalkeeper-focus.mjs") : null,
     ]);
     if (!periodization) return new Map();
-    return projectTeamPlans(shared, periodization, calendar, sharing);
+    const keeperSubPhases = keeper?.goalkeeperFocusFields.find(field => field.key === "subPhase")?.choices;
+    return projectTeamPlans(shared, periodization, calendar, sharing, keeperSubPhases);
   } catch {
     // Schedule and check-ins continue working when plan data is unavailable.
     return new Map();

@@ -47,15 +47,27 @@ export function hasShareableExercises(session) {
     && session.blocks.some(playerPlanBlockTitle);
 }
 
-// Earlier shares did not include any of the four free-text exercise fields.
-// Never grant that permission on a normal save, restore or copy.
-export const playerPlanFieldsVersion = 2;
+// v2 allowed Team text. Only a new switch-on can extend consent to the GK plan.
+export const playerPlanFieldsVersion = 3;
+
+export function canShareTeamText(session) {
+  return session?.playerPlanFieldsVersion === 2 || session?.playerPlanFieldsVersion === playerPlanFieldsVersion;
+}
+
+export function goalkeeperExercises(session) {
+  const plan = session?.goalkeeperPlan;
+  if (!teamEvent(plan) || !Array.isArray(plan.blocks) || plan.blocks.length > 40) return [];
+  return plan.blocks.filter(block => {
+    const title = playerPlanBlockTitle(block);
+    return title && title.toLowerCase() !== "new gk exercise";
+  });
+}
 
 export function playerPlanShareFields(session, date) {
   return session?.date && session.date === date && session.blocks?.length && session.shareWithPlayers === true
     && validActivityId(session.sharedActivityId)
     ? { shareWithPlayers: true, sharedActivityId: session.sharedActivityId,
-      ...(session.playerPlanFieldsVersion === playerPlanFieldsVersion && { playerPlanFieldsVersion }) }
+      ...(canShareTeamText(session) && { playerPlanFieldsVersion: session.playerPlanFieldsVersion }) }
     : {};
 }
 

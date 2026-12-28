@@ -6,7 +6,7 @@ import {
 import { renderPlayerSharingControl } from "../src/modules/session-planner/session-player-sharing-control.mjs";
 import { createSessionPlannerSessionFactory } from "../src/modules/session-planner/session-planner-session-factory.mjs";
 import { createSessionPlannerStateMergeHelpers } from "../src/modules/session-planner/session-planner-state-merge-helpers.mjs";
-import { restoreSessionWithGoalkeeperPlan } from "../src/modules/session-planner/session-goalkeeper-plan.mjs";
+import { projectGoalkeeperPlanWrite, restoreSessionWithGoalkeeperPlan } from "../src/modules/session-planner/session-goalkeeper-plan.mjs";
 import {
   applySessionDateChange, createSessionDateChanges, sameSessionValue,
 } from "../src/modules/session-planner/session-save-protocol.mjs";
@@ -17,7 +17,7 @@ const event = { type: "training", date, id: "training-a", title: "Training" };
 const exercise = { id: "possession", title: "3 v 3", minutes: 15, postSessionNotes: "Staff only" };
 const session = { id: "session-a", date, blocks: [exercise] };
 const state = { selectedDate: date, sessions: { [date]: session } };
-const visibility = { shareWithPlayers: true, sharedActivityId: event.id, playerPlanFieldsVersion: 2 };
+const visibility = { shareWithPlayers: true, sharedActivityId: event.id, playerPlanFieldsVersion: 3 };
 const shared = { ...session, ...visibility };
 const sharedState = { selectedDate: date, sessions: { [date]: shared } };
 
@@ -90,4 +90,21 @@ test("sharing skips private blocks and placeholders and escapes the calendar tit
   expect(renderPlayerSharingControl(session, null)).toContain("disabled");
   expect(renderPlayerSharingControl(shared, null)).not.toContain("disabled");
   expect(renderPlayerSharingControl({ ...session, blocks: [] }, event)).toBe("");
+});
+
+test("GK plan updates preserve the original sharing scope until the coach shares again", () => {
+  const plan = { joinBlockId: "", blocks: [
+    { id: "drill", title: "Cutbacks", minutes: 10, setup: "Two servers", equipment: "Balls" },
+  ] };
+  const helpers = createSessionPlannerStateMergeHelpers();
+  const old = { ...state, sessions: { [date]: { ...shared, playerPlanFieldsVersion: 2 } } };
+  const withPlan = projectGoalkeeperPlanWrite(old, date, plan);
+  expect(helpers.mergeSessionPlannerStateForWrite(withPlan, sharedState).sessions[date].playerPlanFieldsVersion).toBe(2);
+  expect(renderPlayerSharingControl(withPlan.sessions[date], event)).toContain("Team only.");
+  const off = projectPlayerSharingWrite(withPlan, withPlan, { date, activityId: null });
+  const on = projectPlayerSharingWrite(off, off, { date, activityId: event.id });
+  expect(on.sessions[date]).toStrictEqual({ ...shared, goalkeeperPlan: plan });
+  expect(renderPlayerSharingControl(on.sessions[date], event)).not.toContain("Team only.");
+  const changed = projectGoalkeeperPlanWrite(on, date, { ...plan, blocks: [] });
+  expect(changed.sessions[date]).toMatchObject(visibility);
 });

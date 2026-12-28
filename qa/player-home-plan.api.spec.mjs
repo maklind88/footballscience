@@ -26,7 +26,7 @@ function fixture({ activities = [training], sessions = { [date]: session }, days
     const entry = { key, organizationId: "global", removed: false, value: JSON.stringify(states[key]) };
     return override?.(key, entry) ?? { ok: true, entry };
   };
-  return { calls, run: () => readPlayerHomePlans({ week: start, activities }, { readRecord }) };
+  return { calls, run: (goalkeeper = false) => readPlayerHomePlans({ week: start, activities, goalkeeper }, { readRecord }) };
 }
 
 test("published session uses real blocks in order and only approved periodization and exercise fields", async () => {
@@ -67,7 +67,7 @@ test("existing shares keep only previously authorized fields until explicit cons
   const blocks = [{ ...exercise, subPhase: "High Press", objective: "private-objective", why: "private-why",
     organization: "private-organization", material: "private-material", tacticalElements: [player] }];
   const days = { [date]: { physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"] } };
-  for (const playerPlanFieldsVersion of [undefined, null, 1, "2", true, 3]) {
+  for (const playerPlanFieldsVersion of [undefined, null, 1, "2", true, "3", 4]) {
     const sessions = { [date]: { ...session, playerPlanFieldsVersion, blocks } };
     const plans = await fixture({ sessions, days }).run();
     expect(plans.get(training.id)).toStrictEqual({
@@ -296,4 +296,35 @@ test("unknown, forged and mistyped drawing presets cannot publish labels or chan
   expect(JSON.stringify(board)).not.toContain("private");
   const denied = await withDiagram({ tacticalElements: [{ type: "gate", x: 20, y: 50, label: "Hurdle", staffOnly: true }] });
   expect(denied).not.toHaveProperty("board");
+});
+
+test("only a current shared session exposes its allowed GK fields to verified keepers", async () => {
+  const drill = {
+    id: "private-id", title: "private title", minutes: 12, setup: "  Start centrally ", equipment: "Mini goals",
+    subPhase: ["1v1: Block/Spread/Smother", "private", "Crossing"], objective: "Close the angle", why: "Deny space",
+    diagram: { private: true }, coachingPoints: "private", possessionFocus: ["Playing Through"], phase: ["Defending the Goal"],
+  };
+  const goalkeeperPlan = { postSessionNotes: "private", principles: "private", blocks: [
+    { ...drill, private: true }, { ...drill, draft: true }, { ...drill, title: "New GK exercise" },
+    drill, { title: "Second task", setup: "Reposition", objective: {}, why: ["private"], equipment: "private\u0000" },
+  ] };
+  const run = (extra = {}, keeper = true) => fixture({ sessions: {
+    [date]: { ...session, playerPlanFieldsVersion: 3, goalkeeperPlan, ...extra },
+  } }).run(keeper).then(plans => plans.get(training.id));
+  const team = await run({}, false);
+  expect(team).not.toHaveProperty("goalkeeperBlocks");
+  expect(await run()).toStrictEqual({ ...team, goalkeeperBlocks: [
+    { subPhases: ["1v1: Block/Spread/Smother", "Crossing"], objective: "Close the angle", why: "Deny space",
+      organization: "Start centrally", material: "Mini goals" },
+    { ...emptyBlock, organization: "Reposition" },
+  ] });
+  expect(await run({}, "true")).toStrictEqual(team);
+  for (const value of [null, { blocks: [] }, { ...goalkeeperPlan, staffOnly: true }, { ...goalkeeperPlan, teamId: "other" },
+    { blocks: Array(41).fill(drill) }, { blocks: [{ title: "Empty" }] }]) {
+    expect(await run({ goalkeeperPlan: value })).toStrictEqual(team);
+  }
+  for (const version of [undefined, 2, "3", 4]) expect(await run({ playerPlanFieldsVersion: version })).toStrictEqual(team);
+  for (const extra of [{ sharedActivityId: "other" }, { shareWithPlayers: false }, { date: "2027-01-01" }]) {
+    expect(await run(extra)).toBeUndefined();
+  }
 });

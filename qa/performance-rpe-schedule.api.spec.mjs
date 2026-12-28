@@ -97,6 +97,7 @@ const linkedAccount = {
 
 async function readHome(activities, { standalone = true, squad = true, playerOnly = true, demo = false,
   requestedWeek = week, utc = "2026-12-01T13:00:00Z", assignments = [], rated = [], queries = [],
+  squadProfile = {}, extraQuery = "",
   homeActivities, readPlans, team = true, failLookup = false, failPreviousHistory = false, scheduledReads = [] } = {}) {
   const subject = demo ? `performance-qa-${actorId}` : playerId;
   const handler = playerRpe.createRpeResponseHandler({
@@ -107,7 +108,7 @@ async function readHome(activities, { standalone = true, squad = true, playerOnl
     readSources: async (from, until, options) => ({
       ...(options?.includeHome && { homeActivities }),
       activities: activities.filter(({ date }) => date >= from && date < until),
-      players: [{ id: playerId }], subjectKeys: new Set([`player:${playerId}`]),
+      players: [{ ...squadProfile, id: playerId }], subjectKeys: new Set([`player:${playerId}`]),
       squadPlayerIds: new Set(squad ? [playerId] : []),
     }),
     readRows: async (table, params) => {
@@ -129,7 +130,8 @@ async function readHome(activities, { standalone = true, squad = true, playerOnl
     },
   });
   const response = { setHeader() {}, end(payload) { this.body = JSON.parse(payload); } };
-  await handler({ method: "GET", url: `/api/player-app?view=profile&week=${requestedWeek}`, headers: {} }, response);
+  const url = `/api/player-app?operation=checkins&view=profile&week=${requestedWeek}${extraQuery}`;
+  await handler({ method: "GET", url, headers: {} }, response);
   expect(response.statusCode).toBe(200);
   return response.body;
 }
@@ -311,28 +313,62 @@ test("Home shows a club week of team events, separate from Performance ratings a
   expect(result.rpe).toEqual([]);
 });
 
-test("FS Player Home returns only the shared session fields and removes the plan on withdrawal", async () => {
+test("FS Player Home shares goalkeeper drills only with Squad goalkeepers and removes the plan on withdrawal", async () => {
   const { date } = training;
   const block = { title: "secret title", minutes: 20, subPhase: "High Press", phase: "Out of Possession",
     objective: "Press", why: "Regain", organization: "Two teams", material: "4 balls",
     principles: "Protect the goal", postSessionNotes: "secret note", playerNumber: 9 };
-  const session = { id: "session", date, blocks: [block, { ...block, private: true, objective: "secret" }] };
+  const goalkeeperPlan = {
+    joinBlockId: "", postSessionNotes: "secret GK notes",
+    blocks: [{
+      id: "gk-1", title: "secret GK drill", minutes: 12, phase: ["Defending the Area"],
+      subPhase: ["Shot-stopping", "Crossing"], objective: "Catch high balls", why: "Deny rebounds",
+      setup: "Two servers", equipment: "Six balls", coachingPoints: "secret GK cue",
+    }],
+  };
+  const session = { id: "session", date, goalkeeperPlan, blocks: [block, { ...block, private: true, objective: "secret" }] };
   const state = { selectedDate: date, sessions: { [date]: session } };
   const day = { physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"], matchDay: "Match Day -2" };
-  let saved = projectPlayerSharingWrite(state, state, { date, activityId: training.id });
+  const shared = projectPlayerSharingWrite(state, state, { date, activityId: training.id });
+  expect(shared.sessions[date].playerPlanFieldsVersion).toBe(3);
+  let saved = shared;
   const readPlans = args => playerHomePlan.readPlayerHomePlans(args, { readRecord: async key => ({
     ok: true, entry: { key, organizationId: "global", value: JSON.stringify(
       key === "football-session-planner-v3" ? saved : { days: { [date]: day } }) },
   }) });
-  const read = () => readHome([training], { homeActivities: [training], readPlans });
-  const result = await read();
-  expect(result.homeSchedule.days[1].activities[0].plan).toStrictEqual({
+  const read = (squadProfile, extraQuery) => readHome([training], { homeActivities: [training], readPlans, squadProfile, extraQuery });
+  const teamPlan = {
     physicalLoad: "Hard", pitchSize: "SSG", subPhases: ["Build Up"],
     blocks: [{ subPhases: ["High Press"], objective: "Press", why: "Regain", organization: "Two teams", material: "4 balls" }],
-  });
-  expect(JSON.stringify(result)).not.toContain("secret");
-  saved = projectPlayerSharingWrite(saved, saved, { date, activityId: null });
-  expect((await read()).homeSchedule.days[1].activities[0]).not.toHaveProperty("plan");
+  };
+  const keeper = { primaryRole: "GK" };
+  const outfield = { primaryRole: "CB", secondaryRoles: ["GK"] };
+  for (const profile of [keeper, { primary_role: "gk" }]) {
+    const result = await read(profile);
+    expect(result.homeSchedule.days[1].activities[0].plan).toStrictEqual({
+      ...teamPlan,
+      goalkeeperBlocks: [{
+        subPhases: ["Shot-stopping", "Crossing"], objective: "Catch high balls", why: "Deny rebounds",
+        organization: "Two servers", material: "Six balls",
+      }],
+    });
+    expect(JSON.stringify(result)).not.toContain("secret");
+  }
+  const expectTeamOnly = result => {
+    expect(result.homeSchedule.days[1].activities[0].plan).toStrictEqual(teamPlan);
+    expect(JSON.stringify(result)).not.toMatch(/secret|goalkeeperBlocks|Shot-stopping|Crossing|Catch high balls|Deny rebounds|Two servers|Six balls/);
+  };
+  expectTeamOnly(await read());
+  expectTeamOnly(await read(outfield, "&playerId=keeper&primaryRole=GK&positionId=GK&goalkeeper=true"));
+
+  saved = { ...shared, sessions: { [date]: { ...shared.sessions[date], playerPlanFieldsVersion: 2 } } };
+  expectTeamOnly(await read(keeper));
+  saved = projectPlayerSharingWrite(shared, shared, { date, activityId: null });
+  for (const profile of [keeper, outfield]) {
+    const result = await read(profile);
+    expect(result.homeSchedule.days[1].activities[0]).not.toHaveProperty("plan");
+    expect(JSON.stringify(result)).not.toMatch(/secret|goalkeeperBlocks|Catch high balls/);
+  }
 });
 
 test("Home plans require current week, active Courage Squad binding and player app. Read failures keep check-ins", async () => {

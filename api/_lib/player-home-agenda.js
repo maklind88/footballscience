@@ -35,7 +35,7 @@ function projectHomeAgenda(week, activities, plans) {
 }
 
 async function readHomeAgenda({ week, activities, readRows, readPlans, actorId, playerId, today, profileName,
-  readTestRecord }) {
+  readTestRecord, goalkeeper = false }) {
   // Leave headroom for the rest of the 16s player request, even if a
   // large planner snapshot is slow. No unverified data on a timeout.
   const deadline = AbortSignal.timeout(5500);
@@ -51,7 +51,7 @@ async function readHomeAgenda({ week, activities, readRows, readPlans, actorId, 
   const sample = profileName?.trim().toLowerCase() === "test spelare"
     ? Promise.race([readHomeTestTraining({ scope: verified, actorId, playerId, today, readRows,
       readRecord: readTestRecord }), expired]).catch(() => null) : null;
-  const plans = training ? await Promise.race([readPlans({ week, activities: visible }), expired]).catch(() => null) : null;
+  const plans = training ? await Promise.race([readPlans({ week, activities: visible, goalkeeper }), expired]).catch(() => null) : null;
   const agenda = projectHomeAgenda(week, visible, plans);
   const extra = await sample;
   const day = agenda.days.find(item => item.date === today);

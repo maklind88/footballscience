@@ -1,23 +1,26 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
-import { hasShareableExercises, playerPlanFieldsVersion } from "./session-player-sharing.mjs";
+import { canShareTeamText, goalkeeperExercises, hasShareableExercises, playerPlanFieldsVersion } from "./session-player-sharing.mjs";
 
 export function renderPlayerSharingControl(session, event) {
   const shared = session.shareWithPlayers === true;
   if (!shared && !session.blocks?.length) return "";
   const canShare = event && hasShareableExercises(session);
   const paused = shared && (!canShare || session.sharedActivityId !== event.id);
+  const hasKeepers = goalkeeperExercises(session).length > 0;
   const details = paused
     ? "Sharing paused. Turn off to unlink the previous training."
-    : shared && session.playerPlanFieldsVersion !== playerPlanFieldsVersion
+    : shared && !canShareTeamText(session)
     ? "Only Sub-Phase, Load and Pitch are shared. Turn sharing off and on to include exercise text."
+    : shared && hasKeepers && session.playerPlanFieldsVersion !== playerPlanFieldsVersion
+    ? "Team only. Turn sharing off and on to include goalkeeper training."
     : !event ? "Schedule one team training on this date to share the plan."
     : !canShare ? "Share a plan with up to 40 blocks and at least one named exercise."
     : "";
   const description = details
     ? 'aria-describedby="session-player-sharing-details"'
-    : `aria-description="${defaultEscapeHtml([event.title, event.time].filter(Boolean).join(" · "))}"`;
+    : `aria-description="${defaultEscapeHtml([event.title, event.time, hasKeepers && "Goalkeeper training for goalkeepers only"].filter(Boolean).join(" · "))}"`;
   return `<div class="session-player-sharing">
-    <label title="Sub-Phase, Load, Pitch, Objective, Why, Organization and Measure &amp; Material">Share Session in Player App
+    <label title="Sub-Phase, Load, Pitch, Objective, Why, Organization and Measure &amp; Material. Goalkeeper training is shared only with goalkeepers.">Share Session in Player App
       <input type="checkbox" role="switch" data-session-player-sharing ${description}
         ${shared ? "checked" : ""} ${!canShare && !shared ? "disabled" : ""}>
     </label>

@@ -1,3 +1,4 @@
+import { individualTrainingFolderId } from "../../exercise-library/individual-training.mjs";
 import { createExerciseLibraryStateAdapter } from "../../exercise-library/exercise-library-state.mjs";
 import { createSessionPlannerBlockHelpers } from "../../session-planner/session-planner-block-helpers.mjs";
 import { idpPlayerBoardHelpers as board } from "../idp-player-board-helpers.mjs";
@@ -15,7 +16,7 @@ export function individualTrainingSeed({ now = new Date().toISOString(), actorId
     ...individualContent(station), ...stationDrawing(station),
   }));
   const folder = adapter.createFolder({
-    id: "idp-individual-technical-training", name: individualFolderName, visibility: "team",
+    id: individualTrainingFolderId, name: individualFolderName, visibility: "team",
     exerciseIds: exercises.map(exercise => exercise.id), ...audit,
   });
   return { exercises, folder };

@@ -91,3 +91,22 @@ test("Edited staff content and active drawing flow only to the linked drill, wit
     assert.deepEqual(cards("low-catch", index([{ ...row, ...fields }])), []);
   }
 });
+
+test("Only the 20 original IDs are excluded from Sessions, even via stale Use buttons", async () => {
+  const { isSpecializedLibraryExercise } = await import("../src/modules/exercise-library/exercise-library-state.mjs");
+  const { isPlannerFolder } = await import("../src/modules/exercise-library/individual-training.mjs");
+  const { createSessionPlannerExerciseEdits } = await import("../src/modules/session-planner/session-planner-exercise-edits.mjs");
+  const { exercises, folder } = seed();
+  assert.equal(isPlannerFolder(folder), false);
+  assert.equal(isPlannerFolder({ ...folder, id: "staff" }), true);
+  assert.equal(isPlannerFolder({ ...folder, exerciseIds: [...folder.exerciseIds, "extra"] }), true);
+  const edits = createSessionPlannerExerciseEdits({
+    deps: { createSessionPlannerVisualUploadHelpers: () => ({}), getSessionPlannerExerciseLibrary: () => exercises },
+    getSessionPlannerSelectedBlock: () => assert.fail("IDP template reached a planned block"),
+  });
+  for (const exercise of exercises) {
+    assert.equal(isSpecializedLibraryExercise({ ...exercise, title: "Coach edit" }), true);
+    assert.equal(isSpecializedLibraryExercise({ ...exercise, id: "idp-training-staff-copy" }), false);
+    await edits.applySessionPlannerExercise(exercise.id);
+  }
+});

@@ -12,33 +12,37 @@ async function openFolder(page) {
   await page.evaluate(() => document.querySelector("[data-dashboard-news-dismiss], [data-dashboard-modal-close]")?.click());
   await page.locator("[data-session-open-library]").first().click();
   const library = page.getByRole("dialog", { name: "Exercise Library", exact: true });
-  const folder = library.locator('[data-session-library-folder="idp-individual-technical-training"]');
-  await expect(folder).toContainText("Individual Technical Training");
-  await expect(folder).toContainText("Team");
-  await folder.click();
-  await expect(library.locator("[data-session-library-drag-exercise]")).toHaveCount(20);
-  await expect(library.locator("[data-session-edit-library-exercise]")).toHaveCount(20);
-  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(20);
+  await expect(library.getByRole("tab", { name: "Active 2", exact: true })).toBeVisible();
+  await expect(library.locator('[data-session-library-folder="idp-individual-technical-training"]')).toHaveCount(0);
+  await expect(library.locator('[data-session-use-exercise^="idp-training-"]')).toHaveCount(0);
+  await expect(library.getByRole("button", { name: "Team 1", exact: true })).toBeVisible();
+  await library.locator('[data-session-library-folder="staff-folder"]').click();
+  await expect(library.locator("[data-session-library-drag-exercise]")).toHaveCount(1);
+  await expect(library.locator("[data-session-edit-library-exercise]")).toHaveCount(1);
+  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(1);
   await expect(library.locator('[data-session-library-drag-exercise="unrelated"]')).toHaveCount(0);
   return library;
 }
 
-test("Individual Technical Training lets staff edit a GK exercise and use the saved drawing in a session", async ({ page }) => {
+test("Session Planner omits all IDP templates while a staff copy with the same title stays editable and usable", async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 763 });
   const { exercises, folder } = individualTrainingSeed({ now: "2026-12-10T12:00:00Z", actorId: "qa-coach" });
   const date = "2026-12-11";
   await page.addInitScript(({ exercises, folder, date, libraryKey, foldersKey, plannerKey }) => {
     if (localStorage.getItem(libraryKey)) return;
     const block = { id: "block", label: "Block 1", title: "Current session exercise" };
-    localStorage.setItem(libraryKey, JSON.stringify([...exercises, { id: "unrelated", title: "Other team exercise" }]));
-    localStorage.setItem(foldersKey, JSON.stringify([folder]));
+    const copy = { ...exercises.find(row => row.id === "idp-training-gk-hands-to-line"), id: "staff-copy" };
+    localStorage.setItem(libraryKey, JSON.stringify([...exercises, copy, { id: "unrelated", title: "Other team exercise" }]));
+    localStorage.setItem(foldersKey, JSON.stringify([folder, {
+      id: "staff-folder", name: "Team drills", visibility: "team", exerciseIds: ["staff-copy", exercises[0].id],
+    }]));
     localStorage.setItem(plannerKey, JSON.stringify({ selectedDate: date, sessions: {
       [date]: { id: "session", date, title: "Training", selectedBlockId: block.id, blocks: [block] },
     } }));
   }, { exercises, folder, date, libraryKey, foldersKey, plannerKey });
 
-  const id = "idp-training-gk-hands-to-line";
-  const { organization, principles } = exercises.find(exercise => exercise.id === id);
+  const id = "staff-copy";
+  const { organization, principles } = exercises.find(exercise => exercise.id === "idp-training-gk-hands-to-line");
   const title = "Secure the Feed & Reset";
   const library = await openFolder(page);
   const original = await read(page, plannerKey);
@@ -72,12 +76,16 @@ test("Individual Technical Training lets staff edit a GK exercise and use the sa
   const saved = (await read(page, plannerKey)).sessions[date].blocks.find(block => block.id === "block");
   expect(saved).toMatchObject({ title, libraryExerciseId: id, minutes: 6, organization, principles });
   const records = await read(page, libraryKey);
-  expect(records.map(item => item.id).sort()).toEqual(["unrelated", ...folder.exerciseIds].sort());
+  expect(records.map(item => item.id).sort()).toEqual(["unrelated", "staff-copy", ...folder.exerciseIds].sort());
+  expect(records.find(item => item.id === "idp-training-gk-hands-to-line").title).toBe("Take the Ball Cleanly");
+  expect((await read(page, foldersKey))[0]).toEqual(folder);
   expect(records.find(item => item.id === id)).toMatchObject({ title, tacticalFrames: saved.tacticalFrames });
 });
 
 test("Central reload replaces the empty folder list together with late exercise data", async ({ page }) => {
-  const { exercises, folder } = individualTrainingSeed();
+  const individual = individualTrainingSeed();
+  const exercises = [...individual.exercises, { id: "training", title: "Team possession" }];
+  const folder = { id: "team-training", name: "Team practices", exerciseIds: ["training"], visibility: "team" };
   await page.addInitScript(({ foldersKey, libraryKey, plannerKey }) => {
     const date = "2026-12-11";
     const block = { id: "kept", label: "Block 1", title: "Planned training" };
@@ -102,8 +110,11 @@ test("Central reload replaces the empty folder list together with late exercise 
     window.dispatchEvent(new CustomEvent("footballscience:central-state-ready"));
   }, { foldersKey, libraryKey, exercises, folder });
   await open.click();
-  await expect(library.getByRole("tab", { name: "Active 20" })).toBeVisible();
-  await expect(library.getByRole("button", { name: "Team 20", exact: true })).toBeVisible({ timeout: 2000 });
-  await library.locator('[data-session-library-folder="idp-individual-technical-training"]').click();
-  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(20);
+  await expect(library.getByRole("tab", { name: "Active 1", exact: true })).toBeVisible();
+  await expect(library.getByRole("button", { name: "Team 1", exact: true })).toBeVisible({ timeout: 2000 });
+  await library.locator('[data-session-library-folder="team-training"]').click();
+  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(1);
+  await library.getByRole("button", { name: "All Exercises 1", exact: true }).click();
+  await library.locator("[data-session-library-search]").fill("Low Catch");
+  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(0);
 });

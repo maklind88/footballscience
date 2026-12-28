@@ -1,7 +1,7 @@
 import { gameModelTechnicalSkills } from "../../game-model/technical-skills.mjs";
 
 export const individualFolderName = "Individual Technical Training";
-export const individualExerciseId = station => "idp-training-" + station.id;
+export { individualExerciseId } from "../../exercise-library/individual-training.mjs";
 export const isIndividualExercise = station => station.sourceType === "proposal" && !!station.variations;
 
 const titles = new Map(gameModelTechnicalSkills.map(skill => [skill.id, skill.title]));

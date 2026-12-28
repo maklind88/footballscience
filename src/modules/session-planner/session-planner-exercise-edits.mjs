@@ -1,5 +1,5 @@
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
-import { isGoalkeeperLibraryExercise, isSpecializedLibraryExercise } from "../exercise-library/exercise-library-state.mjs";
+import { isSpecializedLibraryExercise } from "../exercise-library/exercise-library-state.mjs";
 import {
   newWarmUpTitle,
   unsetWarmUpMinutes,
@@ -118,7 +118,7 @@ export function createSessionPlannerExerciseEdits({
   }
   async function applySessionPlannerExercise(exerciseId) {
     const exercise = getSessionPlannerExerciseLibrary().find((item) => item.id === exerciseId);
-    if (!exercise || isGoalkeeperLibraryExercise(exercise)) return;
+    if (!exercise) return;
     if (exercise.exerciseKind === "warm-up") {
       if (!local.sessionPlannerWarmUpLibraryOpen || !canEditWarmUp()) return;
       const session = getSessionPlannerSelectedSession();
@@ -141,6 +141,7 @@ export function createSessionPlannerExerciseEdits({
       }
       return addSessionPlannerBlock({ warmUp: true, template: exercise });
     }
+    if (isSpecializedLibraryExercise(exercise)) return;
     const block = getSessionPlannerSelectedBlock();
     if (!canEditSessionPlanner() || !block || isSessionPlannerWarmUpBlock(block) || local.sessionPlannerWarmUpLibraryOpen) return;
     if (isSessionPlannerLibraryExerciseArchived(exercise)) {

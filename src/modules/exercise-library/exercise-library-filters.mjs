@@ -1,3 +1,4 @@
+import { isPlannerFolder } from "./individual-training.mjs";
 import { isWarmUpLibraryExercise, normalizeExerciseLibraryTitle as normalizeSessionPlannerLibraryTitle } from "./exercise-library-state.mjs";
 
 export function createExerciseLibraryFilters({
@@ -152,20 +153,20 @@ export function createExerciseLibraryFilters({
 
   function getSessionPlannerVisibleLibraryFolders() {
     return getSessionPlannerExerciseLibraryFolders()
-      .filter((folder) => !isSessionPlannerLibraryFolderArchived(folder))
+      .filter((folder) => isPlannerFolder(folder) && !isSessionPlannerLibraryFolderArchived(folder))
       .sort((a, b) => a.visibility.localeCompare(b.visibility) || a.name.localeCompare(b.name));
   }
 
   function getSessionPlannerArchivedLibraryFolders() {
     return getSessionPlannerExerciseLibraryFolders()
-      .filter((folder) => isSessionPlannerLibraryFolderArchived(folder))
+      .filter((folder) => isPlannerFolder(folder) && isSessionPlannerLibraryFolderArchived(folder))
       .sort((a, b) => String(b.archivedAt || "").localeCompare(String(a.archivedAt || "")) || a.name.localeCompare(b.name));
   }
 
   function getSessionPlannerLibraryFolderById(folderId) {
     const targetId = String(folderId || "").trim();
     if (!targetId) return null;
-    return getSessionPlannerExerciseLibraryFolders().find((folder) => folder.id === targetId) || null;
+    return getSessionPlannerExerciseLibraryFolders().find((folder) => folder.id === targetId && isPlannerFolder(folder)) || null;
   }
 
   function getSessionPlannerLibraryFolderExerciseIdSet(folderId = state().selectedFolderId) {
@@ -213,7 +214,7 @@ export function createExerciseLibraryFilters({
     const cleanBaseName = String(baseName || "Untitled Folder").trim().replace(/\s+/g, " ") || "Untitled Folder";
     const existingFolderNames = new Set(
       getSessionPlannerExerciseLibraryFolders()
-        .filter((folder) => folder.id !== excludeFolderId && !isSessionPlannerLibraryFolderArchived(folder))
+        .filter((folder) => folder.id !== excludeFolderId && isPlannerFolder(folder) && !isSessionPlannerLibraryFolderArchived(folder))
         .map((folder) => normalizeSessionPlannerLibraryTitle(folder.name))
         .filter(Boolean)
     );

@@ -1,5 +1,6 @@
 import { normalizeGoalkeeperPlan } from "../session-planner/session-goalkeeper-plan.mjs";
 import { warmUpTemplateDetailFields } from "../session-planner/session-planner-warm-up-write.mjs";
+import { isIndividualTemplate } from "./individual-training.mjs";
 import { isDeletedLibraryExercise } from "./library-save-protocol.mjs";
 
 export const exerciseLibraryModuleId = "exercise-library";
@@ -90,8 +91,12 @@ export function isGoalkeeperLibraryExercise(exercise) {
   return exercise?.exerciseKind === goalkeeperExerciseKind;
 }
 
-export function isSpecializedLibraryExercise(exercise) {
+function hasSpecializedStorage(exercise) {
   return isWarmUpLibraryExercise(exercise) || isGoalkeeperLibraryExercise(exercise) || isDeletedLibraryExercise(exercise);
+}
+
+export function isSpecializedLibraryExercise(exercise) {
+  return hasSpecializedStorage(exercise) || isIndividualTemplate(exercise);
 }
 
 export function normalizeExerciseLibraryTags(value) {
@@ -270,7 +275,7 @@ export function createExerciseLibraryStateAdapter(options = {}) {
   }
 
   function cloneExercise(exercise = {}) {
-    if (isSpecializedLibraryExercise(exercise)) return createExercise(exercise);
+    if (hasSpecializedStorage(exercise)) return createExercise(exercise);
     return createExercise({
       ...exercise,
       playerBoardPositions: normalizePlayerBoardPositions(exercise.playerBoardPositions),

@@ -1,3 +1,4 @@
+import { isPlannerFolder } from "./individual-training.mjs";
 import { isSpecializedLibraryExercise } from "./exercise-library-state.mjs";
 
 export function createExerciseLibraryFolderActions({
@@ -36,7 +37,7 @@ export function createExerciseLibraryFolderActions({
     }
     const folders = getFolders();
     const folderNameExists = folders.some(
-      (folder) => !isFolderArchived(folder) && normalizeTitle(folder.name) === normalizeTitle(folderName)
+      (folder) => isPlannerFolder(folder) && !isFolderArchived(folder) && normalizeTitle(folder.name) === normalizeTitle(folderName)
     );
     if (folderNameExists) {
       showToast("A folder with that name already exists.", "warning");
@@ -91,7 +92,7 @@ export function createExerciseLibraryFolderActions({
       return;
     }
     const folderNameExists = getFolders().some(
-      (item) => item.id !== folder.id && !isFolderArchived(item) && normalizeTitle(item.name) === normalizeTitle(folderName)
+      (item) => item.id !== folder.id && isPlannerFolder(item) && !isFolderArchived(item) && normalizeTitle(item.name) === normalizeTitle(folderName)
     );
     if (folderNameExists) {
       showToast("A folder with that name already exists.", "warning");

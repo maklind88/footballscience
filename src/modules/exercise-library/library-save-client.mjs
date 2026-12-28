@@ -5,10 +5,13 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
   makeId = () => crypto.randomUUID(), onState = () => {} }) {
   let scope = "", serial = Promise.resolve(), lastCreatedAt = 0;
   const baselines = new Map(), deniedReads = new Set();
+  // A different module's refresh can trigger replay before we have read the
+  // library revision that rejected this operation. Never rebase the edit.
+  const awaitingRead = new Map();
   const current = expected => Boolean(expected) && expected === getScope();
   const failed = (reason, extra = {}) => ({ saved: false, reason, ...extra });
   function activate(expected) {
-    if (scope !== expected) { baselines.clear(); deniedReads.clear(); scope = expected; }
+    if (scope !== expected) { baselines.clear(); deniedReads.clear(); awaitingRead.clear(); scope = expected; }
   }
   function publish(key, result, expected) { if (current(expected)) onState(key, result); }
 
@@ -25,7 +28,7 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
       if (row.status === "review") { conflicts.push(row.change.id); continue; }
       const applied = applyLibraryChange(value, row.change);
       if (applied.ok) value = applied.value;
-      else conflicts.push(row.change.id);
+      if (!applied.ok || awaitingRead.has(row.id)) conflicts.push(row.change.id);
     }
     return { value, revision: baseline.revision, pending: rows.some(row => row.key === key), conflicts };
   }
@@ -35,6 +38,9 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     libraryRecords(value); activate(expected); deniedReads.delete(key);
     const previous = baselines.get(key);
     if (!previous || revision >= previous.revision) baselines.set(key, { value, revision });
+    for (const [id, wait] of awaitingRead) {
+      if (wait.key === key && revision >= wait.revision) awaitingRead.delete(id);
+    }
     let cached = false;
     try { cached = (await store.cache(expected, key, value, revision)).cached; } catch {}
     if (!current(expected)) return null;
@@ -60,14 +66,18 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
 
   async function transmit(row, expected) {
     if (!current(expected) || deniedReads.has(row.key) || !canWrite(row.key)) return failed("Account, team or edit permission changed. Local work was retained.");
-    let result = await Promise.resolve().then(() => send(row.key, row.change, baselines.get(row.key)?.revision ?? row.baseRevision, expected)).catch(() => ({ ok: false }));
+    const sendAt = revision => Promise.resolve().then(() => send(row.key, row.change, revision, expected, Boolean(row.id))).catch(() => ({ ok: false }));
+    let result = await sendAt(baselines.get(row.key)?.revision ?? row.baseRevision);
     if (!current(expected)) return failed("Account or team changed. Local work was retained.", { staleContext: true });
     // A CAS race can retry this same immutable record change, never a replacement document.
     if (!result?.ok && result?.status === 409 && !result.conflicts?.length && Number.isSafeInteger(result.currentRevision)) {
-      result = await Promise.resolve().then(() => send(row.key, row.change, result.currentRevision, expected)).catch(() => ({ ok: false }));
+      result = await sendAt(result.currentRevision);
       if (!current(expected)) return failed("Account or team changed. Local work was retained.", { staleContext: true });
     }
     if (deniedReads.has(row.key)) return failed("Library read access was denied. Local work was retained.", { denied: true });
+    if (row.id && !result?.ok && result?.status === 409 && result.conflicts?.length) {
+      awaitingRead.set(row.id, { key: row.key, revision: Number.isSafeInteger(result.currentRevision) ? result.currentRevision : row.baseRevision });
+    }
     if (!result?.ok) return failed(result?.reason || "Central saving is unavailable.", {
       conflict: result?.status === 409, denied: result?.status === 401 || result?.status === 403,
       blocked: result?.status >= 400 && result.status < 500 && ![408, 409, 429].includes(result.status),
@@ -109,11 +119,12 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
       const view = await project(key, expected);
       if (!current(expected)) return failed("Account or team changed.", { staleContext: true });
       if (result.saved) {
-        const saved = { ...result, value: view?.value ?? result.value, pending: view?.pending ?? result.cleanupPending, storageUnavailable: Boolean(view?.storageUnavailable) };
+        const saved = { ...result, value: view?.value ?? result.value, pending: view?.pending ?? result.cleanupPending,
+          conflicts: view?.conflicts, storageUnavailable: Boolean(view?.storageUnavailable) };
         publish(key, saved, expected); return saved;
       }
       const retained = { ...result, ...(!durable ? { reason: "Neither local nor central saving was confirmed. Keep the editor open and retry." } : {}), saved: durable && !result.conflict && !result.denied && !result.blocked,
-        locallySaved: durable, centrallySaved: false, pending: durable, value: view?.value ?? beforeValue };
+        locallySaved: durable, centrallySaved: false, pending: durable, conflicts: view?.conflicts, value: view?.value ?? beforeValue };
       // Failed local + failed central storage leaves the editor open with its draft.
       publish(key, retained, expected); return retained;
     }).catch(() => failed("Library saving failed. Keep this page open and export your work."));
@@ -128,13 +139,25 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
       const rows = await store.list(expected);
       const blockedRecords = new Set();
       for (const row of rows) {
-        if (row.status === "review") { for (const record of row.change.records) blockedRecords.add(row.key + "\0" + record.id); continue; }
-        if (row.change.records.some(record => blockedRecords.has(row.key + "\0" + record.id))) continue;
-        if (!current(expected) || !baselines.has(row.key)) return;
+        if (!current(expected)) return;
+        const baseline = baselines.get(row.key);
+        const ids = row.change.records.map(record => row.key + "\0" + record.id);
+        // Use the same predecessor check as the server. A content match still
+        // goes through transmit for its exact receipt. A blocked batch holds
+        // all of its dependent records but never an independent exercise.
+        if (row.status === "review" || awaitingRead.has(row.id) || ids.some(id => blockedRecords.has(id))) {
+          for (const id of ids) blockedRecords.add(id);
+          continue;
+        }
+        if (!baseline) return;
+        if (!applyLibraryChange(baseline.value, row.change).ok) {
+          for (const id of ids) blockedRecords.add(id);
+          continue;
+        }
         const result = await transmit(row, expected);
         const view = current(expected) ? await project(row.key, expected) : null;
         publish(row.key, { ...result, ...view }, expected);
-        if (result.conflict) { for (const record of row.change.records) blockedRecords.add(row.key + "\0" + record.id); }
+        if (result.conflict) { for (const id of ids) blockedRecords.add(id); }
         else if (!result.saved) return;
       }
     }).catch(() => {});

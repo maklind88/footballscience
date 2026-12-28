@@ -718,21 +718,24 @@ export function createDataSafetyRuntimeService(deps = {}) {
     const scoped = projectSaveStatusScope(manifest, centralStatus, owner);
     const error = saveIssues.error(manifest);
     if (error) void saveIssues.reconcileSessionCache(manifest, getCentralStateBridge(), queueStatusRefresh);
-    const libraryStorageUnknown = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
-      .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.storageUnavailable);
-    const libraryReadError = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
-      .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readError);
-    const libraryReadDenied = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
-      .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.readDenied);
+    const library = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
+      .map(key => bridge?.getLibrarySaveState?.(key)).filter(Boolean);
+    const libraryStorageUnknown = library.some(state => state.storageUnavailable);
+    const libraryReadError = library.some(state => state.readError);
+    const libraryReadDenied = library.some(state => state.readDenied);
+    const libraryPending = library.some(state => state.pending);
+    const libraryReview = library.some(state => state.pending && (state.conflict || state.conflicts?.length));
+    const period = manifest.entries?.["football-periodization-v2"];
+    const periodReview = owner && period?.principalScope === owner && period.pendingCentralSync &&
+      centralStatus.periodReview?.scope === owner && centralStatus.periodReview.baseRevision === period.pendingBaseRevision;
     const syncError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
       centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
       (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "");
-    const centralError = syncError ||
+    const centralError = syncError || (periodReview ? "Period has a newer team version. Review your local changes." : "") ||
+      (libraryReview ? "Exercise Library has local changes to review. Open Storage health to review library saved versions." : "") ||
       (libraryReadError ? "The central library could not be verified. Existing copies were retained." : libraryReadDenied ? "Library access was denied. Retained edits have not been discarded." : libraryStorageUnknown ? "Library recovery storage cannot be checked. A confirmed central save is still valid." : "");
     const historyStatus = readSnapshotStatus();
     const snapshotWarning = (historyStatus ?? manifest).lastSnapshotError;
-    const libraryPending = ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]
-      .some(key => getCentralStateBridge()?.getLibrarySaveState?.(key)?.pending);
     const hasPendingCentralSync = libraryPending || scoped.pending;
     const isOffline = navigatorRef?.onLine === false;
     const cacheNotice = error && !centralError && !isOffline && !hasPendingCentralSync && medicalCacheNotice(manifest);
@@ -740,6 +743,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
     renderSaveWarning(ui.platformSaveWarning, {
       save: warn && error && !cacheNotice,
       sync: warn && (syncError || libraryReadError || libraryReadDenied),
+      libraryReview: warn && libraryReview,
+      periodReview: warn && periodReview,
       offline: warn && isOffline && (libraryPending || scoped.ownedPending),
     });
     if (!allowed && ui.dataSafetyHealthButton) {

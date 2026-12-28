@@ -655,6 +655,46 @@ test("Schedule queued successor advances its base despite UI navigation, without
   expect(JSON.parse(h.rawValues.get(key))).toEqual(state);
 });
 
+for (const receipt of ["exact", "merged", "skipped revision", "other bytes", "other generation", "other owner", "other base"]) {
+test(`Period keeps rapid edits on their own revision chain (${receipt})`, async () => {
+  const key = "football-periodization-v2";
+  let release;
+  const h = createServiceHarness({ getReadScope: () => "actor-A",
+    syncKey: ({ value, syncOptions }) => h.syncCalls.length === 1
+      ? new Promise(resolve => { release = resolve; })
+      : syncOptions.baseRevision === 8 ? { ok: true, value, revision: 9 } : { ok: false, status: 409, currentRevision: 8 } });
+  const first = JSON.stringify({ days: { today: { notes: "A" } } });
+  const second = JSON.stringify({ days: { today: { notes: "AB" } } });
+  h.rawValues.set(key, first);
+  h.manifest.entries[key] = { hash: "first", writes: 1, updatedAt: "generation-a", serverRevision: 7 };
+  h.service.queueCentralStateWrite(key, first);
+  const flushing = h.service.flushCentralStateWrites();
+  await expect.poll(() => typeof release).toBe("function");
+  h.rawValues.set(key, second);
+  Object.assign(h.manifest.entries[key], { hash: "second", writes: 2, updatedAt: "generation-b" });
+  const baseRevision = receipt === "other base" ? 6 : 7;
+  h.service.queueCentralStateWrite(key, second, { baseRevision });
+  if (receipt === "other generation") h.manifest.entries[key].writes++;
+  if (receipt === "other owner") h.manifest.entries[key].principalScope = "actor-B";
+  release({ ok: true, key, value: receipt === "other bytes" ? "other" : first, merged: receipt === "merged",
+    revision: receipt === "skipped revision" ? 10 : 8 });
+  await flushing;
+  expect(h.rawValues.get(key)).toBe(second);
+  expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: true, pendingBaseRevision: receipt === "exact" ? 8 : baseRevision });
+  expect(h.syncStatuses.some(([, state]) => state === "saved")).toBe(false);
+  if (["other generation", "other owner"].includes(receipt)) {
+    await h.service.flushCentralStateWrites();
+    expect(h.syncCalls).toHaveLength(1);
+    expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+  }
+  if (receipt !== "exact") return;
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls.map(call => call.options.baseRevision)).toEqual([7, 8]);
+  expect(h.rawValues.get(key)).toBe(second);
+  expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: false, serverRevision: 9 });
+});
+}
+
 test("a stale Transfer Room plan stays pending without forced replacement or a second write", async () => {
   const key = "football-transfer-room-v1";
   const options = { getReadScope: () => "owner-A", syncResult: { ok: false, status: 409, currentRevision: 8 } };

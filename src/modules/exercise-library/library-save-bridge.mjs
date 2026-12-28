@@ -13,8 +13,8 @@ export function createLibrarySaveBridge({ win, getScope, isDevelopment, canWrite
   const handles = key => !isDevelopment() && librarySaveKeys.includes(key) && !getPending(key)?.pendingCentralSync;
   const client = createLibrarySaveClient({ getScope,
     canWrite: key => handles(key) && canWrite(key),
-    send: (key, change, revision, expected) => expected === getScope()
-      ? syncKey(key, "", { libraryChange: change, baseRevision: revision })
+    send: (key, change, revision, expected, journaled) => expected === getScope()
+      ? syncKey(key, "", { libraryChange: change, baseRevision: revision, libraryJournaled: journaled })
       : Promise.resolve({ ok: false, staleContext: true }),
     onState(key, state) {
       const scope = getScope();

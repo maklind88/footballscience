@@ -17,14 +17,17 @@ export function renderStorageAccess(ui, allowed) {
   }
 }
 
-export function renderSaveWarning(warning, { save, sync, offline }) {
+export function renderSaveWarning(warning, { save, sync, offline, libraryReview, periodReview }) {
   if (!warning) return;
   // Never show raw error messages. They can include private data or
   // instructions for opening the administrator's storage tools.
   let message = "";
-  if (save || sync) {
-    const problem = save && sync ? "Saving and sync failed." : save ? "Could not save changes." : "Sync failed.";
-    message = problem + " Keep this tab open and contact your team admin.";
+  if (save || sync || libraryReview || periodReview) {
+    const parts = [];
+    if (save || sync) parts.push(save && sync ? "Saving and sync failed." : save ? "Could not save changes." : "Sync failed.");
+    if (periodReview) parts.push("Period has a newer team version.");
+    if (libraryReview) parts.push("Exercise Library has local changes to review.");
+    message = parts.join(" ") + " Keep this tab open and contact your team admin.";
   } else if (offline) {
     message = "Offline. Keep this tab open until your changes sync.";
   }

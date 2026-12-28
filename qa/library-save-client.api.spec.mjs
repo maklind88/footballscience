@@ -114,6 +114,68 @@ test("a competing change is retained separately and cannot replace the current b
  expect(h.store.pending.size).toBe(1);
 });
 
+test("library refresh does not resend rejected records and still syncs independent edits", async () => {
+  const h = harness();
+  const local = [{ ...initial[0], title: "local" }, initial[1]];
+  const other = [{ ...initial[0], title: "team" }, initial[1]];
+  await h.client.observe(key, text(initial), 1);
+  h.server(other);
+  expect(await h.client.save(key, text(initial), text(local))).toMatchObject({ conflict: true, locallySaved: true });
+  const retained = await h.store.list("owner");
+  await h.client.replay(); // A refresh of a different module cannot undo the rejection.
+  expect(h.sent).toHaveLength(1);
+  h.online(false);
+  await h.client.save(key, text(local), text([local[0], { ...initial[1], title: "independent" }]));
+  const restarted = harness({ store: h.store });
+  restarted.server(other);
+  await restarted.client.observe(key, text(other), 2);
+  for (let i = 0; i < 4; i++) await restarted.client.replay();
+  expect(restarted.sent.map(change => change.records[0].id)).toEqual(["b"]);
+  expect(restarted.value().map(row => row.title)).toEqual(["team", "independent"]);
+  expect(await h.store.list("owner")).toEqual(retained);
+  expect(restarted.states.at(-1)[1]).toMatchObject({ pending: true, conflicts: [retained[0].change.id] });
+});
+
+test("a rejected library batch blocks dependent edits transitively even if their own record still matches", async () => {
+  const h = harness();
+  const original = [...initial, { id: "c", title: "C" }];
+  const enqueue = (id, records) => h.store.putPending({ key, scope: "owner", baseRevision: 1,
+    change: { schema: 1, key, id, records: records.map(i => ({
+      id: original[i].id, before: original[i], after: { ...original[i], title: id },
+    })) } });
+  await enqueue("first", [0]);
+  await enqueue("batch", [0, 1]);
+  await enqueue("depends", [1]);
+  await enqueue("independent", [2]);
+  const team = [{ ...initial[0], title: "team" }, initial[1], original[2]];
+  h.server(team);
+  await h.client.observe(key, text(team), 2);
+  await h.client.replay();
+  expect(h.sent.map(row => row.id)).toEqual(["independent"]);
+  expect((await h.store.list("owner")).map(row => row.change.id)).toEqual(["first", "batch", "depends"]);
+  expect(h.value().map(row => row.title)).toEqual(["team", "B", "independent"]);
+});
+
+test("library replay waits for a compatible read and still requires a matching write receipt", async () => {
+  const h = harness();
+  await h.client.observe(key, text(initial), 1);
+  const local = [{ ...initial[0], title: "local" }, initial[1]];
+  h.online(false);
+  await h.client.save(key, text(initial), text(local));
+  h.online(true);
+  h.server([{ ...initial[0], title: "other" }, initial[1]]);
+  await h.client.observe(key, text(h.value()), 2);
+  await h.client.replay();
+  expect(h.sent).toHaveLength(1);
+  h.server(local);
+  await h.client.observe(key, text(local), 3);
+  expect(h.store.pending.size).toBe(1);
+  await h.client.replay();
+  expect(h.sent).toHaveLength(2);
+  expect(h.sent[1]).toEqual(h.sent[0]);
+  expect(h.store.pending.size).toBe(0);
+});
+
 test("unconfirmed server responses cannot acknowledge or remove a journal entry",async()=>{
  const h=harness({send:async()=>({ok:true,value:text(initial),metadata:{revision:2}})});
  await h.client.observe(key,text(initial),1);

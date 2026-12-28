@@ -415,6 +415,7 @@ function createHarness() {
     SESSION_PLANNER_STATE_KEY: "football-session-planner-v3",
     SET_PIECES_ROOM_STATE_KEY: "football-set-pieces-room-v1",
     SCOUTING_STATE_KEY: "football-scouting-v1",
+    PERIODIZATION_STATE_KEY: "football-periodization-v2",
     EMPTY_SET_PIECES_STATE_VALUE: '{"schemaVersion":4,"activePlayId":"","plays":[],"updatedAt":""}',
     getSetPiecesSaveClient: async () => ({ observe: () => {} }),
     API_APP_STATE: "/api/app-state",
@@ -621,6 +622,19 @@ test("only the generation-aware sync service may refill an empty Scouting view a
   expect(filled).toEqual([]);
   expect((await h.api.syncCentralStateKey("football-player-profiles-v1", "{}")).ok).toBe(true);
   expect(filled).toEqual([["football-player-profiles-v1", "{}"]]);
+});
+
+test("only a journaled record conflict can use library review instead of replacing a different write error", async () => {
+  const h = createHarness();
+  const key = "football-session-exercise-library-v1";
+  h.centralState.lastWriteError = "Other failure";
+  h.context.apiRequest = async () => ({ ok: false, status: 409, payload: { reason: "Record conflict", conflicts: ["a"], currentRevision: 4 } });
+  for (const libraryJournaled of [true, false]) {
+    const result = await h.api.syncCentralStateKey(key, "", { libraryChange: { id: "test" }, libraryJournaled });
+    expect(result).toMatchObject({ ok: false, status: 409, reason: "Record conflict", conflicts: ["a"] });
+    expect(h.centralState.lastWriteError).toBe(libraryJournaled ? "Other failure" : "Record conflict");
+    expect(h.centralState.lastSavedAt).toBe("previous-save");
+  }
 });
 
 test("failed fetch and rejected writes never advance successful operation timestamps", async () => {

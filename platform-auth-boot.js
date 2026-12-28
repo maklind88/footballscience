@@ -2408,14 +2408,23 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return staleResult();
       if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
       if (!response.ok) {
-        centralState.lastWriteError = response.payload?.reason || "Sync failed.";
+        const reason = response.payload?.reason || "Sync failed.";
+        // A retained record conflict has its own scope-aware review state.
+        // Do not overwrite unrelated failures or leave a stale global error after review.
+        const libraryReview = options.libraryChange && options.libraryJournaled && response.status === 409 &&
+          Array.isArray(response.payload?.conflicts) && response.payload.conflicts.length;
+        if (key === PERIODIZATION_STATE_KEY && response.status === 409 &&
+            Number.isSafeInteger(response.payload?.currentRevision) && response.payload.currentRevision > baseRevision) {
+          centralState.periodReview = { scope: writeScope, baseRevision };
+        }
+        if (!libraryReview) centralState.lastWriteError = reason;
         return {
           ok: false,
           status: response.status,
           conflict: response.status === 409,
           conflicts: response.payload?.conflicts,
           currentRevision: response.payload?.currentRevision,
-          reason: centralState.lastWriteError,
+          reason,
         };
       }
       if (transport) await transport.decodeSessionResponse(response.payload);
@@ -2430,6 +2439,7 @@ async function getActiveAccessToken() {
           return { ok: false, reason: "Medical save not confirmed. Check Medical recovery." };
         }
       }
+      if (key === PERIODIZATION_STATE_KEY) centralState.periodReview = null;
       centralState.lastWriteError = "";
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastSavedAt = centralState.lastSyncedAt;

@@ -58,7 +58,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
       previous.principalScope === write.principalScope && previous.baseRevision === write.baseRevision;
   }
 
-  function isCurrentScoutingDraft(write) {
+  function isCurrentPendingDraft(write) {
     const entry = readManifest()?.entries?.[write.key];
     return Boolean(write.principalScope && entry?.pendingCentralSync && !entry.localWritePrepared &&
       entry.principalScope === write.principalScope && write.pendingEntry &&
@@ -105,9 +105,9 @@ export function createCentralSyncRuntimeService(deps = {}) {
     return currentRevision;
   }
 
-  function advanceQueuedWriteBaseRevision(key, result = {}, queuedWrite = centralStateWriteQueue.get(String(key || ""))) {
+  function advanceQueuedWriteBaseRevision(key, result = {}, queuedWrite = centralStateWriteQueue.get(String(key || "")), predecessor) {
     const normalizedKey = String(key || "");
-    if (!normalizedKey || ![scheduleStorageKey, gameplanStorageKey, scoutingStorageKey].includes(normalizedKey)) {
+    if (!normalizedKey || ![scheduleStorageKey, gameplanStorageKey, scoutingStorageKey, periodizationStorageKey].includes(normalizedKey)) {
       return false;
     }
     if (!queuedWrite?.followsActiveWrite) {
@@ -116,6 +116,16 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const acknowledgedRevision = getCentralSyncResultRevision(result);
     if (!acknowledgedRevision) {
       return false;
+    }
+    if (key === periodizationStorageKey && !queuedWrite.predecessorAckRevision) {
+      // Only our exact first edit can advance a second edit typed in flight.
+      // A merge, a different owner or a skipped revision may contain team work.
+      if (!predecessor?.principalScope || predecessor.principalScope !== queuedWrite.principalScope ||
+          predecessor.removed || queuedWrite.removed || queuedWrite.retainedGeneration ||
+          !Number.isSafeInteger(predecessor.baseRevision) || queuedWrite.baseRevision !== predecessor.baseRevision ||
+          result.key !== key || result.merged !== false || result.value !== predecessor.value ||
+          acknowledgedRevision !== predecessor.baseRevision + 1 ||
+          (result.metadata?.revision != null && result.metadata.revision !== acknowledgedRevision)) return false;
     }
     const nextBaseRevision = Math.max(Number(queuedWrite.baseRevision) || 0, acknowledgedRevision);
     let advanced = false;
@@ -440,11 +450,11 @@ export function createCentralSyncRuntimeService(deps = {}) {
     }
     write = reconcileScheduleAcknowledgementOrder(write);
     write = useCurrentSessionProjection(write);
-    advanceQueuedWriteBaseRevision(write.key, result);
+    advanceQueuedWriteBaseRevision(write.key, result, centralStateWriteQueue.get(write.key), write);
     const successorIssue = centralStateWriteQueue.get(write.key)?.predecessorAckRevision ? successorPersistenceIssue : "";
     if (successorIssue) reportSyncStatus(write.key, "issue", successorIssue);
     // Another tab can replace the pending generation with identical bytes while a request is in flight.
-    if (write.key === scoutingStorageKey && !isCurrentScoutingDraft(write)) return successorIssue;
+    if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey) && !isCurrentPendingDraft(write)) return successorIssue;
     if (!write.journalOnlyReplay) persistCentralStateServerRevision(write.key, result);
     const currentBeforeApply = isCentralStateWriteGenerationCurrent(write);
     const applied = applyCentralSyncedStateValue(write, result.value);
@@ -749,7 +759,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
           continue;
         }
       }
-      if (write.key === scoutingStorageKey && !isCurrentScoutingDraft(write)) continue;
+      if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey) && !isCurrentPendingDraft(write)) continue;
       centralStateActiveWrites.set(write.key, write);
       let result;
       try {

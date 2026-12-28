@@ -160,12 +160,12 @@ test("Session Planner print renderer owns coach sheet controls, document, sectio
   expect(overlayMarkup).toContain("data-session-print-now");
   expect(documentMarkup).toContain("data-session-print-document");
   expect(documentMarkup).toContain("session-print-page-front");
-  expect(documentMarkup).toContain("session-print-page-back");
+  expect(documentMarkup).not.toContain("session-print-page-back");
   expect(documentMarkup).toContain("session-print-flow");
   expect(documentMarkup).toContain("data-session-exercise-visual");
   expect(documentMarkup).toContain("session-print-player-board-mini");
   expect(documentMarkup).toContain("session-print-player-token");
-  expect(documentMarkup.match(/class="session-print-page /g)).toHaveLength(2);
+  expect(documentMarkup.match(/class="session-print-page /g)).toHaveLength(1);
 
   const fullSession = {
     ...session,
@@ -181,9 +181,33 @@ test("Session Planner print renderer owns coach sheet controls, document, sectio
   const fullSheet = renderer.renderOverlay(fullSession);
   const featuredLabels = [...fullSheet.matchAll(/class="session-print-feature-title">\s*<span>([^<]+)<\/span>/g)]
     .map(([, label]) => label);
-  expect(fullSheet).toContain("3 pages &middot; Landscape");
-  expect(fullSheet.match(/class="session-print-page /g)).toHaveLength(3);
+  expect(fullSheet).toContain("1 sheet · 2 sides");
+  expect(fullSheet).toContain("session-print-page-back");
+  expect(fullSheet.match(/class="session-print-page /g)).toHaveLength(2);
   expect(featuredLabels).toEqual(["Warm Up · 12 min", "Block 1 · 15 min", "Block 2 · 15 min", "Block 3 · 15 min", "Block 4 · 15 min"]);
+});
+
+test("Coach sheet labels separate clear lineups and leaves manual arrangements intact", () => {
+  const team = (lines, offset) => [1, ...lines].flatMap((count, row) =>
+    Array.from({ length: count }, (_, i) => ({
+      player: { id: offset + "-" + row + "-" + i, role: row === 0 ? "GK" : "CB" },
+      x: offset + 25 + (i - (count - 1) / 2) * 10, y: 85 - row * 23,
+    })));
+  const boardPlayers = [...team([4, 3, 2], 0), ...team([2, 3, 1], 50)];
+  const renderer = createSessionPlannerPrintRenderer({
+    getPlayerBoardSummary: () => ({ boardPlayers }),
+    getBridgeRoleLabel: player => player.role,
+    getPlayerBoardPosition: (_, {x, y}) => ({ x, y }),
+    getPlayerBoardCustomColor: (_, id) => id.startsWith("0-") ? "#1d8bff" : "#ff4f4f",
+  });
+  const before = renderer.renderPlayerBoardMini({});
+  expect(before).toContain("4-3-2");
+  expect(before).toContain("2-3-1");
+  boardPlayers[1].y = 63;
+  const after = renderer.renderPlayerBoardMini({});
+  expect(after).not.toContain("4-3-2");
+  expect(after).toContain("top: 63%");
+  expect(after).toContain("2-3-1");
 });
 
 test("Session Planner visual renderer owns tactical board pitch, objects, preview, and toolbox markup", () => {
@@ -755,7 +779,7 @@ test("Session Planner app integration delegates autosave policy and block render
   expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoard(block, options)");
   expect(runtimeSource).toContain("sessionPlannerPlayerBoardRenderer.renderPlayerBoardOverlay(block, options)");
   expect(runtimeSource).toContain("sessionPlannerPrintRenderer.renderOverlay(session, options)");
-  expect(printRenderer).toContain("function renderSessionPlannerPrintDocument(session)");
+  expect(printRenderer).toContain("function renderSessionPlannerPrintDocument(session, goalkeeperRequirements)");
   expect(printRenderer).toContain("renderDocument: renderSessionPlannerPrintDocument");
   expect(app).not.toContain('const sessionPlannerStorageKey = "football-session-planner-v3";');
   expect(app).not.toContain('return workspaceId === "session-planner";');

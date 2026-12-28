@@ -135,7 +135,7 @@ test("Session Planner Player Board can add manual people directly on a block", (
   expect(playerBoardRendererSource).toContain("Manual board person");
 });
 
-test("Session Planner Player Board spaces compact print and preview tokens for readability", () => {
+test("Session Planner Player Board spaces preview tokens and preserves exact coordinates in print", () => {
   const appSource = readProjectFile("app-runtime.js");
   const accessorsSource = readProjectFile("src/modules/session-planner/session-planner-runtime-accessors.mjs");
   const workspaceControllerSource = readSessionPlannerSource("workspace-controller");
@@ -146,9 +146,9 @@ test("Session Planner Player Board spaces compact print and preview tokens for r
   expect(runtimeSource).toContain("function getSessionPlannerPlayerBoardReadableSpacing");
   expect(runtimeSource).toContain("function getSessionPlannerReadablePlayerBoardPositions");
   expect(playerBoardRendererSource).toContain('getReadableSpacing(boardPlayers.length, "preview")');
-  expect(printRendererSource).toContain('getReadableSpacing(boardPlayers.length, "print")');
+  expect(printRendererSource).not.toContain('getReadableSpacing(boardPlayers.length, "print")');
   expect(playerBoardRendererSource).toContain("previewPositions.get(item.player.id)");
-  expect(printRendererSource).toContain("printPositions.get(item.player.id)");
+  expect(printRendererSource).toContain("getPlayerBoardPosition(block, item, index, boardPlayers)");
   expect(runtimeSource).toContain("overlapX <= 0 || overlapY <= 0");
 });
 

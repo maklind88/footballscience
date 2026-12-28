@@ -453,7 +453,7 @@ export function createSessionPlannerWorkspaceRenderer({
     ${renderSessionPlannerVisualPreviewOverlay(block)}
     ${renderSessionPlannerTacticalboardOverlay(block)}
     ${renderSessionPlannerPlayerBoardOverlay(block, { awardAction: renderLeaderboardAwardAction(leaderboardAwardAction) })}
-    ${renderSessionPlannerPrintOverlay(session, { goalkeeperView })}
+    ${renderSessionPlannerPrintOverlay(session, { goalkeeperView, goalkeeperRequirements })}
   `;
   };
 

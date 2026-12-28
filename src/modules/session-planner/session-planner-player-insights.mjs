@@ -334,14 +334,11 @@ export function createSessionPlannerPlayerInsights({
 
   function getSessionPlannerPlayerBoardPosition(block, item, index, boardPlayers = []) {
     const playerId = typeof item === "string" ? item : item?.player?.id;
-    if (!block.playerBoardPositions || typeof block.playerBoardPositions !== "object") {
-      block.playerBoardPositions = {};
-    }
-    const savedPosition = block.playerBoardPositions[playerId];
+    const savedPosition = block.playerBoardPositions?.[playerId];
     if (block.playerBoardLayoutMode === "manual" && savedPosition) {
       return {
-        x: clamp(Number(savedPosition.x) || 50, 0, 100),
-        y: clamp(Number(savedPosition.y) || 50, 0, 100),
+        x: Number.isFinite(Number(savedPosition.x)) ? clamp(Number(savedPosition.x), 0, 100) : 50,
+        y: Number.isFinite(Number(savedPosition.y)) ? clamp(Number(savedPosition.y), 0, 100) : 50,
       };
     }
     return getSessionPlannerPlayerBoardDefaultPosition(item, index, boardPlayers);

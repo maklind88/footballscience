@@ -1,0 +1,351 @@
+/* Same physical document in the preview and in the native print root. */
+@media screen {
+  .session-print-modal .session-print-controls.sheet-controls {
+    grid-template-columns: minmax(13rem, 1fr) minmax(9.5rem, .65fr) minmax(0, 2.1fr);
+    gap: .65rem;
+  }
+  @media (max-width: 900px) {
+    .session-print-modal .session-print-controls.sheet-controls {
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    }
+    .sheet-controls fieldset { grid-column: 1/-1; }
+  }
+}
+.session-coach-sheet {
+  color-scheme: light;
+  --ink: #11263e;
+  --sub: #506378;
+  --rule: #cbd6df;
+  --accent-ink: #095ca9;
+  font-variant-numeric: tabular-nums;
+}
+.session-coach-sheet .session-print-page {
+  display: flex;
+  flex-direction: column;
+  gap: .085in;
+  padding: .23in .27in;
+  background: white;
+  color: var(--ink);
+  font-size: 10pt;
+  line-height: 1.2;
+}
+.session-coach-sheet :is(.sheet-head, .sheet-metrics, .sheet-foot, .sheet-medical, .sheet-teams, .sheet-teams div) {
+  display: flex;
+  align-items: center;
+  gap: .12in;
+}
+.session-coach-sheet .sheet-head { flex: none; height: .54in; }
+.session-coach-sheet .sheet-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: .45in;
+  height: .45in;
+  border-radius: .1in;
+  background: var(--ink);
+  color: white;
+  font: italic 900 18pt/1 Arial, sans-serif;
+  letter-spacing: -.08em;
+}
+.session-coach-sheet .sheet-mark i { color: #79e3bb; }
+.session-coach-sheet .sheet-heading { flex: 1; max-height: 100%; min-width: 0; font-size: 18pt; }
+.session-coach-sheet .sheet-heading h1 {
+  margin: 0;
+  max-width: none;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 750 1em/1.14 Inter, sans-serif;
+  letter-spacing: -.035em;
+}
+.session-coach-sheet .sheet-heading b, .session-coach-sheet .sheet-metrics small {
+  display: block;
+  color: var(--sub);
+  font-size: min(8pt, .55em);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-weight: 750;
+}
+.session-coach-sheet .sheet-metrics { max-width: 46%; text-align: center; }
+.session-coach-sheet .sheet-metrics div { overflow-wrap: anywhere; padding-left: .12in; border-left: 1px solid var(--rule); }
+.session-coach-sheet .sheet-metrics strong { display: block; margin-top: .02in; font-size: 10pt; }
+.session-coach-sheet .sheet-flow {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: .055in;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  flex: none;
+}
+.session-coach-sheet .sheet-flow > div {
+  display: flex;
+  justify-content: space-between;
+  gap: .04in;
+  align-items: baseline;
+  border-top: .035in solid var(--rule);
+  padding-top: .035in;
+  font-size: 8.5pt;
+  font-weight: 650;
+  color: var(--sub);
+}
+.session-coach-sheet .sheet-flow .is-current { border-color: var(--accent-ink); color: var(--accent-ink); }
+.session-coach-sheet .sheet-flow b { overflow-wrap: anywhere; min-width: 0; max-height: .29in; line-height: 1.1; }
+.session-coach-sheet :is(.sheet-overview, .sheet-notes) {
+  color: #263e55;
+  font-size: 9.5pt;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  align-content: center;
+}
+.session-coach-sheet .sheet-overview { max-height: .39in; flex: none; font-size: 8.5pt; }
+.session-coach-sheet :is(.sheet-overview, .sheet-notes) b { color: var(--accent-ink); margin-right: .02in; }
+.session-coach-sheet :is(.sheet-overview, .sheet-notes) span { margin-right: .12in; }
+.session-coach-sheet .sheet-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: .07in .15in;
+  min-height: 0;
+}
+.session-coach-sheet .sheet-grid .session-print-feature-block {
+  container-type: size;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: .04in;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  padding: .055in 0 0;
+  background: transparent;
+}
+.session-coach-sheet .session-print-feature-title {
+  display: flex;
+  align-items: center;
+  gap: .1in;
+  padding: 0;
+  border: 0;
+}
+.session-coach-sheet .session-print-feature-title > span {
+  flex: none;
+  padding: .04in .075in;
+  background: var(--ink);
+  color: white;
+  text-transform: uppercase;
+  font-size: 8pt;
+  font-weight: 700;
+  border-radius: .045in;
+}
+.session-coach-sheet .session-print-feature-title strong {
+  flex: 1;
+  min-width: 0;
+  max-height: .26in;
+  color: var(--ink);
+  font-size: clamp(10pt, 8cqh, 14pt);
+  font-weight: 750;
+  letter-spacing: -.02em;
+  line-height: 1.12;
+}
+.session-coach-sheet .session-print-feature-title time {
+  color: var(--ink);
+  font-size: 9pt;
+  font-weight: 650;
+}
+.session-coach-sheet .sheet-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: .05in .12in;
+  min-height: 0;
+}
+.session-coach-sheet .has-visual.has-board .sheet-content {
+  grid-template-columns: minmax(0, min(38%, 125cqh)) minmax(0, 1fr);
+}
+.session-coach-sheet .has-board.has-notes .sheet-content {
+  grid-template-rows: minmax(0, 1fr) minmax(.17in, var(--copy-share));
+}
+.session-coach-sheet .has-visual.has-notes:not(.has-board) .sheet-content {
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+}
+.session-coach-sheet .sheet-notes { min-height: 0; min-width: 0; }
+.session-coach-sheet .has-board .sheet-notes { grid-column: 1 / -1; }
+.session-coach-sheet .has-visual:not(.has-board) .sheet-notes span { display: block; margin: .22em 0; }
+.session-coach-sheet .is-compact .has-board.has-notes .sheet-content {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27%);
+  grid-template-rows: minmax(0, 1fr);
+}
+.session-coach-sheet .is-compact .has-visual.has-board.has-notes .sheet-content {
+  grid-template-columns: minmax(0, min(25%, 125cqh)) minmax(0, 1fr) minmax(0, 26%);
+}
+.session-coach-sheet .is-compact .has-board .sheet-notes { grid-column: auto; font-size: 8pt; }
+.session-coach-sheet .is-compact .session-print-feature-title > span { font-size: 7pt; padding: .022in .05in; }
+.session-coach-sheet .sheet-content .session-print-visual {
+  container-type: size;
+  align-self: stretch;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.session-coach-sheet .session-print-visual-rotated-frame {
+  width: min(100cqw, 161.53cqh);
+  max-height: 100%;
+}
+.session-coach-sheet .sheet-lineup {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: .025in;
+}
+.session-coach-sheet .sheet-teams { color: var(--ink); font-weight: 720; font-size: min(9pt, 6.2cqh); }
+.session-coach-sheet .sheet-teams div { flex: 1; gap: .04in; }
+.session-coach-sheet .sheet-teams i { width: .75em; height: .75em; border-radius: 50%; border: 1px solid #213f5a33; }
+.session-coach-sheet .sheet-teams b { margin-left: auto; }
+.session-coach-sheet .sheet-lineup .session-print-player-board-mini {
+  container-type: size;
+  flex: 1;
+  aspect-ratio: auto;
+  min-height: 0;
+  max-height: none;
+  width: 100%;
+  border: 0;
+  background: #f5f9f9;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.session-coach-sheet .sheet-field-lines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: linear-gradient(90deg, transparent calc(50% - .5px), #cbd9da 0, #cbd9da calc(50% + .5px), transparent 0);
+}
+.session-coach-sheet .sheet-field-lines i {
+  width: 50%;
+  position: relative;
+  background: linear-gradient(transparent calc(50% - .5px), #dce7e8 0, #dce7e8 calc(50% + .5px), transparent 0);
+}
+.session-coach-sheet .sheet-field-lines i::before, .session-coach-sheet .sheet-field-lines i::after {
+  content: "";
+  position: absolute;
+  border: 1px solid #d3dfe1;
+}
+.session-coach-sheet .sheet-field-lines i::before {
+  inset: 80% 28% 0;
+  border-bottom: 0;
+}
+.session-coach-sheet .sheet-field-lines i::after {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 24cqh;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.session-coach-sheet .sheet-label { display: contents; }
+.session-coach-sheet .sheet-lineup .session-print-player-token {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .055em;
+  width: min(.42in, var(--chip-w));
+  min-width: 0;
+  height: min(.285in, var(--chip-h));
+  min-height: 0;
+  font-size: min(10pt, calc(var(--chip-h) * .47), calc(var(--chip-w) * .34));
+  border: 0;
+  padding: 0;
+  border-radius: .36em;
+  line-height: 1;
+  font-weight: 800;
+}
+.session-coach-sheet .sheet-lineup .session-print-player-token b { font-weight: inherit; }
+.session-coach-sheet .sheet-lineup .session-print-player-token small { font-size: .74em; font-weight: 650; }
+.session-coach-sheet .sheet-lineup .session-print-player-token.is-stack {
+  flex-direction: row;
+  gap: .2em;
+  font-size: min(9pt, calc(var(--chip-h) * .82), calc(var(--chip-w) * .196));
+}
+@container (height < 1.4in) {
+  .session-coach-sheet .sheet-lineup .session-print-player-token {
+    flex-direction: row;
+    gap: .18em;
+    font-size: min(8pt, calc(var(--chip-h) * .82), calc(var(--chip-w) * .2));
+  }
+}
+@container (height < 1.9in) {
+  .session-coach-sheet .sheet-lineup .session-print-player-token:is(.label-left, .label-right) {
+    width: min(4px, var(--chip-h));
+    height: min(4px, var(--chip-h));
+    border-radius: 50%;
+    font-size: min(8pt, 10cqh, 1.55cqw);
+  }
+  .session-coach-sheet :is(.label-left, .label-right) .sheet-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: .2em;
+    background: var(--session-print-player-color);
+    padding: .15em .36em;
+    border-radius: .33em;
+    white-space: nowrap;
+  }
+  .session-coach-sheet .label-left .sheet-label { right: calc(100% + 1px); }
+  .session-coach-sheet .label-right .sheet-label { left: calc(100% + 1px); }
+}
+.session-coach-sheet .sheet-foot {
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  padding-top: .05in;
+  color: var(--sub);
+  font-size: 8pt;
+}
+.session-coach-sheet .sheet-foot strong { color: var(--ink); }
+.session-coach-sheet .sheet-medical b span { margin-left: .02in; color: var(--ink); }
+.session-coach-sheet .sheet-lineup.is-edge .session-print-player-board-mini {
+  overflow: visible;
+  width: 93%;
+  margin: min(.11in, 4cqh) auto;
+}
+.session-coach-sheet .sheet-grid:has(> .is-warm-strip:first-child:nth-last-child(3)) {
+  grid-template-rows: .72in repeat(2, minmax(0, 1fr));
+}
+.session-coach-sheet .sheet-grid:has(> .is-warm-strip:first-child:nth-last-child(2)) {
+  grid-template-rows: .92in minmax(0, 1fr);
+}
+@media screen {
+  .session-print-modal .sheet-enlarge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 .6rem;
+    color: var(--fs-text);
+    background: var(--fs-surface);
+    border: 1px solid var(--fs-border);
+    font-size: .8125rem;
+    font-weight: 600;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .session-print-modal .sheet-enlarge[aria-pressed=true] {
+    border-color: var(--fs-control-action);
+    color: var(--fs-control-action);
+  }
+  @media (max-width: 720px) {
+    .session-print-modal .sheet-enlarge span { display: none; }
+    .session-print-modal:has(.sheet-enlarge) .session-print-modal-head { flex-wrap: wrap; }
+  }
+  .is-board-preview .session-coach-sheet .session-print-page { height: auto; aspect-ratio: auto; }
+  .is-board-preview .session-coach-sheet .sheet-grid { display: block; }
+  .is-board-preview .session-coach-sheet .sheet-grid .has-board { height: 4.6in; }
+  .is-board-preview .session-coach-sheet .sheet-grid .session-print-feature-block:not(.has-board),
+  .is-board-preview .session-coach-sheet .sheet-content :is(.session-print-visual,.sheet-notes) { display: none; }
+  .is-board-preview .session-coach-sheet .sheet-grid .session-print-feature-block .sheet-content {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding-bottom: .12in;
+  }
+  .is-board-preview .session-coach-sheet .sheet-lineup .session-print-player-token {
+    width: min(.65in, var(--chip-w));
+    height: min(.38in, var(--chip-h));
+    font-size: min(14pt, calc(var(--chip-h) * .47), calc(var(--chip-w) * .31));
+  }
+  .is-board-preview .session-coach-sheet .sheet-lineup .session-print-player-token.is-stack {
+    font-size: min(13pt, calc(var(--chip-h) * .8), calc(var(--chip-w) * .18));
+  }
+}

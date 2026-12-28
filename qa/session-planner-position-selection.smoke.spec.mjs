@@ -141,6 +141,7 @@ test('two 4-3-3 teams keep the same positions across full, compact and paper lay
   const printRoot = page.locator('body > [data-session-print-root]');
   for (const size of ['letter', 'a4']) {
     await paper.selectOption(size);
+    await expect(printDialog.locator('.sheet-teams').first().locator('b')).toHaveText(['4-3-3', '4-3-3']);
     await checkFormationView(printDialog.locator(printBoardSelector).first(), '.session-print-player-token', positions);
     await printDialog.getByRole('button', { name: 'Print', exact: true }).click();
     await expect(printRoot).toBeAttached();

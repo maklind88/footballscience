@@ -1,3 +1,5 @@
+import { fitCoachSheet } from "./session-planner-print-fit.mjs";
+
 export function createSessionPlannerPrintActions({ deps, goalkeeperPlan, local, renderSessionPlannerWorkspace }) {
   const {
     getElement, sessionPlannerPrintPaperOptions, sessionPlannerPrintRenderer,
@@ -31,7 +33,7 @@ export function createSessionPlannerPrintActions({ deps, goalkeeperPlan, local, 
     renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
   }
   function updateSessionPlannerPrintSection(sectionKey, isEnabled) {
-    if (!sessionPlannerPrintSectionOptions.some((option) => option.key === sectionKey)) {
+    if (sectionKey !== "singleSide" && !sessionPlannerPrintSectionOptions.some((option) => option.key === sectionKey)) {
       return;
     }
     local.sessionPlannerPrintSections = {
@@ -70,6 +72,11 @@ export function createSessionPlannerPrintActions({ deps, goalkeeperPlan, local, 
     if (!printDocument) {
       return false;
     }
+    const preview = printDocument.parentElement;
+    const enlarged = preview.classList.contains("is-board-preview");
+    if (enlarged) preview.classList.remove("is-board-preview");
+    fitCoachSheet(preview);
+    if (enlarged) preview.classList.add("is-board-preview");
     local.sessionPlannerPrintRootElement = document.createElement("div");
     local.sessionPlannerPrintRootElement.className = "session-print-root";
     local.sessionPlannerPrintRootElement.dataset.sessionPrintRoot = "";

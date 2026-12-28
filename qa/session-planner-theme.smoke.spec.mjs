@@ -755,7 +755,7 @@ for (const viewport of [
       const sections = dialog.getByRole("group", { name: "Include" });
       await expect(paper).toHaveValue("letter");
       await expect(sections.getByRole("checkbox")).toHaveCount(6);
-      await expect(pages).toHaveCount(2);
+      await expect(pages).toHaveCount(1);
       const previewBox = await preview.boundingBox();
       const front = await pages.first().boundingBox();
       expect(front.width).toBeLessThanOrEqual(previewBox.width);

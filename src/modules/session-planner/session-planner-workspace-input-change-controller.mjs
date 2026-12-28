@@ -181,6 +181,11 @@ export function bindSessionPlannerWorkspaceInputChangeController(deps = {}) {
       playerBoardAutoModeField.value = nextAutoMode;
       return;
     }
+    const printLayoutField = event.target.closest("[data-session-print-layout]");
+    if (printLayoutField) {
+      updatePrintSection("singleSide", printLayoutField.value === "single");
+      return;
+    }
     const printPaperField = event.target.closest("[data-session-print-paper]");
     if (printPaperField) {
       updatePrintPaper(printPaperField.value);

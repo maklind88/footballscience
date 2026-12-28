@@ -1,3 +1,4 @@
+import { mountCoachSheet } from "./session-planner-print-fit.mjs";
 import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
 import { retainGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
 import { bindPlayerSharingControl } from "./session-player-sharing-control.mjs";
@@ -118,6 +119,7 @@ export function createSessionPlannerWorkspaceView({
       sessionTitle,
       sessionTotalMinutes,
     });
+    if (local.sessionPlannerPrintOverlayOpen) mountCoachSheet(ui.sessionPlannerWorkspace);
     edit?.mount();
     restoreGKChoices?.();
     bindPlayerSharingControl({

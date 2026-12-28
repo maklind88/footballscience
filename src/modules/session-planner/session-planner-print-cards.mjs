@@ -21,41 +21,21 @@ export function createSessionPlannerPrintCards({
     const phaseLine = subPhases
       ? `${matchPhases || "Phase not set"} (${subPhases})`
       : matchPhases || "";
-    return `
-    <section class="session-print-card session-print-day-context-card">
-      <dl class="session-print-compact-list session-print-day-context-list">
-        <div><dt>Phases & subphases</dt><dd>${escapeHtml(phaseLine || "-")}</dd></div>
-        <div><dt>Principles</dt><dd>${escapeHtml(principles || "-")}</dd></div>
-        <div><dt>Main focus</dt><dd>${escapeHtml(mainFocus || "-")}</dd></div>
-      </dl>
-    </section>
-  `;
+    const items = [
+      ["Phases", phaseLine], ["Principles", principles], ["Main focus", mainFocus],
+    ].filter(([, value]) => value);
+    return items.length ? `<div class="sheet-overview" data-sheet-fit>${items.map(([label, value]) =>
+      `<span><b>${label}</b> ${escapeHtml(value)}</span>`).join(" ")}</div>` : "";
   }
   function renderSessionPlannerPrintMedicalCard(dateValue) {
     const availability = getMedicalAvailability(dateValue);
-    const buckets = [0, 10, 25, 50, 75, 100].map((participation) => ({
-      participation,
-      count: availability.all.filter((item) => item.record && item.participation === participation).length,
-    }));
-    return `
-    <section class="session-print-card session-print-medical-card session-print-medical-compact-card">
-      <header>
-        <span>Medical availability</span>
-        <strong>${availability.available.length} full / ${availability.limited.length} limited</strong>
-      </header>
-      <div class="session-print-medical-buckets">
-        ${buckets
-            .map((bucket) => `
-<span class="session-print-medical-bucket is-availability-${bucket.participation}">
-<strong>${bucket.participation}%</strong>
-<small>${bucket.count}</small>
-</span>
-`)
-            .join("")}
-      </div>
-      ${availability.unconfirmed.length > 0 ? `<small>${availability.unconfirmed.length} not set</small>` : ""}
-    </section>
-  `;
+    const counts = [0, 10, 25, 50, 75, 100].map(value => ({
+      value, count: availability.all.filter(item => item.record && item.participation === value).length,
+    })).filter(({count}) => count > 0);
+    return `<div class="sheet-medical"><strong>Medical availability</strong>
+      <span>${availability.available.length} full · ${availability.limited.length} limited · ${availability.unconfirmed.length} not set</span>
+      ${counts.map(({value, count}) => `<b>${value}% <span>${count}</span></b>`).join("")}
+    </div>`;
   }
   function renderSessionPlannerPrintMaterialCard(blocks) {
     const materialItems = blocks
@@ -82,30 +62,20 @@ export function createSessionPlannerPrintCards({
     </section>
   `;
   }
-  function renderSessionPlannerPrintBlockFlow(session) {
+  function renderSessionPlannerPrintBlockFlow(session, start = 0, end = Infinity) {
     const blocks = getSessionPlannerPrintBlocks(session);
-    if (!blocks.length) {
-      return `<p class="session-print-empty">No blocks planned for this session.</p>`;
-    }
-    return `
-    <section class="session-print-flow">
-      ${blocks
-          .map((block, index) => `
-<article>
-<div class="session-print-flow-time">
-<span>${escapeHtml(getPrintBlockLabel(block, getPrintBlockNumber(blocks, index), "B"))}</span>
-<strong>${Number(block.minutes) || "-"}'</strong>
-</div>
-<div>
-<strong>${escapeHtml(block.title || "Untitled block")}</strong>
-${isSessionPlannerWarmUpBlock(block) ? "" : `<span>${escapeHtml(getSessionPlannerPrintMultiValue(block.phase))} / ${escapeHtml(getSessionPlannerPrintMultiValue(block.subPhase))}</span>`}
-<p>${escapeHtml(getSessionPlannerPrintFieldValue(block.focus, ""))}</p>
-</div>
-</article>
-`)
-          .join("")}
-    </section>
-  `;
+    if (!blocks.length) return "";
+    let elapsed = 0;
+    const steps = blocks.map((block, index) => {
+      const from = elapsed;
+      elapsed += Number(block.minutes) || 0;
+      const label = getPrintBlockLabel(block, getPrintBlockNumber(blocks, index));
+      const title = isSessionPlannerWarmUpBlock(block) ? "Warm Up" : block.title || label;
+      return `<div class="${index >= start && index < end ? "is-current" : ""}">
+        <b data-sheet-fit>${escapeHtml(title)}</b><span>${from}′</span></div>`;
+    });
+    return `<div class="sheet-flow session-print-flow-card" aria-label="Block flow"
+      style="--steps:${Math.min(steps.length, 7)}">${steps.join("")}</div>`;
   }
 
   return {

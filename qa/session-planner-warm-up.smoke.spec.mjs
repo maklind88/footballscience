@@ -177,7 +177,7 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await expect(labels).toHaveText(["Warm Up", "Block 1", "Block 2", "Block 3", "Block 4"]);
   await root.getByRole("button", { name: "Print", exact: true }).click();
   const print = root.getByRole("dialog", { name: "Print session" });
-  await expect(print.locator(".session-print-page")).toHaveCount(3);
+  await expect(print.locator(".session-print-page")).toHaveCount(2);
   await expect(print.locator(".session-print-feature-title > span")).toHaveText([
     "Warm Up · 12 min", "Block 1 · 15 min", "Block 2 · 15 min", "Block 3 · 15 min", "Block 4 · 15 min",
   ]);

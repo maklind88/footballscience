@@ -1,3 +1,4 @@
+import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
 import { renderGoalkeeperPrintDocument } from "./session-goalkeeper-print-renderer.mjs";
@@ -45,8 +46,8 @@ export function createSessionPlannerPrintRenderer(options = {}) {
   const getPlayerBoardTone = typeof options.getPlayerBoardTone === "function" ? options.getPlayerBoardTone : () => "full";
   const getPlayerBoardSummary = typeof options.getPlayerBoardSummary === "function" ? options.getPlayerBoardSummary : () => ({ boardPlayers: [], rule: { valueLabel: "Players" } });
   const getInitialLabelMap = typeof options.getInitialLabelMap === "function" ? options.getInitialLabelMap : () => new Map();
-  const getReadablePlayerBoardPositions = typeof options.getReadablePlayerBoardPositions === "function" ? options.getReadablePlayerBoardPositions : () => new Map();
-  const getReadableSpacing = typeof options.getReadableSpacing === "function" ? options.getReadableSpacing : () => ({});
+  const getBridgeRoleLabel = options.getBridgeRoleLabel ?? (() => "");
+  const getTeamIdentity = options.getTeamIdentity ?? (() => null);
   const getPlayerBoardPosition = typeof options.getPlayerBoardPosition === "function" ? options.getPlayerBoardPosition : () => ({ x: 50, y: 50 });
   const getPlayerBoardTextColor = typeof options.getPlayerBoardTextColor === "function" ? options.getPlayerBoardTextColor : () => "#1d1d1f";
   const getPlayerInitials = typeof options.getPlayerInitials === "function" ? options.getPlayerInitials : () => "?";
@@ -77,10 +78,12 @@ export function createSessionPlannerPrintRenderer(options = {}) {
     return index + 1 - blocks.slice(0, index + 1).filter(isSessionPlannerWarmUpBlock).length;
   }
   function getPrintBlockLabel(block, number, prefix = "Block ") {
-    return isSessionPlannerWarmUpBlock(block) ? "Warm Up" : block?.label || `${prefix}${number}`;
+    if (isSessionPlannerWarmUpBlock(block)) return "Warm Up";
+    const label = block?.label?.trim();
+    return label && !/^block(?:\s+\d+)?$/i.test(label) ? label : `${prefix}${number}`;
   }
   function getPrintPageCount(blocks) {
-    return getState().printSections.details ? Math.max(2, Math.ceil(blocks.length / 2)) : 2;
+    return getState().printSections.singleSide || blocks.length <= 2 ? 1 : 2;
   }
   function renderSessionPlannerPrintPaperSelect() {
     return `
@@ -97,6 +100,16 @@ ${escapeHtml(option.label)} - ${escapeHtml(option.detail)}
       </select>
     </label>
   `;
+  }
+  function renderLayoutSelect() {
+    const single = getState().printSections.singleSide;
+    return `<label class="session-print-control">
+      <span>Layout</span>
+      <select data-session-print-layout aria-label="Layout">
+        <option value="duplex"${single ? "" : " selected"}>Double-sided</option>
+        <option value="single"${single ? " selected" : ""}>Single page</option>
+      </select>
+    </label>`;
   }
   function renderSessionPlannerPrintSectionToggles() {
     return `
@@ -143,64 +156,50 @@ ${getState().printSections[option.key] ? "checked" : ""}
     </p>
   `;
   }
-  function renderSessionPlannerPrintFeatureBlock(block, number) {
-    if (!block) {
-      return `
-      <article class="session-print-feature-block is-empty">
-        <div>
-          <span>${escapeHtml(getPrintBlockLabel(block, number))}</span>
-          <strong>No block planned</strong>
-        </div>
-      </article>
-    `;
-    }
-    const phaseLabel = [
-      getSessionPlannerPrintMultiValue(block.phase, ""),
-      getSessionPlannerPrintMultiValue(block.subPhase, ""),
-    ].filter(Boolean).join(" / ");
-    const isWarmUp = isSessionPlannerWarmUpBlock(block);
-    const organization = getSessionPlannerPrintFieldValue(block.organization, "");
-    const principles = getSessionPlannerPrintFieldValue(block.principles, "");
-    const notes = isWarmUp ? [
-      ["Set-up", getSessionPlannerPrintFieldValue(block.focus, "")],
-      ["Equipment", getSessionPlannerPrintFieldValue(block.material, "")],
-      ["Organization", organization],
-      ["Coaching Points & Principles", principles],
-    ].filter(([, value]) => value) : [
-      ["Organization", organization],
-      ["Coaching Points & Principles", principles],
-    ];
-    return `
-    <article class="session-print-feature-block">
-      <header>
-        <div class="session-print-feature-title">
-          <span>${escapeHtml(getPrintBlockLabel(block, number))} · ${Number(block.minutes) || "-"} min</span>
-          <strong>${escapeHtml(block.title || "Untitled block")}</strong>
-          ${phaseLabel || !isWarmUp ? `<small>${escapeHtml(phaseLabel || "Phase not set")}</small>` : ""}
-        </div>
-        ${notes.length ? `
-        <div class="session-print-feature-notes">
-          ${notes.map(([label, value]) => renderSessionPlannerPrintFeatureNote(label, value)).join("")}
-        </div>` : ""}
-      </header>
-      <div class="session-print-feature-body${getState().printSections.players ? " has-player-board" : ""}">
-        <div class="session-print-feature-visuals">
-          ${renderSessionPlannerPrintVisual(block, { landscape: true })}
-        </div>
-        ${
-          getState().printSections.players
-            ? `<div class="session-print-feature-player-board">${renderSessionPlannerPrintPlayerBoardMini(block)}</div>`
-            : ""
-        }
+  function renderSessionPlannerPrintFeatureBlock(block, number, start = 0, keepers = 0) {
+    if (!block) return "";
+    const sections = getState().printSections;
+    const warmUp = isSessionPlannerWarmUpBlock(block);
+    const minutes = Number(block.minutes) || 0;
+    const label = getPrintBlockLabel(block, number);
+    const board = sections.players ? renderSessionPlannerPrintPlayerBoardMini(block) : "";
+    const hasSketch = block.visualImage || block.tacticalElements?.length || block.tacticalFrames?.[0]?.elements?.length;
+    const visual = warmUp && !hasSketch ? "" : renderSessionPlannerPrintVisual(block, { landscape: true });
+    const phase = [block.phase, block.subPhase].map(value => getSessionPlannerPrintMultiValue(value, "")).filter(Boolean).join(" / ");
+    const notes = sections.details ? [
+      ["Phase", phase],
+      [warmUp ? "Set-up" : "Focus", block.focus],
+      ["Objective", block.objective],
+      ["Why", block.why],
+      ["Organization", block.organization],
+      [warmUp ? "Equipment" : "Measure & material", block.material],
+      ["Coaching points", block.principles],
+    ].map(([key, value]) => [key, getSessionPlannerPrintFieldValue(value, "")])
+      .filter(([, value]) => value) : [];
+    const classes = ["session-print-feature-block", board && "has-board", visual && "has-visual", notes.length && "has-notes"];
+    if (warmUp && !board && !visual) classes.push("is-warm-strip");
+    const density = notes.reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+    return `<article class="${classes.filter(Boolean).join(" ")}" data-sheet-block="${escapeHtml(block.id || "")}">
+      <div class="session-print-feature-title">
+        <span>${escapeHtml(label)} · ${minutes || "-"} min</span>
+        <strong data-sheet-fit>${escapeHtml(block.title || "Untitled block")}</strong>
+        <time>${start}–${start + minutes}′${keepers ? ` · ${keepers} GK` : ""}</time>
       </div>
-    </article>
-  `;
+      <div class="sheet-content" style="--copy-share:${Math.min(38, 11 + density / 24)}%">
+        ${visual}${board}
+        ${notes.length ? `<div class="sheet-notes" data-sheet-fit>${notes.map(([key, value]) =>
+          `<span><b>${escapeHtml(key)}</b> ${escapeHtml(value)}</span>`).join(" ")}</div>` : ""}
+      </div>
+    </article>`;
   }
-  function renderSessionPlannerPrintFeaturedBlocks(blocks, startIndex = 0) {
-    return [startIndex, startIndex + 1]
-      .filter((index) => startIndex < 4 || index < blocks.length)
-      .map((index) => renderSessionPlannerPrintFeatureBlock(blocks[index], getPrintBlockNumber(blocks, index)))
-      .join("");
+  function renderSessionPlannerPrintFeaturedBlocks(blocks, startIndex = 0, endIndex = blocks.length, requirements = getTeamGoalkeeperRequirements(blocks)) {
+    let start = 0;
+    return blocks.map((block, index) => {
+      const from = start;
+      start += Number(block.minutes) || 0;
+      if (index < startIndex || index >= endIndex) return "";
+      return renderSessionPlannerPrintFeatureBlock(block, getPrintBlockNumber(blocks, index), from, requirements.get(block.id)?.count);
+    }).join("");
   }
   function renderSessionPlannerPrintBlockDetail(block, index) {
     const phaseLabel = [
@@ -234,67 +233,65 @@ ${getState().printSections[option.key] ? "checked" : ""}
     </section>
   `;
   }
-  function renderSessionPlannerPrintDocument(session) {
+  function renderSheetHeading(session, dateValue, day) {
+    const date = getSessionDateLabel(dateValue, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const title = session?.title && session.title.toLowerCase() !== "no session planned"
+      ? session.title : getScheduledSessionTitle(dateValue) || getDayScheduleLabel(day) || day.sessionType || "Training";
+    const metrics = [
+      ["Duration", `${getTotalMinutes(session) || 0} min`],
+      ["Match day", getMatchDayLabel(day.matchDay)],
+      ["Load", day.physicalLoad],
+      ["Pitch", day.pitchSize],
+    ].filter(([, value]) => value);
+    const club = getTeamIdentity()?.name || "Football Science";
+    return `<header class="sheet-head">
+      <div class="sheet-mark" aria-hidden="true">F<i>S</i></div>
+      <div class="sheet-heading" data-sheet-fit><b>${escapeHtml(club)} · Coach sheet</b>
+        <h1>${escapeHtml(title)} · ${escapeHtml(date)}</h1>
+      </div>
+      <div class="sheet-metrics">${metrics.map(([label, value]) =>
+        `<div><small>${label}</small><strong>${escapeHtml(value)}</strong></div>`).join("")}</div>
+    </header>`;
+  }
+
+  function renderSessionPlannerPrintDocument(session, goalkeeperRequirements) {
     const paper = getSessionPlannerPrintPaperOption();
     const blocks = getSessionPlannerPrintBlocks(session);
-    const dateValue = getState().selectedDate;
-    const dateLabel = getSessionDateLabel(dateValue, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
+    const { selectedDate, printSections: sections, printPaper } = getState();
+    const day = getPeriodizationDay(selectedDate);
+    const heading = renderSheetHeading(session, selectedDate, day);
+    const sides = getPrintPageCount(blocks);
+    const split = Math.ceil(blocks.length / sides);
+    const requirements = goalkeeperRequirements ?? getTeamGoalkeeperRequirements(blocks);
+    const overview = sections.overview ? renderSessionPlannerPrintPeriodizationCard(selectedDate) : "";
+    const medical = sections.medical ? renderSessionPlannerPrintMedicalCard(selectedDate) : "";
+    const pages = Array.from({ length: sides }, (_, side) => {
+      const start = side * split;
+      const end = Math.min(blocks.length, start + split);
+      const count = end - start;
+      const columns = Math.max(1, Math.ceil(count / 5));
+      const rows = Math.max(1, Math.ceil(count / columns));
+      return `<section class="session-print-page session-print-page-${side ? "back" : "front"}">
+        ${heading}
+        ${sections.blocks ? renderSessionPlannerPrintBlockFlow(session, start, end) : ""}
+        ${side === 0 ? overview : ""}
+        <div class="sheet-grid${rows > 3 ? " is-compact" : ""}" style="--rows:${rows};--columns:${columns}">
+          ${count ? renderSessionPlannerPrintFeaturedBlocks(blocks, start, end, requirements)
+            : '<p class="session-print-empty">No blocks planned for this session.</p>'}
+        </div>
+        <footer class="sheet-foot">
+          ${medical || "<strong>Football Science · Coach sheet</strong>"}
+          <b>${side+1} / ${sides}</b>
+        </footer>
+      </section>`;
     });
-    const weekdayLabel = getSessionDateLabel(dateValue, { weekday: "long" });
-    const periodizationDay = getPeriodizationDay(dateValue);
-    const matchDayLabel = getMatchDayLabel(periodizationDay.matchDay);
-    const dayScheduleLabel = getDayScheduleLabel(periodizationDay) || periodizationDay.sessionType || "Training";
-    const frontDateLine = [weekdayLabel, matchDayLabel].filter(Boolean).join(" / ");
-    const sessionTitle =
-      session?.title && session.title.toLowerCase() !== "no session planned"
-        ? session.title
-        : getScheduledSessionTitle(dateValue) || "Session";
-    const totalMinutes = getTotalMinutes(session);
-    return `
-    <div
-      class="session-print-document"
-      data-session-print-document
-      data-session-print-paper="${escapeHtml(getState().printPaper)}"
-      style="--session-print-width: ${escapeHtml(paper.width)}; --session-print-height: ${escapeHtml(paper.height)};"
-    >
-      <section class="session-print-page session-print-page-front">
-        <header class="session-print-hero">
-          <div class="session-print-title-panel">
-            <span>Football Science · Coach Sheet</span>
-            <h1>${escapeHtml(dayScheduleLabel)}</h1>
-            <p>${escapeHtml(frontDateLine || dateLabel)} · ${escapeHtml(sessionTitle)} · ${totalMinutes || "-"} min</p>
-          </div>
-          ${getState().printSections.overview ? renderSessionPlannerPrintPeriodizationCard(dateValue) : ""}
-          ${getState().printSections.medical ? renderSessionPlannerPrintMedicalCard(dateValue) : ""}
-        </header>
-        <main class="session-print-front-layout">
-          ${
-            getState().printSections.blocks
-              ? `
-<aside class="session-print-card session-print-flow-card">
-${renderSessionPlannerPrintBlockFlow(session)}
-</aside>
-`
-              : ""
-          }
-          <section class="session-print-feature-blocks">
-            ${getState().printSections.details ? renderSessionPlannerPrintFeaturedBlocks(blocks) : `<p class="session-print-empty">Details disabled for this print.</p>`}
-          </section>
-        </main>
-      </section>
-      ${Array.from({ length: getPrintPageCount(blocks) - 1 }, (_, pageIndex) => `
-      <section class="session-print-page session-print-page-back session-print-page-feature-back">
-        <section class="session-print-feature-blocks">
-          ${getState().printSections.details ? renderSessionPlannerPrintFeaturedBlocks(blocks, (pageIndex + 1) * 2) : `<p class="session-print-empty">Details disabled for this print.</p>`}
-        </section>
-      </section>`).join("")}
-    </div>
-  `;
+    return `<div class="session-print-document session-coach-sheet" data-session-print-document
+      data-session-print-paper="${escapeHtml(printPaper)}"
+      style="--session-print-width: ${escapeHtml(paper.width)}; --session-print-height: ${escapeHtml(paper.height)};">
+      ${pages.join("")}
+    </div>`;
   }
-  function renderSessionPlannerPrintOverlay(session, { goalkeeperView } = {}) {
+  function renderSessionPlannerPrintOverlay(session, { goalkeeperView, goalkeeperRequirements } = {}) {
     const state = getState();
     if (!state.printOverlayOpen) return "";
     const documentTitle = goalkeeperView ? "Goalkeeper plan" : "Coach sheet";
@@ -305,22 +302,30 @@ ${renderSessionPlannerPrintBlockFlow(session)}
         dateLabel: getSessionDateLabel(goalkeeperView.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
         matchDayLabel: getMatchDayLabel(getPeriodizationDay(goalkeeperView.date).matchDay),
       })
-      : renderSessionPlannerPrintDocument(session);
+      : renderSessionPlannerPrintDocument(session, goalkeeperRequirements);
+    const duplex = !goalkeeperView && getPrintPageCount(getSessionPlannerPrintBlocks(session)) === 2;
     return `
     <div class="session-library-overlay session-print-overlay" data-session-print-overlay>
       <section class="session-library-modal session-print-modal" role="dialog" aria-modal="true" aria-label="${goalkeeperView ? "Print goalkeeper plan" : "Print session"}">
         <header class="session-library-modal-head session-print-modal-head">
           <div>
             <h2>${documentTitle}</h2>
-            <p>${goalkeeperView ? "Landscape" : `${getPrintPageCount(getSessionPlannerPrintBlocks(session))} pages &middot; Landscape`}</p>
+            <p>${goalkeeperView ? "Landscape" : duplex ? "1 sheet · 2 sides · Select two-sided printing, flip on short edge" : "1 page · Landscape"}</p>
           </div>
           <div class="session-print-actions">
+            ${!goalkeeperView && documentMarkup.includes('class="sheet-lineup') ? `
+              <button type="button" class="sheet-enlarge" data-sheet-enlarge aria-pressed="false" aria-label="Enlarge player boards" title="Enlarge player boards in preview">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <rect x="1" y="4" width="18" height="12" rx="2"/><path d="M10 4v12M1 8h3v4H1m18-4h-3v4h3"/><circle cx="10" cy="10" r="2.2"/>
+                </svg><span>Enlarge boards</span>
+              </button>` : ""}
             <button type="button" class="session-print-primary-button" data-session-print-now>Print</button>
             <button type="button" class="session-library-close-button" data-session-close-print aria-label="Close print preview" title="Close print preview">&times;</button>
           </div>
         </header>
-        <div class="session-print-controls">
+        <div class="session-print-controls${goalkeeperView ? "" : " sheet-controls"}">
           ${renderSessionPlannerPrintPaperSelect()}
+          ${goalkeeperView ? "" : renderLayoutSelect()}
           ${goalkeeperView ? "" : renderSessionPlannerPrintSectionToggles()}
         </div>
         <div class="session-print-preview-scroll" role="region" aria-label="${documentTitle} preview" tabindex="0">
@@ -344,8 +349,8 @@ ${renderSessionPlannerPrintBlockFlow(session)}
     renderSessionPlannerPrintVisual,
   } = createSessionPlannerPrintDiagrams({
     escapeHtml, getInitialLabelMap, getPlayerBoardCustomColor, getPlayerBoardPosition, getPlayerBoardSummary,
-    getPlayerBoardTextColor, getPlayerBoardTone, getPlayerInitials, getReadablePlayerBoardPositions,
-    getReadableSpacing, getState, renderExerciseVisual,
+    getPlayerBoardTextColor, getPlayerBoardTone, getPlayerInitials, getBridgeRoleLabel,
+    getState, renderExerciseVisual,
   });
 
   return {

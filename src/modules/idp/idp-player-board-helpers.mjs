@@ -1,6 +1,7 @@
 import {
   createSessionPlannerTacticalHelpers,
 } from "../session-planner/session-planner-tactical-helpers.mjs";
+import { trainingArea } from "../tactical-board/training-area.mjs";
 
 export const idpPlayerBoardPitchModeOptions = Object.freeze([
   { key: "full", label: "Full pitch", dimensions: { x: 65, y: 105 }, landscape: false },
@@ -195,7 +196,8 @@ function normalizeTacticalFramesFromState(boardState = {}, profile = {}) {
 }
 
 export function normalizeIdpPlayerBoardState(boardState = {}, profile = {}) {
-  const source = boardState && typeof boardState === "object" && !Array.isArray(boardState) ? boardState : {};
+  const { trainingArea: rawArea, ...source } = boardState && typeof boardState === "object" && !Array.isArray(boardState) ? boardState : {};
+  const area = trainingArea(rawArea);
   const tacticalFrames = normalizeTacticalFramesFromState(source, profile);
   const activeFrameId = idpPlayerBoardHelpers.normalizeTacticalActiveFrameId(
     source.tacticalActiveFrameId || source.tactical_active_frame_id,
@@ -209,6 +211,7 @@ export function normalizeIdpPlayerBoardState(boardState = {}, profile = {}) {
   return {
     ...source,
     schema: "idp-player-board-tactical-v1",
+    ...(area && { trainingArea: area }),
     tacticalPitchMode: normalizeIdpPlayerBoardPitchMode(
       source.tacticalPitchMode || source.tactical_pitch_mode || source.pitchMode || source.pitch_mode || "full"
     ),
@@ -249,6 +252,7 @@ export function buildIdpPlayerBoardBlock(detail = {}, options = {}) {
     coachingCue: normalizeText(intervention?.coachingCue, ""),
     successCriteria: Array.isArray(intervention?.successCriteria) ? intervention.successCriteria : [],
     status: intervention?.status || "active",
+    ...(boardState.trainingArea && { trainingArea: boardState.trainingArea }),
     tacticalPitchMode: boardState.tacticalPitchMode,
     tacticalFrames: boardState.tacticalFrames,
     tacticalActiveFrameId: boardState.tacticalActiveFrameId,
@@ -259,6 +263,7 @@ export function buildIdpPlayerBoardBlock(detail = {}, options = {}) {
 }
 
 export function createBoardStateFromBlock(block = {}) {
+  const area = trainingArea(block.trainingArea);
   const frames = idpPlayerBoardHelpers.normalizeTacticalFrames(block.tacticalFrames);
   const activeFrameId = idpPlayerBoardHelpers.normalizeTacticalActiveFrameId(block.tacticalActiveFrameId, frames);
   const activeFrame = frames.find((frame) => frame.id === activeFrameId) || frames[0] || {
@@ -276,6 +281,7 @@ export function createBoardStateFromBlock(block = {}) {
   }];
   return {
     schema: "idp-player-board-tactical-v1",
+    ...(area && { trainingArea: area }),
     tacticalPitchMode: normalizeIdpPlayerBoardPitchMode(block.tacticalPitchMode),
     tacticalActiveFrameId: activeFrame.id,
     tacticalFrames: normalizedFrames.map((frame) => ({

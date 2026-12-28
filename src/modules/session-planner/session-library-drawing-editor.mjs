@@ -1,4 +1,5 @@
 import { defaultClamp } from "./session-planner-defaults.mjs";
+import { trainingArea } from "../tactical-board/training-area.mjs";
 import { createSessionPlannerLocalUiState } from "./session-planner-local-ui-state.mjs";
 import { sessionPlannerTacticalMaxFrames, sessionPlannerTacticalPitchModeOptions, sessionPlannerTacticalSnapStep } from "./session-planner-options.mjs";
 import { createSessionPlannerTacticalController } from "./session-planner-tactical-controller.mjs";
@@ -133,6 +134,8 @@ export function openLibraryDrawingEditor({
   const local = createSessionPlannerLocalUiState().state;
   local.sessionPlannerTacticalboardOpen = true;
   const draft = { id: "library-" + exercise.id, title: exercise.title, diagram: exercise.diagram, ...snapshot(exercise) };
+  const area = trainingArea(exercise.trainingArea);
+  if (area) draft.trainingArea = area;
   const canEdit = () => !signal.aborted && dialog.isConnected && host.isConnected && canEditSessionPlanner();
   const helpers = createSessionPlannerTacticalHelpers({
     tacticalPitchModeOptions: sessionPlannerTacticalPitchModeOptions,

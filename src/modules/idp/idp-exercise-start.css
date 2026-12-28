@@ -215,6 +215,11 @@ body.is-dark-mode .idp-new-exercise { --start-ink: #79dcd1; }
 .idp-template-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .idp-template-main { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 .idp-template-pitch { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.idp-template-pitch .idp-start-diagram { width: 100%; }
+.idp-start-diagram .session-visual-board-training {
+  width: min(100%, calc(340px * var(--idp-pitch-ratio)));
+  margin-inline: auto;
+}
 .idp-new-exercise .idp-start-content [data-edit-drawing] { background: var(--dialog-section); }
 .idp-template-skill {
   border: 1px solid var(--idp-line);

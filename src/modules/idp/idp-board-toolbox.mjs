@@ -3,7 +3,7 @@ import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
 const groups = [
   ["players", "Players", ["blue-player", "red-player", "neutral-player", "ball", "coach"]],
   ["equipment", "Equipment", ["cone", "mini-goal", "big-goal", "mannequin", "pole", "gate"]],
-  ["draw", "Draw", ["arrow", "pass", "run", "line", "dashed-line", "curve", "freehand", "text", "zone", "dashed-zone", "ellipse", "remove"]],
+  ["draw", "Draw", ["arrow", "pass", "run", "measure", "line", "dashed-line", "curve", "freehand", "text", "zone", "dashed-zone", "ellipse", "remove"]],
 ];
 const strokeTools = new Set(groups[2][2].filter((tool) => tool !== "text" && tool !== "remove"));
 const labels = { "mini-goal": "Mini goal", "big-goal": "Full-size goal", mannequin: "Mannequin", freehand: "Freehand", "dashed-zone": "Dashed zone", ellipse: "Ellipse" };
@@ -71,6 +71,7 @@ export function mountIdpBoardToolbox(root, state = {}) {
     panel.setAttribute("aria-labelledby", tab.id);
     for (const tool of tools) {
       const button = buttons.get(tool);
+      if (tool === "measure" && !button) continue;
       const equipmentIcon = renderIdpBoardEquipmentIcon(tool);
       if (equipmentIcon) button.querySelector(".session-tactical-tool-icon").innerHTML = equipmentIcon;
       if (labels[tool]) {
@@ -107,8 +108,8 @@ function mountIdpBoardSettings(modal, toolbox) {
   const doc = modal.ownerDocument;
   const inspector = modal.querySelector(".session-tacticalboard-inspector");
   const view = element(doc, "div", "idp-board-view-actions");
-  const pitch = inspector.querySelector("[data-session-tactical-pitch-mode]").closest("label");
-  pitch.classList.add("idp-board-pitch-view");
+  const pitch = inspector.querySelector(".session-tacticalboard-pitch-setting");
+  if (!pitch.hasAttribute("data-training-area-label")) pitch.classList.add("idp-board-pitch-view");
   const settings = element(doc, "details", "idp-board-settings-menu");
   const toggle = element(doc, "summary", "", "Tool settings");
   settings.append(toggle, inspector);

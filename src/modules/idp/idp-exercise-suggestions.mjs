@@ -5,6 +5,7 @@ import { renderFocusSelect } from "./idp-focus-controls.mjs";
 import { idpTrainingExercises } from "./idp-training-exercises.mjs";
 import { individualSkillTitles } from "./idp-exercise-library.mjs";
 import { exerciseBoardState } from "./idp-exercise-diagram.mjs";
+import { measuredCard } from "./training/measured-practice.mjs";
 import { buildIdpPlayerBoardBlock } from "./idp-player-board-helpers.mjs";
 import { renderIdpPlayerBoardExerciseVisual } from "./idp-player-board-renderer.mjs";
 
@@ -29,7 +30,7 @@ function exerciseDraft(card, focusId) {
     objective: [card.objective, [card.minutes + " min", card.area, card.players, card.equipment].filter(Boolean).join(" · "),
       card.setup, card.timing].join("\n"),
     coachingCue: card.cue, successCriteria: [card.measure, card.outcome],
-    boardState: exerciseBoardState(card.diagram),
+    boardState: { ...exerciseBoardState(card.diagram, card.goalType), trainingArea: card.trainingArea },
   };
 }
 
@@ -77,7 +78,7 @@ function showPreview(body, cards, skill, focusId, profile, change, onDraft) {
   const preview = body.querySelector(".idp-start-preview");
   const buttons = [...body.querySelectorAll("[data-variant]")];
   function select(index) {
-    const card = cards[index];
+    const card = measuredCard(cards[index]);
     const draft = exerciseDraft(card, focusId);
     const block = buildIdpPlayerBoardBlock({ profile }, { intervention: draft });
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(index === i)));

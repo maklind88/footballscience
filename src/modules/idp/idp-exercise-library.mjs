@@ -1,6 +1,7 @@
 import { libraryRecords } from "../exercise-library/library-save-protocol.mjs";
 import { individualCopyDescription, individualTemplateEditor } from "../exercise-library/individual-training-edit.mjs";
 import { trainingStations } from "./idp-training-stations.mjs";
+import { measuredExercise } from "./training/measured-practice.mjs";
 import { individualExerciseId, isIndividualExercise } from "./training/library-content.mjs";
 import { normalizeIdpPlayerBoardState } from "./idp-player-board-helpers.mjs";
 import { escapeHtml as esc } from "./idp-view-helpers.mjs";
@@ -32,7 +33,8 @@ export function individualSkillTitles(library) {
 // The manual path starts a new personal draft, just like Use suggestion.
 // Keep the library's native frames, without identities, notes or version history.
 function templateDraft(row, focusId) {
-  const { tacticalFrames, tacticalActiveFrameId, tacticalElements, tacticalPitchMode } = row;
+  const exercise = measuredExercise(row);
+  const { tacticalFrames, tacticalActiveFrameId, tacticalElements, tacticalPitchMode, trainingArea } = exercise;
   const drawing = normalizeIdpPlayerBoardState({ tacticalFrames, tacticalActiveFrameId, tacticalElements, tacticalPitchMode });
   for (const frame of drawing.tacticalFrames) {
     for (const item of frame.elements) {
@@ -42,9 +44,9 @@ function templateDraft(row, focusId) {
   }
   return {
     title: text(row.title).slice(0, 180), focusId,
-    objective: individualCopyDescription(row).slice(0, 1200),
+    objective: individualCopyDescription(exercise).slice(0, 1200),
     coachingCue: text(row.principles).slice(0, 800),
-    boardState: { tacticalFrames: drawing.tacticalFrames, tacticalActiveFrameId: drawing.tacticalActiveFrameId,
+    boardState: { trainingArea, tacticalFrames: drawing.tacticalFrames, tacticalActiveFrameId: drawing.tacticalActiveFrameId,
       tacticalPitchMode: drawing.tacticalPitchMode },
   };
 }

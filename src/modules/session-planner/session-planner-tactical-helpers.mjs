@@ -1,4 +1,5 @@
 import { normalizeTacticalTiming } from "./session-planner-tactical-timing.mjs";
+import { trainingArea } from "../tactical-board/training-area.mjs";
 import { aerialControlPoint, tacticalStrokePreset } from "./session-planner-tactical-strokes.mjs";
 import { defaultClamp } from "./session-planner-defaults.mjs";
 import { getTacticalPlayerIdentityFields, normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
@@ -179,7 +180,7 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
     if (element.type === "curve") {
       const controlPoint = elementOptions.controlPoint || (type === "curve"
         ? getSessionPlannerTacticalDefaultCurveControlPoint(from, to)
-        : aerialControlPoint(type, from, to, getSessionPlannerTacticalPitchModeOption(getSelectedBlock()?.tacticalPitchMode)));
+        : aerialControlPoint(type, from, to, pitchForBlock(getSelectedBlock())));
       element.controlX = controlPoint.x;
       element.controlY = controlPoint.y;
     }
@@ -196,8 +197,14 @@ export function createSessionPlannerTacticalHelpers(options = {}) {
     return tacticalPitchModeOptions.find((option) => option.key === normalizedMode) ?? tacticalPitchModeOptions[0];
   }
 
+  function pitchForBlock(block) {
+    const dimensions = trainingArea(block?.trainingArea);
+    return dimensions ? { key: "training", dimensions, landscape: dimensions.x >= dimensions.y }
+      : getSessionPlannerTacticalPitchModeOption(block?.tacticalPitchMode);
+  }
+
   function getSessionPlannerTacticalPitchDimensionsForBlock(block = getSelectedBlock()) {
-    return getSessionPlannerTacticalPitchModeOption(block?.tacticalPitchMode).dimensions;
+    return pitchForBlock(block).dimensions;
   }
 
   function createSessionPlannerStableId(prefix = "item") {

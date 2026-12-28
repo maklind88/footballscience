@@ -278,7 +278,22 @@ function normalizeTacticalActiveFrameId(value = "", frames = []) {
   return frames.some((frame) => frame.id === activeFrameId) ? activeFrameId : frames[0]?.id || "";
 }
 
-function normalizeBoardState(value = {}) {
+// Older editors send the drawing without its measured area. Keep the saved
+// dimensions in that case and only carry the two validated spans in metres.
+async function boardAreaFields(value, previous) {
+  if (value === undefined && previous === undefined) return {};
+  const { trainingArea } = await import("../../src/modules/tactical-board/training-area.mjs");
+  const area = trainingArea(value) || trainingArea(previous);
+  return area ? { trainingArea: area } : {};
+}
+
+async function interventionForRead(row) {
+  if (row.board_state?.trainingArea === undefined) return row;
+  const { trainingArea, ...drawing } = row.board_state;
+  return { ...row, board_state: { ...drawing, ...await boardAreaFields(trainingArea) } };
+}
+
+async function normalizeBoardState(value = {}, previousArea) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const player = normalizeBoardPoints(source.player, { x: 50, y: 70 });
   const tacticalFrames = normalizeTacticalFrames(source.tacticalFrames || source.tactical_frames);
@@ -290,6 +305,7 @@ function normalizeBoardState(value = {}) {
   return {
     schema: normalizeBoardLabel(source.schema || "idp-player-board-v1", 80),
     player,
+    ...await boardAreaFields(source.trainingArea, previousArea),
     tacticalPitchMode: normalizePitchMode(source.tacticalPitchMode || source.tactical_pitch_mode || source.pitchMode || source.pitch_mode, "full"),
     tacticalActiveFrameId,
     tacticalFrames: tacticalFrames.length
@@ -607,7 +623,7 @@ async function getPlayerDevelopment(query, actor) {
       nextActions: actions.payload,
       milestones: milestones.payload,
       ownership: ownership.payload,
-      interventions: interventions.payload,
+      interventions: await Promise.all(interventions.payload.map(interventionForRead)),
       goals: goals.payload,
       goalCheckins: goalCheckins.payload,
       ...(playerGoalAttempts.length ? { playerGoalAttempts } : {}),
@@ -1584,7 +1600,7 @@ async function createDevelopmentIntervention(payload, actor) {
   if (!playerId || !title) return { ok: false, status: 400, reason: "playerId and title are required." };
   const profileResult = await ensureProfile(scope, playerId, payload);
   if (!profileResult.ok) return profileResult;
-  const boardState = normalizeBoardState(payload.boardState || payload.board_state);
+  const boardState = await normalizeBoardState(payload.boardState || payload.board_state);
   if (focusId) {
     const focusResult = await requireOwnedFocus(scope, playerId, focusId);
     if (!focusResult.ok) return focusResult;
@@ -1703,7 +1719,7 @@ async function updateDevelopmentIntervention(payload, actor) {
     changedFields.push("pitch_mode");
   }
   if ("boardState" in payload || "board_state" in payload) {
-    patch.board_state = normalizeBoardState(payload.boardState || payload.board_state);
+    patch.board_state = await normalizeBoardState(payload.boardState || payload.board_state, before.board_state?.trainingArea);
     changedFields.push("board_state");
   }
   if ("status" in payload) {

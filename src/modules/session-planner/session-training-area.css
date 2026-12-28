@@ -1,0 +1,100 @@
+/* The inset has the same fraction on each axis. The editable surface and
+   both drawing layers span the measured rectangle, excluding the runoff. */
+.session-visual-board.session-visual-board-training {
+  container-type: size;
+  min-height: 0;
+  background: var(--fs-panel-bg-soft, #edf2ef);
+}
+
+.session-visual-board.session-visual-board-training[data-training-width][data-training-height] > .session-visual-board-surface {
+  inset: 10%;
+  width: auto;
+  height: auto;
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.session-training-pitch {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(90deg, #94c485 0 12.5%, #9cc98b 12.5% 25%);
+  box-shadow: inset 0 0 0 2px #ffffffdb, 0 0 0 1px #709f66;
+  pointer-events: none;
+}
+
+.session-training-area-label {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--fs-text-strong, #193a33);
+  font-size: clamp(10px, 5cqh, 14px);
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+[data-training-area-label] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .85rem;
+}
+
+[data-training-area-label] strong {
+  font-size: .85rem;
+  color: var(--fs-text-strong);
+  white-space: nowrap;
+}
+
+/* Anchor the midpoint of the goal line at the marker, with the net behind it.
+   One horizontal metre remains the same physical width after rotation. */
+.session-visual-board-training .session-tactical-marker.session-training-goal {
+  width: calc(7.32 * var(--training-metre));
+  height: auto;
+  aspect-ratio: 7.32 / 1.2;
+  box-sizing: border-box;
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -100%) rotate(var(--session-tactical-rotation));
+  border: 2px solid var(--session-tactical-color, #18372e);
+  border-bottom: 3px solid white;
+  border-radius: 4px 4px 0 0;
+  box-shadow: 0 0 0 1px #193a3380;
+  background:
+    repeating-linear-gradient(90deg, #18372e66 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(#18372e66 0 1px, transparent 1px 5px),
+    #fffe;
+}
+
+.session-visual-board-training .session-training-goal.session-tactical-mini-goal {
+  width: calc(1.8 * var(--training-metre));
+  aspect-ratio: 1.8 / .65;
+}
+
+.session-training-goal::before,
+.session-training-goal::after {
+  content: none;
+}
+
+/* The net can sit in the runoff. Keep the rotation handle on the pitch. */
+.session-training-goal.is-selected ~ .session-tactical-rotate-handle {
+  transform: translate(-50%, -50%) rotate(var(--session-tactical-rotation)) translateY(2rem);
+}
+
+.session-training-goal.is-selected ~ .session-tactical-rotate-handle::after {
+  top: auto;
+  bottom: 100%;
+}
+
+@media (width > 1120px) {
+  .session-library-board-host .session-tacticalboard-canvas-wrap:has(> .session-visual-board-training) {
+    container-type: size;
+    place-items: center;
+  }
+
+  .session-library-board-host .session-tacticalboard-canvas-wrap > .session-visual-board-training {
+    width: min(100cqw, calc(100cqh * var(--idp-pitch-ratio)));
+  }
+}

@@ -1,4 +1,5 @@
 import { pitchGoalId } from "./session-planner-tactical-pitch-goals.mjs";
+import { areaLabel, trainingArea } from "../tactical-board/training-area.mjs";
 import { tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
 import { renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
 import { visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
@@ -95,8 +96,11 @@ style="left: ${left}%; top: ${top}%;"
       ? block.tacticalElements.map(cloneSessionPlannerTacticalElement)
       : [];
     const elements = visibleTacticalMarkers(elementsSource, getPlayerProfilesState);
+    const area = trainingArea(block.trainingArea);
     const pitchMode = normalizeSessionPlannerTacticalPitchMode(block.tacticalPitchMode);
     const pitchModeOption = getSessionPlannerTacticalPitchModeOption(pitchMode);
+    const dimensions = area || pitchModeOption.dimensions;
+    const markerOptions = area ? { ...options, trainingArea: area } : options;
     const selectedElement =
   options.editor && getState().selectedElementId
     ? elements.find((element) => element.id === getState().selectedElementId)
@@ -134,18 +138,22 @@ style="left: ${left}%; top: ${top}%;"
       options.editor ? "session-visual-board-editor" : "",
       options.printRotated ? "session-visual-board-print-rotated" : "",
       options.landscape ? "session-visual-board-print-landscape" : "",
-      pitchModeOption.landscape ? "session-visual-board-landscape" : "",
-  `session-visual-board-mode-${pitchMode}`,
+      !area && pitchModeOption.landscape ? "session-visual-board-landscape" : "",
+      area ? "session-visual-board-training" : `session-visual-board-mode-${pitchMode}`,
     ].filter(Boolean).join(" ");
     return `
     <div
       class="${classNames}"
+      ${area ? `data-training-width="${area.x}" data-training-height="${area.y}"
+        style="--idp-pitch-ratio:${area.x} / ${area.y}; aspect-ratio:var(--idp-pitch-ratio); --training-metre:${100 / area.x}%"` : ""}
       aria-label="Exercise tactical visual"
     >
+      ${area && !options.editor ? `<span class="session-training-area-label">${areaLabel(area)}</span>` : ""}
       <div class="session-visual-board-surface" ${options.editor ? 'data-session-tactical-canvas tabindex="0" role="group" aria-label="Tactical board canvas"' : ""}>
         ${
             block.visualImage
               ? `<img class="session-visual-image" src="${escapeHtml(block.visualImage)}" alt="Exercise visual" />`
+              : area ? `<div class="session-training-pitch" aria-label="Training area ${areaLabel(area)}"></div>`
               : renderSessionPlannerPitchDiagram(block.diagram, {
                 landscape: options.landscape,
                 pitchMode,
@@ -164,8 +172,8 @@ style="left: ${left}%; top: ${top}%;"
               <path d="M0.75,0.6 L5.45,3 L0.75,5.4 Z" fill="context-stroke" stroke="context-stroke" stroke-width="0.22" stroke-linejoin="round"></path>
             </marker>
           </defs>
-          ${elements.map((element) => renderSessionPlannerTacticalSvgElement(element, arrowId, pitchModeOption.dimensions)).join("")}
-          ${draftLineElement ? renderSessionPlannerTacticalSvgElement(draftLineElement, arrowId, pitchModeOption.dimensions) : ""}
+          ${elements.map((element) => renderSessionPlannerTacticalSvgElement(element, arrowId, dimensions)).join("")}
+          ${draftLineElement ? renderSessionPlannerTacticalSvgElement(draftLineElement, arrowId, dimensions) : ""}
           ${
               freehandPreview
                 ? `<path class="session-tactical-freehand session-tactical-freehand-preview" d="${escapeHtml(freehandPreview)}" stroke="${escapeHtml(getState().color)}" stroke-width="${getSessionPlannerTacticalRenderStrokeWidth(getState().lineWidth)}"></path>`
@@ -174,8 +182,8 @@ style="left: ${left}%; top: ${top}%;"
           ${options.editor ? renderSelectionBox() : ""}
         </svg>
         <div class="session-tactical-html-layer">
-          ${elements.map((element) => renderSessionPlannerTacticalHtmlElement(element, options)).join("")}
-          ${renderSessionPlannerTacticalMeasurementLabels(measurements, pitchModeOption.dimensions)}
+          ${elements.map((element) => renderSessionPlannerTacticalHtmlElement(element, markerOptions)).join("")}
+          ${renderSessionPlannerTacticalMeasurementLabels(measurements, dimensions)}
           ${selectedElement ? renderSessionPlannerTacticalSelectionHandles(selectedElement) : ""}
           ${selectedElement ? renderSessionPlannerTacticalRotationHandle(selectedElement) : ""}
           ${options.editor ? renderSessionPlannerTacticalPendingMarkers() : ""}

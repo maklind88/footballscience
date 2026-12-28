@@ -1,6 +1,8 @@
 import { IDP_PLAYER_BOARD_NEW_EXERCISE_ID } from "./idp-player-board-helpers.mjs";
 import { escapeHtml as esc } from "./idp-view-helpers.mjs";
 import { idpClipClassification } from "./domain/idp-clip-classification.mjs";
+import { measuredCard } from "./training/measured-practice.mjs";
+import { areaLabel } from "../tactical-board/training-area.mjs";
 
 const button = (key, label, main = false) => `<button type="button" data-idp-training="${key}"${main ? ' class="is-primary"' : ""}>${esc(label)}</button>`;
 const dateLabel = date => new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
@@ -103,22 +105,27 @@ export function renderTrainingBoard(detail, ui, canEdit) {
     ${setup(row)}${!showDiagram ? button("diagram","Show exercise diagram") : ""}` : "<p>Removed for this session. The IDP is unchanged.</p>"}
     ${saving ? '<span role="status">Saving…</span>' : canEdit ? decisionControls(detail,row) : ""}
   </section>`;
-  return { html: html + history, diagram: showDiagram ? renderDiagram(row.card, detail.profile.playerName) : "" };
+  return { html: html + history, diagram: showDiagram ? renderDiagram(measuredCard(row.card), detail.profile.playerName) : "" };
 }
 
 function renderDiagram(card, player) {
   const d = card.diagram;
-  const x = n => 26 + Number(n) * 3.48;
-  const y = n => 26 + Number(n) * 2.5;
+  const area = card.trainingArea;
+  const scale = area ? 360 / Math.max(area.x, area.y) : 0;
+  const width = area ? scale * area.x : 348;
+  const height = area ? scale * area.y : 250;
+  const x = n => 26 + Number(n) * width / 100;
+  const y = n => 26 + Number(n) * height / 100;
+  const goal = area ? scale * (card.goalType === "big-goal" ? 7.32 : 1.8) : 38;
   const colors = { pass: "#102e64", press: "#8c3116", carry: "#04493f", run: "#08493e" };
   return `<div class="idp-training-pitch">
     <header class="idp-player-board-stage-head"><div><span>Player Board</span><strong>${esc(player || "Player")}</strong></div>${button("bank","Saved board")}</header>
-    <p>${esc(card.title)}</p>
-    <svg viewBox="0 0 400 302" role="img" aria-label="${esc(card.setup)}">
+    <p>${esc(card.title)}${area ? " · " + areaLabel(area) : ""}</p>
+    <svg viewBox="0 0 ${width+52} ${height+52}" role="img" aria-label="${esc(card.setup)}">
       <defs>${Object.entries(colors).map(([key,color]) => `<marker id="idp-arrow-${key}" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path fill="${color}" d="M0 0L5 2.5L0 5Z"/></marker>`).join("")}</defs>
-      ${Array.from({ length: 8 }, (_,i) => `<rect x="${i*50}" y="0" width="51" height="302" fill="${i%2 ? "#9ecc8e" : "#8abe77"}"/>`).join("")}
-      <rect x="8" y="8" width="384" height="286" fill="none" stroke="#fff" stroke-width="2"/>
-      ${d.goals.map(([a,b])=>`<rect x="${x(a)-4}" y="${y(b)-19}" width="8" height="38" fill="white" stroke="#375353"/>`).join("")}
+      ${Array.from({ length: 8 }, (_,i) => `<rect x="${26+i*width/8}" y="26" width="${width/8+1}" height="${height}" fill="${i%2 ? "#9ecc8e" : "#8abe77"}"/>`).join("")}
+      <rect x="26" y="26" width="${width}" height="${height}" fill="none" stroke="#fff" stroke-width="2"/>
+      ${d.goals.map(([a,b])=>`<rect x="${x(a)}" y="${y(b)-goal/2}" width="8" height="${goal}" fill="white" stroke="#375353"/>`).join("")}
       ${d.cones.map(([a,b])=>`<path d="M${x(a)} ${y(b)-6}l-6 12h12z" fill="#f89b2c" stroke="#782b00"/>`).join("")}
       ${d.paths.map(path => `<polyline points="${path.points.map(([a,b])=>x(a)+","+y(b)).join(" ")}" fill="none" stroke="${colors[path.type]}" stroke-width="2.6" stroke-dasharray="${path.type === "pass" ? "none" : "7 4"}" marker-end="url(#idp-arrow-${path.type})"/>`).join("")}
       ${d.players.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="14" fill="${p.role === "player" ? "#102954" : p.role === "coach" ? "#313134" : "#933916"}" stroke="white" stroke-width="2"/>

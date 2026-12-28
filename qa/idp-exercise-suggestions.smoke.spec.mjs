@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { idpTrainingExercises } from "../src/modules/idp/idp-training-exercises.mjs";
 import { individualTrainingSeed } from "../src/modules/idp/training/library-seed.mjs";
+import { measuredLayouts } from "../src/modules/idp/training/measured-layouts.mjs";
 import { applyLibraryChange } from "../src/modules/exercise-library/library-save-protocol.mjs";
 
 const libraryKey = "football-session-exercise-library-v1";
@@ -234,6 +235,113 @@ async function mockTemplateStorage(page, library, allowed = true) {
   return changes;
 }
 
+async function measuredSurface(container, x, y) {
+  const board = container.locator(`.session-visual-board-training[data-training-width="${x}"][data-training-height="${y}"]`);
+  const surface = board.locator(":scope > .session-visual-board-surface");
+  await expect(surface).toBeVisible();
+  // Check the playable area itself, without labels, controls or the space outside the lines.
+  await expect.poll(async () => {
+    const box = await surface.boundingBox();
+    return box && box.height > 0 ? Math.abs(box.width - box.height * x / y) : Infinity;
+  }).toBeLessThan(2);
+  return surface;
+}
+
+test("Every shared template displays the right scale, including the goal mouth and a tall corner area", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { exercises: library } = individualTrainingSeed();
+  const { trigger, modal, writes, errors } = await mount(page, { library, editLibrary: true });
+  const changes = await mockTemplateStorage(page, library);
+  await trigger.click();
+  await modal.getByRole("button", { name: "Individual Technical Training" }).click();
+  for (const [id, { x, y, goals }] of Object.entries(measuredLayouts)) {
+    await modal.locator(`[data-template-edit="idp-training-${id}"]`).click();
+    const surface = await measuredSurface(modal, x, y);
+    const mouths = surface.locator(".session-training-goal");
+    await expect(mouths).toHaveCount(goals.length);
+    if (goals.length) {
+      const pitch = await surface.boundingBox();
+      const mouth = await mouths.first().boundingBox();
+      const size = ["drop-and-connect", "close-shot-line"].includes(id) ? 1.8 : 7.32;
+      expect(Math.abs(mouth.height - size * pitch.height / y), id).toBeLessThan(1);
+    }
+    if (id === "corner-flight") {
+      await modal.getByRole("button", { name: "Edit drawing" }).click();
+      const drawing = page.locator(".session-library-board-host .session-tacticalboard-modal");
+      await measuredSurface(drawing, x, y);
+      await expect(drawing.locator("[data-training-area-label]")).toContainText("20 × 40 m");
+      await expect(drawing.locator("[data-session-tactical-pitch-mode]")).toHaveCount(0);
+      await drawing.screenshot({ path: testInfo.outputPath("corner.png") });
+      await drawing.locator("[data-session-close-tacticalboard]").click();
+    }
+    await modal.locator("[data-template-cancel]").click();
+  }
+  expect(changes).toEqual([]);
+  expect(writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("A measured template keeps its drawing when resized and saves the new dimensions in a player copy", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { exercises: library } = individualTrainingSeed();
+  const { trigger, modal, editor, writes, errors } = await mount(page, { library, editLibrary: true });
+  const changes = await mockTemplateStorage(page, library);
+  const id = "idp-training-gk-hands-to-line";
+  const title = "Take the Ball Cleanly";
+  await trigger.click();
+  await modal.getByRole("button", { name: "Individual Technical Training" }).click();
+  await expect(modal.locator("[data-template-edit]")).toHaveCount(20);
+  await modal.locator(`[data-template-edit="${id}"]`).click();
+  await expect(modal.getByLabel("Exercise name")).toHaveValue(title);
+  const area = modal.getByLabel("Area", { exact: true });
+  await expect(area).toHaveValue("8 × 5 m");
+  const preview = modal.locator(".idp-template-pitch");
+  const original = await measuredSurface(preview, 8, 5);
+  const markers = surface => surface.locator(".session-tactical-marker").evaluateAll(items =>
+    items.map(el => [parseFloat(el.style.left), parseFloat(el.style.top)]));
+  const positions = await markers(original);
+  // A 3 m gate at the keeper's end, with the coach 7 m away.
+  expect(positions).toEqual(expect.arrayContaining([[93.75, 50], [6.25, 50], [93.75, 20], [93.75, 80]]));
+  await modal.screenshot({ path: testInfo.outputPath("measured-template.png") });
+  await area.fill("7 m to goal");
+  await expect(modal.getByRole("button", { name: "Edit drawing" })).toBeDisabled();
+  await modal.getByRole("button", { name: "Save for all players" }).click();
+  expect(changes).toEqual([]);
+  await area.fill("12 × 6 m");
+  await area.blur();
+  const resized = await measuredSurface(preview, 12, 6);
+  expect(await markers(resized)).toEqual(positions);
+  await modal.getByRole("button", { name: "Edit drawing" }).click();
+  const drawing = page.locator(".session-library-board-host .session-tacticalboard-modal");
+  await measuredSurface(drawing, 12, 6);
+  await drawing.locator("[data-session-close-tacticalboard]").click();
+  await modal.getByRole("button", { name: "Save for all players" }).click();
+  const template = modal.locator(`[data-template="${id}"]`);
+  await expect(template).toContainText(title);
+  expect(changes).toHaveLength(1);
+  expect(changes[0].records).toMatchObject([{ id, after: { pitchSize: "12 × 6 m" } }]);
+  expect(writes).toEqual([]);
+  await template.click();
+  const draft = await measuredSurface(editor, 12, 6);
+  expect(await markers(draft)).toEqual(positions);
+  await editor.getByRole("tab", { name: "Draw" }).click();
+  await editor.getByRole("button", { name: "Measure", exact: true }).click();
+  const box = await draft.boundingBox();
+  await page.mouse.move(box.x + box.width * .25, box.y + box.height * .2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .75, box.y + box.height * .2, { steps: 10 });
+  await page.mouse.up();
+  await expect(draft.locator(".session-tactical-measurement.is-distance")).toHaveText("6 m");
+  await editor.screenshot({ path: testInfo.outputPath("measured-player-copy.png") });
+  await editor.getByRole("button", { name: "Save exercise" }).click();
+  await expect(page.locator('[data-idp-board-select="new"]')).toContainText(title);
+  await expect(page.locator(".idp-player-board-pitch-preview .session-tactical-measurement.is-distance")).toHaveText("6 m");
+  expect(writes).toMatchObject([{ action: "create-intervention", intervention: {
+    playerId: "p1", title, boardState: { trainingArea: { x: 12, y: 6 } },
+  } }]);
+  expect(errors).toEqual([]);
+});
+
 test("A shared edit updates one template, the personal copy option and another player's suggestion", async ({ page }, testInfo) => {
   const { library, keeper } = teamExercises();
   const teammate = { playerId: "p2", playerName: "Second Player", position: "GK" };
@@ -298,6 +406,12 @@ test("The shared editor fits a phone and leaving without saving keeps the origin
   await expect(modal.getByRole("button", { name: "Save for all players" })).toBeInViewport();
   expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height <= innerHeight)).toBe(true);
   await modal.screenshot({ path: testInfo.outputPath("shared-template-phone.png") });
+  await measuredSurface(modal, 8, 5);
+  await modal.getByRole("button", { name: "Edit drawing" }).click();
+  const drawing = page.locator(".session-library-board-host .session-tacticalboard-modal");
+  await measuredSurface(drawing, 8, 5);
+  await page.screenshot({ path: testInfo.outputPath("mobile-area.png") });
+  await drawing.locator("[data-session-close-tacticalboard]").click();
   await page.keyboard.press("Escape");
   await expect(modal.locator("[name=title]")).toHaveCount(0);
   expect(changes).toEqual([]);
@@ -332,9 +446,11 @@ test("Low Catch finds the edited library drill by skill and title, then saves on
   await skill.click();
   const preview = modal.locator(".idp-start-preview");
   for (const text of [keeper.title, keeper.organization, keeper.principles]) await expect(preview).toContainText(text);
+  await measuredSurface(preview, 8, 5);
   await expect(preview).not.toContainText("Internal review only");
   await modal.getByRole("button", { name: "Use suggestion" }).click();
   await expect(editor.locator("[data-idp-board-title]")).toHaveValue(keeper.title);
+  await measuredSurface(editor, 8, 5);
   await expect(editor.locator(".session-tactical-blue-player")).toHaveAttribute("style", /left:\s*27%/);
   expect(writes).toEqual([]);
   await editor.getByRole("button", { name: "Save exercise" }).click();
@@ -343,6 +459,7 @@ test("Low Catch finds the edited library drill by skill and title, then saves on
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({ action: "create-intervention", intervention: {
     playerId: "p1", title: keeper.title, coachingCue: keeper.principles,
+    boardState: { trainingArea: { x: 8, y: 5 } },
     objective: expect.stringContaining(keeper.organization),
   } });
   expect(JSON.stringify(writes[0])).not.toContain("Internal review only");

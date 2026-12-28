@@ -1,4 +1,5 @@
 import { defaultClamp } from "./session-planner-defaults.mjs";
+import { areaLabel, trainingArea } from "../tactical-board/training-area.mjs";
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { normalizeTacticalPlayerLabel } from "./session-planner-tactical-player-identity.mjs";
 import { renderTacticalFootball } from "./session-planner-tactical-symbols.mjs";
@@ -63,6 +64,8 @@ const tacticalToolGroups = [
   },
 ];
 const defaultToolLabels = new Map(tacticalToolGroups.flatMap(({ tools }) => tools));
+const trainingToolGroups = tacticalToolGroups.map(group => group.id === "draw"
+  ? { ...group, tools: [...group.tools, ["measure", "Measure"]] } : group);
 const plannerToolLabels = new Map([
   ...defaultToolLabels, ["freehand", "Freehand"], ["dashed-line", "Dashed line"],
   ["dashed-zone", "Dashed box"], ["ball-pile", "Ball pile"],
@@ -167,7 +170,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
 
   const tacticalToolLabels = options.plannerToolbox ? plannerToolLabels : defaultToolLabels;
   function renderSessionPlannerTacticalToolIcon(tool) {
-    if (options.plannerToolbox) return renderPlannerToolIcon(tool);
+    if (options.plannerToolbox || tool === "measure") return renderPlannerToolIcon(tool);
     const icons = {
       "blue-player": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.4"></circle></svg>',
       "red-player": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>',
@@ -214,7 +217,8 @@ export function createSessionPlannerVisualRenderer(options = {}) {
         return `<option value="${escapeHtml(key)}"${tacticalPitchMode === key ? " selected" : ""}>${escapeHtml(text)}</option>`;
       })
       .join("");
-    const pitchDimensions = getSessionPlannerTacticalPitchDimensionsForBlock(block);
+    const area = trainingArea(block.trainingArea);
+    const pitchDimensions = area || getSessionPlannerTacticalPitchDimensionsForBlock(block);
     const pitchMeasurementLabel = `${pitchDimensions.x} x ${pitchDimensions.y} m`;
     const tacticalFrames = ensureSessionPlannerTacticalFrames(block);
     const activeFrameId = getSessionPlannerTacticalActiveFrameId(block);
@@ -224,7 +228,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     const selectedTacticalCount = getSessionPlannerTacticalSelectedElementIds().length;
     const arrangeDisabled = selectedTacticalCount < 2 ? "disabled" : "";
     const drawing = options.plannerToolbox && (isSessionPlannerTacticalLineTool(getState().tool) || getState().tool === "freehand");
-    const activeToolLabel = tacticalToolLabels.get(getState().tool) || "Tool";
+    const activeToolLabel = (area ? plannerToolLabels : tacticalToolLabels).get(getState().tool) || "Tool";
     const selectedLabel = `${selectedTacticalCount} selected`;
     const normalizedCurrentColor = normalizeTacticalColor(getState().color, "#111827").toLowerCase();
     const colorChoices = [
@@ -260,7 +264,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
               <div class="session-tacticalboard-status-strip" role="group" aria-label="Board state">
                 <span data-session-tactical-active-tool-label>${escapeHtml(activeToolLabel)}</span>
                 <span data-session-tactical-selected-label aria-live="polite">${escapeHtml(selectedLabel)}</span>
-                ${options.showPitchDimensionsInSelect ? "" : `<span data-session-tactical-pitch-label>${escapeHtml(pitchMeasurementLabel)}</span>`}
+                ${options.showPitchDimensionsInSelect || area ? "" : `<span data-session-tactical-pitch-label>${escapeHtml(pitchMeasurementLabel)}</span>`}
               </div>`}
           </div>
           ${options.allowChatShare ? `
@@ -292,7 +296,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
           <aside class="session-tacticalboard-side session-tacticalboard-toolbox" aria-label="Tacticalboard tools">
             <div class="session-tacticalboard-tools">
               ${renderTacticalTools({
-                groups: options.plannerToolbox ? plannerGroups : tacticalToolGroups,
+                groups: options.plannerToolbox ? plannerGroups : area ? trainingToolGroups : tacticalToolGroups,
                 activeTool: getState().tool,
                 showHints: options.plannerToolbox,
                 renderIcon: renderSessionPlannerTacticalToolIcon,
@@ -305,10 +309,12 @@ export function createSessionPlannerVisualRenderer(options = {}) {
           </div>
           <aside class="session-tacticalboard-side session-tacticalboard-inspector">
             <div data-session-tactical-roster-panel hidden></div>
-            <label class="session-tacticalboard-inspector-field session-tacticalboard-pitch-setting">
+            ${area ? `<div class="session-tacticalboard-inspector-field session-tacticalboard-pitch-setting" data-training-area-label>
+              <span>Training area</span><strong>${areaLabel(area)}</strong>
+            </div>` : `<label class="session-tacticalboard-inspector-field session-tacticalboard-pitch-setting">
               <span>Pitch view</span>
               <select data-session-tactical-pitch-mode>${pitchModeOptions}</select>
-            </label>
+            </label>`}
             <section class="session-tacticalboard-settings" aria-label="Drawing settings">
               <div class="session-tacticalboard-panel-head">
                 <span>Drawing</span>

@@ -1,8 +1,10 @@
 import { getTacticalBoardPitchModeOption } from "../tactical-board/index.mjs";
+import { trainingArea } from "../tactical-board/training-area.mjs";
 import { renderTacticalPlaybackIcon } from "./session-planner-tactical-playback-renderer.mjs";
 
 export function getReadonlyTacticalView(block) {
   if (!block) return null;
+  const area = trainingArea(block.trainingArea);
   const frames = (Array.isArray(block.tacticalFrames) ? block.tacticalFrames : [])
     .filter((frame) => frame && Array.isArray(frame.elements))
     // A restored local selection cannot identify the owner of a multi-frame
@@ -16,6 +18,7 @@ export function getReadonlyTacticalView(block) {
     diagram: block.diagram,
     visualImage: block.visualImage,
     tacticalPitchMode: block.tacticalPitchMode,
+    ...(area && { trainingArea: area }),
     tacticalFrames: frames,
     tacticalActiveFrameId: frames[0]?.id || "",
     tacticalElements: frames[0]?.elements || block.tacticalElements || [],
@@ -46,9 +49,11 @@ export function renderReadonlyTacticalPlayback(block, renderVisual) {
   if (!view) return "";
   const visual = renderVisual(view, { large: true });
   if (!visual) return "";
-  const { dimensions } = getTacticalBoardPitchModeOption(view.tacticalPitchMode, "full");
+  const dimensions = view.trainingArea || getTacticalBoardPitchModeOption(view.tacticalPitchMode, "full").dimensions;
+  // Playback scales a fixed-size source, including its pixel-sized markers.
+  const scale = view.trainingArea ? 840 / Math.max(dimensions.x, dimensions.y) : 8;
   return `<div class="session-readonly-playback" data-session-readonly-playback
-      style="--readonly-board-width:${dimensions.x * 8}px;--readonly-board-height:${dimensions.y * 8}px;">
+      style="--readonly-board-width:${dimensions.x * scale}px;--readonly-board-height:${dimensions.y * scale}px;">
     <div class="session-readonly-viewport" data-session-tactical-canvas-wrap tabindex="-1">
       <div class="session-readonly-source" inert>${visual}</div>
     </div>

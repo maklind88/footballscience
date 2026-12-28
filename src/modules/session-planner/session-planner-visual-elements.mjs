@@ -96,7 +96,7 @@ export function createSessionPlannerVisualElements({
             ? ` style="marker-end:url(#${escapeHtml(arrowId)})"` : ""),
     });
   }
-  function renderSessionPlannerTacticalHtmlElement(element, { editor = false } = {}) {
+  function renderSessionPlannerTacticalHtmlElement(element, { editor = false, trainingArea } = {}) {
     const x = Number.isFinite(Number(element.x)) ? Number(element.x) : 50;
     const y = Number.isFinite(Number(element.y)) ? Number(element.y) : 50;
     const color = normalizeTacticalColor(element.color, getDefaultTacticalColor(element.type));
@@ -109,6 +109,10 @@ export function createSessionPlannerVisualElements({
     if (kind) {
       return `<span class="session-tactical-marker session-tactical-agility session-tactical-${kind}${selectedClass}"
         ${dataAttribute} ${accessibilityAttributes} style="${style}">${renderAgilityEquipment(kind)}</span>`;
+    }
+    if (trainingArea && (element.type === "big-goal" || element.type === "mini-goal")) {
+      return `<span class="session-tactical-marker session-tactical-${element.type} session-training-goal${selectedClass}"
+        ${dataAttribute} ${accessibilityAttributes} style="${style}"></span>`;
     }
     const equipmentIcon = editor ? options.renderEditorEquipmentIcon?.(element.type) : "";
     if (equipmentIcon) {

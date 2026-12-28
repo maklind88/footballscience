@@ -1,4 +1,5 @@
 import { normalizeText, normalizeDecimal } from "./idp-model-values.mjs";
+import { trainingArea } from "../../tactical-board/training-area.mjs";
 
 function normalizeBoardColor(value, fallback = "#38bdf8") {
   const color = normalizeText(value, 20);
@@ -204,6 +205,7 @@ function normalizeBoardFrameIndex(value, total = 1) {
 
 export function normalizeBoardState(value = {}) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const area = trainingArea(source.trainingArea);
   const fallbackState = {
     player: normalizeBoardPlayer(source.player),
     referencePlayers: normalizeBoardReferencePlayers(source.referencePlayers),
@@ -224,6 +226,7 @@ export function normalizeBoardState(value = {}) {
   return {
     schema: normalizeText(source.schema || "idp-player-board-v1", 80),
     activeFrameIndex,
+    ...(area && { trainingArea: area }),
     tacticalPitchMode: normalizeTacticalPitchMode(source.tacticalPitchMode || source.tactical_pitch_mode || source.pitchMode || source.pitch_mode),
     tacticalActiveFrameId,
     tacticalFrames: tacticalFrames.map((frame) => ({

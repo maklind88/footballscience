@@ -34,7 +34,7 @@ export function createSessionPlannerVisualMeasurements({
     const deltaY = ((Number(to.y) || 0) - (Number(from.y) || 0)) * dimensions.y / 100;
     return Math.hypot(deltaX, deltaY);
   }
-  function getSessionPlannerTacticalCurveLengthMeters(element, coordinates) {
+  function getSessionPlannerTacticalCurveLengthMeters(element, coordinates, dimensions) {
     const controlPoint = element.type === "curve"
       ? getSessionPlannerTacticalCurveControlPoint(element, coordinates)
       : getSessionPlannerTacticalDefaultCurveControlPoint(
@@ -56,12 +56,12 @@ export function createSessionPlannerVisualMeasurements({
   2 * inverseT * t * controlPoint.y +
   t * t * coordinates.y2,
       };
-      length += getSessionPlannerTacticalPointDistanceMeters(previousPoint, point);
+      length += getSessionPlannerTacticalPointDistanceMeters(previousPoint, point, dimensions);
       previousPoint = point;
     }
     return length;
   }
-  function getSessionPlannerTacticalFreehandLengthMeters(element) {
+  function getSessionPlannerTacticalFreehandLengthMeters(element, dimensions) {
     if (!Array.isArray(element?.points) || element.points.length < 2) {
       return 0;
     }
@@ -69,7 +69,7 @@ export function createSessionPlannerVisualMeasurements({
       if (index === 0) {
         return total;
       }
-      return total + getSessionPlannerTacticalPointDistanceMeters(points[index - 1], point);
+      return total + getSessionPlannerTacticalPointDistanceMeters(points[index - 1], point, dimensions);
     }, 0);
   }
   function getSessionPlannerTacticalElementMeasurement(element, dimensions = getSessionPlannerTacticalPitchDimensionsForBlock()) {
@@ -77,7 +77,7 @@ export function createSessionPlannerVisualMeasurements({
       return null;
     }
     if (element.type === "freehand") {
-      const length = getSessionPlannerTacticalFreehandLengthMeters(element);
+      const length = getSessionPlannerTacticalFreehandLengthMeters(element, dimensions);
       if (!length) {
         return null;
       }
@@ -99,7 +99,7 @@ export function createSessionPlannerVisualMeasurements({
       };
     }
     const length = element.type === "curve" || element.type === "run"
-      ? getSessionPlannerTacticalCurveLengthMeters(element, coordinates)
+      ? getSessionPlannerTacticalCurveLengthMeters(element, coordinates, dimensions)
       : getSessionPlannerTacticalPointDistanceMeters(
         { x: coordinates.x, y: coordinates.y },
         { x: coordinates.x2, y: coordinates.y2 }, dimensions

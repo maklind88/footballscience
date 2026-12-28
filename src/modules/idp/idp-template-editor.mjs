@@ -2,6 +2,8 @@ import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { escapeHtml as esc } from "./idp-view-helpers.mjs";
 import { renderIdpPlayerBoardExerciseVisual } from "./idp-player-board-renderer.mjs";
 import { templateFields } from "./training/template-fields.mjs";
+import { measuredExercise } from "./training/measured-practice.mjs";
+import { parseTrainingArea } from "../tactical-board/training-area.mjs";
 import { openLibraryDrawingEditor } from "../session-planner/session-library-drawing-editor.mjs";
 import { bindSessionPlannerRuntimeBindings } from "../session-planner/session-planner-runtime-bindings.mjs";
 
@@ -21,8 +23,9 @@ function formMarkup(row, fields) {
         </div>
         ${area("Objective", "objective")}
         <div class="idp-template-pair">
-          ${input("Area", "pitchSize")}${input("Equipment", "material")}
+          ${input("Area", "pitchSize", 'required placeholder="8 × 5 m"')}${input("Equipment", "material")}
         </div>
+        <small data-resize-note hidden>Drawing resized. Check the distances in Setup.</small>
         ${structured ? input("Players", "players", "required") : ""}
       </div>
       <div class="idp-template-pitch">
@@ -50,10 +53,23 @@ function formMarkup(row, fields) {
 function setupDrawing(form, row, editor, onChange) {
   const button = form.querySelector("[data-edit-drawing]");
   const preview = form.querySelector(".idp-start-diagram");
+  const input = form.elements.pitchSize;
+  const note = form.querySelector("[data-resize-note]");
   let exercise = row;
   function render() {
+    const area = parseTrainingArea(input.value);
+    note.hidden = !area || (area.x === row.trainingArea?.x && area.y === row.trainingArea?.y);
+    const message = "Enter both dimensions in metres, e.g. 8 × 5 m.";
+    button.disabled = !area;
+    input.setCustomValidity(area ? "" : message);
+    if (!area) {
+      preview.textContent = message;
+      return;
+    }
+    exercise = { ...exercise, trainingArea: area };
     preview.innerHTML = renderIdpPlayerBoardExerciseVisual(exercise, {}, { large: true });
   }
+  input.addEventListener("input", render);
   render();
   button.addEventListener("click", () => {
     if (!editor.allowed()) return;
@@ -79,12 +95,13 @@ export function editSharedTemplate(content, row, editor, done) {
   const previous = { heading: heading.textContent, subtitle: subtitle.textContent, picker: content.firstElementChild };
   const form = content.ownerDocument.createElement("form");
   const fields = templateFields(row);
+  const exercise = measuredExercise(row);
   form.className = "idp-action-form idp-template-form";
-  form.innerHTML = formMarkup(row, fields);
+  form.innerHTML = formMarkup(exercise, fields);
   let drawing, busy = false;
   const data = () => Object.fromEntries(new FormData(form));
   const original = JSON.stringify(data());
-  setupDrawing(form, row, editor, patch => { drawing = { ...drawing, ...patch }; });
+  setupDrawing(form, exercise, editor, patch => { drawing = { ...drawing, ...patch }; });
   const close = dialog.querySelector(".idp-dialog-close");
   const alert = form.querySelector('[role="alert"]');
   const submit = form.querySelector('[type="submit"]');
@@ -116,6 +133,8 @@ export function editSharedTemplate(content, row, editor, done) {
     if (busy) return;
     alert.hidden = true;
     const values = fields.combine(data());
+    // Do not turn a default working area into a change to the staff's wording.
+    if (values.pitchSize === exercise.pitchSize) values.pitchSize = row.pitchSize;
     busy = true;
     close.disabled = true;
     form.inert = true;
@@ -139,6 +158,13 @@ export function editSharedTemplate(content, row, editor, done) {
     if (event.target === dialog || event.target.closest(".idp-dialog-close")) void cancel(event);
   }, { capture: true, signal });
   dialog.addEventListener("cancel", cancel, { signal });
+  // Returning from the nested board can leave native Escape handling with
+  // the removed dialog. Route it through the same unsaved-changes check.
+  form.querySelector("[data-edit-drawing]").addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.isComposing || event.repeat) return;
+    event.stopPropagation();
+    void cancel(event);
+  }, { signal });
   dialog.addEventListener("close", () => events.abort(), { signal });
   dialog.classList.add("is-template-editor");
   heading.textContent = "Edit shared template";

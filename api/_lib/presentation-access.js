@@ -12,6 +12,7 @@ const conflict = "The presentation changed. Reload before saving.";
 const denied = "You do not have access to this presentation change.";
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const uuid = v => typeof v === "string" && v.trim() === v && isUuid(v);
+const writable = mode => mode === "owner" || mode === "editor";
 const staff = actor => actor?.status === "active" && !actor.playerOnly && actor.appMetadataRole === actor.role &&
   hasModulePermission({ role: actor.appMetadataRole }, "home", "write");
 const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
@@ -48,6 +49,7 @@ function readPolicy(deck) {
   if (acl?.policy !== policy || !uuid(acl.ownerId) || !uuid(acl.teamId) || !uuid(acl.organizationId) ||
       !uuid(acl.version) || !Array.isArray(acl.grants) || acl.grants.length > 500 ||
       acl.grants.some(g => !uuid(g?.id) || !uuid(g.membershipId) || typeof g.role !== "string" ||
+        (Object.hasOwn(g, "permission") && !["viewer", "editor"].includes(g.permission)) ||
         typeof g.updatedAt !== "string" || !Number.isFinite(Date.parse(g.updatedAt))) ||
       new Set(acl.grants.map(g => g.id)).size !== acl.grants.length) throw new Error(unavailable);
   return acl;
@@ -82,7 +84,9 @@ function resolveAccess(actor) {
       const people = await (person ??= directory(ctx, [actor.id]));
       if (!matches(grant, people.get(actor.id))) return blocked;
     }
-    return { mode: owner ? "owner" : "viewer", userId: actor.id, version: acl.version };
+    // Existing grants predate the permission field and are always view-only.
+    const mode = owner ? "owner" : grant.permission === "editor" ? "editor" : "viewer";
+    return { mode, userId: actor.id, version: acl.version };
   };
 }
 
@@ -99,7 +103,7 @@ async function project(actor, entry, accessFor = resolveAccess(actor)) {
       // A temporary membership outage must not expose content or disable
       // unrelated workspaces sharing this hydration response.
       const access = await accessFor(acl).catch(() => ({ mode: "blocked", version: acl.version }));
-      bucket[date] = access.mode === "owner" ? { ...deck, access } : { access };
+      bucket[date] = writable(access.mode) ? { ...deck, access } : { access };
     }
   }
   return restricted ? { ...entry, value: JSON.stringify(store), updatedBy: "", hash: "" } : entry;
@@ -108,7 +112,8 @@ async function project(actor, entry, accessFor = resolveAccess(actor)) {
 function validProjection(marker, actor, acl) {
   if (!object(marker) || marker.version !== acl.version) return false;
   if (marker.mode === "blocked") return Object.keys(marker).length === 2;
-  return ["owner", "viewer"].includes(marker.mode) && marker.userId === actor.id && Object.keys(marker).length === 3;
+  return (writable(marker.mode) || marker.mode === "viewer") &&
+    marker.userId === actor.id && Object.keys(marker).length === 3;
 }
 
 async function protect(actor, value, {
@@ -136,11 +141,13 @@ async function protect(actor, value, {
         const candidate = next[date];
         const marker = candidate?.access;
         if (marker !== undefined && !validProjection(marker, actor, acl)) return reject(409, conflict);
-        if (candidate && isOwner(actor) && actor.id === acl.ownerId) {
-          if (marker?.mode !== "owner" || (await accessFor(acl)).mode !== "owner") return reject(409, conflict);
+        if (writable(marker?.mode)) {
+          // A marker proves which copy was edited, never that a write is allowed.
+          const access = await accessFor(acl);
+          if (access.mode !== marker.mode) return reject(403, denied);
           candidate.access = acl;
         } else {
-          if (marker?.mode === "owner") return reject(403, denied);
+          if (candidate && isOwner(actor) && actor.id === acl.ownerId) return reject(409, conflict);
           next[date] = deck;
           merged = true;
         }
@@ -151,10 +158,13 @@ async function protect(actor, value, {
 }
 
 function validChange(body) {
-  return object(body) && Object.keys(body).length === 3 && Number.isSafeInteger(body.revision) && body.revision >= 0 &&
-    typeof body.restricted === "boolean" && Array.isArray(body.viewerIds) && body.viewerIds.length <= 500 &&
-    (body.restricted || !body.viewerIds.length) && body.viewerIds.every(uuid) &&
-    new Set(body.viewerIds).size === body.viewerIds.length;
+  if (!object(body) || !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+      typeof body.restricted !== "boolean" || !Array.isArray(body.viewerIds) ||
+      Object.keys(body).some(key => !["revision", "restricted", "viewerIds", "editorIds"].includes(key))) return false;
+  const { viewerIds, editorIds = [] } = body;
+  if (!Array.isArray(editorIds) || viewerIds.length + editorIds.length > 500) return false;
+  const ids = [...viewerIds, ...editorIds];
+  return (body.restricted || ids.length === 0) && ids.every(uuid) && new Set(ids).size === ids.length;
 }
 
 async function serve(req, res, actor, params, deps) {
@@ -191,14 +201,19 @@ async function serve(req, res, actor, params, deps) {
     const ctx = await teamContext(actor, selector);
     if (!ctx || (acl && (!belongsTo(acl, ctx) || acl.ownerId !== actor.id))) return fail(403, denied);
     if (change && change.revision !== revision) return fail(409, conflict);
+    // A previous version of the dialog cannot display or safely replace editors.
+    if (change && !Object.hasOwn(change, "editorIds") && acl?.grants.some(g => g.permission === "editor"))
+      return fail(409, conflict);
     const people = await directory(ctx);
     people.delete(actor.id);
     if (change) {
-      if (change.viewerIds.some(id => !people.has(id))) return fail(400, "Check your selection.");
+      const editors = new Set(change.editorIds);
+      const selected = [...change.viewerIds, ...editors];
+      if (selected.some(id => !people.has(id))) return fail(400, "Check your selection.");
       if (change.restricted) {
-        const grants = change.viewerIds.map(id => {
+        const grants = selected.map(id => {
           const { membershipId, role, updatedAt } = people.get(id);
-          return { id, membershipId, role, updatedAt };
+          return { id, membershipId, role, updatedAt, permission: editors.has(id) ? "editor" : "viewer" };
         });
         deck.access = { policy, version: randomUUID(), ownerId: actor.id,
           teamId: ctx.team.id, organizationId: ctx.team.organizationId, grants };
@@ -212,8 +227,12 @@ async function serve(req, res, actor, params, deps) {
       revision = saved.entry.revision;
       await deps.appendDataSafetyWriteAudit(actor, previous, saved.entry);
     }
-    const viewerIds = (deck.access?.grants || []).filter(g => matches(g, people.get(g.id))).map(g => g.id);
-    return sendJson(res, 200, { ok: true, revision, restricted: Boolean(deck.access), ownerId: actor.id, viewerIds,
+    const viewerIds = [], editorIds = [];
+    for (const grant of deck.access?.grants || []) {
+      if (!matches(grant, people.get(grant.id))) continue;
+      (grant.permission === "editor" ? editorIds : viewerIds).push(grant.id);
+    }
+    return sendJson(res, 200, { ok: true, revision, restricted: Boolean(deck.access), ownerId: actor.id, viewerIds, editorIds,
       people: [...people.values()].map(({ id, name, role }) => ({ id, name, role })).sort((a, b) => a.name.localeCompare(b.name)) });
   } catch (error) {
     return fail(error?.code === "BODY_TOO_LARGE" ? 413 : 503, unavailable);

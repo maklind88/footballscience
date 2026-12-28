@@ -1,7 +1,7 @@
 import {
   maxUndoHistory, clonePlain, normalizeDateValue, normalizePresentationMeetingType,
 } from "./presentation-deck-defaults.mjs";
-import { normalizeDeck, normalizeStore } from "./presentation-deck-normalization.mjs";
+import { isPresentationWriter, normalizeDeck, normalizeStore } from "./presentation-deck-normalization.mjs";
 
 export function createPresentationDeckHistory(editor) {
   const { documentRef, storageKey, readJson, writeJson, onDeckChange, state } = editor;
@@ -11,7 +11,7 @@ export function createPresentationDeckHistory(editor) {
   }
 
   function canWrite({ access }) {
-    return !editor.access?.viewing() && (!access || (access.mode === "owner"
+    return !editor.access?.viewing() && (!access || (isPresentationWriter(access.mode)
       && access.userId === editor.dependencies.accessServices?.getUser()?.id));
   }
 

@@ -73,7 +73,7 @@
   background: var(--access-green);
 }
 .presentation-access-dialog button[data-save]:enabled:hover { background: #b2f7ce; }
-.presentation-access-dialog :is(button, input):focus-visible,
+.presentation-access-dialog :is(button, input, select):focus-visible,
 .presentation-access-modes input:focus-visible + span {
   outline: 2px solid #a1e3ff;
   outline-offset: 2px;
@@ -150,24 +150,33 @@
 }
 .presentation-access-search input::placeholder { color: #9cb1bc; }
 .presentation-access-people {
-  max-height: min(29dvh, 276px);
+  max-height: min(39dvh, 340px);
   margin-top: 12px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #557486 transparent;
 }
-.presentation-access-people label {
+.presentation-access-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+.presentation-access-person + .presentation-access-person { margin-top: 3px; }
+.presentation-access-person:hover { background: #ffffff0c; }
+.presentation-access-person:has(input:checked) { background: #91edb611; }
+.presentation-access-person label {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 18px 32px minmax(0, 1fr);
   align-items: center;
   gap: 0 10px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 8px 0;
   cursor: pointer;
 }
-.presentation-access-people label:hover { background: #ffffff0c; }
-.presentation-access-people label:has(:checked) { background: #91edb611; }
-.presentation-access-people span {
+.presentation-access-person span {
   grid-row: 1 / 3;
   display: grid;
   place-items: center;
@@ -177,11 +186,11 @@
   background: #273946;
   color: #c8dce9;
 }
-.presentation-access-people :is(strong, small) { overflow-wrap: anywhere; }
-.presentation-access-people strong { font-weight: 600; }
-.presentation-access-people small { color: var(--access-muted); text-transform: capitalize; font-size: 12px; }
-.presentation-access-people input {
-  grid-column: 3;
+.presentation-access-person :is(strong, small) { overflow-wrap: anywhere; }
+.presentation-access-person strong { font-weight: 600; }
+.presentation-access-person small { color: var(--access-muted); text-transform: capitalize; font-size: 12px; }
+.presentation-access-person input {
+  grid-column: 1;
   grid-row: 1 / 3;
   margin: 0;
   width: 18px;
@@ -189,6 +198,25 @@
   accent-color: var(--access-green);
   cursor: pointer;
 }
+.presentation-access-person select {
+  flex: none;
+  appearance: auto;
+  width: 105px;
+  height: 36px;
+  padding: 0 6px;
+  font: 600 13px/1.2 system-ui;
+  color: #cae5ff;
+  background: #162c3c;
+  border: 1px solid #3b5d73;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.presentation-access-person select:has([value=editor]:checked) {
+  color: #caffde;
+  background-color: #204637;
+  border-color: #56ad83;
+}
+.presentation-access-person select:hover { border-color: currentColor; }
 .presentation-access-dialog [data-empty] { padding: 12px; text-align: center; }
 .presentation-access-dialog [role=alert] { color: #ffcca6; }
 .presentation-access-dialog fieldset:not([hidden]) + [role=alert] { margin-top: 12px; }
@@ -196,6 +224,13 @@
 .presentation-access-dialog [role=status] { margin-right: auto; color: var(--access-green); }
 @media (max-width: 430px) {
   .presentation-access-modes span { font-size: 12px; }
+  .presentation-access-person { padding-inline: 7px; gap: 6px; }
+  .presentation-access-person label { grid-template-columns: 18px minmax(0, 1fr); gap: 0 8px; }
+  .presentation-access-person label span { display: none; }
+  .presentation-access-person select { width: 96px; height: 40px; }
+  .presentation-access-search { flex-wrap: wrap; gap: 6px; }
+  .presentation-access-search input { flex: 1 0 128px; }
+  .presentation-access-search [data-count] { font-size: 12px; }
   .presentation-access-dialog [role=status]:not(:empty) { width: 100%; }
   .presentation-access-dialog [data-cancel] { margin-left: auto; }
 }

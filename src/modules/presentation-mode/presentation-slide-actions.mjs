@@ -7,7 +7,7 @@ export function renderSlideActionsContent(model, slide, escapeHtml) {
       ${icon(symbol)}<span><strong>${label}</strong><small>${detail}</small></span>
     </button>`;
   return `<div class="presentation-slide-actions">
-    ${model.canManageAccess ? action('Presentation access', model.restrictedAccess ? 'Restricted · Manage viewers' : 'Who can view this meeting', 'lock', 'data-presentation-access aria-haspopup="dialog"') : ''}
+    ${model.canManageAccess ? action('Presentation access', model.restrictedAccess ? 'Manage viewers and editors' : 'Who can view and edit', 'lock', 'data-presentation-access aria-haspopup="dialog"') : ''}
     ${editable ? `
       ${action('Duplicate slide', 'Add a copy after this slide', 'duplicate', `data-presentation-duplicate-info="${escapeHtml(slide.infoSlide.id)}"`)}
       <section class="presentation-slide-copy" aria-label="Copy to another meeting">

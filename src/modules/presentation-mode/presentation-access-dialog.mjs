@@ -1,19 +1,26 @@
 const options = [
   ["default", "Default access", "Use the usual meeting permissions for this presentation."],
   ["private", "Only me", "Only you can open and edit this presentation."],
-  ["selected", "Selected staff", "You can edit this presentation. Selected staff can only view it."],
+  ["selected", "Selected staff", "Choose who can view or edit. Only you can change access."],
 ];
 
 const searchKey = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-function accessMode({ restricted, viewerIds }) {
+function accessMode({ restricted, viewerIds, editorIds = [] }) {
   if (!restricted) return "default";
-  return viewerIds.length ? "selected" : "private";
+  return viewerIds.length || editorIds.length ? "selected" : "private";
 }
 
 function staffRow(doc, person, selected) {
-  const row = doc.createElement("label");
-  row.innerHTML = `<span aria-hidden="true"></span><strong></strong><small></small><input type="checkbox">`;
+  const row = doc.createElement("div");
+  row.className = "presentation-access-person";
+  row.innerHTML = `<label>
+    <input type="checkbox"><span aria-hidden="true"></span><strong></strong><small></small>
+  </label>
+  <select>
+    <option value="viewer">Can view</option>
+    <option value="editor">Can edit</option>
+  </select>`;
   const role = String(person.role || "Staff").replace(/-/g, " ");
   row.querySelector("span").textContent = person.name.trim().split(/\s+/).slice(0, 2)
     .map(word => word[0]).join("").toUpperCase();
@@ -23,6 +30,10 @@ function staffRow(doc, person, selected) {
   input.value = person.id;
   input.checked = selected.has(person.id);
   input.setAttribute("aria-label", person.name);
+  const select = row.querySelector("select");
+  select.setAttribute("aria-label", "Access for " + person.name);
+  select.value = selected.get(person.id) || "viewer";
+  select.hidden = !input.checked;
   row.dataset.search = searchKey(person.name + " " + role);
   return row;
 }
@@ -46,7 +57,7 @@ export function openPresentationAccessDialog({ documentRef, meetingLabel, dateLa
         ${options.map(([value, title]) => `<label><input type="radio" name="access" value="${value}"><span>${title}</span></label>`).join("")}
       </div>
       <p data-description aria-live="polite"></p>
-      <section aria-label="Staff viewers" hidden>
+      <section aria-label="Staff access" hidden>
         <div class="presentation-access-search">
           <input type="search" placeholder="Search staff" aria-label="Search staff" autocomplete="off">
           <span data-count aria-live="polite"></span>
@@ -66,7 +77,7 @@ export function openPresentationAccessDialog({ documentRef, meetingLabel, dateLa
   const find = selector => dialog.querySelector(selector);
   find("#presentationAccessMeeting").textContent = [meetingLabel, dateLabel].filter(Boolean).join(" · ");
   const panel = find("fieldset");
-  const viewers = find("section");
+  const staffSection = find("section");
   const people = find(".presentation-access-people");
   const search = find("input[type=search]");
   const message = find("[role=status]");
@@ -99,26 +110,40 @@ export function openPresentationAccessDialog({ documentRef, meetingLabel, dateLa
 
   function update() {
     const choice = mode();
-    viewers.hidden = choice !== "selected";
+    staffSection.hidden = choice !== "selected";
     find("[data-description]").textContent = options.find(([id]) => choice === id)[2];
-    find("[data-count]").textContent = selected.size + " selected";
+    const { viewerIds, editorIds } = grants();
+    const count = (ids, role) => ids.length + " " + role + (ids.length === 1 ? "" : "s");
+    find("[data-count]").textContent = count(viewerIds, "viewer") + " · " + count(editorIds, "editor");
     const changed = choice !== accessMode(saved) || (choice === "selected" &&
-      (selected.size !== saved.viewerIds.length || saved.viewerIds.some(id => !selected.has(id))));
+      (selected.size !== saved.viewerIds.length + (saved.editorIds?.length || 0) ||
+        saved.viewerIds.some(id => selected.get(id) !== "viewer") ||
+        saved.editorIds?.some(id => selected.get(id) !== "editor")));
     submit.disabled = !changed || (choice === "selected" && !selected.size);
     cancel.textContent = "Cancel";
     message.textContent = choice === "selected" && !selected.size ? "Choose at least one person." : "";
   }
 
+  function grants() {
+    const viewerIds = [], editorIds = [];
+    if (mode() === "selected") {
+      for (const [id, access] of selected) (access === "editor" ? editorIds : viewerIds).push(id);
+    }
+    return { viewerIds, editorIds };
+  }
+
   function render(data) {
     saved = data;
-    selected = new Set(data.viewerIds);
+    selected = new Map(data.viewerIds.map(id => [id, "viewer"]));
+    for (const id of data.editorIds || []) selected.set(id, "editor");
     const staff = data.people.filter(person => person.id !== data.ownerId)
       .sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)) || a.name.localeCompare(b.name));
     people.replaceChildren(...staff.map(person => staffRow(documentRef, person, selected)));
     find("[data-empty]").textContent = staff.length ? "No matching staff" : "No staff available";
     search.value = "";
+    people.scrollTop = 0;
     filterStaff();
-    find(`input[value="${accessMode(data)}"]`).checked = true;
+    find(`input[type=radio][value="${accessMode(data)}"]`).checked = true;
     panel.hidden = submit.hidden = false;
     update();
   }
@@ -160,17 +185,23 @@ export function openPresentationAccessDialog({ documentRef, meetingLabel, dateLa
   }
 
   panel.addEventListener("change", event => {
-    if (event.target.type === "checkbox") {
-      if (event.target.checked) selected.add(event.target.value);
-      else selected.delete(event.target.value);
+    const row = event.target.closest(".presentation-access-person");
+    if (row) {
+      const input = row.querySelector("input");
+      const select = row.querySelector("select");
+      select.hidden = !input.checked;
+      if (input.checked) selected.set(input.value, select.value);
+      else {
+        selected.delete(input.value);
+        select.value = "viewer";
+      }
     } else if (event.target.type !== "radio") return;
     update();
   });
   search.addEventListener("input", filterStaff);
   submit.addEventListener("click", () => {
     if (!saved || submit.disabled) return;
-    request({ revision: saved.revision, restricted: mode() !== "default",
-      viewerIds: mode() === "selected" ? [...selected] : [] });
+    request({ revision: saved.revision, restricted: mode() !== "default", ...grants() });
   });
   reload.addEventListener("click", () => request());
   cancel.addEventListener("click", close);

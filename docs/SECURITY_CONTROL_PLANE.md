@@ -31,7 +31,9 @@ Its public tables have RLS enabled but no direct browser policies. `public`, `an
 
 The versioned Home presentation record holds a separate policy for each date and meeting type. Missing policies keep the existing shared meeting behavior. Only the configured platform owner with verified admin and active staff membership for the owning team can change a policy. The dedicated app-state action validates the current revision, team directory, and selected staff memberships before a conditional write. An empty restricted list grants access to the owner alone. Default access removes the restriction.
 
-Normal sync only returns restricted content to the verified owner. Other users receive a marker. An invited staff member opens a read-only, in-memory snapshot through the authenticated single-meeting endpoint. Access is rechecked on focus, visibility and at intervals while the meeting is open. Changing the membership stamp invalidates an invitation. Ordinary deck saves, seeding and undo cannot grant access or replace a restricted meeting belonging to someone else. Access changes cannot recall earlier copies, screenshots, or backups. Media stored on another device stays local.
+Normal sync only returns restricted content to the verified owner and explicitly granted editors. Viewers, including legacy invitations without a permission field, open a read-only, in-memory snapshot through the authenticated single-meeting endpoint. Other clients receive only an access marker during sync. The server verifies each restricted write against the current policy, membership and version and retains the stored policy. Editing, seeding and undo cannot change access. Older clients cannot replace a policy that includes editors.
+
+Access is rechecked on focus, visibility and at intervals while the meeting is open. Changing the membership stamp invalidates an invitation. The editor retains pending text in scoped drafts when the check fails. Access changes cannot recall earlier copies, screenshots, or backups. Media stored on another device stays local.
 
 ## Abuse Protection
 

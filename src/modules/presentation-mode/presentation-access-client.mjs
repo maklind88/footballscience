@@ -1,3 +1,17 @@
+function confirmedSelection(data, change) {
+  if (!Array.isArray(data.people) || data.people.some(p => !p?.id || typeof p.name !== "string")) return false;
+  const people = new Set(data.people.map(p => p.id));
+  if (people.has(data.ownerId) || people.size !== data.people.length) return false;
+  if (change && change.restricted !== data.restricted) return false;
+  return ["viewerIds", "editorIds"].every(role => {
+    const ids = data[role];
+    if (!Array.isArray(ids) || (!data.restricted && ids.length)) return false;
+    // Consume each directory entry once, even across roles.
+    if (!ids.every(id => people.delete(id))) return false;
+    return !change || (change[role]?.length === ids.length && ids.every(id => change[role].includes(id)));
+  });
+}
+
 // Only the authenticated response can open a restricted date. Viewer data
 // stays in the current window and is never written to the shared deck cache.
 export function createPresentationAccessClient({ win, storageKey, services }) {
@@ -42,7 +56,7 @@ export function createPresentationAccessClient({ win, storageKey, services }) {
 
   async function check(target, signal) {
     const data = await request(target, signal, false);
-    if (data.userId !== user()?.id || !["open", "owner", "viewer", "blocked"].includes(data.mode)
+    if (data.userId !== user()?.id || !["open", "owner", "editor", "viewer", "blocked"].includes(data.mode)
       || (data.mode === "owner" && !canManage())
       || (data.mode === "viewer" && (!data.deck || data.deck.access?.userId !== data.userId
         || data.deck.access?.mode !== "viewer" || data.deck.access.version !== data.version))
@@ -62,10 +76,7 @@ export function createPresentationAccessClient({ win, storageKey, services }) {
     if (services.pending()) throw new Error(pending);
     const data = await request(target, signal, true, change);
     if (!canManage() || data.ownerId !== user()?.id || typeof data.restricted !== "boolean"
-      || !Array.isArray(data.viewerIds) || !Array.isArray(data.people)
-      || data.people.some(person => !person?.id || typeof person.name !== "string")
-      || (change && (change.restricted !== data.restricted || change.viewerIds.length !== data.viewerIds.length
-        || change.viewerIds.some(id => !data.viewerIds.includes(id))))) {
+      || !confirmedSelection(data, change)) {
       throw new Error("Access was not confirmed. Reopen access settings to check.");
     }
     return data;

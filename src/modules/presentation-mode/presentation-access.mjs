@@ -51,6 +51,7 @@ export function createPresentationAccess(editor) {
 
   function stop(session) {
     if (active !== session) return;
+    editor.text.textEditing.preserveDrafts();
     editor.navigation.close();
     if (session.scope === client.scope()) prompt(documentRef, "Access changed or could not be verified. Reopen this meeting.");
   }
@@ -62,6 +63,14 @@ export function createPresentationAccess(editor) {
     return false;
   }
 
+  // Replace a former writer's cached copy with the server's access marker.
+  // Closing or entering view-only mode never waits on this background sync.
+  function refreshRestrictedCache({ mode, revision }) {
+    if ((mode === "viewer" || mode === "blocked") && !services.pending() && client.revision() < revision) {
+      client.refresh(revision).catch(() => {}); // Regular sync retries without discarding pending edits.
+    }
+  }
+
   async function recheck(session) {
     if (!current(session)) return stop(session);
     if (session.checking || session.saving) return;
@@ -70,8 +79,11 @@ export function createPresentationAccess(editor) {
     try {
       const data = await client.check(session, session.controller.signal);
       if (session.saving || previous !== session.version) return;
-      if (!current(session) || data.mode !== session.mode || data.version !== previous ||
-          Boolean(data.readOnly) !== session.readOnly) stop(session);
+      if (!current(session)) return stop(session);
+      if (data.mode !== session.mode || data.version !== previous || Boolean(data.readOnly) !== session.readOnly) {
+        stop(session);
+        refreshRestrictedCache(data);
+      }
     } catch {
       if (!session.saving && (!current(session) || session.mode !== "open" || !client.canManage())) stop(session);
     } finally {
@@ -108,6 +120,7 @@ export function createPresentationAccess(editor) {
     try {
       const access = await client.check(target, signal);
       const { mode, userId, version, revision } = access;
+      refreshRestrictedCache(access);
       if (mode === "blocked") throw new Error("This presentation is private. Contact the meeting owner for access.");
       session = { ...target, scope, controller, mode, userId, version, readOnly: Boolean(access.readOnly) };
       if (mode === "viewer") {
@@ -132,9 +145,13 @@ export function createPresentationAccess(editor) {
     ready();
   }
 
+  function canManage() {
+    return current(active) && (active.mode === "open" || active.mode === "owner") && client.canManage();
+  }
+
   function manage() {
     const session = active;
-    if (!current(session) || !client.canManage() || state.presenting || closeDialog) return;
+    if (!canManage() || state.presenting || closeDialog) return;
     editor.text.textEditing.leave();
     const controller = new AbortController();
     const request = async change => {
@@ -176,5 +193,5 @@ export function createPresentationAccess(editor) {
   }
   return { authorize, reset, canRender, manage, viewerDeck,
     viewing: () => active?.mode === "viewer" || active?.readOnly === true,
-    canManage: () => current(active) && client.canManage() };
+    canManage };
 }

@@ -3,6 +3,7 @@ import {
 } from "./presentation-deck-defaults.mjs";
 import {
   normalizeTextOverrides, normalizeTextOverrideUpdatedAt, normalizeInfoSlide, normalizeDeck,
+  isPresentationWriter,
   normalizeStore,
 } from "./presentation-deck-normalization.mjs";
 
@@ -143,8 +144,8 @@ function mergePresentationDeckBucket(localDecks = {}, syncedDecks = {}, meetingT
     const localDeck = normalizeDeck(localDecks[dateValue], dateValue, meetingType);
     const syncedDeck = normalizeDeck(syncedDecks[dateValue], dateValue, meetingType);
     // Never merge cached text across a lock, a change of viewers or an unlock.
-    if ((syncedDeck.access || localDeck.access) && !(syncedDeck.access?.mode === "owner"
-      && localDeck.access?.mode === "owner" && syncedDeck.access.userId === localDeck.access.userId
+    if ((syncedDeck.access || localDeck.access) && !(isPresentationWriter(syncedDeck.access?.mode)
+      && syncedDeck.access.mode === localDeck.access?.mode && syncedDeck.access.userId === localDeck.access.userId
       && syncedDeck.access.version === localDeck.access.version)) {
       decks[dateValue] = syncedDeck;
       return;

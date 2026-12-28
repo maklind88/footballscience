@@ -9,14 +9,22 @@ const alert = page => page.locator(".dashboard-meeting-loading [role=alert]");
 async function openMeeting(page, userId, { stale = false, offline = false } = {}) {
   const owner = userId === "owner";
   const deck = { infoSlides: [{ id: "note", title: "Technical notes", body: note, layout: "text" }] };
-  const server = { deck, revision: 3, restricted: !owner, viewerIds: owner ? [] : ["coach"], writes: [], conflict: false };
+  const server = { deck, revision: 3, restricted: !owner, viewerIds: owner ? [] : ["coach"],
+    editorIds: owner ? [] : ["staff"], writes: [], conflict: false };
   const people = [{ id: "coach", name: "Alex North", role: "coach" }, { id: "staff", name: "Robin Öst", role: "analyst" }];
   const store = value => ({ meetingDecks: { technical: { [meeting.date]: value } } });
   function access() {
     if (!server.restricted) return { mode: "open", version: "" };
     const version = "grant-" + server.revision;
-    if (!owner && !server.viewerIds.includes(userId)) return { mode: "blocked", version };
-    return { mode: owner ? "owner" : "viewer", version, userId };
+    const mode = owner ? "owner" : server.editorIds.includes(userId) ? "editor" :
+      server.viewerIds.includes(userId) ? "viewer" : "blocked";
+    return mode === "blocked" ? { mode, version } : { mode, version, userId };
+  }
+
+  function projection() {
+    if (!server.restricted) return deck;
+    const grant = access();
+    return ["owner", "editor"].includes(grant.mode) ? { ...deck, access: grant } : { access: grant };
   }
 
   await page.route("**/access-harness", route => route.fulfill({
@@ -30,8 +38,7 @@ async function openMeeting(page, userId, { stale = false, offline = false } = {}
     const reply = (data, status = 200) => route.fulfill({ status, json: { ok: status === 200, revision: server.revision, ...data } });
     if (req.headers().authorization !== "Bearer test-" + userId) return reply({}, 401);
     if (query.has("keys")) {
-      const projection = owner ? { ...deck, ...(server.restricted && { access: access() }) } : { access: access() };
-      return reply({ store: store(projection) });
+      return reply({ store: store(projection()) });
     }
     const target = { date: query.get("date"), meetingType: query.get("meetingType") };
     if (query.get("presentationGate") === "1") {
@@ -47,11 +54,13 @@ async function openMeeting(page, userId, { stale = false, offline = false } = {}
       server.revision++;
       server.restricted = data.restricted;
       server.viewerIds = data.viewerIds;
+      server.editorIds = data.editorIds;
     }
-    return reply({ restricted: server.restricted, ownerId: userId, viewerIds: server.viewerIds, people });
+    return reply({ restricted: server.restricted, ownerId: userId, viewerIds: server.viewerIds,
+      editorIds: server.omitEditors ? [] : server.editorIds, people });
   });
   await page.goto("/access-harness");
-  const cache = owner || stale ? deck : { access: access() };
+  const cache = stale ? deck : projection();
   await page.evaluate(async ({ userId, meeting, initial, revision }) => {
     const { createPresentationModeController, createPresentationModeRenderer, dashboardPresentationStorageKey: key } =
       await import("/src/modules/presentation-mode/index.mjs");
@@ -82,7 +91,7 @@ async function openMeeting(page, userId, { stale = false, offline = false } = {}
     controller.bindInteractions();
     window.accessHarness = { controller, meeting };
     controller.open(meeting.date, meeting.meetingType);
-  }, { userId, meeting, initial: store(cache), revision: server.revision });
+  }, { userId, meeting, initial: store(cache), revision: stale ? server.revision - 1 : server.revision });
   return server;
 }
 
@@ -118,10 +127,106 @@ test("the owner can lock one meeting, choose staff and restore default access", 
   await save.click();
   await expect(panel.getByRole("status")).toHaveText("Access saved");
   expect(server.writes).toEqual([
-    { ...meeting, restricted: true, revision: 3, viewerIds: [] },
-    { ...meeting, restricted: true, revision: 4, viewerIds: ["staff"] },
-    { ...meeting, restricted: false, revision: 5, viewerIds: [] },
+    { ...meeting, restricted: true, revision: 3, viewerIds: [], editorIds: [] },
+    { ...meeting, restricted: true, revision: 4, viewerIds: ["staff"], editorIds: [] },
+    { ...meeting, restricted: false, revision: 5, viewerIds: [], editorIds: [] },
   ]);
+});
+
+test("the owner can mix editors and viewers, reopen and downgrade without removing a person", async ({ page }) => {
+  const server = await openMeeting(page, "owner");
+  await manage(page);
+  const panel = dialog(page);
+  const save = panel.getByRole("button", { name: "Save changes" });
+  const robin = panel.getByRole("combobox", { name: "Access for Robin Öst" });
+  const alex = panel.getByRole("combobox", { name: "Access for Alex North" });
+  await panel.getByRole("radio", { name: "Selected staff" }).check();
+  await panel.getByRole("checkbox", { name: "Robin Öst" }).check();
+  await expect(robin).toHaveValue("viewer");
+  await robin.selectOption("editor");
+  await panel.getByRole("searchbox").fill("alex");
+  await panel.getByRole("checkbox", { name: "Alex North" }).check();
+  await expect(alex).toHaveValue("viewer");
+  await expect(panel.locator("[data-count]")).toHaveText("1 viewer · 1 editor");
+  await save.click();
+  await panel.getByRole("button", { name: "Done" }).click();
+  expect(server.writes).toEqual([{ ...meeting, restricted: true, revision: 3, viewerIds: ["coach"], editorIds: ["staff"] }]);
+  await manage(page);
+  await expect(robin).toHaveValue("editor");
+  await expect(alex).toHaveValue("viewer");
+  await robin.selectOption("viewer");
+  await save.click();
+  await expect(panel.getByRole("status")).toHaveText("Access saved");
+  expect(server.editorIds).toEqual([]);
+  expect([...server.viewerIds].sort()).toEqual(["coach", "staff"]);
+  await alex.selectOption("editor");
+  await panel.getByRole("checkbox", { name: "Alex North" }).uncheck();
+  await panel.getByRole("checkbox", { name: "Alex North" }).check();
+  await expect(alex).toHaveValue("viewer");
+  await expect(save).toBeDisabled();
+});
+
+test("an incomplete editor receipt cannot display a false save confirmation", async ({ page }) => {
+  const server = await openMeeting(page, "owner");
+  await manage(page);
+  const panel = dialog(page);
+  await panel.getByRole("radio", { name: "Selected staff" }).check();
+  await panel.getByRole("checkbox", { name: "Robin Öst" }).check();
+  await panel.getByRole("combobox", { name: "Access for Robin Öst" }).selectOption("editor");
+  server.omitEditors = true;
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("alert")).toContainText("not confirmed");
+  await expect(panel.getByRole("status")).not.toContainText("saved");
+});
+
+async function editNotes(page) {
+  await page.locator('[data-presentation-slide-tab][data-slide-key="note"]').click();
+  const input = page.locator(".presentation-info-body");
+  await expect(input).toBeEditable();
+  return input;
+}
+
+test("an invited editor can change content and reopen it but cannot manage access", async ({ page }) => {
+  await openMeeting(page, "staff", { stale: true });
+  const input = await editNotes(page);
+  await expect(page.locator("[data-presentation-access]")).toHaveCount(0);
+  const changed = "Notes updated by the invited editor";
+  await input.fill(changed);
+  await input.blur();
+  const current = await page.evaluate(() => window.accessHarness.controller.getDeckForDate());
+  expect(current.access).toEqual({ mode: "editor", userId: "staff", version: "grant-3" });
+  expect(current.infoSlides[0].body).toBe(changed);
+  await page.evaluate(() => {
+    const { controller, meeting } = window.accessHarness;
+    controller.open(meeting.date, meeting.meetingType);
+  });
+  await expect(await editNotes(page)).toHaveValue(changed);
+});
+
+test("downgrading a typing editor closes the editor and preserves the text only as a scoped draft", async ({ page }) => {
+  const server = await openMeeting(page, "staff");
+  const draft = "Still typing when access changes";
+  await (await editNotes(page)).fill(draft);
+  server.editorIds = [];
+  server.viewerIds.push("staff");
+  server.revision++;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(alert(page)).toContainText("Access changed");
+  await expect(shell(page)).not.toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(draft);
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain(note);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("football-presentation-text-drafts-v1")).entries))
+    .toContainEqual(expect.objectContaining({ scope: "staff", value: draft, field: "info.body" }));
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.evaluate(() => {
+    const { controller, meeting } = window.accessHarness;
+    controller.open(meeting.date, meeting.meetingType);
+  });
+  await expect(shell(page)).toHaveClass(/is-presenting/);
+  await page.keyboard.press("ArrowRight");
+  await expect(shell(page)).toContainText(note);
+  await expect(shell(page)).not.toContainText(draft);
+  await expect(shell(page).locator("[contenteditable=true], textarea:not([readonly]), [data-presentation-access]")).toHaveCount(0);
 });
 
 test("undo after locking restores content without changing access", async ({ page }) => {

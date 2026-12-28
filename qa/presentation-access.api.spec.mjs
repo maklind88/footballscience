@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { mergeDashboardPresentationStatePreservingLocalEdits as merge } from "../src/modules/presentation-mode/presentation-deck-merge.mjs";
+import { normalizeStore } from "../src/modules/presentation-mode/presentation-deck-normalization.mjs";
 
 const require = createRequire(import.meta.url);
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 const key = "football-dashboard-presentation-mode-v1";
 const id = n => "98dd332e-8053-4d60-a5e5-" + String(n).padStart(12, "0");
-const [owner, viewer, admin, player, other, former] = [1, 2, 3, 4, 5, 6].map(id);
+const [owner, viewer, admin, player, other, former, editor] = [1, 2, 3, 4, 5, 6, 7].map(id);
 const team = id(10), org = id(11), club = id(12);
 const date = "2027-01-03", next = "2027-01-04";
 const settings = "presentationAccess=team-ncc-first&date=" + date + "&meetingType=technical";
@@ -15,6 +16,7 @@ const gate = "presentationGate=1&date=" + date + "&meetingType=technical";
 const scoped = "keys=" + key;
 const stamp = "2026-12-28T12:00:00.000Z";
 const change = (revision, viewerIds = [viewer], restricted = true) => ({ revision, restricted, viewerIds });
+const permissions = (revision, editorIds = [editor], viewerIds = [viewer]) => ({ ...change(revision, viewerIds), editorIds });
 const sha = value => createHash("sha256").update(value).digest("hex");
 const readDeck = store => store.meetingDecks.technical[date];
 const ordinary = (revision, store) => ({ key, baseRevision: revision, value: JSON.stringify(store) });
@@ -31,7 +33,7 @@ async function exercise(run, empty = false) {
     meetingDecks: { technical: { [date]: { title: "Secret kickoff" }, [next]: { title: "Next day" } } } });
   const db = { row: empty ? null : { state_key: key, organization_id: "global", module_id: "home", removed: false,
     revision: 7, value, value_hash: sha(value), updated_at: stamp, updated_by: owner }, writes: 0 };
-  const members = [owner, viewer, admin, player, other, former].map((user_id, i) => ({
+  const members = [owner, viewer, admin, player, other, former, editor].map((user_id, i) => ({
     id: id(i + 100), user_id, role: [owner, admin].includes(user_id) ? "admin" : "coach",
     scope: "team", status: user_id === former ? "paused" : "active", relationship: "staff", updated_at: stamp,
     organization_id: org, club_id: club, team_id: user_id === other ? id(99) : team,
@@ -126,11 +128,24 @@ test("a new access policy always wins over a newer local copy, including on unlo
   expect(merge(bucket(locked), {})).not.toContain("Private text");
 });
 
+test("an editor's newer text merges only under the same identity, role and access version", () => {
+  const bucket = deck => ({ meetingDecks: { technical: { [date]: deck } } });
+  const access = { mode: "editor", userId: editor, version: id(103) };
+  const local = bucket({ access, updatedAt: stamp, infoSlides: [{ id: "note", title: "Kickoff", body: "Private text" }] });
+  const project = marker => merge(local, bucket({ access: marker, infoSlides: [] }));
+  expect(readDeck(normalizeStore(local, viewer))).toEqual({ access: { mode: "blocked", version: access.version } });
+  expect(readDeck(JSON.parse(project(access))).infoSlides[0].body).toBe("Private text");
+  for (const marker of [{ ...access, userId: admin }, { ...access, version: id(104) },
+    { ...access, mode: "viewer" }, { mode: "blocked", version: access.version }, undefined])
+    expect(project(marker)).not.toContain("Private text");
+});
+
 test("only the verified in-team owner can restrict a presentation to current staff", async () => {
   await exercise(async ({ call, db }) => {
     expect(await call(owner, settings)).toEqual({ status: 200, data: { ok: true, revision: 7, restricted: false,
-      ownerId: owner, viewerIds: [], people: [
+      ownerId: owner, viewerIds: [], editorIds: [], people: [
         { id: viewer, role: "coach", name: "Staff 1" }, { id: admin, role: "admin", name: "Staff 2" },
+        { id: editor, role: "coach", name: "Staff 6" },
       ] } });
     expect((await call("anonymous", gate)).status).toBe(401);
     for (const user of [admin, viewer, player, other]) {
@@ -139,6 +154,9 @@ test("only the verified in-team owner can restrict a presentation to current sta
     }
     for (const ids of [[viewer, viewer], [owner], [other], [player], [former], [id(55)]])
       expect((await call(owner, settings, change(7, ids))).status).toBe(400);
+    for (const ids of [[editor, editor], [viewer], [owner], [other], [player], [former], [id(55)], null])
+      expect((await call(owner, settings, permissions(7, ids))).status).toBe(400);
+    expect((await call(owner, settings, { ...change(7, [], false), editorIds: [editor] })).status).toBe(400);
     expect((await call(owner, settings, change(7, [viewer], false))).status).toBe(400);
     expect((await call(owner, settings, change(6))).status).toBe(409);
     expect((await call(owner, settings + "&meetingType=team")).status).toBe(400);
@@ -218,6 +236,120 @@ test("sync receipts preserve private content and never accept a forged or stale 
     expect((await call(owner, "", ordinary(12, ownerStore))).status).toBe(409);
     expect((await call(owner, settings, change(12, [], false))).status).toBe(200);
     expect(readDeck(await store(admin))).toEqual({ title: "Secret edit" });
+  });
+});
+
+test("only the owner manages access, editors can save and viewers see the updated snapshot", async () => {
+  await exercise(async ({ call, store, saved, db }) => {
+    const expected = { restricted: true, revision: 8, viewerIds: [viewer], editorIds: [editor] };
+    expect(await call(owner, settings, permissions(7))).toMatchObject({ status: 200, data: expected });
+    expect((await call(owner, settings)).data).toMatchObject(expected);
+    expect((await call(editor, settings)).status).toBe(403);
+    expect((await call(editor, settings, permissions(8, [], []))).status).toBe(403);
+    const acl = readDeck(saved()).access;
+    expect(acl.grants).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: viewer, permission: "viewer" }),
+      expect.objectContaining({ id: editor, permission: "editor" }),
+    ]));
+    const access = { mode: "editor", version: acl.version, userId: editor };
+    expect((await call(editor, gate)).data).toEqual({ ok: true, revision: 8, ...access });
+    const draft = await store(editor);
+    expect(readDeck(draft)).toEqual({ title: "Secret kickoff", access });
+    const fake = await store(viewer);
+    readDeck(fake).access.mode = "editor";
+    readDeck(fake).title = "Forged edit";
+    expect((await call(viewer, "", ordinary(8, fake))).status).toBe(403);
+    readDeck(draft).access.mode = "owner";
+    expect((await call(editor, "", ordinary(8, draft))).status).toBe(403);
+    readDeck(draft).access = { ...access, grants: [] };
+    expect((await call(editor, "", ordinary(8, draft))).status).toBe(409);
+    expect(db.writes).toBe(1);
+    readDeck(draft).access = access;
+    readDeck(draft).title = "Edited kickoff";
+    const receipt = await call(editor, "", ordinary(8, draft));
+    expect(receipt.status).toBe(200);
+    expect(JSON.stringify(receipt.data)).not.toMatch(/membershipId|grants|ownerId/);
+    expect(readDeck(JSON.parse(receipt.data.value))).toEqual(readDeck(draft));
+    expect(readDeck(saved())).toEqual({ title: "Edited kickoff", access: acl });
+    expect((await call(viewer, gate)).data.deck).toMatchObject({ title: "Edited kickoff", access: { mode: "viewer" } });
+  });
+});
+
+test("editing one meeting does not give write access to another meeting on the same date", async () => {
+  await exercise(async ({ call, store, saved }) => {
+    await call(owner, settings, permissions(7));
+    await call(owner, settings.replace("technical", "team"), permissions(8, [], [editor]));
+    const original = saved().decks[date];
+    const draft = await store(editor);
+    expect(draft.decks[date]).toEqual({ access: { mode: "viewer", version: original.access.version, userId: editor } });
+    draft.decks[date].title = "Unauthorized edit";
+    readDeck(draft).title = "Authorized edit";
+    const receipt = await call(editor, "", ordinary(9, draft));
+    expect(receipt.status).toBe(200);
+    expect(JSON.stringify(receipt.data)).not.toMatch(/Team meeting|Unauthorized edit|grants/);
+    expect(saved().decks[date]).toEqual(original);
+    expect(readDeck(saved()).title).toBe("Authorized edit");
+  });
+});
+
+test("demotion invalidates stale editor writes and permits changes on an unrelated date", async () => {
+  await exercise(async ({ call, store, saved }) => {
+    await call(owner, settings, permissions(7));
+    const stale = await store(editor);
+    readDeck(stale).title = "Stale edit";
+    expect((await call(owner, settings, permissions(8, [], [editor]))).status).toBe(200);
+    const locked = readDeck(saved());
+    expect(locked.access.version).not.toBe(readDeck(stale).access.version);
+    expect((await call(editor, gate)).data.mode).toBe("viewer");
+    for (const revision of [8, 9])
+      expect((await call(editor, "", ordinary(revision, stale))).status).toBe(409);
+    const fresh = await store(editor);
+    expect(readDeck(fresh)).toEqual({ access: { mode: "viewer", version: locked.access.version, userId: editor } });
+    fresh.meetingDecks.technical[next].title = "Next kickoff";
+    expect((await call(editor, "", ordinary(9, fresh))).status).toBe(200);
+    expect(readDeck(saved())).toEqual(locked);
+    expect(saved().meetingDecks.technical[next].title).toBe("Next kickoff");
+  });
+});
+
+test("editor writes recheck membership even when revision and grant version still match", async () => {
+  await exercise(async ({ call, store, members, db }) => {
+    await call(owner, settings, permissions(7));
+    const draft = await store(editor);
+    readDeck(draft).title = "Stale edit";
+    db.failedDirectory = true;
+    expect((await call(editor, "", ordinary(8, draft))).status).toBe(503);
+    db.failedDirectory = false;
+    const member = members.find(m => m.user_id === editor);
+    for (const update of [{ updated_at: "2027-01-01T00:00:00.000Z" }, { updated_at: stamp, role: "admin" }]) {
+      Object.assign(member, update);
+      expect((await call(editor, "", ordinary(8, draft))).status).toBe(403);
+      expect((await call(editor, gate)).data.mode).toBe("blocked");
+      expect(readDeck(await store(editor))).toEqual({ access: { mode: "blocked", version: readDeck(draft).access.version } });
+      expect((await call(owner, settings)).data.editorIds).toEqual([]);
+    }
+    expect(db.writes).toBe(1);
+  });
+});
+
+test("legacy grants stay read-only, old clients cannot drop editors and malformed roles fail closed", async () => {
+  await exercise(async ({ call, saved, db }) => {
+    await call(owner, settings, change(7));
+    const legacy = saved();
+    delete readDeck(legacy).access.grants[0].permission;
+    db.row.value = JSON.stringify(legacy);
+    db.row.value_hash = sha(db.row.value);
+    expect((await call(viewer, gate)).data.mode).toBe("viewer");
+    expect((await call(owner, settings)).data).toMatchObject({ viewerIds: [viewer], editorIds: [] });
+    expect((await call(owner, settings, permissions(8))).status).toBe(200);
+    expect((await call(owner, settings, change(9, []))).status).toBe(409);
+    const invalid = saved();
+    readDeck(invalid).access.grants.find(g => g.id === editor).permission = "owner";
+    db.row.value = JSON.stringify(invalid);
+    db.row.value_hash = sha(db.row.value);
+    expect((await call(editor, gate)).status).toBe(503);
+    expect((await call(editor, scoped)).data.entries).not.toHaveProperty(key);
+    expect(db.writes).toBe(2);
   });
 });
 

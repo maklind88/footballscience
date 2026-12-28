@@ -138,6 +138,13 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     return !session.dirty;
   }
 
+  // Input has already recorded the draft. Detach before close and focusout
+  // can try to commit it after the access check failed.
+  function preserveDrafts() {
+    fields().forEach(element => sessions.delete(element));
+    flush();
+  }
+
   function leave() {
     fields().forEach(commit);
     flush();
@@ -386,5 +393,5 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     return isCurrent(session) && session.dirty;
   });
 
-  return { record, commit, leave, hasPendingChanges, hasUnresolvedDrafts, beforeHistory, beforeRender, afterRender, focus, flush, beforeUnload, discardDeletedRecord };
+  return { record, commit, leave, preserveDrafts, hasPendingChanges, hasUnresolvedDrafts, beforeHistory, beforeRender, afterRender, focus, flush, beforeUnload, discardDeletedRecord };
 }

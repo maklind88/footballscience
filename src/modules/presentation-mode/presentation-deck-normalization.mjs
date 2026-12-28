@@ -245,8 +245,12 @@ export function normalizeDeck(deck = {}, dateValue = "", meetingType = "team") {
   };
 }
 
+export function isPresentationWriter(mode) {
+  return mode === "owner" || mode === "editor";
+}
+
 function normalizeAccess({ mode, userId, version } = {}) {
-  if (userId && version && (mode === "owner" || mode === "viewer")) return { mode, userId, version };
+  if (userId && version && (isPresentationWriter(mode) || mode === "viewer")) return { mode, userId, version };
   return { mode: "blocked", version };
 }
 
@@ -254,7 +258,7 @@ function storedDeck(deck, date, type, userId) {
   if (deck?.access) {
     const access = normalizeAccess(deck.access);
     if (userId !== undefined && access.userId !== userId) return { access: { mode: "blocked", version: access.version } };
-    if (access.mode !== "owner") return { access };
+    if (!isPresentationWriter(access.mode)) return { access };
   }
   return normalizeDeck(deck, date, type);
 }

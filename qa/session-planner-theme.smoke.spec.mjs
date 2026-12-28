@@ -756,6 +756,10 @@ for (const viewport of [
       await expect(paper).toHaveValue("letter");
       await expect(sections.getByRole("checkbox")).toHaveCount(6);
       await expect(pages).toHaveCount(1);
+      const sheetCrest = preview.locator(".sheet-mark img");
+      await expect(sheetCrest).toHaveAttribute("src", logoUrl);
+      await expect.poll(() => sheetCrest.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+      await expect(preview.locator(".sheet-heading h1")).toHaveText(clubName);
       const previewBox = await preview.boundingBox();
       const front = await pages.first().boundingBox();
       expect(front.width).toBeLessThanOrEqual(previewBox.width);

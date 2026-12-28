@@ -1,7 +1,5 @@
-import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
-
 export function createSessionPlannerPrintCards({
-  escapeHtml, getMedicalAvailability, getPeriodizationDay, getPrintBlockLabel, getPrintBlockNumber,
+  escapeHtml, getMedicalAvailability, getPeriodizationDay, getPrintBlockLabel,
   getSessionPlannerPrintBlocks, getSessionPlannerPrintFieldValue, getSessionPlannerPrintMultiValue,
 }) {
   function renderSessionPlannerPrintMetaItem(label, value) {
@@ -40,7 +38,7 @@ export function createSessionPlannerPrintCards({
   function renderSessionPlannerPrintMaterialCard(blocks) {
     const materialItems = blocks
       .map((block, index) => ({
-        title: block.title || getPrintBlockLabel(block, getPrintBlockNumber(blocks, index)),
+        title: block.title || getPrintBlockLabel(block, index + 1),
         material: getSessionPlannerPrintFieldValue(block.material, ""),
       }))
       .filter((item) => item.material);
@@ -66,13 +64,14 @@ export function createSessionPlannerPrintCards({
     const blocks = getSessionPlannerPrintBlocks(session);
     if (!blocks.length) return "";
     let elapsed = 0;
+    const total = blocks.reduce((sum, block) => sum + (Number(block.minutes) || 0), 0);
     const steps = blocks.map((block, index) => {
       const from = elapsed;
       elapsed += Number(block.minutes) || 0;
-      const label = getPrintBlockLabel(block, getPrintBlockNumber(blocks, index));
-      const title = isSessionPlannerWarmUpBlock(block) ? "Warm Up" : block.title || label;
-      return `<div class="${index >= start && index < end ? "is-current" : ""}">
-        <b data-sheet-fit>${escapeHtml(title)}</b><span>${from}′</span></div>`;
+      const title = block.title || getPrintBlockLabel(block, index + 1);
+      const weight = total ? Math.max(.65, (elapsed - from) * blocks.length / total) : 1;
+      return `<div class="${index >= start && index < end ? "is-current" : ""}" style="--length:${weight}">
+        <span>${from}′</span><b data-sheet-fit>${escapeHtml(title)}</b>${index === blocks.length - 1 ? `<span>${elapsed}′</span>` : ""}</div>`;
     });
     return `<div class="sheet-flow session-print-flow-card" aria-label="Block flow"
       style="--steps:${Math.min(steps.length, 7)}">${steps.join("")}</div>`;

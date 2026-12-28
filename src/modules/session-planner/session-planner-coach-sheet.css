@@ -22,7 +22,7 @@
 .session-coach-sheet .session-print-page {
   display: flex;
   flex-direction: column;
-  gap: .085in;
+  gap: .075in;
   padding: .23in .27in;
   background: white;
   color: var(--ink);
@@ -36,18 +36,14 @@
 }
 .session-coach-sheet .sheet-head { flex: none; height: .54in; }
 .session-coach-sheet .sheet-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: .45in;
-  height: .45in;
-  border-radius: .1in;
-  background: var(--ink);
-  color: white;
-  font: italic 900 18pt/1 Arial, sans-serif;
-  letter-spacing: -.08em;
+  flex: 0 0 .46in;
+  height: .54in;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-size: 13pt;
 }
-.session-coach-sheet .sheet-mark i { color: #79e3bb; }
+.session-coach-sheet .sheet-mark img { width: .46in; height: .54in; object-fit: contain; }
 .session-coach-sheet .sheet-heading { flex: 1; max-height: 100%; min-width: 0; font-size: 18pt; }
 .session-coach-sheet .sheet-heading h1 {
   margin: 0;
@@ -57,7 +53,8 @@
   font: 750 1em/1.14 Inter, sans-serif;
   letter-spacing: -.035em;
 }
-.session-coach-sheet .sheet-heading b, .session-coach-sheet .sheet-metrics small {
+.session-coach-sheet .sheet-heading b { color: var(--sub); font-size: .55em; font-weight: 550; display: block; }
+.session-coach-sheet .sheet-metrics small {
   display: block;
   color: var(--sub);
   font-size: min(8pt, .55em);
@@ -65,31 +62,35 @@
   letter-spacing: .07em;
   font-weight: 750;
 }
-.session-coach-sheet .sheet-metrics { max-width: 46%; text-align: center; }
+.session-coach-sheet .sheet-metrics { max-width: 46%; text-align: left; }
 .session-coach-sheet .sheet-metrics div { overflow-wrap: anywhere; padding-left: .12in; border-left: 1px solid var(--rule); }
-.session-coach-sheet .sheet-metrics strong { display: block; margin-top: .02in; font-size: 10pt; }
+.session-coach-sheet .sheet-metrics strong { display: block; margin-top: .04in; font-size: 12pt; }
 .session-coach-sheet .sheet-flow {
-  display: grid;
-  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
-  gap: .055in;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
   background: transparent;
   padding: 0;
   border: 0;
   flex: none;
 }
 .session-coach-sheet .sheet-flow > div {
+  flex: var(--length) 0 calc(100% / var(--steps) * .28 - 2px);
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
-  gap: .04in;
-  align-items: baseline;
-  border-top: .035in solid var(--rule);
-  padding-top: .035in;
+  gap: .095in;
+  align-items: center;
+  padding: .04in .09in;
+  border-radius: 0;
+  background: #ecf1f5;
+  color: var(--sub);
   font-size: 8.5pt;
   font-weight: 650;
-  color: var(--sub);
 }
-.session-coach-sheet .sheet-flow .is-current { border-color: var(--accent-ink); color: var(--accent-ink); }
-.session-coach-sheet .sheet-flow b { overflow-wrap: anywhere; min-width: 0; max-height: .29in; line-height: 1.1; }
+.session-coach-sheet .sheet-flow span { font-size: 10pt; font-weight: 750; }
+.session-coach-sheet .sheet-flow .is-current { background: var(--ink); color: white; }
+.session-coach-sheet .sheet-flow .is-current span { color: #ffdc91; }
+.session-coach-sheet .sheet-flow b { flex: 1; min-width: 0; overflow-wrap: anywhere; max-height: .25in; line-height: 1.1; font-weight: 600; }
 .session-coach-sheet :is(.sheet-overview, .sheet-notes) {
   color: #263e55;
   font-size: 9.5pt;
@@ -99,7 +100,7 @@
 }
 .session-coach-sheet .sheet-overview { max-height: .39in; flex: none; font-size: 8.5pt; }
 .session-coach-sheet :is(.sheet-overview, .sheet-notes) b { color: var(--accent-ink); margin-right: .02in; }
-.session-coach-sheet :is(.sheet-overview, .sheet-notes) span { margin-right: .12in; }
+.session-coach-sheet .sheet-overview span { margin-right: .12in; }
 .session-coach-sheet .sheet-grid {
   flex: 1;
   display: grid;
@@ -127,13 +128,19 @@
 }
 .session-coach-sheet .session-print-feature-title > span {
   flex: none;
-  padding: .04in .075in;
-  background: var(--ink);
-  color: white;
-  text-transform: uppercase;
-  font-size: 8pt;
-  font-weight: 700;
-  border-radius: .045in;
+  border-right: .022in solid #b89452;
+  padding-right: .09in;
+  color: var(--ink);
+  font-size: clamp(10pt, 8cqh, 16pt);
+  font-weight: 800;
+}
+.session-coach-sheet .session-print-feature-title em {
+  max-width: 40%;
+  max-height: .26in;
+  font: 550 9pt/1.12 Inter, sans-serif;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 .session-coach-sheet .session-print-feature-title strong {
   flex: 1;
@@ -147,8 +154,10 @@
 }
 .session-coach-sheet .session-print-feature-title time {
   color: var(--ink);
-  font-size: 9pt;
-  font-weight: 650;
+  font-size: clamp(9pt, 6cqh, 12pt);
+  font-weight: 700;
+  border-left: 1px solid var(--rule);
+  padding-left: .11in;
 }
 .session-coach-sheet .sheet-content {
   display: grid;
@@ -158,7 +167,7 @@
   min-height: 0;
 }
 .session-coach-sheet .has-visual.has-board .sheet-content {
-  grid-template-columns: minmax(0, min(38%, 125cqh)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(35%, 121cqh)) minmax(0, 1fr);
 }
 .session-coach-sheet .has-board.has-notes .sheet-content {
   grid-template-rows: minmax(0, 1fr) minmax(.17in, var(--copy-share));
@@ -166,9 +175,43 @@
 .session-coach-sheet .has-visual.has-notes:not(.has-board) .sheet-content {
   grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
 }
-.session-coach-sheet .sheet-notes { min-height: 0; min-width: 0; }
+.session-coach-sheet .sheet-notes {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  gap: .13in;
+}
+.session-coach-sheet .sheet-notes > div {
+  flex: var(--weight) 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+.session-coach-sheet .sheet-notes b, .session-coach-sheet .sheet-exercise b {
+  font-weight: 750;
+  text-transform: uppercase;
+  color: var(--sub);
+  letter-spacing: .045em;
+  font-size: .8em;
+}
+.session-coach-sheet .sheet-notes > div span:first-child b { display: block; margin-bottom: .14em; }
+.session-coach-sheet .sheet-exercise {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  gap: .025in;
+}
+.session-coach-sheet .sheet-exercise > b { line-height: 1.35; }
+.session-coach-sheet .sheet-grid .session-print-feature-block:not(.has-board) .sheet-notes,
+.session-coach-sheet .is-compact .sheet-notes {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  align-self: stretch;
+  align-content: stretch;
+  gap: .025in;
+}
+.session-coach-sheet :is(.is-compact, .session-print-feature-block:not(.has-board)) .sheet-notes > div span:first-child b { display: inline; }
 .session-coach-sheet .has-board .sheet-notes { grid-column: 1 / -1; }
-.session-coach-sheet .has-visual:not(.has-board) .sheet-notes span { display: block; margin: .22em 0; }
+
 .session-coach-sheet .is-compact .has-board.has-notes .sheet-content {
   grid-template-columns: minmax(0, 1fr) minmax(0, 27%);
   grid-template-rows: minmax(0, 1fr);
@@ -187,6 +230,15 @@
   width: min(100cqw, 161.53cqh);
   max-height: 100%;
 }
+/* The print pitch turns 90 degrees. Keep people, labels and cones upright
+   while goals, lines and arrows retain their orientation on the pitch. */
+.session-coach-sheet .session-print-visual .session-print-visual-rotated-frame .session-visual-board-print-rotated
+.session-tactical-marker:is(.session-tactical-player, .session-tactical-mannequin, .session-tactical-cone, .session-tactical-coach) {
+  transform: translate(-50%, -50%) rotate(calc(var(--session-tactical-rotation, 0deg) - 90deg)) scale(.76);
+}
+.session-coach-sheet .session-print-visual-rotated-frame .session-tactical-text {
+  transform: translate(-50%, -50%) rotate(calc(var(--session-tactical-rotation, 0deg) - 90deg));
+}
 .session-coach-sheet .sheet-lineup {
   display: flex;
   flex-direction: column;
@@ -195,9 +247,9 @@
 }
 .session-coach-sheet .sheet-teams { color: var(--ink); font-weight: 720; font-size: min(9pt, 6.2cqh); }
 .session-coach-sheet .sheet-teams div { flex: 1; gap: .04in; }
-.session-coach-sheet .sheet-teams i { width: .75em; height: .75em; border-radius: 50%; border: 1px solid #213f5a33; }
+.session-coach-sheet .sheet-teams svg { width: 1.2em; height: 1.2em; }
 .session-coach-sheet .sheet-teams b { margin-left: auto; }
-.session-coach-sheet .sheet-lineup .session-print-player-board-mini {
+.session-coach-sheet .sheet-content .sheet-lineup .session-print-player-board-mini {
   container-type: size;
   flex: 1;
   aspect-ratio: auto;
@@ -214,15 +266,28 @@
   display: flex;
   background: linear-gradient(90deg, transparent calc(50% - .5px), #cbd9da 0, #cbd9da calc(50% + .5px), transparent 0);
 }
+.session-coach-sheet .sheet-content .is-split .session-print-player-board-mini,
+.session-coach-sheet .is-split .sheet-field-lines {
+  background: transparent;
+  box-shadow: none;
+}
+.session-coach-sheet .is-split .sheet-field-lines { gap: .12in; }
 .session-coach-sheet .sheet-field-lines i {
   width: 50%;
   position: relative;
-  background: linear-gradient(transparent calc(50% - .5px), #dce7e8 0, #dce7e8 calc(50% + .5px), transparent 0);
+  --line: color-mix(in srgb, var(--side) 23%, #dfe5e9);
+  border-radius: .055in;
+  border: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--side) 6%, white);
+  background-image: linear-gradient(var(--line), var(--line));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
 }
 .session-coach-sheet .sheet-field-lines i::before, .session-coach-sheet .sheet-field-lines i::after {
   content: "";
   position: absolute;
-  border: 1px solid #d3dfe1;
+  border: 1px solid var(--line);
 }
 .session-coach-sheet .sheet-field-lines i::before {
   inset: 80% 28% 0;
@@ -252,6 +317,11 @@
   line-height: 1;
   font-weight: 800;
 }
+/* Give small white initials more contrast on paper. */
+.session-coach-sheet .sheet-lineup .session-print-player-token.light-ink {
+  --paper-color: color-mix(in srgb, var(--session-print-player-color) 76%, #001d36);
+  background-color: var(--paper-color);
+}
 .session-coach-sheet .sheet-lineup .session-print-player-token b { font-weight: inherit; }
 .session-coach-sheet .sheet-lineup .session-print-player-token small { font-size: .74em; font-weight: 650; }
 .session-coach-sheet .sheet-lineup .session-print-player-token.is-stack {
@@ -278,7 +348,7 @@
     display: flex;
     align-items: center;
     gap: .2em;
-    background: var(--session-print-player-color);
+    background: var(--paper-color, var(--session-print-player-color));
     padding: .15em .36em;
     border-radius: .33em;
     white-space: nowrap;
@@ -295,16 +365,10 @@
 }
 .session-coach-sheet .sheet-foot strong { color: var(--ink); }
 .session-coach-sheet .sheet-medical b span { margin-left: .02in; color: var(--ink); }
-.session-coach-sheet .sheet-lineup.is-edge .session-print-player-board-mini {
+.session-coach-sheet .sheet-content .sheet-lineup.is-edge .session-print-player-board-mini {
   overflow: visible;
   width: 93%;
   margin: min(.11in, 4cqh) auto;
-}
-.session-coach-sheet .sheet-grid:has(> .is-warm-strip:first-child:nth-last-child(3)) {
-  grid-template-rows: .72in repeat(2, minmax(0, 1fr));
-}
-.session-coach-sheet .sheet-grid:has(> .is-warm-strip:first-child:nth-last-child(2)) {
-  grid-template-rows: .92in minmax(0, 1fr);
 }
 @media screen {
   .session-print-modal .sheet-enlarge {
@@ -335,7 +399,7 @@
   .is-board-preview .session-coach-sheet .sheet-grid { display: block; }
   .is-board-preview .session-coach-sheet .sheet-grid .has-board { height: 4.6in; }
   .is-board-preview .session-coach-sheet .sheet-grid .session-print-feature-block:not(.has-board),
-  .is-board-preview .session-coach-sheet .sheet-content :is(.session-print-visual,.sheet-notes) { display: none; }
+  .is-board-preview .session-coach-sheet .sheet-content :is(.sheet-exercise,.session-print-visual,.sheet-notes) { display: none; }
   .is-board-preview .session-coach-sheet .sheet-grid .session-print-feature-block .sheet-content {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     padding-bottom: .12in;

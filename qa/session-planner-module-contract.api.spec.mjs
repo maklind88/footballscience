@@ -148,7 +148,7 @@ test("Session Planner print renderer owns coach sheet controls, document, sectio
     getMatchDayLabel: () => "Match Day -1",
     getDayScheduleLabel: () => "Training",
     getScheduledSessionTitle: () => "Scheduled session",
-    getTotalMinutes: () => 18,
+    getTeamIdentity: () => ({ name: "QA Club", initials: "QA", logoUrl: "/club.svg" }),
   });
 
   const overlayMarkup = renderer.renderOverlay(session);
@@ -184,7 +184,18 @@ test("Session Planner print renderer owns coach sheet controls, document, sectio
   expect(fullSheet).toContain("1 sheet · 2 sides");
   expect(fullSheet).toContain("session-print-page-back");
   expect(fullSheet.match(/class="session-print-page /g)).toHaveLength(2);
-  expect(featuredLabels).toEqual(["Warm Up · 12 min", "Block 1 · 15 min", "Block 2 · 15 min", "Block 3 · 15 min", "Block 4 · 15 min"]);
+  expect(featuredLabels).toEqual(["01", "02", "03", "04"]);
+  expect(fullSheet).not.toContain("Activation");
+  expect(fullSheet.match(/60 min/g)).toHaveLength(2);
+  expect(fullSheet.match(/<h1>QA Club<\/h1>/g)).toHaveLength(2);
+  expect(fullSheet.match(/src="\/club.svg"/g)).toHaveLength(2);
+  expect(fullSheet).not.toContain("Football Science");
+  const short = renderer.renderOverlay({ ...session, blocks: fullSession.blocks.slice(0, 3) });
+  expect(short).toContain("1 page · Landscape");
+  expect(short).not.toContain("Activation");
+  const warmOnly = renderer.renderDocument({ blocks: fullSession.blocks.slice(0, 1) });
+  expect(warmOnly).not.toContain("Activation");
+  expect(warmOnly).not.toContain("session-print-feature-block");
 });
 
 test("Coach sheet labels separate clear lineups and leaves manual arrangements intact", () => {

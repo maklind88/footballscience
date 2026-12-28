@@ -178,16 +178,10 @@ test("a Warm Up is added ahead of numbered exercises and can be saved, deleted a
   await root.getByRole("button", { name: "Print", exact: true }).click();
   const print = root.getByRole("dialog", { name: "Print session" });
   await expect(print.locator(".session-print-page")).toHaveCount(2);
-  await expect(print.locator(".session-print-feature-title > span")).toHaveText([
-    "Warm Up · 12 min", "Block 1 · 15 min", "Block 2 · 15 min", "Block 3 · 15 min", "Block 4 · 15 min",
-  ]);
-  const warmUpPrint = print.locator(".session-print-feature-block").first();
-  await expect(warmUpPrint).toContainText("Activation");
-  await expect(warmUpPrint).toContainText("Set-up");
-  await expect(warmUpPrint).toContainText("Dynamic mobility");
-  await expect(warmUpPrint).toContainText("Equipment");
-  await expect(warmUpPrint).toContainText("Six cones");
-  await expect(warmUpPrint).not.toContainText("Phase not set");
+  await expect(print.locator(".session-print-feature-title > span")).toHaveText(["01", "02", "03", "04"]);
+  await expect(print.locator(".session-print-feature-title > time")).toHaveText(Array(4).fill("15 min"));
+  await expect(print.locator(".sheet-head").first()).toContainText("60 min");
+  await expect(print.locator(".session-print-document")).not.toContainText(/Activation|Dynamic mobility|Six cones|Warm Up/i);
   await print.getByRole("button", { name: "Close print preview" }).click();
   await add.click();
   await expect(addWarmUp).toBeDisabled();

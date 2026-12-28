@@ -21,9 +21,9 @@ export function createSessionPlannerPrintDiagrams({
     };
     return colors[getPlayerBoardTone(item.participation)] ?? colors.full;
   }
-  function renderSessionPlannerPrintPlayerBoardMini(block) {
+  function getBoardSnapshot(block) {
     const { boardPlayers } = getPlayerBoardSummary(block);
-    if (!boardPlayers.length) return "";
+    if (!boardPlayers.length) return { markup: "", format: "" };
     const labels = getInitialLabelMap(boardPlayers);
     const tokens = boardPlayers.map((item, index) => {
       const { player } = item;
@@ -39,22 +39,36 @@ export function createSessionPlannerPrintDiagrams({
       };
     });
     const edge = tokens.some(t => t.x < 3 || t.x > 97 || t.y < 4 || t.y > 96);
-    const twoSides = tokens.every(t => t.team) && new Set(tokens.map(t => t.team)).size === 2;
-    return `<div class="sheet-lineup${edge ? " is-edge" : ""}">
-      ${renderTeamKey(tokens, escapeHtml)}
+    const teams = groupedTeams(tokens);
+    const split = teams.length === 2 && tokens.every(t => t.team && !t.custom) &&
+      teams[0].every(t => t.x <= 45) && teams[1].every(t => t.x >= 55);
+    // Keep the editor's single coordinate space, including substitutes. Only
+    // separate the pitch backgrounds when the centre gutter is clear.
+    const fields = split ? teams.map(team =>
+      `<i style="--side:${escapeHtml(team[0].color)}"></i>`).join("") : "";
+    const format = split && teams.every(team => team.length === 11) ? "11v11" : "";
+    const markup = `<div class="sheet-lineup${edge ? " is-edge" : ""}${split ? " is-split" : ""}">
+      ${renderTeamKey(teams, escapeHtml)}
       <div class="session-print-player-board-mini" aria-label="Player board snapshot">
-        <span class="sheet-field-lines" aria-hidden="true">${twoSides ? "<i></i><i></i>" : ""}</span>
+        <span class="sheet-field-lines" aria-hidden="true">${fields}</span>
         ${tokens.map(token => {
           const { x, y, color, custom, label, role, title } = token;
+          const textColor = getPlayerBoardTextColor(color);
           const { width, height } = tokenSpace(token, tokens);
           const anchor = height < 10 ? stackLabelSide(token, tokens) : "";
-          return `<span class="session-print-player-token${custom ? " is-custom-person" : ""}${height < 10 ? " is-stack" : ""}${anchor}"
-            style="left: ${x}%; top: ${y}%; --chip-w:${width}cqw; --chip-h:${height}cqh; --session-print-player-color: ${escapeHtml(color)}; --session-print-player-text: ${escapeHtml(getPlayerBoardTextColor(color))};"
+          return `<span class="session-print-player-token${custom ? " is-custom-person" : ""}${height < 10 ? " is-stack" : ""}${anchor}${textColor === "#ffffff" ? " light-ink" : ""}"
+            style="left: ${x}%; top: ${y}%; --chip-w:${width}cqw; --chip-h:${height}cqh; --session-print-player-color: ${escapeHtml(color)}; --session-print-player-text: ${escapeHtml(textColor)};"
             title="${escapeHtml(title)}"><span class="sheet-label"><b>${escapeHtml(label)}</b>${role ? `<small>${escapeHtml(role)}</small>` : ""}</span></span>`;
         }).join("")}
       </div>
     </div>`;
+    return { markup, format };
   }
+
+  function renderSessionPlannerPrintPlayerBoardMini(block) {
+    return getBoardSnapshot(block).markup;
+  }
+
   function renderSessionPlannerPrintVisual(block, options = {}) {
     if (!getState().printSections.visuals) {
       return "";
@@ -78,7 +92,7 @@ export function createSessionPlannerPrintDiagrams({
   }
 
   return {
-    getSessionPlannerPrintPlayerColor, renderSessionPlannerPrintPlayerBoardMini,
+    getBoardSnapshot, getSessionPlannerPrintPlayerColor, renderSessionPlannerPrintPlayerBoardMini,
     renderSessionPlannerPrintVisual,
   };
 }
@@ -137,19 +151,24 @@ function formationLabel(team, teamIndex) {
   return heights.map(y => lines.get(y)).join("-");
 }
 
-function renderTeamKey(tokens, escape) {
+function groupedTeams(tokens) {
   const groups = new Map();
   for (const token of tokens) {
     if (!token.team) continue;
     if (!groups.has(token.team)) groups.set(token.team, []);
     groups.get(token.team).push(token);
   }
-  if (!groups.size) return "";
-  const teams = [...groups.values()].sort((a, b) => Math.min(...a.map(t => t.x)) - Math.min(...b.map(t => t.x)));
+  return [...groups.values()].sort((a, b) => Math.min(...a.map(t => t.x)) - Math.min(...b.map(t => t.x)));
+}
+
+function renderTeamKey(teams, escape) {
+  if (!teams.length) return "";
   return `<div class="sheet-teams">${teams.map((team, i) => {
     const color = team[0].team.toLowerCase();
     const name = sessionPlannerPlayerBoardColorOptions.find(opt => opt.value === color)?.label || `Team ${i+1}`;
     const formation = teams.length === 2 ? formationLabel(team, i) : "";
-    return `<div><i style="background:${escape(color)}"></i>${escape(name)} · ${team.length}<b>${formation}</b></div>`;
+    return `<div><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M7 1Q10 5 13 1L19 4 17 10 15 9V19H5V9L3 10 1 4Z" fill="${escape(color)}" stroke="currentColor" stroke-width=".45"/>
+    </svg>${escape(name)} · ${team.length}<b>${formation}</b></div>`;
   }).join("")}</div>`;
 }

@@ -86,7 +86,10 @@ export function createIdpApiService(context = {}) {
     createFocus: (focus) => request("/api/idp", { method: "POST", body: { action: "create-focus", focus } }),
     updateFocus: (focus) => request("/api/idp", { method: "POST", body: { action: "update-focus", focus } }),
     archiveFocus: (focus) => request("/api/idp", { method: "POST", body: { action: "archive-focus", focus } }),
-    deleteFocus: (focus) => request("/api/idp", { method: "POST", body: { action: "delete-focus", focus } }),
+    loadArchive: (playerId, signal) =>
+      request(`/api/idp?${new URLSearchParams({ action: "archive", playerId })}`, { signal }),
+    changeArchive: (playerId, body) =>
+      request(`/api/idp?${new URLSearchParams({ action: "archive", playerId })}`, { method: "POST", body }),
     reviewClipBank: (clipBankItem) => request("/api/idp", { method: "POST", body: { action: "review-clip-bank", clipBankItem } }),
     updateClipBankPrinciples: (clipBankItem) =>
       request("/api/idp", { method: "POST", body: { action: "update-clip-bank-principles", clipBankItem } }),

@@ -125,23 +125,25 @@ test("idp clip bank removal is server-owned and soft-deleted", () => {
   expect(clipBankRenderer).toContain("<svg viewBox=\"0 0 24 24\"");
 });
 
-test("idp focus archive and delete stay behind the server-owned database boundary", () => {
+test("active IDP focuses can only be archived and deletion belongs to History", () => {
   const apiService = read("src/modules/idp/services/idp-api-service.mjs");
   const databaseSource = read("api/_lib/idp-database.js");
+  const archiveSource = read("api/_lib/idp-archive.js");
   const idpRuntime = read("src/modules/idp/index.mjs");
 
   expect(apiService).toContain('action: "archive-focus"');
-  expect(apiService).toContain('action: "delete-focus"');
+  expect(apiService).not.toContain('action: "delete-focus"');
+  expect(apiService).toContain("changeArchive");
   expect(databaseSource).toContain("async function archiveFocus");
-  expect(databaseSource).toContain("async function deleteFocus");
+  expect(databaseSource).not.toContain("async function deleteFocus");
   expect(databaseSource).toContain('patchRows("idp_focuses"');
   expect(databaseSource).toContain('"focus.archived"');
-  expect(databaseSource).toContain('"focus.deleted"');
+  expect(archiveSource).toContain('"focus.deleted"');
   expect(databaseSource).toContain("deleted_at: new Date().toISOString()");
   expect(databaseSource).toContain("deleted_by: scope.actorId");
-  expect(databaseSource).not.toContain('deleteRows("idp_focuses"');
+  expect(databaseSource + archiveSource).not.toContain('deleteRows("idp_focuses"');
   expect(idpRuntime).toContain("data-idp-archive-focus");
-  expect(idpRuntime).toContain("data-idp-delete-focus");
+  expect(idpRuntime).not.toContain("data-idp-delete-focus");
 });
 
 test("idp player board interventions remain server-owned and isolated from Session Planner", () => {
@@ -1689,10 +1691,11 @@ test("idp renderer separates the overview from the player development profile", 
   expect(savedFocusFormHtml).toContain("data-idp-focus-dialog");
   expect(savedFocusFormHtml).toContain("<summary>More actions</summary>");
   expect(savedFocusFormHtml).toContain('data-idp-archive-focus="11111111-1111-4111-8111-111111111111"');
-  expect(savedFocusFormHtml).toContain('data-idp-delete-focus="11111111-1111-4111-8111-111111111111"');
+  expect(savedFocusFormHtml).toContain('data-idp-archive-focus="11111111-1111-4111-8111-111111111111">Archive focus');
+  expect(savedFocusFormHtml).not.toContain("data-idp-delete-focus");
   expect(savedFocusFormHtml).toContain('data-idp-archive-next-level="main">Archive &amp; add new');
   expect(savedFocusFormHtml).toContain('class="idp-focus-footer-actions"');
-  expect(savedFocusFormHtml).toContain("Delete focus");
+  expect(savedFocusFormHtml).not.toContain("Delete focus");
   const observationHtml = renderIdpWorkspace({ ...profileState, ui: { ...profileState.ui, actionMode: "evidence" } }, staffOptions);
   expect(observationHtml).toContain("data-idp-add-evidence");
   expect(observationHtml).toContain("Observation type");
@@ -2045,7 +2048,7 @@ test("idp clip bank remove action stays server-owned and refreshes the selected 
   expect(store.getState().ui.message).toBe("Clip removed from this player's Clip Bank.");
 });
 
-test("idp focus archive and delete stay server-owned and refresh the selected player", async () => {
+test("idp focus archive refreshes the selected player and exposes no direct delete action", async () => {
   const player = {
     id: "p1",
     name: "Kailen Sheridan",
@@ -2061,16 +2064,11 @@ test("idp focus archive and delete stay server-owned and refresh the selected pl
     playerDetail: detail,
   });
   const archivedFocuses = [];
-  const deletedFocuses = [];
   let loadPlayerCalls = 0;
   const api = {
     archiveFocus: async (payload) => {
       archivedFocuses.push(payload);
       return { schema: "footballscience-idp-v1", focus: { id: payload.id, player_id: payload.playerId, status: "Archived" } };
-    },
-    deleteFocus: async (payload) => {
-      deletedFocuses.push(payload);
-      return { schema: "footballscience-idp-v1", focus: { id: payload.id, player_id: payload.playerId, status: "Archived", deleted_at: "2026-06-16T11:00:00.000Z" } };
     },
     loadDashboard: async () => ({ schema: "footballscience-idp-v1", players: [] }),
     loadPlayer: async () => {
@@ -2098,12 +2096,8 @@ test("idp focus archive and delete stay server-owned and refresh the selected pl
   expect(archivedFocuses[0]).toMatchObject({ id: focusId, playerId: "p1" });
   expect(store.getState().ui.message).toContain("Focus archived");
 
-  store.setState({ ui: { selectedPlayerId: "p1" }, playerDetail: detail });
-  await actions.deleteFocus(focusId);
-
-  expect(deletedFocuses[0]).toMatchObject({ id: focusId, playerId: "p1" });
-  expect(loadPlayerCalls).toBe(2);
-  expect(store.getState().ui.message).toBe("Focus deleted from the active IDP view.");
+  expect(actions).not.toHaveProperty("deleteFocus");
+  expect(loadPlayerCalls).toBe(1);
   expect(store.getState().playerDetail.focuses).toEqual([]);
 });
 

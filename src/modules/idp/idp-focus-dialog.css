@@ -122,7 +122,6 @@ body.is-dark-mode .idp-action-layer > .idp-focus-dialog {
   color-scheme: dark;
 }
 body.is-dark-mode .idp-focus-dialog .idp-gm-field summary { color: var(--focus-ring); }
-body.is-dark-mode .idp-focus-dialog .idp-focus-form .idp-danger-action { color: var(--idp-red); }
 
 @media (max-width: 640px) {
   .idp-action-layer.is-focus-editor { padding: 8px; }

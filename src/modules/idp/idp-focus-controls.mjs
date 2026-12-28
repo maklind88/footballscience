@@ -96,8 +96,8 @@ export async function archiveIdpFocusFromEditor(trigger, runtime, confirm) {
     tone: "warning",
     title: `Archive ${label}?`,
     message: level
-      ? "The current focus leaves the active plan. A blank form opens next. The new focus is created when you save it."
-      : "This focus will leave the active plan.",
+      ? "A blank form will open for a new focus. You can reactivate the saved focus from History."
+      : "This will remove the saved focus from the plan. You can reactivate it from History.",
     confirmLabel: level ? "Archive & add new" : "Archive",
   });
   if (!confirmed || !form.isConnected || form.dataset.saving === "true"

@@ -16,6 +16,7 @@ import { renderReflectionCard } from "./idp-reflections.mjs";
 import { historyFeedbackRows } from "./idp-history-feedback.mjs";
 import { renderFeedbackThreadLink } from "./idp-feedback-thread.mjs";
 import { renderStaffPlayerFeedbackButton } from "./idp-staff-player-feedback.mjs";
+import { archiveEvents, renderHistoryControls, renderArchivedItems } from "./idp-archive-view.mjs";
 
 function renderObservationButtons(item = {}, canEdit = false, canShare = false) {
   const share = canShare ? renderIdpPlayerSharingButton("observation", item) : "";
@@ -103,6 +104,7 @@ function timelineObservationDetailLabel(observation = {}) {
 }
 
 function timelineMilestoneDetailRows(milestone = {}, lookups = {}) {
+  if (milestone.archiveDetail) return [milestone.archiveDetail];
   if (milestone.review) return reviewHistoryRows(milestone.review, lookups.focusById.get(milestone.review.focusId));
   if (isObservationMilestone(milestone)) {
     const observation = timelineObservationForMilestone(milestone, lookups.evidenceById, lookups.observations);
@@ -268,16 +270,21 @@ function renderHistoryFeedback({ feedback, day }, playerName) {
 function renderProfileTimelineRiver(detail = {}, options = {}) {
   const observations = detail.evidence || [];
   const evidenceById = new Map(observations.map((item) => [item.id, item]).filter(([id]) => id));
-  const focuses = detail.focuses || [];
+  const archive = options.archive;
+  const focuses = [...(detail.focuses || []), ...(archive?.items || []).filter(item => item.kind === "focus")];
   const focusById = new Map(focuses.map((item) => [item.id, item]).filter(([id]) => id));
   const lookups = { evidenceById, focusById, observations };
   const feedback = options.playerFeedback;
+  const filter = archive?.filter || "all";
   const entries = newestFirst([
     ...reviewMilestones(detail.milestones, detail.reviews).map((milestone) => ({
+      kind: milestone.review || /review/i.test(milestone.milestoneType) ? "review"
+        : isFocusMilestone(milestone) ? "focus" : isObservationMilestone(milestone) ? "observation" : "",
       milestone, sortDate: milestone.occurredOn || milestone.createdAt || "",
     })),
-    ...historyFeedbackRows(feedback?.entries),
-  ], "sortDate");
+    ...historyFeedbackRows(feedback?.entries).map(row => ({ ...row, kind: "reflection" })),
+    ...archiveEvents(archive),
+  ].filter(row => filter === "all" || row.kind === filter), "sortDate");
   const visible = entries.slice(0, profileWorkflowPreviewLimit);
   const earlier = entries.slice(profileWorkflowPreviewLimit);
   const feedbackStatus = feedback?.status === "loading" ? "Loading player feedback…"
@@ -292,11 +299,12 @@ function renderProfileTimelineRiver(detail = {}, options = {}) {
     <article class="idp-river-panel">
       <header class="idp-history-head">
         <h2>History</h2>
-        ${entries.length ? `<span>${updateLabel(entries.length)}</span>` : ""}
+        ${archive?.view !== "archive" && entries.length ? `<span>${updateLabel(entries.length)}</span>` : ""}
       </header>
-      <div class="idp-timeline-river">
+      ${renderHistoryControls(archive)}
+      ${archive?.view === "archive" ? renderArchivedItems(detail, options) : `<div class="idp-timeline-river">
         ${feedbackStatus ? `<p class="idp-history-empty" role="status">${feedbackStatus}</p>` : ""}
-        ${visible.length ? renderEntries(visible) : feedbackStatus ? "" : `<p class="idp-history-empty">No history yet.</p>`}
+        ${visible.length ? renderEntries(visible) : feedbackStatus ? "" : `<p class="idp-history-empty">${filter === "all" ? "No history yet." : "No matching updates."}</p>`}
         ${earlier.length ? `
           <details class="idp-history-more">
             <summary data-idp-timeline-more>
@@ -305,7 +313,7 @@ function renderProfileTimelineRiver(detail = {}, options = {}) {
             </summary>
             ${renderEntries(earlier)}
           </details>` : ""}
-      </div>
+      </div>`}
     </article>
   `;
 }

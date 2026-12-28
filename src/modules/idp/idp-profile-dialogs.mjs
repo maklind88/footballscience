@@ -50,6 +50,8 @@ function skillOptions(selected) {
 function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") {
   const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
   const nextLevel = focusId && activeFocusStatuses.includes(focus.status) ? focusLevel(focus) : "";
+  // Archiving goes through its own confirmation and audit path, never a status edit.
+  const statuses = idpFocusStatuses.filter(status => status !== "Archived" || focus?.status === "Archived");
   return `
     <section class="idp-action-layer is-focus-editor" data-idp-action-layer role="presentation">
       <article class="idp-action-dialog idp-focus-dialog" data-idp-focus-dialog role="dialog" aria-modal="true" aria-labelledby="idp-focus-dialog-title">
@@ -79,7 +81,7 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
             </label>
             <label>
               <span>Status</span>
-              <select name="status">${optionList(idpFocusStatuses, focus?.status || "Active", coachLabel)}</select>
+              <select name="status">${optionList(statuses, focus?.status || "Active", coachLabel)}</select>
             </label>
             <label>
               <span>Review date</span>
@@ -94,11 +96,11 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
             </label>
             <small class="idp-form-wide">Review the focus together in 4–6 weeks. Player Board suggests an exercise two days before IDP training for Main and Supporting focuses.</small>
             ${renderGameModelField(focus, detail.profile)}
-            ${focusId ? `
+            ${nextLevel ? `
               <details class="idp-form-wide idp-focus-management">
                 <summary>More actions</summary>
                 <div class="idp-focus-management-actions">
-                  <button type="button" class="idp-danger-action" data-idp-delete-focus="${escapeHtml(focusId)}">Delete focus</button>
+                  <button type="button" class="idp-secondary-action" data-idp-archive-focus="${escapeHtml(focusId)}">Archive focus</button>
                 </div>
               </details>
             ` : ""}

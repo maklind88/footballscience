@@ -5,6 +5,11 @@ const playerFeedbackDay = new Intl.DateTimeFormat("en-CA", {
   year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/New_York",
 });
 
+export function historyDay(submitted) {
+  const parts = Object.fromEntries(playerFeedbackDay.formatToParts(submitted).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function feedbackScope(runtime, canEdit) {
   const { ui, playerDetail } = runtime.store.getState();
   const activeProfile = ui.profileView === "development"
@@ -61,8 +66,7 @@ export function historyFeedbackRows(entries = []) {
       || typeof entry.createdAt !== "string" || rows.has(entry.id)) continue;
     const submitted = new Date(entry.createdAt);
     if (!Number.isFinite(submitted.getTime())) continue;
-    const parts = Object.fromEntries(playerFeedbackDay.formatToParts(submitted).map(({ type, value }) => [type, value]));
-    const day = `${parts.year}-${parts.month}-${parts.day}`;
+    const day = historyDay(submitted);
     rows.set(entry.id, { feedback: entry, day, sortDate: `${day}T${submitted.toISOString()}` });
   }
   return [...rows.values()];

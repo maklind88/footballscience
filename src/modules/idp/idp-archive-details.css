@@ -1,0 +1,65 @@
+.idp-archive-breakdown {
+  color: var(--idp-profile-ink);
+  display: grid;
+  font-size: .8125rem;
+  gap: 8px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 6px 10px;
+}
+
+.idp-archive-breakdown > :not(section),
+.idp-archive-breakdown > section:only-of-type {
+  grid-column: 1 / -1;
+}
+
+.idp-archive-breakdown > section {
+  border-top: 1px solid var(--idp-profile-line);
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.idp-archive-breakdown h4,
+.idp-archive-breakdown .idp-archive-caption {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.idp-archive-breakdown h4 {
+  font-size: .875rem;
+  margin: 0 0 5px;
+}
+
+.idp-archive-breakdown h4 span {
+  background: var(--idp-profile-soft);
+  border-radius: 10px;
+  color: var(--idp-profile-muted);
+  font-size: .75rem;
+  padding: 1px 7px;
+}
+
+.idp-archive-breakdown > section > div + div {
+  margin-top: 7px;
+}
+
+.idp-archive-breakdown p {
+  color: var(--idp-profile-muted);
+  font-size: inherit;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.idp-archive-breakdown .idp-archive-caption small {
+  color: var(--idp-profile-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}
+
+.idp-archive-breakdown > .idp-archive-caption + p {
+  margin-top: -6px;
+}

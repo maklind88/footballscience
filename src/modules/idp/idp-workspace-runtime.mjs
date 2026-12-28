@@ -1,4 +1,5 @@
 import { trainingState } from "./idp-training-controller.mjs";
+import { syncArchive } from "./idp-archive.mjs";
 import { getDocument } from "./idp-view-helpers.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
@@ -256,6 +257,7 @@ function paint(activeRuntime = runtime) {
     teamLogoUrl: activeRuntime.context.teamLogoUrl,
     teamName: activeRuntime.context.teamName,
     playerFeedback: getIdpPlayerFeedback(activeRuntime, canEdit),
+    archive: syncArchive(activeRuntime),
     squadFacts: getSquadFacts(renderState, activeRuntime.context),
     conversation: getConversation(activeRuntime, canEdit),
   });

@@ -124,7 +124,8 @@ export function renderFocusOverview(detail, { canReviewSeason = false, selectedI
   const history = focuses.filter(isPrevious);
   const card = (focus) => {
     const items = !inactive && view.focuses.includes(focus) && view.links.get(focus.id);
-    return renderCard(focus, detail, selectedId, expandedId, canEdit && !inactive, canShare && !inactive, summary, items, canReviewSeason, view.selected === focus);
+    const editable = !inactive && focus.status !== "Archived";
+    return renderCard(focus, detail, selectedId, expandedId, canEdit && editable, canShare && editable, summary, items, canReviewSeason, view.selected === focus);
   };
   const available = canEdit && !inactive ? availableFocusLevels(detail) : [];
   const slots = Object.keys(focusLevels).map((level) => ({ level, focuses: [] }));

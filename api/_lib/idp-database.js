@@ -18,6 +18,7 @@ const { clipsShareIdpMoment } = require("./idp-clip-bank-moments.js");
 const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
 const { handleIdpPlayerHistory } = require("./idp-player-history.js");
+const { archiveFields, handleIdpArchive } = require("./idp-archive.js");
 const { handleStaffFeedbackVideo, handleProfileFeedback } = require("./idp-staff-feedback-video.js");
 const { handleIdpProfileConversation } = require("./idp-profile-conversation.js");
 const { readStaffPlayerGoalAttempts, validateGoalAttemptTracking } = require("./idp-goal-attempts.js");
@@ -713,6 +714,7 @@ async function requireOwnedGoal(scope, playerId, goalId) {
 }
 
 async function createFocus(payload, actor) {
+  if (normalizeFocusStatus(payload.status) === "Archived") return { ok: false, status: 400, reason: "Create a focus before archiving it." };
   const scope = actorScope(actor);
   const playerId = normalizeText(payload.playerId || payload.player_id, 160);
   const title = normalizeText(payload.title, 180);
@@ -770,6 +772,9 @@ async function updateFocus(payload, actor) {
   const current = await requireOwnedFocus(scope, playerId, focusId);
   if (!current.ok) return current;
   if (Number(current.payload.row_version) !== rowVersion) return { ok: false, status: 409, reason: "Focus changed elsewhere. Reload and try again." };
+  if (current.payload.status === "Archived" || normalizeFocusStatus(payload.status) === "Archived") {
+    return { ok: false, status: 409, reason: "Use Archive focus or reactivate the focus in History." };
+  }
   const gameModel = await gameModelActionMetadata(payload, current.payload.metadata, actor);
   if (!gameModel.ok) return gameModel;
   const params = buildTeamParams(scope);
@@ -805,7 +810,7 @@ async function updateFocus(payload, actor) {
   return { ok: true, payload: { schema: IDP_SCHEMA, focus, sync: sync.ok ? sync.payload : null } };
 }
 
-async function closeFocus(payload, actor, lifecycleAction = "archive") {
+async function archiveFocus(payload, actor) {
   const scope = actorScope(actor);
   const focusId = normalizeUuid(payload.id || payload.focusId || payload.focus_id);
   const playerId = normalizeText(payload.playerId || payload.player_id, 160);
@@ -820,18 +825,13 @@ async function closeFocus(payload, actor, lifecycleAction = "archive") {
   params.set("player_id", `eq.${playerId}`);
   params.set("row_version", `eq.${rowVersion}`);
   params.set("deleted_at", "is.null");
-  const result = await patchRows("idp_focuses", params, {
-    status: "Archived",
-    deleted_at: new Date().toISOString(),
-    deleted_by: scope.actorId,
-    updated_by: scope.actorId,
-  });
+  const result = await patchRows("idp_focuses", params, archiveFields(before, scope.actorId, "focus"));
   if (!result.ok) return result;
   const focus = result.payload?.[0] || null;
   if (!focus) return { ok: false, status: 409, reason: "Focus changed elsewhere. Reload and try again." };
   await insertAuditEvent(scope, {
     playerId,
-    action: lifecycleAction === "delete" ? "focus.deleted" : "focus.archived",
+    action: "focus.archived",
     entityType: "idp_focus",
     entityId: focus.id,
     changedFields: ["status", "deleted_at", "deleted_by"],
@@ -840,14 +840,6 @@ async function closeFocus(payload, actor, lifecycleAction = "archive") {
   });
   const sync = await buildSyncMeta(scope, playerId);
   return { ok: true, payload: { schema: IDP_SCHEMA, focus, sync: sync.ok ? sync.payload : null } };
-}
-
-async function archiveFocus(payload, actor) {
-  return closeFocus(payload, actor, "archive");
-}
-
-async function deleteFocus(payload, actor) {
-  return closeFocus(payload, actor, "delete");
 }
 
 async function upsertClipBankItem(payload, actor) {
@@ -1364,6 +1356,7 @@ async function updateDevelopmentGoal(payload, actor) {
   if (!current.ok) return current;
   const before = current.payload?.[0] || null;
   if (!before) return { ok: false, status: 404, reason: "Development goal was not found." };
+  if (before.status === "archived") return { ok: false, status: 409, reason: "Reactivate this goal in History before editing." };
   if (Number(before.row_version) !== expectedRowVersion) return { ok: false, status: 409, reason: "Development goal changed elsewhere. Reload and try again." };
 
   const patch = { updated_by: scope.actorId };
@@ -1477,12 +1470,7 @@ async function archiveDevelopmentGoal(payload, actor) {
   params.set("player_id", `eq.${playerId}`);
   params.set("row_version", `eq.${expectedRowVersion}`);
   params.set("deleted_at", "is.null");
-  const result = await patchRows("idp_development_goals", params, {
-    status: "archived",
-    deleted_at: new Date().toISOString(),
-    deleted_by: scope.actorId,
-    updated_by: scope.actorId,
-  });
+  const result = await patchRows("idp_development_goals", params, archiveFields(before, scope.actorId, "goal"));
   if (!result.ok) return result;
   const goal = result.payload?.[0] || null;
   if (!goal) return { ok: false, status: 409, reason: "Development goal changed elsewhere. Reload and try again." };
@@ -1507,6 +1495,7 @@ async function addGoalCheckin(payload, actor) {
   const goalResult = await requireOwnedGoal(scope, playerId, goalId);
   if (!goalResult.ok) return goalResult;
   const goal = goalResult.payload;
+  if (goal.status === "archived") return { ok: false, status: 409, reason: "Reactivate this goal in History before adding a check-in." };
   const checkinId = normalizeUuid(payload.checkinId);
   if (payload.checkinId && !checkinId) return { ok: false, status: 400, reason: "Invalid check-in ID." };
   if (payload.rowVersion != null && normalizeRowVersion(payload.rowVersion) !== Number(goal.row_version)) {
@@ -1658,6 +1647,7 @@ async function updateDevelopmentIntervention(payload, actor) {
   if (!current.ok) return current;
   const before = current.payload?.[0] || null;
   if (!before) return { ok: false, status: 404, reason: "Individual exercise was not found." };
+  if (before.status === "archived") return { ok: false, status: 409, reason: "Reactivate this exercise in History before editing." };
   if (Number(before.row_version) !== expectedRowVersion) return { ok: false, status: 409, reason: "Individual exercise changed elsewhere. Reload and try again." };
 
   const patch = { updated_by: scope.actorId };
@@ -1766,12 +1756,7 @@ async function archiveDevelopmentIntervention(payload, actor) {
   params.set("player_id", `eq.${playerId}`);
   params.set("row_version", `eq.${expectedRowVersion}`);
   params.set("deleted_at", "is.null");
-  const result = await patchRows("idp_development_interventions", params, {
-    status: "archived",
-    deleted_at: new Date().toISOString(),
-    deleted_by: scope.actorId,
-    updated_by: scope.actorId,
-  });
+  const result = await patchRows("idp_development_interventions", params, archiveFields(before, scope.actorId, "exercise"));
   if (!result.ok) return result;
   const intervention = result.payload?.[0] || null;
   if (!intervention) return { ok: false, status: 409, reason: "Individual exercise changed elsewhere. Reload and try again." };
@@ -1803,6 +1788,16 @@ function statusPayload(actor) {
 
 async function handleIdpRequest(req, res, actor) {
   const url = new URL(req.url || "/api/idp", "https://footballscience.local");
+  if (url.searchParams.get("action") === "archive") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    if (req.method === "POST" && String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send the archive action as JSON." });
+    }
+    const body = req.method === "POST" ? await parseJsonBody(req, { maxBytes: 1024 }) : undefined;
+    const result = await handleIdpArchive({ actor, query: url.searchParams, body }, { audit: insertAuditEvent });
+    return sendJson(res, result.status, result.payload);
+  }
   if (url.searchParams.get("action") === "training") {
     res.setHeader("Cache-Control", "private, no-store");
     if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
@@ -1900,7 +1895,7 @@ async function handleIdpRequest(req, res, actor) {
         : action === "archive-focus"
           ? await archiveFocus(body.focus || body, actor)
           : action === "delete-focus"
-            ? await deleteFocus(body.focus || body, actor)
+            ? { ok: false, status: 409, reason: "Archive the focus first. Delete is only available in History." }
             : action === "video-player-tagged"
               ? await upsertClipBankItem(body.clip || body, actor)
               : action === "review-clip-bank"
@@ -1949,7 +1944,6 @@ module.exports = {
   createDevelopmentIntervention,
   createFocus,
   dashboardStatus,
-  deleteFocus,
   deleteEvidence,
   getSyncStatus,
   handleIdpRequest,

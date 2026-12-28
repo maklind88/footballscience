@@ -154,6 +154,23 @@ test("Edit focus links and reloads on mobile with every priority occupied", asyn
   await expect(card.locator(".idp-gm-summary")).toBeVisible();
 });
 
+test("A coach can archive a focus without a replacement and cannot delete it from the editor", async ({ page }) => {
+  const { writes } = await mount(page);
+  await page.getByRole("button", { name: "Edit focus: Receive under pressure" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit focus", exact: true });
+  await dialog.getByText("More actions", { exact: true }).click();
+  await expect(dialog.getByRole("button", { name: /delete/i, includeHidden: true })).toHaveCount(0);
+  await expect(dialog.locator('select[name="status"] option[value="Archived"]')).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Archive focus", exact: true }).click();
+  const confirmation = page.getByRole("dialog", { name: "Archive focus?", exact: true });
+  await expect(confirmation).toContainText("reactivate it from History");
+  expect(writes).toEqual([]);
+  await confirmation.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add focus (Main focus)", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(writes).toEqual([{ action: "archive-focus", focus: { id: "existing", playerId: "p1", rowVersion: 5 } }]);
+});
+
 test("Edit focus confirms archive before opening a blank replacement at the same priority", async ({ page }, testInfo) => {
   const { writes } = await mount(page);
   const edit = page.getByRole("button", { name: "Edit focus: Receive under pressure" });

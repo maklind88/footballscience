@@ -1,4 +1,5 @@
 import { handleTrainingClick } from "./idp-training-controller.mjs";
+import { handleArchiveClick } from "./idp-archive.mjs";
 import {
   runtime,
   canEdit,
@@ -47,6 +48,7 @@ export { render } from "./idp-workspace-runtime.mjs";
 export { handleInput, handleChange, handleSubmit } from "./idp-field-events.mjs";
 
 export function handleClick(event) {
+  if (handleArchiveClick(event, runtime, canEdit, confirmIdpAction)) return;
   const review = event?.target?.closest?.("[data-idp-review-season]");
   if (review && runtime) {
     const { playerDetail, ui } = runtime.store.getState();
@@ -320,20 +322,6 @@ export function handleClick(event) {
   if (archiveFocusTrigger) {
     event?.preventDefault?.();
     if (canEdit(runtime?.context)) runAction(() => archiveIdpFocusFromEditor(archiveFocusTrigger, runtime, confirmIdpAction));
-    return;
-  }
-  const deleteFocusTrigger = event?.target?.closest?.("[data-idp-delete-focus]");
-  if (deleteFocusTrigger) {
-    event?.preventDefault?.();
-    runAction(async () => {
-      const confirmed = await confirmIdpAction({
-        title: "Delete focus?",
-        message: "Delete this focus from the active IDP view? This cannot be undone from the player profile.",
-        confirmLabel: "Delete",
-      });
-      if (!confirmed) return;
-      return runtime?.actions.deleteFocus(deleteFocusTrigger.dataset.idpDeleteFocus || "");
-    });
     return;
   }
   const editEvidenceTrigger = event?.target?.closest?.("[data-idp-edit-evidence]");

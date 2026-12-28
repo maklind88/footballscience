@@ -224,16 +224,6 @@ export function createIdpActions({ store, api, context = {} }) {
     }
   }
 
-  async function deleteFocus(focusId = "") {
-    const playerId = selectedPlayerIdFromState(store.getState());
-    const safeFocusId = persistedFocusId({ id: focusId });
-    if (!playerId || !safeFocusId) throw new Error("Current focus could not be deleted.");
-    const focus = store.getState().playerDetail?.focuses?.find((item) => item.id === safeFocusId);
-    await api.deleteFocus({ id: safeFocusId, playerId, rowVersion: focus?.rowVersion || 1 });
-    store.setState({ ui: { actionMode: "", message: "Focus deleted from the active IDP view." } });
-    await refreshSelectedPlayer();
-  }
-
   function ensureObservationFocus(formData) {
     const formFocusId = persistedFocusId({ id: formData.get("focusId") || "" });
     if (formFocusId) return formFocusId;
@@ -452,7 +442,6 @@ export function createIdpActions({ store, api, context = {} }) {
     completeReview,
     createFocus,
     archiveFocus,
-    deleteFocus,
     deleteEvidence,
     loadDashboard,
     syncRoster: roster.syncRoster,

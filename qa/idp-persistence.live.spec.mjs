@@ -125,7 +125,7 @@ test("IDP staging persists Game Model links on existing focuses and preserves co
       await write("archive-goal", { id: row.id, rowVersion: row.row_version });
     }
     for (const row of fixture.focuses || []) {
-      await write("delete-focus", { id: row.id, rowVersion: row.row_version });
+      await write("archive-focus", { id: row.id, rowVersion: row.row_version });
     }
     const cleaned = await read();
     expect(cleaned.evidence).toHaveLength(0);

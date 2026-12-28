@@ -31,8 +31,9 @@ export function createGameModelWorkspaceRuntime({ root, loader, getAssetVersion,
     ]).then(([, module]) => {
       workspace = module.createGameModelWorkspace({
         root,
-        getCatalog: positionFocusOnly ? (activityId) => catalog.getSessionCatalog(focusDate, activityId) : catalog.getCatalog,
+        getCatalog: positionFocusOnly ? (activityId) => catalog.getSessionCatalog(focusDate, activityId) : catalog.getSkillsCatalog || catalog.getCatalog,
         saveItem: catalog.saveItem,
+        saveSkill: catalog.saveSkill,
         savePositionFocus: positionFocusOnly
           ? (positionFocus, teamId, activityId) => catalog.saveSessionPositionFocus(positionFocus, teamId, focusDate, activityId)
           : catalog.savePositionFocus,

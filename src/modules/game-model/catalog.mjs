@@ -4,6 +4,7 @@ import {
 } from "../periodization/periodization-state.mjs";
 import { additionalGameModelActions } from "./additional-actions.mjs";
 import { actionSubPhases, individualActions } from "./default-actions.mjs";
+import { recommendedSkillIds } from "./skill-index.mjs";
 
 export { gameModelTechnicalSkills } from "./technical-skills.mjs";
 
@@ -52,15 +53,20 @@ function principleDefaults(kind, source) {
   });
 }
 
+function actionWithSkills(action) {
+  const ids = recommendedSkillIds(action.id, action.technicalSkillIds);
+  return Object.freeze({ ...action, technicalSkillIds: Object.freeze(ids) });
+}
+
 export const defaultGameModelItems = Object.freeze([
   ...principleDefaults("team-principle", periodizationTeamPrinciplesBySubPhase),
   ...principleDefaults("mini-game-principle", periodizationMiniGamePrinciplesBySubPhase),
-  ...individualActions.map((action) => defaultItem({
+  ...individualActions.map((action) => actionWithSkills(defaultItem({
     ...action,
     kind: "individual-action",
     positionIds: rolesToPositions[action.role],
-  })),
-  ...additionalGameModelActions,
+  }))),
+  ...additionalGameModelActions.map(actionWithSkills),
 ]);
 
 export function gameModelActionForFocus(items, actionId, positionId) {

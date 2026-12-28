@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
-import { renderActionSkills, renderTechnicalSkillFields, renderTechnicalSkills } from "./workspace-technical-skills.mjs";
+import { renderActionSkills, renderPrincipleSkills, renderSkillInfo, renderTechnicalSkillFields, renderTechnicalSkills } from "./workspace-technical-skills.mjs";
 
 export const sections = [
   { id: "team-principle", label: "Team Principles" },
@@ -95,26 +95,26 @@ function renderRelatedPrincipleField(draft, items) {
   </label>`;
 }
 
-function renderItemContext(item, items) {
+function renderItemContext(item, { items, skillIndex }) {
   const individual = item.kind === "individual-action";
   return `${individual && item.positionIds?.length ? `<ul class="gm-position-labels" aria-label="Positions">
     ${item.positionIds.map((id) => `<li>${esc(positionLabel(id))}</li>`).join("")}
   </ul>` : ""}
   ${individual && item.when ? `<dl class="gm-cue"><dt>When</dt><dd>${esc(item.when)}</dd></dl>` : ""}
   ${item.detail ? `<p class="gm-item-detail">${esc(item.detail)}</p>` : ""}
-  ${individual ? `${renderRelatedPrinciple(item, items)}${renderActionSkills(item.technicalSkillIds)}` : ""}`;
+  ${individual ? `${renderRelatedPrinciple(item, items)}${renderActionSkills(item, skillIndex)}` : renderPrincipleSkills(item, skillIndex)}`;
 }
 
-function renderItem(item, items, editable, disabled) {
+function renderItem(item, model, disabled) {
   const action = item.archived ? "Restore" : "Archive";
   const archiveButton = `<button type="button" class="gm-quiet" data-gm-archive aria-label="${action} ${esc(item.title)}"${disabled}>${action}</button>`;
   const archiveInMenu = !item.archived && item.kind !== "individual-action";
   return `<li class="gm-item" data-gm-item-id="${esc(item.id)}">
     <div class="gm-item-content">
-      <h3>${esc(item.title)}</h3>
-      ${renderItemContext(item, items)}
+      <h3 tabindex="-1">${esc(item.title)}</h3>
+      ${renderItemContext(item, model)}
     </div>
-    ${editable ? `<div class="gm-item-controls">
+    ${model.editable ? `<div class="gm-item-controls">
       ${item.archived ? "" : `<button type="button" class="gm-quiet" data-gm-edit aria-label="Edit ${esc(item.title)}"${disabled}>Edit</button>`}
       ${archiveInMenu ? `<details class="gm-item-menu"${disabled ? " inert" : ""}>
         <summary data-gm-item-menu-trigger aria-label="More options for ${esc(item.title)}"><span aria-hidden="true">⋯</span></summary>
@@ -136,7 +136,8 @@ function renderPositions(positionIds) {
   </fieldset>`;
 }
 
-function renderDraftError({ conflict, draftError, loading, editable, items }) {
+function renderDraftError(model) {
+  const { conflict, draftError, loading, editable } = model;
   if (!draftError && !conflict) return "";
   const latest = conflict?.latest;
   return `<div class="gm-draft-error" data-gm-draft-feedback tabindex="-1">
@@ -145,7 +146,7 @@ function renderDraftError({ conflict, draftError, loading, editable, items }) {
     ${latest ? `<section class="gm-latest">
       <h4>Latest saved version</h4>
       <strong>${esc(latest.title)}</strong>
-      ${renderItemContext(latest, items)}
+      ${model.draft.kind === "technical-skill" ? renderSkillInfo(latest, true) : renderItemContext(latest, model)}
       ${editable ? '<button type="button" data-gm-accept-latest>Keep my edits</button>' : ""}
     </section>` : ""}
   </div>`;
@@ -170,7 +171,7 @@ function renderEditor(model) {
       <label class="gm-field">Detail
         <textarea name="detail" maxlength="1200" rows="3"${isAction ? " required" : ""}>${esc(draft.detail)}</textarea>
       </label>
-      ${isAction ? `${renderRelatedPrincipleField(draft, items)}${renderTechnicalSkillFields(draft.technicalSkillIds)}` : ""}
+      ${isAction ? `${renderRelatedPrincipleField(draft, items)}${renderTechnicalSkillFields(draft.technicalSkillIds, model.skillIndex)}` : ""}
     </fieldset>
     ${renderDraftError(model)}
     <div class="gm-editor-actions">
@@ -213,28 +214,28 @@ function renderList(model) {
     </div>` : ""}
     ${draft ? renderEditor(model) : ""}
     ${currentItems.length
-      ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, items, editable, disabled)).join("")}</ul>`
+      ? `<ul class="gm-items">${currentItems.map((item) => renderItem(item, model, disabled)).join("")}</ul>`
       : `<p class="gm-empty">No ${isAction ? "actions" : "principles"} ${positionId && isAction ? "for this position" : "in this sub-phase"}.</p>`}
     ${archived?.length ? `<div class="gm-archived">
       <button type="button" class="gm-quiet" data-gm-toggle-archived aria-expanded="${showArchived}" aria-controls="gm-archived-items"${disabled}>${showArchived ? "Hide archived" : `Show archived (${archived.length})`}</button>
       <ul class="gm-items" id="gm-archived-items"${showArchived ? "" : " hidden"}>
-        ${showArchived ? archived.map((item) => renderItem(item, items, editable, disabled)).join("") : ""}
+        ${showArchived ? archived.map((item) => renderItem(item, model, disabled)).join("") : ""}
       </ul>
     </div>` : ""}
   </section>`;
 }
 
 export function renderGameModelWorkspace(model) {
-  const { catalog, draft, loading, subPhaseId, saving, view, skillsPositionId } = model;
+  const { catalog, draft, loading, subPhaseId, saving, view } = model;
   const disabled = draft || saving ? " disabled" : "";
   const subPhase = gameModelSubPhases.find((phase) => phase.id === subPhaseId);
   const skillsView = view === "technical-skills";
   return `<div class="gm-workspace">
     <header class="gm-header workspace-top-card">
       ${renderWorkspaceTopCardIdentity({ title: "Game Model" })}
-      <button type="button" class="workspace-top-card__actions" data-gm-view="${skillsView ? "game-model" : "technical-skills"}"${loading ? " disabled" : disabled}>${skillsView ? "Back to Game Model" : "Technical Skills"}</button>
+      <button type="button" class="workspace-top-card__actions" data-gm-view="${skillsView ? "game-model" : "technical-skills"}"${!catalog || loading ? " disabled" : disabled}>${skillsView ? "Back to Game Model" : "Technical Skills"}</button>
     </header>
-    ${skillsView ? renderTechnicalSkills(skillsPositionId, renderPositionFilter(skillsPositionId, disabled))
+    ${skillsView ? renderTechnicalSkills(model, renderFeedback(model), renderDraftError(model))
       : !catalog ? `${renderFeedback(model)}
       ${loading ? '<p class="gm-empty" role="status">Loading Game Model…</p>' : ""}` : `
       <div class="gm-layout">

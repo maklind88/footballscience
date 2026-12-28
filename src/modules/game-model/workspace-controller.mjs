@@ -3,6 +3,8 @@ import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
 import { getPositionFocusSelection, renderPositionFocusPanel } from "./position-focus-panel.mjs";
 import { createSessionFocusDialog } from "./session-focus-dialog.mjs";
 import { renderGameModelWorkspace, sections } from "./workspace-renderer.mjs";
+import { captureDraft, draftPayload, validateDraft } from "./workspace-draft-fields.mjs";
+import { createSkillControls, refreshSkillIndex, storeSkill, focusSkill } from "./workspace-skill-controls.mjs";
 
 function initialState() {
   return {
@@ -14,7 +16,7 @@ function initialState() {
     focusByMode: { team: {}, gk: {} },
     focusActivityId: "",
     focusSchedule: null,
-    skillsPositionId: "",
+    skillFilters: {},
     showArchived: false,
     catalog: null,
     items: [],
@@ -43,10 +45,11 @@ function writeErrorMessage(error, fallback) {
   return [400, 403, 422].includes(Number(error?.status)) && error.message ? error.message : fallback;
 }
 
-export function createGameModelWorkspace({ root, getCatalog, saveItem, savePositionFocus, canEdit = () => false, positionFocusOnly = false }) {
+export function createGameModelWorkspace({ root, getCatalog, saveItem, saveSkill, savePositionFocus, canEdit = () => false, positionFocusOnly = false }) {
   let model = initialState();
   let generation = 0;
   let paintedEditable = false;
+  const skills = !positionFocusOnly && createSkillControls({ root, getModel: () => model, canWrite, startDraft, paint });
   const teamFocus = positionFocusOnly && createSessionFocusDialog({
     root, getModel: () => model, canWrite, savePositionFocus, selectFocusActivity, reload: load, paint,
   });
@@ -84,7 +87,8 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
 
   function resolveConflict() {
     if (!model.draft || model.conflict?.mode !== "reload") return;
-    const latest = model.items.find((item) => item.id === model.draft.id);
+    const rows = model.draft.kind === "technical-skill" ? model.skillIndex.skills : model.items;
+    const latest = rows.find((item) => item.id === model.draft.id);
     if (!latest && model.draft.isNew) {
       model.conflict = null;
       model.draftError = "";
@@ -112,6 +116,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
       if (!response.teamId || !Array.isArray(items)) throw new Error("Invalid Game Model response.");
       model.catalog = response;
       model.items = items;
+      if (!positionFocusOnly) refreshSkillIndex(model);
       if (positionFocusOnly) {
         const activityId = response.focusSchedule.activityId ?? "";
         if (model.focusActivityId !== activityId) model.focusByMode = { team: {}, gk: {} };
@@ -201,7 +206,8 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     model.draftError = "";
     model.conflict = null;
     paint();
-    if (item.isNew) focus("[data-gm-add]");
+    if (item.kind === "technical-skill") focusSkill(root, item.id);
+    else if (item.isNew) focus("[data-gm-add]");
     else focusItem(item.id, "[data-gm-edit]");
   }
 
@@ -276,24 +282,9 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     }
   }
 
-  function saveFormFields(form) {
-    const fields = new FormData(form);
-    const actionLinks = model.draft.kind === "individual-action" ? {
-      relatedPrincipleId: form.elements.namedItem("relatedPrincipleId")?.value || null,
-      technicalSkillIds: fields.getAll("technicalSkillIds"),
-    } : {};
-    model.draft = {
-      ...model.draft,
-      ...actionLinks,
-      title: String(fields.get("title") ?? ""),
-      when: String(fields.get("when") ?? ""),
-      detail: String(fields.get("detail") ?? ""),
-      positionIds: fields.getAll("positionIds"),
-    };
-  }
-
   async function persist(item, operation) {
     if (!canWrite() || model.saving || model.loading) return;
+    const isSkill = model.draft?.kind === "technical-skill";
     const teamId = model.catalog.teamId;
     const current = generation;
     model.saving = true;
@@ -304,18 +295,22 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     paint();
     let succeeded = false;
     try {
-      const response = await saveItem(item, teamId);
+      const response = await (isSkill ? saveSkill : saveItem)(item, teamId);
       if (current !== generation) return;
-      const saved = requireResult(response, "item", "Game Model could not save this item.");
+      const saved = requireResult(response, isSkill ? "skill" : "item", "Game Model could not save this item.");
       if (saved.id !== item.id) throw new Error("Game Model returned a different item.");
-      const exists = model.items.some((entry) => entry.id === saved.id);
-      model.items = exists ? model.items.map((entry) => entry.id === saved.id ? saved : entry) : [...model.items, saved];
+      if (isSkill) storeSkill(model, saved);
+      else {
+        const exists = model.items.some((entry) => entry.id === saved.id);
+        model.items = exists ? model.items.map((entry) => entry.id === saved.id ? saved : entry) : [...model.items, saved];
+      }
+      refreshSkillIndex(model);
       model.draft = null;
       model.conflict = null;
       if (model.positionId && saved.kind === "individual-action" && !saved.positionIds?.includes(model.positionId)) {
         model.positionId = "";
       }
-      const noun = item.kind === "individual-action" ? "Action" : "Principle";
+      const noun = isSkill ? "Skill" : item.kind === "individual-action" ? "Action" : "Principle";
       model.status = `${noun} ${operation === "archive" ? "archived" : operation === "restore" ? "restored" : "saved"}.`;
       succeeded = true;
     } catch (error) {
@@ -335,7 +330,8 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
       if (current === generation) {
         model.saving = false;
         paint();
-        if (succeeded && item.archived) focus("[data-gm-toggle-archived]");
+        if (succeeded && isSkill) focusSkill(root, item.id);
+        else if (succeeded && item.archived) focus("[data-gm-toggle-archived]");
         else if (succeeded) focusItem(item.id, "[data-gm-edit]");
         else if (model.draft) focus("[data-gm-draft-feedback]");
         else if (model.reloadAfterError) focus("[data-gm-reload]");
@@ -348,22 +344,14 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     if (!event.target.matches("[data-gm-editor]")) return;
     event.preventDefault();
     if (!model.draft || !canWrite() || model.saving || model.loading || model.conflict) return;
-    saveFormFields(event.target);
-    const { id, kind, subPhaseId, title, when, detail, positionIds, relatedPrincipleId, technicalSkillIds, archived, revision } = model.draft;
-    let validationError = "";
-    if (!title.trim()) validationError = "Enter a title.";
-    else if (kind === "individual-action") {
-      if (!positionIds.length) validationError = "Choose at least one position.";
-      else if (!when.trim()) validationError = "Enter when the action applies.";
-      else if (!detail.trim()) validationError = "Enter the coaching detail.";
-    }
+    model.draft = captureDraft(model.draft, event.target);
+    const validationError = validateDraft(model.draft);
     if (validationError) {
       model.draftError = validationError;
       paint("[data-gm-draft-feedback]");
       return;
     }
-    const actionLinks = kind === "individual-action" ? { relatedPrincipleId, technicalSkillIds } : {};
-    void persist({ id, kind, subPhaseId, title: title.trim(), when: when.trim(), detail: detail.trim(), positionIds, archived, revision, ...actionLinks }, "save");
+    void persist(draftPayload(model.draft), "save");
   }
 
   async function setArchive(item) {
@@ -411,9 +399,11 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
       paint('[name="title"]');
       return;
     }
+    if (skills && skills.click(control)) return;
     if (model.draft || model.loading) return;
     if (control.dataset.gmView) {
       model.view = control.dataset.gmView;
+      model.status = "";
       paint(model.view === "technical-skills" ? "[data-gm-heading]" : "[data-gm-view]");
       return;
     }
@@ -446,13 +436,14 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
 
   function captureDraftFields(event) {
     const form = event.target.closest?.("[data-gm-editor]");
-    if (form && model.draft && !model.saving) saveFormFields(form);
+    if (form && model.draft && !model.saving) model.draft = captureDraft(model.draft, form);
+    return skills && skills.filter(event.target);
   }
 
   root.addEventListener("input", captureDraftFields);
 
   root.addEventListener("change", (event) => {
-    captureDraftFields(event);
+    if (captureDraftFields(event)) return;
     if (event.target.matches("[data-gm-subphase-select]")) {
       selectSubPhase(event.target.value, true);
     } else if (event.target.matches("[data-gm-focus-activity]")) {
@@ -462,12 +453,9 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     } else if (event.target.matches("[data-gm-position-filter]") && model.focusMode !== "gk" && !model.draft && !model.saving && !model.loading) {
       const id = event.target.value;
       const positionId = gameModelPositions.some((entry) => entry.id === id) ? id : "";
-      if (model.view === "technical-skills") model.skillsPositionId = positionId;
-      else {
-        model.positionId = positionId;
-        model.showArchived = false;
-        resetPositionFocus(model.focusByMode.team);
-      }
+      model.positionId = positionId;
+      model.showArchived = false;
+      resetPositionFocus(model.focusByMode.team);
       paint("[data-gm-position-filter]");
     }
   });

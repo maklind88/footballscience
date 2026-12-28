@@ -42,18 +42,32 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
     return payload;
   }
 
-  function getCatalog() {
+  function getCatalog(includeSkills = false) {
     const scope = currentScope();
-    if (pending?.scope === scope.key) return pending.promise;
-    const path = scope.teamId ? `/api/game-model?teamId=${encodeURIComponent(scope.teamId)}` : "/api/game-model";
-    const promise = send(path, {}, scope).then((catalog) => {
+    if (pending?.scope === scope.key) {
+      if (!includeSkills || pending.includeSkills) return pending.promise;
+      return pending.promise.then(() => {
+        if (scope.key !== currentScope().key) throw new Error("Your active team changed.");
+        return getCatalog(true);
+      });
+    }
+    const params = new URLSearchParams();
+    if (scope.teamId) params.set("teamId", scope.teamId);
+    if (includeSkills) params.set("includeSkills", "1");
+    const path = params.size ? `/api/game-model?${params}` : "/api/game-model";
+    const promise = send(path, {}, scope).then(async (catalog) => {
       validateCatalog(catalog, scope);
+      if (includeSkills) {
+        const { mergeSkillEdits } = await import("./skill-index.mjs");
+        if (scope.key !== currentScope().key) throw new Error("Your active team changed.");
+        catalog.technicalSkills = mergeSkillEdits(catalog.skillEdits);
+      }
       snapshot = { scope: scope.key, catalog };
       return catalog;
     }).finally(() => {
       if (pending?.promise === promise) pending = null;
     });
-    pending = { scope: scope.key, promise };
+    pending = { scope: scope.key, includeSkills, promise };
     return promise;
   }
 
@@ -94,15 +108,48 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
     }
     // A read started before this edit must settle before the new row is cached.
     if (pending?.scope === scope.key) await pending.promise;
+    // Editing wording or archiving a row must not opt a team out of future
+    // catalogue updates. A changed selection (including []) still saves.
+    const before = current.items.find((entry) => entry.id === item.id);
+    const outgoing = { ...item };
+    if (before?.kind === "individual-action" && !uuidPattern.test(item.id) && before.revision === item.revision
+      && Array.isArray(before.technicalSkillIds) && Array.isArray(item.technicalSkillIds)
+      && before.technicalSkillIds.length === item.technicalSkillIds.length
+      && before.technicalSkillIds.every((id, index) => id === item.technicalSkillIds[index])) {
+      delete outgoing.technicalSkillIds;
+    }
     const result = await send("/api/game-model", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teamId, item }),
+      body: JSON.stringify({ teamId, item: outgoing }),
     }, scope);
     const latest = getSnapshot();
     if (latest?.teamId === teamId) {
       const items = latest.items.filter((entry) => entry.id !== result.item.id).concat(result.item);
       snapshot = { scope: scope.key, catalog: { ...latest, items } };
+    }
+    return result;
+  }
+
+  async function saveSkill(skill, teamId) {
+    const scope = currentScope();
+    if (pending?.scope === scope.key) await pending.promise;
+    const current = getSnapshot();
+    if (scope.key !== currentScope().key || !current?.canEdit || current.teamId !== teamId) {
+      throw new Error("Reload Game Model for your active team.");
+    }
+    const result = await send("/api/game-model", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teamId, skill }),
+    }, scope);
+    if (result.skill?.id !== skill.id || result.skill.revision !== skill.revision + 1) {
+      throw new Error("The saved skill could not be verified.");
+    }
+    const latest = getSnapshot();
+    if (latest?.teamId === teamId && latest.technicalSkills) {
+      const technicalSkills = latest.technicalSkills.map((entry) => entry.id === skill.id ? result.skill : entry);
+      snapshot = { scope: scope.key, catalog: { ...latest, technicalSkills } };
     }
     return result;
   }
@@ -149,6 +196,7 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
     return result;
   }
 
-  return { getCatalog, getSessionCatalog, getSnapshot, saveItem, savePositionFocus, saveSessionPositionFocus,
+  return { getCatalog: () => getCatalog(), getSkillsCatalog: () => getCatalog(true),
+    getSessionCatalog, getSnapshot, saveItem, saveSkill, savePositionFocus, saveSessionPositionFocus,
     getScopeKey: () => currentScope().key };
 }

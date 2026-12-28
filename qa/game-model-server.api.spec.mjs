@@ -76,6 +76,42 @@ test("the Game Model route uses fresh team membership to authorize reads and wri
   expect(calls).toEqual({ read: 1, save: 0 });
 });
 
+test("technical edits on the Game Model route use current permissions and only one operation per request", async () => {
+  let edits = 0;
+  let reads = 0;
+  let role = "analyst";
+  const handler = createGameModelHandler({
+    getCurrentActor: async () => ({ id: actorId, role: "admin" }),
+    resolveGameModelScope: async () => ({ ok: true, teamId, organizationId, canEdit: role === "coach", actor: { id: actorId, role } }),
+    readGameModelCatalog: async () => ({ ok: true, items: [] }),
+    readGameModelPositionFocuses: async () => ({ ok: true, positionFocuses: [] }),
+    readGameModelSkillEdits: async (scope) => {
+      reads++;
+      expect(scope.teamId).toBe(teamId);
+      return { ok: true, skillEdits: [] };
+    },
+    saveGameModelSkill: async (scope, skill) => {
+      expect(scope.actor.role).toBe("coach");
+      edits++;
+      return { ok: true, skill: { ...skill, revision: 1 } };
+    },
+  });
+  await invoke(handler);
+  expect(reads).toBe(0);
+  const response = await invoke(handler, { url: "/api/game-model?includeSkills=1" });
+  expect(response.body).toMatchObject({ canEdit: false, skillEdits: [] });
+  expect(reads).toBe(1);
+  const body = { teamId, skill: gameModelTechnicalSkills[0] };
+  expect((await invoke(handler, { method: "POST", body })).status).toBe(403);
+  role = "coach";
+  for (const key of ["item", "positionFocus"]) {
+    expect((await invoke(handler, { method: "POST", body: { ...body, [key]: {} } })).status).toBe(400);
+  }
+  expect(edits).toBe(0);
+  expect((await invoke(handler, { method: "POST", body })).body.skill.revision).toBe(1);
+  expect(edits).toBe(1);
+});
+
 test("position focus uses active same-position revisions and serves an ordered public snapshot", async () => {
   const scope = { ok: true, teamId, organizationId, canEdit: true, actor: { id: actorId, role: "coach" } };
   const [first, second] = defaultGameModelItems.filter((item) => item.kind === "individual-action"

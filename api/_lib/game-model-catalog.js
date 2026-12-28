@@ -3,7 +3,7 @@ const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { normalizeGameModelUuid } = require("./game-model-scope.js");
 
 const table = "game_model_items";
-const columns = "id,kind,sub_phase_id,title,when_text,detail,position_ids,related_principle_id,technical_skill_ids,archived,revision";
+const columns = "id,kind,sub_phase_id,title,when_text,detail,position_ids,related_principle_id,technical_skill_ids,technical_skills_customized,archived,revision";
 const pageSize = 200;
 const itemKinds = new Set(["team-principle", "mini-game-principle", "individual-action"]);
 
@@ -20,11 +20,11 @@ function isScoped(scope, action) {
     && normalizeGameModelUuid(scope.actor?.id) && hasModulePermission(scope.actor, "game-model", action));
 }
 
-async function databaseRequest(query, options) {
+async function databaseRequest(query, options, resource = table) {
   const config = options.config || readConfig();
   if (!config.url || !config.serviceRoleKey) return failure(503, "Game Model storage is unavailable.");
   try {
-    const response = await (options.fetchImpl || fetch)(`${config.url}/rest/v1/${table}?${query.toString()}`, {
+    const response = await (options.fetchImpl || fetch)(`${config.url}/rest/v1/${resource}?${query.toString()}`, {
       method: options.method || "GET",
       headers: {
         ...buildSupabaseKeyHeaders(config.serviceRoleKey, { contentType: "application/json" }),
@@ -42,7 +42,8 @@ async function databaseRequest(query, options) {
   return failure(503, "Game Model storage is unavailable.");
 }
 
-function itemFromRow(row) {
+function itemFromRow(row, seed) {
+  const inherited = row.technical_skills_customized === false ? seed?.technicalSkillIds : null;
   return {
     id: row.id,
     kind: row.kind,
@@ -52,7 +53,9 @@ function itemFromRow(row) {
     detail: row.detail,
     positionIds: row.position_ids,
     relatedPrincipleId: row.related_principle_id ?? null,
-    technicalSkillIds: row.technical_skill_ids ?? [],
+    technicalSkillIds: inherited
+      ? [...new Set([...(row.technical_skill_ids || []), ...inherited])]
+      : row.technical_skill_ids ?? [],
     archived: row.archived,
     revision: row.revision,
   };
@@ -70,7 +73,7 @@ async function readGameModelCatalog(scope, options = {}) {
   while (true) {
     const result = await databaseRequest(query, options);
     if (!result.ok) return result;
-    for (const row of result.rows) items.set(row.id, itemFromRow(row));
+    for (const row of result.rows) items.set(row.id, itemFromRow(row, items.get(row.id)));
     if (result.rows.length < pageSize) break;
     query.set("id", `gt.${result.rows.at(-1).id}`);
   }
@@ -157,6 +160,8 @@ async function saveGameModelItem(scope, value, options = {}) {
     position_ids: item.positionIds,
     ...(item.relatedPrincipleId === undefined ? {} : { related_principle_id: item.relatedPrincipleId }),
     ...(item.technicalSkillIds === undefined ? {} : { technical_skill_ids: item.technicalSkillIds }),
+    ...(item.kind === "individual-action" && Object.hasOwn(value, "technicalSkillIds")
+      ? { technical_skills_customized: true } : {}),
     archived: item.archived,
     revision: item.revision + 1,
     updated_by: scope.actor.id,
@@ -178,7 +183,8 @@ async function saveGameModelItem(scope, value, options = {}) {
   }
   if (!result.ok) return result;
   if (result.rows.length !== 1) return failure(409, "This Game Model item changed. Refresh it and try again.");
-  return { ok: true, item: itemFromRow(result.rows[0]) };
+  const { defaultGameModelItems } = await import("../../src/modules/game-model/catalog.mjs");
+  return { ok: true, item: itemFromRow(result.rows[0], defaultGameModelItems.find((seed) => seed.id === item.id)) };
 }
 
-module.exports = { readGameModelCatalog, saveGameModelItem };
+module.exports = { readGameModelCatalog, saveGameModelItem, isScoped, databaseRequest };

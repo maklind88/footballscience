@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { defaultGameModelItems } from "../src/modules/game-model/catalog.mjs";
+import { mergeSkillEdits } from "../src/modules/game-model/skill-index.mjs";
 
 const teamId = "361ac054-6a22-422e-acb8-ff9cbd423f28";
 const newActionId = "d28868d7-a735-47c4-a8c6-a39c8491efcb";
@@ -30,9 +32,10 @@ const gkSeeds = [
 ];
 
 async function mockCatalog(page, {
-  canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings, focusPlayers,
+  canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings, focusPlayers, conflictOnFirstSkill = false,
 } = {}) {
   const rows = structuredClone([...items, ...extraItems]);
+  const edits = new Map();
   const positionFocuses = focuses && structuredClone(focuses);
   const reportsByActivity = new Map();
   const reads = [];
@@ -60,12 +63,26 @@ async function mockCatalog(page, {
             ? { focusPlayers, playerFocuses: scopedFocuses(date, activityId, true) } : {}),
         } });
       }
-      return route.fulfill({ json: { ok: true, teamId, canEdit, items: rows, positionFocuses } });
+      const skillEdits = params.get("includeSkills") === "1" ? [...edits.values()] : undefined;
+      return route.fulfill({ json: { ok: true, teamId, canEdit, items: rows, positionFocuses, skillEdits } });
     }
     expect(request.method()).toBe("POST");
     const payload = request.postDataJSON();
     writes.push(payload);
     expect(payload.teamId).toBe(teamId);
+    if (payload.skill) {
+      const { id, revision } = payload.skill;
+      expect(canEdit).toBe(true);
+      expect(revision).toBe(edits.get(id)?.revision ?? 0);
+      const saved = { ...payload.skill, revision: revision + 1 };
+      if (conflictOnFirstSkill && !revision) {
+        edits.set(id, { ...saved, definition: "Latest team detail" });
+        return route.fulfill({ status: 409, json: { ok: false, reason: "Concurrent edit" } });
+      }
+      edits.set(id, saved);
+      const skill = mergeSkillEdits([...edits.values()]).find((entry) => entry.id === id);
+      return route.fulfill({ json: { ok: true, skill } });
+    }
     if (payload.positionFocus) {
       const { positionId, playerId, revision, items } = payload.positionFocus;
       const { focusDate, activityId } = payload;
@@ -218,6 +235,7 @@ test("main navigation opens Game Model and staff can create, edit and archive an
   await chooseBuildUp(reopened);
   await showActions(reopened);
   const action = reopened.locator(".gm-item").filter({ has: page.getByRole("heading", { name: editedTitle, exact: true }) });
+  await expect(action.getByText("First-Time Set Pass", { exact: true })).toBeVisible();
   await expect(action.getByText("Related principle", { exact: true })).toBeVisible();
   await expect(action.getByText("Find the Third", { exact: true })).toBeVisible();
   const skill = action.locator("details").filter({ hasText: "Directional First Touch" });
@@ -706,6 +724,120 @@ test("Technical Skills filters position priorities and preserves the previous Ga
   expect(writes).toHaveLength(0);
 });
 
+test("skill filters cover midfield roles, aliases and GK links with read-only access", async ({ page }) => {
+  const { writes } = await mockCatalog(page, { canEdit: false, items: defaultGameModelItems });
+  const workspace = await openGameModel(page);
+  await workspace.getByRole("button", { name: "Technical Skills", exact: true }).click();
+  const library = workspace.locator(".gm-technical-skills");
+  const search = library.getByRole("searchbox", { name: "Search skills" });
+  const position = library.getByRole("combobox", { name: "Position", exact: true });
+  await search.fill("Bounce Pass");
+  for (const id of ["CMF", "CMF-6", "CMF-8", "CMF-10"]) {
+    await position.selectOption(id);
+    await expect(library.getByText("First-Time Set Pass", { exact: true })).toBeVisible();
+  }
+  await search.fill("Set Position");
+  await library.getByRole("combobox", { name: "Category", exact: true }).selectOption("Goalkeeping – Defending");
+  await expect(library.getByText(/No matches/)).toBeVisible();
+  await position.selectOption("GK");
+  const skill = library.locator('[data-gm-skill="set-position"]');
+  await skill.locator("summary").click();
+  await expect(skill.getByText("Technical qualities", { exact: true })).toBeVisible();
+  await expect(skill.getByText("Variations", { exact: true })).toBeVisible();
+  await expect(skill.locator("[data-gm-edit-skill]")).toHaveCount(0);
+  await skill.getByText(/^Player actions/).click();
+  await expect(skill.getByText(/Set before the shot/)).toBeVisible();
+  await workspace.getByRole("button", { name: "Back to Game Model", exact: true }).click();
+  await workspace.locator('[data-gm-subphase="creating-phase"]').click();
+  await showActions(workspace);
+  const tactical = workspace.locator('[data-gm-item-id="creating-phase-9-hold-highest-point"]');
+  await expect(tactical.getByText("Tactical action.", { exact: true })).toBeVisible();
+  await expect(tactical.locator(".gm-skill-detail")).toHaveCount(0);
+  await workspace.getByRole("button", { name: "Technical Skills", exact: true }).click();
+  await skill.locator("summary").click();
+  await page.setViewportSize({ width: 320, height: 760 });
+  expect(await library.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(writes).toHaveLength(0);
+});
+
+test("the action picker keeps hidden links, allows other roles and can show only selected skills", async ({ page }) => {
+  const { writes } = await mockCatalog(page, { items: defaultGameModelItems });
+  const workspace = await openGameModel(page);
+  await showActions(workspace);
+  const action = workspace.locator('[data-gm-item-id="build-with-gk-cb-open-a-clear-passing-line"]');
+  await expect(action.getByText("If needed", { exact: true })).toBeVisible();
+  await expect(action.getByText("No direct technical skill linked.")).toBeVisible();
+  await action.locator("[data-gm-edit]").click();
+  const form = workspace.locator("[data-gm-editor]");
+  const picker = form.locator(".gm-skill-picker");
+  await picker.locator("summary").click();
+  const selected = picker.locator('[name="technicalSkillIds"]:checked');
+  const previous = await selected.evaluateAll((nodes) => nodes.map((node) => node.value));
+  expect(previous).toContain("directional-first-touch");
+  await picker.getByRole("combobox", { name: "Position priority", exact: true }).selectOption("GK");
+  await picker.getByRole("combobox", { name: "Category", exact: true }).selectOption("Goalkeeping – Distribution");
+  const search = picker.getByRole("searchbox");
+  await search.fill("Overarm Throw");
+  await search.press("Enter");
+  expect(writes).toHaveLength(0);
+  await picker.getByRole("checkbox", { name: "Overarm Throw", exact: true }).check();
+  await picker.getByRole("button", { name: "Clear filters" }).click();
+  await picker.getByRole("checkbox", { name: "Selected only" }).check();
+  await expect(picker.locator(".gm-skill-choice:visible")).toHaveCount(previous.length + 1);
+  await page.setViewportSize({ width: 360, height: 760 });
+  expect(await form.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await search.fill("No such skill");
+  await expect(picker.getByText("No matches", { exact: true })).toBeVisible();
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form).toBeHidden();
+  expect(writes[0].item.technicalSkillIds.sort()).toEqual([...previous, "overarm-throw"].sort());
+  expect(writes[0].item.positionIds).toEqual(["CB"]);
+});
+
+test("skill edits retain IDs, resolve revision conflicts and update action and MG links", async ({ page }) => {
+  const { writes } = await mockCatalog(page, { items: defaultGameModelItems, conflictOnFirstSkill: true });
+  const workspace = await openGameModel(page);
+  await chooseBuildUp(workspace);
+  await showActions(workspace);
+  const action = workspace.locator('[data-gm-item-id="build-up-cb-curled-pass-zone-3"]');
+  await action.getByText("Curled Pass", { exact: true }).click();
+  await action.locator('[data-gm-linked-skill="curled-pass"]').click();
+  const skill = workspace.locator('[data-gm-skill="curled-pass"]');
+  await skill.locator("[data-gm-edit-skill]").click();
+  const form = workspace.getByRole("form", { name: "Edit skill" });
+  await form.getByLabel("Skill name", { exact: true }).fill("Bend around the press");
+  await form.getByRole("textbox", { name: "Definition", exact: true }).fill("Bend the pass around a pressing opponent.");
+  await form.getByRole("checkbox", { name: "9", exact: true }).check();
+  await form.getByRole("checkbox", { name: "First Time", exact: true }).check();
+  await form.getByRole("checkbox", { name: "Accuracy", exact: true }).uncheck();
+  const save = form.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await form.getByRole("button", { name: "Reload latest" }).click();
+  await expect(form.getByText("Latest team detail", { exact: true })).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Definition", exact: true })).toHaveValue("Bend the pass around a pressing opponent.");
+  await form.getByRole("button", { name: "Keep my edits" }).click();
+  await save.click();
+  await expect(skill.getByText("Bend around the press", { exact: true })).toBeVisible();
+  expect(writes[1].skill).toMatchObject({ id: "curled-pass", title: "Bend around the press", revision: 1 });
+  expect(writes[1].skill.positionIds).toContain("9");
+  expect(writes[1].skill.variationIds).toContain("first-time");
+  expect(writes[1].skill.qualityIds).not.toContain("accuracy");
+  await skill.getByText(/^MG Principles/).click();
+  const mgId = "mini-game-principle-build-up-13";
+  await skill.locator('[data-gm-linked-item="' + mgId + '"]').click();
+  const mg = workspace.locator('[data-gm-item-id="' + mgId + '"]');
+  await mg.getByText(/^Technical Skills/).click();
+  await mg.getByRole("button", { name: "Bend around the press", exact: true }).click();
+  await skill.getByText(/^Player actions/).click();
+  await skill.locator('[data-gm-linked-item="build-up-cb-curled-pass-zone-3"]').click();
+  await expect(action.getByText("Bend around the press", { exact: true })).toBeVisible();
+  await openGameModel(page);
+  await workspace.getByRole("button", { name: "Technical Skills", exact: true }).click();
+  await workspace.getByRole("searchbox", { name: "Search skills" }).fill("Curled Pass");
+  await expect(skill.getByText("Bend around the press", { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(2);
+});
+
 test("action editing keeps an archived principle link until staff remove it", async ({ page }) => {
   const items = structuredClone(starterItems);
   items[1].archived = true;
@@ -732,7 +864,9 @@ test("action editing keeps an archived principle link until staff remove it", as
   const saveChanges = editor.getByRole("button", { name: "Save changes", exact: true });
   await saveChanges.click();
   await expect(editor).toBeHidden();
-  expect(writes.at(-1).item).toMatchObject({ relatedPrincipleId: items[1].id, technicalSkillIds: ["first-time-set-pass"] });
+  expect(writes.at(-1).item).toMatchObject({ relatedPrincipleId: items[1].id });
+  expect(writes.at(-1).item).not.toHaveProperty("technicalSkillIds");
+  await expect(action.getByText("First-Time Set Pass", { exact: true })).toBeVisible();
 
   await editButton.click();
   await principle.selectOption("");

@@ -1,6 +1,7 @@
 const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { readGameModelCatalog, saveGameModelItem } = require("./_lib/game-model-catalog.js");
+const { readGameModelSkillEdits, saveGameModelSkill } = require("./_lib/game-model-skills.js");
 const { readGameModelPositionFocuses, saveGameModelPositionFocus } = require("./_lib/game-model-position-focus.js");
 const { readGameModelFocusSchedule } = require("./_lib/game-model-focus-schedule.js");
 const { readFocusPlayers } = require("./_lib/game-model-personal-focus.js");
@@ -19,6 +20,8 @@ function createGameModelHandler(dependencies = {}) {
   const resolveScope = dependencies.resolveGameModelScope || resolveGameModelScope;
   const readCatalog = dependencies.readGameModelCatalog || readGameModelCatalog;
   const saveItem = dependencies.saveGameModelItem || saveGameModelItem;
+  const readSkills = dependencies.readGameModelSkillEdits || readGameModelSkillEdits;
+  const saveSkill = dependencies.saveGameModelSkill || saveGameModelSkill;
   const readPositionFocuses = dependencies.readGameModelPositionFocuses || readGameModelPositionFocuses;
   const savePositionFocus = dependencies.saveGameModelPositionFocus || saveGameModelPositionFocus;
   const readFocusSchedule = dependencies.readGameModelFocusSchedule || readGameModelFocusSchedule;
@@ -43,7 +46,9 @@ function createGameModelHandler(dependencies = {}) {
       const body = writing ? await parseBody(req, { maxBytes: 16 * 1024 }) : null;
       const validBody = body && typeof body === "object" && !Array.isArray(body);
       const publishing = validBody && Object.hasOwn(body, "positionFocus");
-      if (writing && (!validBody || (publishing ? Object.hasOwn(body, "item") : !body.item))) {
+      const editingSkill = validBody && Object.hasOwn(body, "skill");
+      const operations = validBody && ["positionFocus", "item", "skill"].filter((key) => Object.hasOwn(body, key));
+      if (writing && (!validBody || operations.length !== 1 || !body[operations[0]])) {
         return reply(res, 400, { ok: false, reason: "Choose a Game Model item to save." });
       }
       const params = new URL(req.url || route, "https://footballscience.local").searchParams;
@@ -64,6 +69,10 @@ function createGameModelHandler(dependencies = {}) {
         focusSchedule = schedule.focusSchedule;
       }
       if (writing) {
+        if (editingSkill) {
+          const result = await saveSkill(scope, body.skill);
+          return reply(res, result.ok ? 200 : result.status, result.ok ? result : { ok: false, reason: result.reason });
+        }
         if (publishing && !focusSchedule.activityId) {
           return reply(res, 409, { ok: false, reason: "This training session is no longer available on the selected date." });
         }
@@ -79,8 +88,9 @@ function createGameModelHandler(dependencies = {}) {
           ? readPositionFocuses(scope, { activityId: focusSchedule.activityId })
           : { ok: true, positionFocuses: [] })
         : readPositionFocuses(scope);
-      const [catalog, positions] = await Promise.all([readCatalog(scope), positionsRequest]);
-      const failure = [catalog, positions].find((result) => !result.ok);
+      const skillsRequest = !focusSchedule && params.get("includeSkills") === "1" ? readSkills(scope) : { ok: true };
+      const [catalog, positions, skills] = await Promise.all([readCatalog(scope), positionsRequest, skillsRequest]);
+      const failure = [catalog, positions, skills].find((result) => !result.ok);
       if (failure) return reply(res, failure.status, { ok: false, reason: failure.reason });
       const personal = focusSchedule?.activityId && params.get("includePlayers") === "1"
         ? await readPlayers(scope, focusSchedule, catalog.items).catch(() => ({ playersUnavailable: true }))
@@ -88,6 +98,7 @@ function createGameModelHandler(dependencies = {}) {
       return reply(res, 200, {
         ok: true, teamId: scope.teamId, canEdit: scope.canEdit, items: catalog.items, positionFocuses: positions.positionFocuses,
         ...personal,
+        ...(skills.skillEdits ? { skillEdits: skills.skillEdits } : {}),
         ...(focusSchedule ? { focusSchedule } : {}),
       });
     } catch (error) {

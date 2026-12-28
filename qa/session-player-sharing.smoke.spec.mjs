@@ -24,7 +24,7 @@ test("Staff shares and withdraws one scheduled team plan via the Sessions journa
   };
   await open();
   const root = page.locator("#sessionPlannerWorkspace");
-  const toggle = root.getByRole("switch", { name: "Share plan in FS Player" });
+  const toggle = root.getByRole("switch", { name: "Share Session in Player App", exact: true });
   await expect(toggle).toBeEnabled();
   await expect(toggle).not.toBeChecked();
   await expect(toggle).toHaveAccessibleDescription("Team training · 10:30");

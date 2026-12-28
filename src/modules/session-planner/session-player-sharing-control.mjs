@@ -17,7 +17,7 @@ export function renderPlayerSharingControl(session, event) {
     ? 'aria-describedby="session-player-sharing-details"'
     : `aria-description="${defaultEscapeHtml([event.title, event.time].filter(Boolean).join(" · "))}"`;
   return `<div class="session-player-sharing">
-    <label title="Sub-Phase, Load, Pitch, Objective, Why, Organization and Measure &amp; Material">Share plan in FS Player
+    <label title="Sub-Phase, Load, Pitch, Objective, Why, Organization and Measure &amp; Material">Share Session in Player App
       <input type="checkbox" role="switch" data-session-player-sharing ${description}
         ${shared ? "checked" : ""} ${!canShare && !shared ? "disabled" : ""}>
     </label>

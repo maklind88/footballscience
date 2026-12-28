@@ -279,7 +279,7 @@ test("Team can request the squad's keepers for Warm Up and regular blocks before
   await root.getByRole("button", { name: "GK mode", exact: true }).click();
   await expect(root.locator(".session-gk-availability dd")).toHaveText(["Not set", "Not set"]);
   await expect(root.locator("[data-session-gk-team-required]")).toHaveText(["1", "2", "2"]);
-  await expect(root.locator(".session-gk-pending")).toHaveText(["1 pending", "2 pending", "2 pending"]);
+  await expect(root.locator("[data-session-gk-team-row] td:first-of-type")).toHaveText(["1", "2", "2"]);
   await expect(root.locator(".session-gk-shortfall")).toHaveCount(0);
   await expect(root.locator("[data-session-gk-with-coach]")).toHaveText(["0", "0", "0"]);
   await expect(root.locator("[data-session-gk-team-join-marker]")).toHaveCount(0);
@@ -780,7 +780,7 @@ test("GK timeline matches the coach sheet and stays readable on smaller screens"
   expect(server.writes).toEqual([]);
 });
 
-test("GK print shows proportional Team intervals and pending requests without exposing private details", async ({ page }, testInfo) => {
+test("GK timeline and print show requested counts before Medical reports without exposing private details", async ({ page }, testInfo) => {
   const day = "2026-12-11";
   const roster = ["Keeper A", "Keeper B", "Keeper C"].map((name, i) => ({
     name, id: `keeper-${i}`, position: "GK", participation: null,
@@ -789,8 +789,8 @@ test("GK print shows proportional Team intervals and pending requests without ex
     { id: "warm-up", label: "Warm Up", title: "Warm Up", minutes: 10 },
     { id: "one", label: "Block 1", title: "Position Specific - Technical & Passing", minutes: 15 },
     { id: "two", label: "Block 2", title: "Possession (10v10)", minutes: 20, goalkeeperRequirement: { count: 1, inherit: false } },
-    { id: "three", label: "Block 3", title: "Big Sided Games", minutes: 30, goalkeeperRequirement: { count: 3, inherit: false } },
-    { id: "four", label: "Block 4", title: "Set Pieces", minutes: 15 },
+    { id: "three", label: "Block 3", title: "Big Sided Games", minutes: 30, goalkeeperRequirement: { count: 2, inherit: false } },
+    { id: "four", label: "Block 4", title: "Set Pieces", minutes: 15, goalkeeperRequirement: { count: 3, inherit: false } },
   ];
   const goalkeeperPlan = {
     postSessionNotes: "Private reflection",
@@ -810,14 +810,15 @@ test("GK print shows proportional Team intervals and pending requests without ex
   const root = page.locator("#sessionPlannerWorkspace");
   await root.getByRole("button", { name: "GK mode", exact: true }).click();
   await expect(root.locator(".session-gk-availability dd")).toHaveText(["Not set", "Not set", "Not set"]);
+  const requested = ["0", "0", "1", "2", "3"];
+  await expect(root.locator("[data-session-gk-team-row] td:first-of-type")).toHaveText(requested);
   await root.getByRole("button", { name: "Print goalkeeper plan" }).click();
   const dialog = root.getByRole("dialog", { name: "Print goalkeeper plan" });
   const sheet = dialog.locator(".session-gk-print-document");
   await expect(sheet.locator(".session-gk-print-summary dd")).toHaveText(["10 min", "Not scheduled"]);
   await expect(sheet.locator(".is-handover, [data-gk-pitch]")).toHaveCount(0);
   await expect(sheet.locator("tbody td:first-child")).toHaveText(["0–10 min", "10–25 min", "25–45 min", "45–75 min", "75–90 min"]);
-  await expect(sheet.locator(".session-gk-print-count > :first-child")).toHaveText(["0", "0", "1", "3", "0"]);
-  await expect(sheet.locator(".session-gk-print-pending")).toHaveText(["1 pending", "3 pending"]);
+  await expect(sheet.locator(".session-gk-print-count")).toHaveText(requested);
   await expect(sheet.locator(".session-gk-print-short")).toHaveCount(0);
   await expect(sheet.locator(".session-gk-print-scale span")).toHaveText(["0′", "45′", "90′"]);
   await expect(sheet).toContainText("3 unconfirmed goalkeepers excluded from availability.");
@@ -854,6 +855,7 @@ test("GK print shows proportional Team intervals and pending requests without ex
     await dialog.getByRole("button", { name: "Print", exact: true }).click();
     const printed = page.locator("body > [data-session-print-root]");
     await expect(printed.locator(".session-gk-print-span")).toHaveCount(blocks.length);
+    await expect(printed.locator(".session-gk-print-count")).toHaveText(requested);
     await expect(printed).not.toContainText(/Keeper [ABC]\b|Private reflection/);
     await page.pdf({ path: testInfo.outputPath(`shortage-${paper}.pdf`), preferCSSPageSize: true, printBackground: true });
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));

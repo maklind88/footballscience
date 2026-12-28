@@ -281,12 +281,6 @@
   gap: .1em;
 }
 
-.session-gk-print-pending {
-  color: var(--gk-muted);
-  font-size: .8em;
-  font-weight: 550;
-}
-
 .session-gk-print-short {
   padding: .13em .33em;
   border: 1px solid #d9b580;

@@ -215,7 +215,7 @@ export function formatGoalkeeperInterval({ start, end }) {
 }
 
 function renderTimelineRow(row, isHandover) {
-  const { requested, withCoach, pending, shortfall, title, label, id } = row;
+  const { requested, withCoach, shortfall, title, label, id } = row;
   return `
     <tr data-session-gk-team-row="${escapeHtml(id)}"${isHandover ? ' aria-current="true"' : ""}>
       <th scope="row">
@@ -227,7 +227,6 @@ function renderTimelineRow(row, isHandover) {
       </th>
       <td>
         <span data-session-gk-team-required>${requested}</span>
-        ${pending > 0 ? `<small class="session-gk-pending">${pending} pending</small>` : ""}
         ${shortfall > 0 ? `<small class="session-gk-shortfall">${shortfall} short</small>` : ""}
       </td>
       <td><strong data-session-gk-with-coach>${withCoach ?? "—"}</strong></td>

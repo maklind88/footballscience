@@ -11,9 +11,20 @@ export function renderTacticalFootball(pile = false) {
   return `<svg class="session-tactical-football" viewBox="0 0 ${pile ? "48 46" : "24 24"}" aria-hidden="true" focusable="false">${art}</svg>`;
 }
 
-export function renderTacticalGoalPhoto() {
-  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false" aria-hidden="true">
-    <image href="assets/set-pieces/pitch-goal-reference.png" width="100" height="100" preserveAspectRatio="none"></image>
+// Clip the ground shadow at the feet of the original photo. The front
+// frame is a separate layer so it can turn white without tinting the net.
+const goalNet = "assets/set-pieces/pitch-goal-reference.png";
+export const sessionGoalNet = `
+  <image href="${goalNet}" width="100" height="100" preserveAspectRatio="none"
+    style="filter:grayscale(1) brightness(.2);clip-path:polygon(0 0,100% 0,100% 46%,88.4% 51%,87.5% 88%,85.7% 88%,82.1% 71.25%,17.55% 71.25%,14.45% 88%,12.85% 88%,11.9% 51%,0 41%)"/>`;
+const whitePosts = `
+  <path class="session-goal-posts" fill="#fff" stroke="#34393c" stroke-width=".23" stroke-linejoin="round"
+    d="M12 44.6H88.5L87.5 86.4Q86.6 89 85.7 86.4L86.65 47.5H13.85L14.65 86.4Q13.75 89 12.85 86.4Z"/>`;
+
+export function renderTacticalGoalPhoto(plannerToolbox) {
+  const reference = `<image href="${goalNet}" width="100" height="100" preserveAspectRatio="none"/>`;
+  return `<svg class="${plannerToolbox ? "session-goal-frame" : "session-goal-reference"}" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+    ${plannerToolbox ? sessionGoalNet + whitePosts : reference}
   </svg>`;
 }
 

@@ -7,6 +7,7 @@ if (process.env.FS_CHAT_WEBKIT === "1") test.use({ browserName: "webkit" });
 test.beforeEach(async ({ page }) => {
   const renderer = createSessionPlannerVisualRenderer({
     allowChatShare: true,
+    plannerToolbox: true,
     compactHeader: true,
     getPitchModeOptions: () => tacticalBoardPitchModeOptions,
     getState: () => ({ tacticalboardOpen: true, tool: "blue-player", lineStyle: "solid", color: "#111827" }),

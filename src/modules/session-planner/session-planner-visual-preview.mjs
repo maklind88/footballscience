@@ -20,7 +20,7 @@ export function createSessionPlannerVisualPreview({
       ? `data-session-pitch-goal="${end}" role="button" tabindex="0" aria-label="Move ${side} pitch goal" title="Drag onto the pitch or press Enter. Delete to reset."`
       : 'aria-hidden="true"';
     return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" ${attributes}>
-    ${renderTacticalGoalPhoto()}
+    ${renderTacticalGoalPhoto(plannerToolbox)}
   </div>`;
   }
 

@@ -185,7 +185,7 @@
   margin-inline: auto;
 }
 
-.session-gk-print-content [data-gk-pitch] image { display: none; }
+.session-gk-print-content [data-gk-pitch] .session-goal-frame { display: none; }
 .session-gk-print-content .session-gk-print-goal { display: inline; }
 
 .session-gk-print-requests table {

@@ -151,7 +151,7 @@ export function createSessionPlannerVisualElements({
         ${dataAttribute}
         ${accessibilityAttributes}
         style="${style}"
-      >${photo ? renderTacticalGoalPhoto() : ""}</span>
+      >${photo ? renderTacticalGoalPhoto(options.plannerToolbox) : ""}</span>
     `;
     }
     if (element.type === "coach") {

@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
+import { sessionGoalNet } from "./session-planner-tactical-symbols.mjs";
 
 export const goalkeeperPitches = Object.freeze([
   { id: "box", label: "18-yard box" },
@@ -101,8 +102,8 @@ function renderField(pitch, height) {
         <path d="M-7.313 16.5A9.15 9.15 0 0 0 7.313 16.5"/>
       </g>
       <circle cy="11" r=".36" fill="white"/>
-      <image href="assets/set-pieces/pitch-goal-reference.png" x="-5.02" y="-5.29" width="10.04" height="6.01"
-        style="filter:grayscale(1) brightness(.18)"/>
+      <svg class="session-goal-frame" x="-5.02" y="-5.29" width="10.04" height="6.01" viewBox="0 0 100 100"
+        preserveAspectRatio="none">${sessionGoalNet}</svg>
       ${printGoal()}
     </g>`;
 }

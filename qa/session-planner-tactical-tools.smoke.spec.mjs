@@ -150,6 +150,7 @@ for (const mode of ["full", "full-wide", "attacking-half", "defending-half", "go
     const untouched = (await readBlock(page)).tacticalFrames[1];
     const goal = modal.locator('.session-tactical-mini-goal[data-session-tactical-element-id="goal"]');
     await expect(goal.locator("svg")).toHaveCSS("pointer-events", "none");
+    await expect(goal.locator("svg")).toHaveCSS("filter", "none");
     await goal.click();
     const rotate = modal.getByRole("button", { name: "Rotate Goal", exact: true });
     const handle = await stableHover(page, rotate);
@@ -460,6 +461,17 @@ test("11v11 goal matches the fixed net and keeps its grip clear of the artwork",
   const goal = modal.locator(".session-tactical-big-goal");
   const fixed = modal.locator(".session-pitch-goal-top");
   await expect(goal.locator("image")).toHaveAttribute("href", await fixed.locator("image").getAttribute("href"));
+  const preview = page.locator(".session-media-preview .session-pitch-goal-bottom").first();
+  for (const net of [preview, fixed, goal]) {
+    await expect(net).toHaveCSS("box-shadow", "none");
+    await expect(net.locator("svg")).toHaveCSS("filter", "none");
+    await expect(net.locator("image")).toHaveCSS("clip-path", /^polygon/);
+    await expect(net.locator("image")).not.toHaveCSS("filter", /drop-shadow/);
+  }
+  await expect(preview.locator(".session-goal-posts")).toBeHidden();
+  await expect(fixed.locator(".session-goal-posts")).toBeHidden();
+  await expect(goal.locator(".session-goal-posts")).toBeVisible();
+  await expect(goal.locator(".session-goal-posts")).toHaveCSS("fill", "rgb(255, 255, 255)");
   const grip = await modal.locator("[data-session-tactical-rotate-handle]").boundingBox();
   expect(grip.y + grip.height).toBeLessThan((await goal.boundingBox()).y);
   for (const mode of ["full", "full-wide"]) {

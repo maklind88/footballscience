@@ -54,8 +54,11 @@ for (const touch of [false, true]) {
       const bottom = board.locator(".session-pitch-goal-bottom");
       const extra = board.locator('[data-session-tactical-element-id="extra"]');
       const moved = board.locator('.session-tactical-big-goal:not([data-session-tactical-element-id="extra"])');
+      await expect(top.locator(".session-goal-posts")).toBeHidden();
       const drop = await dragGoal(page, top, touch, 105, 180);
       await expect(moved).toHaveCount(1);
+      await expect(moved.locator(".session-goal-posts")).toBeVisible();
+      await expect(bottom.locator(".session-goal-posts")).toBeHidden();
       await expect(top).toBeHidden();
       await expect(bottom).toBeVisible();
       await expect(extra).toBeVisible();
@@ -68,6 +71,7 @@ for (const touch of [false, true]) {
         await page.locator("[data-session-open-tacticalboard]").click();
         await expect(top).toBeHidden();
         await expect(moved).toBeVisible();
+        await expect(moved.locator(".session-goal-posts")).toBeVisible();
         await extra.click();
         await page.keyboard.press("Delete");
         await expect(extra).toHaveCount(0);
@@ -79,14 +83,17 @@ for (const touch of [false, true]) {
       else await remove.click();
       await expect(moved).toHaveCount(0);
       await expect(top).toBeVisible();
+      await expect(top.locator(".session-goal-posts")).toBeHidden();
       await expect(bottom).toBeVisible();
       if (touch) await expect(extra).toBeVisible();
 
       await board.locator('[data-session-undo-board="tactical"]').click();
       await expect(moved).toBeVisible();
+      await expect(moved.locator(".session-goal-posts")).toBeVisible();
       await expect(top).toBeHidden();
       await board.locator('[data-session-redo-board="tactical"]').click();
       await expect(top).toBeVisible();
+      await expect(top.locator(".session-goal-posts")).toBeHidden();
       await expect(moved).toHaveCount(0);
     });
   });
@@ -134,6 +141,7 @@ test("both nets can move without resizing the pitch, and reset per frame", async
   await page.locator("[data-session-open-print]").click();
   const print = page.locator(".session-print-document");
   await expect(print.locator(".session-tactical-big-goal image")).toHaveCount(3);
+  await expect(print.locator(".session-tactical-big-goal .session-goal-posts:visible")).toHaveCount(3);
   await expect(print.locator(".session-pitch-goal-photo")).toHaveCount(0);
 });
 
@@ -145,7 +153,9 @@ test("a double click or an aborted drag leaves no objects on the pitch", async (
   const start = await top.boundingBox();
   await page.mouse.move(start.x + 25, start.y + 20);
   await page.mouse.down();
+  await expect(top.locator(".session-goal-posts")).toBeHidden();
   await page.mouse.move(start.x + 65, start.y + 140, { steps: 4 });
+  await expect(top.locator(".session-goal-posts")).toBeVisible();
   const moving = await top.boundingBox();
   expect(moving.x - start.x).toBeCloseTo(40, 0);
   expect(moving.y - start.y).toBeCloseTo(120, 0);
@@ -153,5 +163,6 @@ test("a double click or an aborted drag leaves no objects on the pitch", async (
   await page.mouse.move(10, 10);
   await page.mouse.up();
   expect(await top.boundingBox()).toEqual(start);
+  await expect(top.locator(".session-goal-posts")).toBeHidden();
   await expect(board.locator(".session-tactical-marker")).toHaveCount(1);
 });

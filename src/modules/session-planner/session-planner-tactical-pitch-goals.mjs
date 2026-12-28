@@ -17,6 +17,8 @@ export function pitchGoalElement(goal, point) {
   };
 }
 
+const dragThreshold = 4;
+
 // The fixed net starts outside the 0–100 pitch coordinates. Move that exact
 // node under the pointer and commit one editable object only on a valid drop.
 export function dragPitchGoal(event, goal, canvas, onDrop) {
@@ -31,17 +33,19 @@ export function dragPitchGoal(event, goal, canvas, onDrop) {
     const pitch = canvas.getBoundingClientRect();
     const dx = (move.clientX - clientX + start.left - pitch.left) / bounds.width;
     const dy = (move.clientY - clientY + start.top - pitch.top) / bounds.height;
+    goal.classList.toggle("is-moving", Math.hypot(move.clientX - clientX, move.clientY - clientY) >= dragThreshold);
     goal.style.translate = `${dx * 100}% ${dy * 100}%`;
   }, options);
 
   function finish(up) {
     if (up.pointerId !== pointerId) return;
     scope.abort();
+    goal.classList.remove("is-moving");
     goal.style.removeProperty("translate");
     if (up.type !== "pointerup" || !canvas.isConnected) return;
     const dx = up.clientX - clientX;
     const dy = up.clientY - clientY;
-    if (Math.hypot(dx, dy) < 4) return;
+    if (Math.hypot(dx, dy) < dragThreshold) return;
     const pitch = canvas.getBoundingClientRect();
     const x = bounds.left + bounds.width / 2 + dx;
     const y = bounds.top + bounds.height / 2 + dy;

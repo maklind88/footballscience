@@ -30,6 +30,8 @@ test("the diagram draws a zoomed penalty area by default, a full half or unmarke
   const defaultPitch = renderGoalkeeperPitch();
   expect(defaultPitch).toContain('data-gk-pitch="box"');
   expect(defaultPitch).toContain("pitch-goal-reference.png");
+  expect(defaultPitch).toContain("clip-path:polygon");
+  expect(defaultPitch).not.toContain("session-goal-posts");
   expect(defaultPitch).toContain("A9.15 9.15");
   expect(defaultPitch).not.toContain('width="65"');
   const half = renderGoalkeeperPitch({ pitch: "half", marks: [] });

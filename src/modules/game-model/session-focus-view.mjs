@@ -22,7 +22,7 @@ export function renderFocusLauncher(model, overview, state) {
   const empty = !focusSchedule?.activities?.length;
   const summary = !focusSchedule?.activityId ? "Choose training"
     : state.drafts.size ? "Unpublished changes"
-    : overview.linked ? `${overview.covered} of ${overview.linked} players with focus`
+    : overview.players.length ? `${overview.linked} linked · ${overview.covered} with focus`
     : overview.published ? `${overview.published} of ${overview.positions.length} positions with focus`
     : "Choose actions for FS Player";
   const error = catalogError || (catalog && !Array.isArray(catalog.positionFocuses) ? "Focus unavailable." : "");
@@ -95,8 +95,8 @@ function recipients(overview, state) {
     <div class="fp-roster" data-focus-scroll="roster">
       ${rows.map(row => recipient(row, state, overview.rosterKnown)).join("") || '<p class="fp-muted">No matches found.</p>'}
     </div>
-    ${overview.linked ? `<div class="fp-coverage"><span>Players with focus</span><strong>${overview.covered} / ${overview.linked}</strong>
-      <progress max="${overview.linked}" value="${overview.covered}" aria-label="Players with focus"></progress></div>` : ""}
+    ${overview.linked ? `<div class="fp-coverage"><span>Linked players with focus</span><strong>${overview.covered} / ${overview.linked}</strong>
+      <progress max="${overview.linked}" value="${overview.covered}" aria-label="Linked players with focus"></progress></div>` : ""}
   </section>`;
 }
 

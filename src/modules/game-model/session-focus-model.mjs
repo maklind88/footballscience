@@ -38,7 +38,7 @@ export function focusOverview(catalog) {
     const player = matchPublication(target, saved, byId);
     const inherited = defaults.find(item => item.positionId === positionId).live;
     return { ...player, inherited, effective: linked ? (player.live.length ? player.live : inherited) : [] };
-  }).sort((a, b) => a.name.localeCompare(b.name, "en"));
+  }).sort((a, b) => Number(b.linked) - Number(a.linked) || a.name.localeCompare(b.name, "en"));
   for (const position of defaults) {
     const members = players.filter(player => player.positionId === position.positionId && player.linked);
     position.personal = members.filter(player => player.live.length);

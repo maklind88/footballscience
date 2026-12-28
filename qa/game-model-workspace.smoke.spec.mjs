@@ -406,7 +406,7 @@ test("personal focus overrides the position for one linked player and can revert
   const focusPlayers = [
     { id: "qa-alex", name: "Alex Taylor", positionId, linked: true },
     { id: "qa-casey", name: "Casey Smith", positionId, linked: true },
-    { id: "qa-jamie", name: "Jamie Day", positionId, linked: false },
+    { id: "qa-abby", name: "Abby Day", positionId, linked: false },
   ];
   const group = starterItems[2];
   const first = { ...group, id: "qa-scan", title: "Scan before receiving", when: "A teammate prepares to pass.", revision: 3 };
@@ -422,11 +422,14 @@ test("personal focus overrides the position for one linked player and can revert
   const dialog = await openPlayerAppFocus(page, panel);
   const alex = dialog.locator('[data-focus-player="qa-alex"]');
   const casey = dialog.locator('[data-focus-player="qa-casey"]');
-  const unlinked = dialog.locator('[data-focus-player="qa-jamie"]');
+  const unlinked = dialog.locator('[data-focus-player="qa-abby"]');
   const publish = dialog.locator("[data-focus-publish]");
   const titles = dialog.getByRole("list", { name: "Player app preview" }).locator("li strong");
   const action = item => dialog.locator(`[data-focus-action="${item.id}"]`);
-  await expect(dialog.getByRole("progressbar", { name: "Players with focus" })).toHaveAttribute("max", "2");
+  await expect(panel.locator("[data-focus-open]")).toContainText("2 linked · 2 with focus");
+  await expect(dialog.locator("[data-focus-player]").first()).toHaveAttribute("data-focus-player", "qa-alex");
+  await expect(alex).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("progressbar", { name: "Linked players with focus" })).toHaveAttribute("max", "2");
   await unlinked.click();
   await expect(unlinked).toContainText("Not linked");
   await expect(dialog.locator("[data-focus-action]")).toHaveCount(0);
@@ -473,7 +476,7 @@ test("personal focus overrides the position for one linked player and can revert
   await dialog.locator('[data-focus-position="CMF-6"]').click();
   const audience = dialog.locator(".fp-audience");
   await expect(audience).toContainText("Casey Smith");
-  await expect(audience).not.toContainText(/Alex Taylor|Jamie Day/);
+  await expect(audience).not.toContainText(/Alex Taylor|Abby Day/);
   await expect(titles).toHaveText([group.title]);
 
   await dialog.locator('[data-focus-mode="players"]').click();

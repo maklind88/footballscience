@@ -1001,6 +1001,12 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   expect(popup.y).toBeLessThan(100);
   expect(popup.x + popup.width).toBeGreaterThan(1100);
   await expect(toastBrand).toHaveText("Football Science");
+  await expect(toastBrand.locator('[data-alert-kind="chat"] svg')).toBeVisible();
+  await expect(toastOpen.locator(".staff-alert-title")).toHaveText("New message from QA Colleague");
+  await expect(toastOpen.locator(".staff-alert-detail")).toHaveText("North Carolina Courage Chat");
+  await toast.screenshot({ path: test.info().outputPath("chat-banner.png"), animations: "disabled" });
+  await expect(toast).toHaveCSS("border-radius", "19px");
+  await expect(toast.locator(".staff-alert-title")).toHaveCSS("overflow-wrap", "anywhere");
   await expect(toastBrand.locator('img[src="/assets/football-science-mark.png"]')).toBeVisible();
   await expect(toast.getByRole("button", { name: "Dismiss chat notification", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.qaChatNativeNotifications)).toEqual([]);
@@ -1060,6 +1066,31 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await expect(badge).toHaveCount(0);
   await expect(page.locator('.top-icon-menu-item[data-open-workspace="home"].has-notification')).toHaveCount(0);
   expect(serverMessages[0].readBy.includes(qaChatCurrentUserId)).toBe(true);
+});
+
+test("Chat banner fits a narrow screen with a long sender and opens the message from the logo", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  const { serverMessages } = await installUnreadTeamChat(page);
+  const sender = "Alexandria".repeat(4);
+  const message = serverMessages[0];
+  message.author.lastName = sender;
+  await bootApp(page);
+  const banner = page.locator("[data-dashboard-chat-widget-toast]");
+  await expect(banner).toBeInViewport({ ratio: 1 });
+  await expect(banner.locator(".staff-alert-title")).toContainText(sender);
+  await expect(banner.getByRole("button", { name: "Dismiss chat notification" })).toBeInViewport({ ratio: 1 });
+  expect(await banner.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await banner.screenshot({ path: test.info().outputPath("mobile-chat-banner.png"), animations: "disabled" });
+  for (const selector of [".staff-alert-close", ".staff-alert-title", ".staff-alert-logo"]) {
+    expect(await banner.locator(selector).evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    }), selector + " must not sit behind the Home search").toBe(true);
+  }
+  await banner.locator(".staff-alert-logo").click();
+  await expect(page.locator(".dashboard-chat-widget.is-open")).toBeVisible();
+  await expect(banner).toBeHidden();
+  await expect.poll(() => message.readBy.includes(qaChatCurrentUserId)).toBe(true);
 });
 
 test("Chat launcher alone shows 99+ while the bell stays empty despite normal training and matches", async ({ page }) => {
@@ -1129,7 +1160,7 @@ test("Chat uses a branded native fallback when the browser tab is hidden", async
 
   await bootApp(page);
   await expect.poll(() => page.evaluate(() => window.qaChatNativeNotifications)).toEqual([{
-    title: "Football Science",
+    title: "Football Science · 💬 Chat",
     body: "New message from QA Colleague · North Carolina Courage Chat",
     icon: "/assets/football-science-mark.png",
     badge: "/assets/football-science-mark.png",

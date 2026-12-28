@@ -2811,7 +2811,7 @@ const body = [notification.title, notification.body]
   .map((line) => String(line || "").trim())
   .filter(Boolean)
   .join(" · ") || "New chat activity";
-const browserNotification = new win.Notification("Football Science", {
+const browserNotification = new win.Notification("Football Science · 💬 Chat", {
 body,
 icon: "/assets/football-science-mark.png",
 badge: "/assets/football-science-mark.png",

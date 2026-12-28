@@ -75,25 +75,28 @@ async function reminderEvents(ctx, { feed = collect, assigned = tasks, personal 
   const stored = receipts ? JSON.parse(receipts.value) : [];
   if (!Array.isArray(stored) || stored.some(key => !/^[a-f0-9]{64}$/.test(key))) throw new Error("Invalid receipts.");
   const seen = new Set(stored);
-  const events = new Set();
-  function addUnread(key) {
+  const events = new Map();
+  function addUnread(key, category) {
     const id = digest(["bell-v1", actor.id, team.id, JSON.stringify(key)]);
-    if (!seen.has(id)) events.add(id);
+    if (!seen.has(id)) events.set(id, category);
   }
-  [...taskKeys, ...reviewKeys].forEach(addUnread);
+  taskKeys.forEach(key => addUnread(key, "task"));
+  reviewKeys.forEach(key => addUnread(key, "reminder"));
   for (const row of home.notices) {
     if (row.kind === "reflections") continue; // Already delivered by the feedback opt-in.
     if (row.kind === "schedule-change" && (!ctx.agenda || Date.now() - ctx.now >= ctx.agenda.remainingMs)) continue;
-    if (updates.has(row.kind)) addUnread(["update", row.date, row.revision]);
+    if (updates.has(row.kind)) addUnread(["update", row.date, row.revision],
+      row.kind === "schedule-change" ? "schedule" : "reminder");
     else if (row.kind === "training-review") {
       // Completing one part is not a new reminder for the other part.
-      if (row.personalPending) events.add(digest(["personal", row.date, row.remindedAt || 0]));
-      if (row.teamPending) events.add(digest(["team", row.date]));
+      if (row.personalPending) events.set(digest(["personal", row.date, row.remindedAt || 0]), "training");
+      if (row.teamPending) events.set(digest(["team", row.date]), "training");
     } else if (["idp-training", "idp-reviews", "body-medical", "medical-followup", "rtp-review", "rpe-missing"].includes(row.kind)) {
-      events.add(digest([row.kind, row.revision]));
+      events.set(digest([row.kind, row.revision]), row.kind.startsWith("idp-") ? "idp" : "reminder");
     }
   }
-  return { events: [...events].sort(), partial: home.partial };
+  // Categories stay in memory. Preserve all existing digest and read identities.
+  return { events: [...events.keys()].sort(), categories: events, partial: home.partial };
 }
 
 module.exports = { reminderContext, reminderEvents };

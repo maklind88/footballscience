@@ -46,7 +46,15 @@ export function createChatWidgetToast({
     if (!toastText) {
       return false;
     }
-    toastText.textContent = toastState.text;
+    const context = toastOpenButton.querySelector("[data-dashboard-chat-toast-context]");
+    const split = Boolean(context && toastState.messageId && toastState.heading && toastState.context);
+    toastText.textContent = split ? toastState.heading : toastState.text;
+    if (context) {
+      context.textContent = split ? toastState.context : "";
+      context.hidden = !split;
+      if (split) toastOpenButton.setAttribute("aria-label", toastState.text);
+      else toastOpenButton.removeAttribute("aria-label");
+    }
     if (toastBrand) {
       toastBrand.hidden = !toastState.messageId;
     }
@@ -74,6 +82,8 @@ export function createChatWidgetToast({
 
     const toastState = {
       text: String(messageText || "").trim(),
+      heading: options?.heading,
+      context: options?.context,
       createdAt: Date.now(),
       threadId: normalizeDashboardChatThreadId(threadId, dashboardChatTeamThreadId),
       message: options?.message || null,
@@ -110,6 +120,12 @@ export function createChatWidgetToast({
       const toastOpenButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-open]");
       const toastDismissButton = toastRoot.querySelector?.("[data-dashboard-chat-toast-dismiss]") || null;
       const toastText = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-text]");
+      const context = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-context]");
+      if (context) {
+        context.hidden = true;
+        context.textContent = "";
+        toastOpenButton.removeAttribute("aria-label");
+      }
       const toastBrand = toastOpenButton?.querySelector?.("[data-dashboard-chat-toast-brand]");
       toastRoot.hidden = true;
       if (toastText) toastText.textContent = "";
@@ -274,15 +290,14 @@ export function createChatWidgetToast({
       return;
     }
 
+    const heading = mentionedCurrentUser ? `${senderName} mentioned you` : `New message from ${senderName}`;
     showDashboardChatWidgetToast(
-      mentionedCurrentUser
-        ? `${senderName} mentioned you in ${threadName}`
-        : `New message from ${senderName} in ${threadName}`,
+      `${heading} in ${threadName}`,
       latestVisibleMessage.threadId,
-      { message: latestVisibleMessage }
+      { message: latestVisibleMessage, heading, context: threadName === senderName ? "Direct message" : threadName }
     );
     sendBrowserNotification({
-      title: mentionedCurrentUser ? `${senderName} mentioned you` : `New message from ${senderName}`,
+      title: heading,
       body: threadName,
       threadId: latestVisibleMessage.threadId,
       messageId: latestVisibleMessage.id,

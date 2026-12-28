@@ -306,6 +306,11 @@ html body.has-dashboard-chat-widget.is-booting .dashboard-chat-widget-root {
     box-shadow: 0 0 0 1.35px var(--chat-badge-outline, var(--fs-page-bg)) !important;
   }
 }
+/* The narrow Home search wraps onto a second row in a separate stacking
+   context. Keep the preview and its close button together above that row. */
+:is(.platform-masthead, .platform-masthead-actions):has(#platformChatDock [data-dashboard-chat-widget-toast]:not([hidden])) {
+  z-index: 3;
+}
 #platformChatDock .dashboard-chat-widget-toast {
   inset: calc(100% + .65rem) 0 auto auto !important;
   transform: none !important;

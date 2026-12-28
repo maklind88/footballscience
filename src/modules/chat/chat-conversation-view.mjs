@@ -3,6 +3,8 @@ import { renderDashboardChatGroupCreateForm } from "./chat-group-create.mjs";
 import { renderDashboardChatConversationMenuItem } from "./chat-conversation-menu.mjs";
 import { renderChatBoardPreview } from "./chat-board-share.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { staffAlertBrand } from "../platform/staff-alert-brand.mjs";
+import { homeIcon } from "../home/home-icons.mjs";
 import {
   chatSearchIconMarkup, chatNavIconMarkup, getFirstUnreadMessageId, normalizeDashboardChatApiStatus,
   getStableDashboardChatApiDisplayStatus, renderDashboardChatApiStatusBanner,
@@ -324,14 +326,12 @@ export function createChatConversationView({
           `
       }
       <div class="dashboard-chat-widget-toast" data-dashboard-chat-widget-toast aria-live="polite" aria-atomic="true" hidden>
-        <button type="button" class="dashboard-chat-widget-toast-open" data-dashboard-chat-toast-open>
-          <span class="dashboard-chat-widget-toast-brand" data-dashboard-chat-toast-brand hidden aria-hidden="true">
-            <img src="/assets/football-science-mark.png" alt="" width="18" height="18">
-            <span>Football Science</span>
-          </span>
-          <span data-dashboard-chat-toast-text></span>
+        <button type="button" class="dashboard-chat-widget-toast-open staff-alert-open" data-dashboard-chat-toast-open>
+          <span data-dashboard-chat-toast-brand hidden aria-hidden="true">${staffAlertBrand("chat")}</span>
+          <span class="staff-alert-title" data-dashboard-chat-toast-text></span>
+          <span class="staff-alert-detail" data-dashboard-chat-toast-context hidden></span>
         </button>
-        <button type="button" class="dashboard-chat-widget-toast-dismiss" data-dashboard-chat-toast-dismiss aria-label="Dismiss chat notification" title="Dismiss chat notification">&times;</button>
+        <button type="button" class="dashboard-chat-widget-toast-dismiss staff-alert-close" data-dashboard-chat-toast-dismiss aria-label="Dismiss chat notification" title="Dismiss chat notification">${homeIcon("x")}</button>
       </div>
       ${renderConfirmDialog(confirmAction)}
       ${isOpen ? groupCreateOverlayMarkup : ""}

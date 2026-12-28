@@ -105,6 +105,9 @@ test("New Staff notices appear at top right without taking focus or marking anyt
   account.notices = [{ kind: "training-review", personalPending: true, date, revision: "c".repeat(64) }];
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(banner).toContainText("Training reflection reminder");
+  await expect(banner.locator(".staff-alert-name")).toHaveText("Football Science");
+  await expect(banner.locator('[data-alert-kind="training"] svg')).toBeVisible();
+  await expect(banner.locator(".staff-alert-logo img")).toBeVisible();
   await expect(bell).toBeFocused();
   const rect = await banner.boundingBox();
   expect(rect.y).toBeLessThan(32);
@@ -116,6 +119,14 @@ test("New Staff notices appear at top right without taking focus or marking anyt
   account.notices.push({ kind: "reflections", count: 1, date, revision: "d".repeat(64) });
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(banner).toContainText("New player feedback");
+  await expect(banner.locator('[data-alert-kind="feedback"] svg')).toBeVisible();
+  await expect(banner).toBeInViewport({ ratio: 1 });
+  await banner.screenshot({ path: test.info().outputPath("feedback-banner.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.evaluate(() => document.body.classList.add("is-dark-mode"));
+  await expect(banner).toBeInViewport({ ratio: 1 });
+  await expect(banner).toHaveCSS("background-color", "rgb(36, 40, 46)");
+  await banner.screenshot({ path: test.info().outputPath("narrow-dark-banner.png"), animations: "disabled" });
   await banner.locator("[data-open-notices]").click();
   await expect(dialog).toBeVisible();
   await expect(banner).toHaveCount(0);

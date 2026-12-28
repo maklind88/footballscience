@@ -76,6 +76,15 @@ function notificationUrl(rawUrl) {
   return homeUrl;
 }
 
+// System banners use the OS layout. Keep the brand and topic in the
+// title even on systems that replace the supplied icon with a browser icon.
+const reminderCopy = new Map([
+  ["schedule", ["📅 Schedule", "Your team schedule has changed."]],
+  ["task", ["☑️ Tasks", "You have a new assignment."]],
+  ["training", ["📋 Training", "A training reflection is due."]],
+  ["idp", ["🎯 IDP", "There’s a new item to review in IDP."]],
+]);
+
 function describeNotification(payload) {
   if (payload.schema === "footballscience-chat-push-v1") {
     const body = [payload.test === true ? "" : payload.title, payload.body]
@@ -83,7 +92,7 @@ function describeNotification(payload) {
       .filter(Boolean)
       .join(" · ");
     return {
-      title: "Football Science",
+      title: payload.test === true ? "Football Science · 🔔 Test" : "Football Science · 💬 Chat",
       body: body || "New chat activity",
       tag: String(payload.tag || payload.threadId || "footballscience-chat"),
       data: {
@@ -94,17 +103,18 @@ function describeNotification(payload) {
     };
   }
   if (payload.schema === "footballscience-staff-push-v1" && payload.kind === "reminder") {
+    const [topic, body] = reminderCopy.get(payload.category) || ["🔔 Reminders", "New reminders or updates in Staff."];
     return {
-      title: "Football Science",
-      body: "New reminders or updates in Staff. Open Notifications to review.",
+      title: "Football Science · " + topic,
+      body,
       tag: /^footballscience-reminder-[0-9a-f]{32}$/.test(payload.tag) ? payload.tag : "footballscience-reminder",
       data: { url: notificationUrl("/?workspace=home&staffNotices=1") },
     };
   }
   const isPlayerFeedback = payload.schema === "footballscience-staff-push-v1" && payload.kind === "player-feedback";
   return {
-    title: "Football Science",
-    body: isPlayerFeedback ? "New player feedback is available." : "New activity is available.",
+    title: isPlayerFeedback ? "Football Science · 📝 Feedback" : "Football Science · 🔔 Staff",
+    body: isPlayerFeedback ? "New player feedback in IDP." : "New activity is available.",
     tag: isPlayerFeedback ? String(payload.tag || "footballscience-staff-player-feedback") : "footballscience-staff",
     data: { url: notificationUrl(isPlayerFeedback ? "/?workspace=idp" : "/?workspace=home") },
   };

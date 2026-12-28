@@ -41,14 +41,18 @@ test("Chromium acknowledges each Staff test and keeps both notifications", async
   }
   const stored = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
-    return (await registration.getNotifications()).map(n => n.tag);
+    return (await registration.getNotifications()).map(n => ({ tag: n.tag, title: n.title, icon: n.icon }));
   });
-  expect(stored.sort()).toEqual(tags.sort());
+  expect(stored.map(n => n.tag).sort()).toEqual(tags.sort());
+  for (const note of stored) {
+    expect(note.title).toBe("Football Science · 🔔 Test");
+    expect(note.icon).toBe(origin + "/assets/football-science-mark.png");
+  }
 });
 
-for (const [kind, body, destination] of [
-  ["player-feedback", "New player feedback is available.", "/?workspace=idp"],
-  ["reminder", "New reminders or updates in Staff. Open Notifications to review.", "/?workspace=home&staffNotices=1"],
+for (const [kind, topic, body, destination] of [
+  ["player-feedback", "📝 Feedback", "New player feedback in IDP.", "/?workspace=idp"],
+  ["reminder", "🔔 Reminders", "New reminders or updates in Staff.", "/?workspace=home&staffNotices=1"],
 ]) test("Chromium receives a Staff " + kind + " push after closing the app window", async ({ baseURL, context, page }) => {
   const origin = new URL(baseURL).origin;
   const fixtureUrl = `${origin}/qa/staff-worker-probe.html`;
@@ -90,7 +94,7 @@ for (const [kind, body, destination] of [
     const registration = await navigator.serviceWorker.ready;
     return (await registration.getNotifications({ tag })).map(({ title, body, data }) => ({ title, body, data }));
   }, tag)).toEqual([{
-    title: "Football Science",
+    title: "Football Science · " + topic,
     body,
     data: { url: origin + destination },
   }]);

@@ -1,47 +1,150 @@
+/* The chat widget keeps its existing dock and handlers. Message previews
+   and bell arrivals share their layout, independent of workspace styles. */
 .staff-arrival {
   position: fixed;
   z-index: 12000;
   top: max(14px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  width: min(338px, calc(100vw - 28px));
-  background: var(--fs-panel-bg-strong, white);
-  color: var(--fs-text, #141e31);
-  border: 1px solid var(--fs-border, #dde3ea);
-  border-radius: 16px;
-  box-shadow: 0 5px 22px rgb(10 25 50 / 16%);
-  overflow-wrap: anywhere;
 }
 body:has([data-dashboard-chat-widget-toast]:not([hidden])) .staff-arrival {
-  top: calc(max(14px, env(safe-area-inset-top)) + 164px);
+  top: calc(max(14px, env(safe-area-inset-top)) + 174px);
 }
-.staff-arrival button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  min-width: 40px;
-  min-height: 44px;
-  color: inherit;
-  font-size: 20px;
+:is(.staff-arrival, #dashboardChatWidgetRoot [data-dashboard-chat-toast-message][data-dashboard-chat-widget-toast]):not([hidden]) {
+  --alert-surface: #fff;
+  --alert-ink: #121921;
+  --alert-secondary: #536070;
+  --alert-line: rgb(30 45 67 / 11%);
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: start !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+  width: min(354px, calc(100vw - 32px)) !important;
+  max-width: none !important;
+  color: var(--alert-ink) !important;
+  background: var(--alert-surface) !important;
+  border: 1px solid var(--alert-line) !important;
+  border-radius: 19px !important;
+  box-shadow: 0 12px 32px rgb(16 28 46 / 14%), 0 2px 6px rgb(16 28 46 / 6%) !important;
+  text-align: left;
+  font: 400 14px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif !important;
+}
+body:is(.is-dark-mode, [data-theme-mode="dark"]) :is(.staff-arrival, #dashboardChatWidgetRoot [data-dashboard-chat-widget-toast][data-dashboard-chat-toast-message]) {
+  --alert-surface: #24282e;
+  --alert-ink: #f8f9fb;
+  --alert-secondary: #bec5cf;
+  --alert-line: rgb(255 255 255 / 15%);
+}
+:is(.staff-arrival, #dashboardChatWidgetRoot [data-dashboard-chat-widget-toast][data-dashboard-chat-toast-message]) button {
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  color: inherit !important;
+  background: none !important;
+  box-shadow: none !important;
+  font: inherit !important;
+  text-align: left !important;
   cursor: pointer;
 }
-.staff-arrival [data-open-notices] {
-  flex: 1;
-  gap: 12px;
-  padding: 12px 0 12px 14px;
-  text-align: left;
-  justify-content: flex-start;
-  font: 400 14px/1.4 system-ui, sans-serif;
+:is(.staff-arrival, #dashboardChatWidgetRoot [data-dashboard-chat-widget-toast][data-dashboard-chat-toast-message]) .staff-alert-open {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-auto-rows: auto;
+  align-items: center;
+  min-width: 0;
+  gap: 2px 16px !important;
+  padding: 12px 0 13px 15px !important;
+  border-radius: 17px !important;
+  white-space: normal !important;
 }
-.staff-arrival strong { display: block; font-weight: 600; }
-.staff-arrival img { border-radius: 9px; }
-.staff-arrival button:focus-visible { outline: 2px solid var(--fs-accent, #007aff); outline-offset: -3px; }
+.staff-alert-open [data-dashboard-chat-toast-brand]:not([hidden]) { display: contents; }
+.staff-alert-mark {
+  position: relative;
+  grid-area: 1 / 1 / 4 / 2;
+  width: 44px;
+  height: 44px;
+  align-self: center;
+}
+.staff-alert-logo {
+  display: block;
+  border-radius: 11px;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.staff-alert-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The app mark has extra white space below the artwork. */
+  transform: translate(2.7%, 7.3%) scale(1.21);
+}
+.staff-alert-symbol {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  bottom: -5px;
+  right: -6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--alert-surface);
+  color: white;
+  background: #d97706;
+}
+.staff-alert-symbol svg { width: 14px; height: 14px; stroke-width: 2.1; }
+[data-alert-kind="chat"] .staff-alert-symbol { background: #087bf1; }
+[data-alert-kind="feedback"] .staff-alert-symbol { background: #07835e; }
+[data-alert-kind="schedule"] .staff-alert-symbol { background: #de4046; }
+[data-alert-kind="training"] .staff-alert-symbol { background: #6b55d5; }
+[data-alert-kind="idp"] .staff-alert-symbol { background: #1777ab; }
+[data-alert-kind="task"] .staff-alert-symbol { background: #007e86; }
+[data-alert-kind="squad"] .staff-alert-symbol { background: #415cad; }
+.staff-alert-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .005em;
+  color: var(--alert-secondary);
+}
+:is(.staff-arrival, [data-dashboard-chat-toast-message]) .staff-alert-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.24;
+  font-weight: 650;
+  letter-spacing: -.018em;
+}
+.staff-alert-detail:not([hidden]) {
+  font-size: 13px;
+  color: var(--alert-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.staff-arrival, #dashboardChatWidgetRoot [data-dashboard-chat-widget-toast][data-dashboard-chat-toast-message]) .staff-alert-close {
+  display: grid;
+  place-items: center;
+  width: 40px !important;
+  height: 40px !important;
+  color: var(--alert-secondary) !important;
+  border-radius: 50% !important;
+}
+.staff-alert-close svg { box-sizing: border-box; padding: 3px; width: 21px; height: 21px; border-radius: 50%; }
+.staff-alert-close:hover svg { background: var(--alert-line, #e9edf1); }
+.staff-alert-open:focus-visible, .staff-alert-close:focus-visible {
+  outline: 2px solid #0972db !important;
+  outline-offset: -3px !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .staff-arrival, [data-dashboard-chat-widget-toast][data-dashboard-chat-toast-message]:not([hidden]) {
+    animation: staff-arrive 180ms ease-out;
+  }
+  @keyframes staff-arrive { from { opacity: 0; translate: 0 -5px; } }
+}
 
 dialog.staff-desktop-notifications {
   --notice-muted: var(--fs-text-muted, #596579);

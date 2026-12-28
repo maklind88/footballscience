@@ -173,7 +173,7 @@ test("A provider response alone never confirms delivery and display can be teste
   const beforeDisplay = requests;
   await dialog.getByRole("button", { name: "Test display only" }).click();
   await expect(status).toContainText("Local display test only");
-  expect(await page.evaluate(() => window.__localBanner?.title)).toBe("Football Science");
+  expect(await page.evaluate(() => window.__localBanner?.title)).toBe("Football Science · 🔔 Test");
   expect(ids).toHaveLength(1);
   expect(requests).toBe(beforeDisplay);
   await testButton.click();

@@ -1,11 +1,20 @@
 import { reminderKey } from "./coach-reminders.mjs";
+import { staffAlertBrand } from "./staff-alert-brand.mjs";
+import { homeIcon } from "../home/home-icons.mjs";
 
-function label(row) {
-  if (row.kind === "reflections") return "New player feedback";
-  if (row.kind === "schedule-change") return "Schedule updated";
-  if (row.kind === "training-review") return "Training reflection reminder";
-  if (row.type === "task") return "A task was assigned to you";
-  return "New reminders or updates";
+function label(rows) {
+  const [row] = rows;
+  if (rows.some(item => item.kind !== row.kind || item.type !== row.type)) {
+    return ["reminder", "New reminders and updates", "View all in Notifications"];
+  }
+  if (row.kind === "reflections") return ["feedback", "New player feedback", "IDP · Player reflections"];
+  if (row.kind === "schedule-change") return ["schedule", "Schedule updated", "View changes to your team calendar"];
+  if (row.kind === "training-review") return ["training", "Training reflection reminder", "Sessions · Reflection due"];
+  if (row.kind === "idp-training") return ["idp", "IDP exercise ready", "Review on Player Board"];
+  if (row.kind === "idp-reviews") return ["idp", "IDP review due", "Player development"];
+  if (row.kind === "availability") return ["squad", "Player availability updated", "Squad Room"];
+  if (row.type === "task") return ["task", rows.length === 1 ? "New task assigned to you" : "New tasks assigned to you", "Home · Tasks"];
+  return ["reminder", "New Staff reminder", "Review in Notifications"];
 }
 
 function keys(row) {
@@ -26,23 +35,25 @@ export function createStaffBanners({ doc, scope, open }) {
     banner?.remove();
     banner = null;
   }
-  function show(text) {
+  function show([kind, title, detail]) {
     hide();
     banner = doc.createElement("aside");
     banner.className = "staff-arrival";
     banner.setAttribute("aria-label", "Staff notification");
-    banner.innerHTML = `<button type="button" data-open-notices>
-        <img width="34" height="34" src="/assets/football-science-mark.png" alt="">
-        <span><strong>Football Science</strong><span role="status"></span></span>
+    banner.innerHTML = `<button type="button" class="staff-alert-open" data-open-notices>
+        ${staffAlertBrand(kind)}
+        <strong class="staff-alert-title" role="status"></strong>
+        <span class="staff-alert-detail"></span>
       </button>
-      <button type="button" aria-label="Dismiss banner">×</button>`;
+      <button type="button" class="staff-alert-close" aria-label="Dismiss banner">${homeIcon("x")}</button>`;
     banner.addEventListener("click", event => {
       const view = event.target.closest("[data-open-notices]");
       hide();
       if (view && owner && scope() === owner) open();
     });
     doc.body.append(banner);
-    banner.querySelector('[role="status"]').textContent = text;
+    banner.querySelector('[role="status"]').textContent = title;
+    banner.querySelector(".staff-alert-detail").textContent = detail;
     function expire() {
       if (banner?.matches(":hover, :focus-within")) timer = win.setTimeout(expire, 2000);
       else hide();
@@ -68,6 +79,6 @@ export function createStaffBanners({ doc, scope, open }) {
     // Keep a short history so a failed fetch followed by a recovery is silent.
     previous = new Set([...new Set([...rows.flatMap(keys), ...(previous || [])])].slice(0, 1024));
     if (dialogOpen || doc.hidden || !doc.hasFocus() || !fresh.length) return;
-    show(fresh.length > 1 ? "New reminders or updates" : label(fresh[0]));
+    show(label(fresh));
   };
 }

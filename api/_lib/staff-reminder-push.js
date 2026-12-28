@@ -86,7 +86,7 @@ async function deliver(row, deps) {
   if (!current.enabled || current.lease > deps.now() || !await target(ref, deps)) return "skipped";
   const ctx = await deps.context(userId, teamId);
   if (ctx?.actor?.id !== userId || ctx.team.id !== teamId || ctx.team.organizationId !== ref.org) return "skipped";
-  const { events, partial } = await deps.events(ctx);
+  const { events, partial, categories } = await deps.events(ctx);
   const known = new Set(current.known);
   const fresh = events.filter(id => !known.has(id));
   if (!fresh.length) return partial ? "partial" : "quiet";
@@ -100,8 +100,13 @@ async function deliver(row, deps) {
   const confirmed = await load(ref, deps);
   if (!device || !confirmed.enabled || confirmed.revision !== lease || confirmed.lease <= deps.now()) return "skipped";
   const topic = createHash("sha256").update(JSON.stringify([row.state_key, fresh])).digest("hex").slice(0, 32);
+  // Only fresh items participate. Mixed, private and health-related batches
+  // keep the generic notification, even when another event is more specific.
+  const kinds = new Set(fresh.map(id => categories?.get(id)));
+  const category = kinds.size === 1 ? categories?.get(fresh[0]) : null;
   await deps.sendNotification(device, {
     schema: "footballscience-staff-push-v1", kind: "reminder", tag: "footballscience-reminder-" + topic,
+    ...(["schedule", "task", "training", "idp"].includes(category) && { category }),
   }, { topic, ttl: 3600 });
   return await save(ref, deps, lease, next) ? "sent" : "unsettled";
 }

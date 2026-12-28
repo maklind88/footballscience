@@ -381,7 +381,7 @@ body.is-dark-mode .dashboard-chat-widget.is-open :is(.dashboard-chat-settings-pr
   }
 
   .dashboard-chat-widget.is-open :is(.dashboard-chat-reply-ref, .dashboard-chat-attachment-draft, .dashboard-chat-evidence-card, .dashboard-chat-pins),
-  .dashboard-chat-widget .dashboard-chat-widget-toast:not([hidden]) {
+  .dashboard-chat-widget .dashboard-chat-widget-toast:not([hidden], [data-dashboard-chat-toast-message]) {
     border-color: var(--desktop-chat-line) !important;
     border-radius: 9px !important;
     background: var(--desktop-chat-panel) !important;

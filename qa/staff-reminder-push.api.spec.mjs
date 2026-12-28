@@ -69,6 +69,22 @@ test("Existing reminders are silent, concurrent minute runs coalesce additions a
   expect(state.messages).toHaveLength(1);
 });
 
+test("Reminder topics describe only fresh items and never expose a private, mixed or unknown category", async () => {
+  for (const [kinds, expected] of [
+    [["schedule"], "schedule"], [["task", "task"], "task"], [["training"], "training"],
+    [["idp"], "idp"], [["medical-followup"], undefined], [["schedule", "reminder"], undefined],
+    [["task", "training"], undefined], [["arbitrary text"], undefined],
+  ]) {
+    const { preference, tick, state, deps } = fixture();
+    await preference(true);
+    const categories = new Map([[a, "reminder"], ...kinds.map((k, i) => [String(i).repeat(64), k])]);
+    deps.events = async () => ({ events: [...categories.keys()], partial: false, categories });
+    expect((await tick()).sent).toBe(1);
+    expect(state.messages[0].data.category).toBe(expected);
+    expect(Object.keys(JSON.parse(state.row.value)).sort()).toEqual(["known", "lease"]);
+  }
+});
+
 test("No send on revoked device, foreign user, team change, ambiguous snapshot or corrupt delivery record", async () => {
   const { preference, tick, state } = fixture();
   expect((await preference(true, { ...actor, playerOnly: true })).status).toBe(403);
@@ -143,7 +159,7 @@ test("Real Home task projection only includes an open assignment to the current 
     ? { key, organizationId, value: JSON.stringify(tasks) } : null }) };
   const result = await projection.reminderEvents({ actor, team, role: actor.role, deps, canView: () => false });
   const digest = createHash("sha256").update(JSON.stringify(["bell-v1", actor.id, team.id, JSON.stringify(["task", task.id, ""])])).digest("hex");
-  expect(result).toEqual({ events: [digest], partial: false });
+  expect(result).toEqual({ events: [digest], categories: new Map([[digest, "task"]]), partial: false });
 });
 
 test("Only new authorized bell signals are projected, using account receipts and separate feedback opt-in", async () => {
@@ -167,6 +183,7 @@ test("Only new authorized bell signals are projected, using account receipts and
   });
   const initial = await project();
   expect(initial.events).toHaveLength(4);
+  expect([...initial.categories.values()].sort()).toEqual(["reminder", "task", "training", "training"]);
   expect(initial.events).toContain(receipt(["task", "pending", ""]));
   expect(initial.events).toContain(receipt(["private", b]));
   expect(initial.events.every(event => /^[0-9a-f]{64}$/.test(event))).toBe(true);

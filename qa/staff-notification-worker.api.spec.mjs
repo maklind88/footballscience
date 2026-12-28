@@ -58,8 +58,8 @@ test("Staff feedback produces a private desktop notification without open window
   }));
 
   expect(worker.imports).toEqual(["/src/core/sessions-offline-code-worker.js"]);
-  expect(worker.calls).toEqual([["show", "Football Science", {
-    body: "New player feedback is available.",
+  expect(worker.calls).toEqual([["show", "Football Science · 📝 Feedback", {
+    body: "New player feedback in IDP.",
     tag: "footballscience-staff-feedback-123",
     renotify: false,
     icon: "/assets/football-science-mark.png",
@@ -83,12 +83,31 @@ test("Staff reminder is neutral, refreshes only visible Staff windows and opens 
   await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1", kind: "reminder",
     title: "Private name", body: "Private note", url: "https://other.test", tag }));
   const url = homeUrl + "&staffNotices=1";
-  expect(worker.calls[0]).toEqual(["show", "Football Science", expect.objectContaining({
-    tag, body: "New reminders or updates in Staff. Open Notifications to review.", data: { url },
+  expect(worker.calls[0]).toEqual(["show", "Football Science · 🔔 Reminders", expect.objectContaining({
+    tag, body: "New reminders or updates in Staff.", data: { url },
   })]);
   expect(hints).toEqual([{ type: "staff-notices-changed" }]);
   await worker.dispatch("notificationclick", clickedNotification(url, worker.calls));
   expect(worker.calls.at(-1)).toEqual(["open", url]);
+});
+
+test("System banners identify the Staff category using only neutral, predefined copy", async () => {
+  for (const [category, topic, body] of [
+    ["schedule", "📅 Schedule", "Your team schedule has changed."],
+    ["task", "☑️ Tasks", "You have a new assignment."],
+    ["training", "📋 Training", "A training reflection is due."],
+    ["idp", "🎯 IDP", "There’s a new item to review in IDP."],
+    ["medical-followup", "🔔 Reminders", "New reminders or updates in Staff."],
+    ["__proto__", "🔔 Reminders", "New reminders or updates in Staff."],
+  ]) {
+    const worker = createWorkerHarness();
+    await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1", kind: "reminder", category,
+      title: "Private name", body: "Confidential material", url: "https://other.test" }));
+    expect(worker.calls[0]).toEqual(["show", "Football Science · " + topic, expect.objectContaining({
+      body, icon: "/assets/football-science-mark.png", badge: "/assets/football-science-mark.png",
+      data: { url: homeUrl + "&staffNotices=1" },
+    })]);
+  }
 });
 
 test("Staff worker brands a Chat notification and preserves its exact message link", async () => {
@@ -103,7 +122,7 @@ test("Staff worker brands a Chat notification and preserves its exact message li
     url: chatPath,
   }));
 
-  expect(worker.calls[0]).toEqual(["show", "Football Science", expect.objectContaining({
+  expect(worker.calls[0]).toEqual(["show", "Football Science · 💬 Chat", expect.objectContaining({
     body: "New message from Staff A · Staff Chat",
     tag: "footballscience-chat-thread-1",
     icon: "/assets/football-science-mark.png",
@@ -144,7 +163,7 @@ test("Staff worker retains the test notification body without repeating the bran
     url: "/?workspace=home",
   }));
 
-  expect(worker.calls).toEqual([["show", "Football Science", expect.objectContaining({
+  expect(worker.calls).toEqual([["show", "Football Science · 🔔 Test", expect.objectContaining({
     body: "This device can receive Staff notifications.",
     tag: "footballscience-chat-test",
     icon: "/assets/football-science-mark.png",
@@ -196,7 +215,7 @@ test("unknown payloads and unsafe click destinations fall back to Staff Home", a
     data: { json: () => { throw new SyntaxError("Malformed push"); } },
   }]) {
     await worker.dispatch("push", push);
-    expect(worker.calls.at(-1)).toEqual(["show", "Football Science", expect.objectContaining({
+    expect(worker.calls.at(-1)).toEqual(["show", "Football Science · 🔔 Staff", expect.objectContaining({
       body: "New activity is available.",
       tag: "footballscience-staff",
       data: { url: homeUrl },

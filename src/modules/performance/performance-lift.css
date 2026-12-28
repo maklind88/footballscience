@@ -53,7 +53,7 @@
   font-weight: 450;
 }
 .pr-lift-empty { padding-block: 18px 0; }
-.pr-lift :where(header, footer, .pr-lift-date, .pr-lift-buttons) {
+.pr-lift :where(header, footer, .pr-lift-date) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -244,7 +244,7 @@
 #performanceWorkspace .pr-lift-order-actions button:last-child { color: var(--pr-unavailable); }
 .pr-lift footer { padding-top: 16px; border-top: 1px solid var(--pr-rule); margin-top: 12px; gap: 14px; }
 .pr-lift footer p { flex: 1 1 230px; }
-.pr-lift .pr-lift-buttons { gap: 8px; justify-content: start; }
+.pr-lift .pr-lift-buttons { gap: 8px; justify-content: flex-end; }
 #performanceWorkspace .pr-lift button:is(.pr-lift-primary, .pr-lift-secondary) { padding: 9px 14px; min-height: 38px; }
 #performanceWorkspace .pr-lift button.pr-lift-primary {
   color: var(--fs-button-primary-text, #fff);

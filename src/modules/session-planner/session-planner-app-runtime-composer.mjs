@@ -275,7 +275,6 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
     },
     getScheduleEventsForDate: deps.getScheduleEventsForDate,
     getScheduleMainEvent: deps.getScheduleMainEvent,
-    getScheduledSessionTitle: deps.getScheduledSessionTitleForDate,
     isScheduleSessionEvent: deps.isScheduleSessionEvent,
   });
 
@@ -374,6 +373,8 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
 
   const sessionPlannerRuntimeRenderers = createSessionPlannerRuntimeRenderers({
     ...deps.runtimeRendererDeps,
+    getScheduleSessionEventForDate: sessionPlannerSessionFactory.getScheduleSessionEventForDate,
+    getScheduledSessionTitleForDate: sessionPlannerSessionFactory.getScheduledSessionTitleForDate,
     clearSessionPlannerTacticalNumberPickerElementId: () => {
       sessionPlannerLocalUiState.state.sessionPlannerTacticalNumberPickerElementId = "";
     },

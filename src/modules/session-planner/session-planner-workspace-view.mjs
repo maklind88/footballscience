@@ -1,3 +1,4 @@
+import { plannerTitle } from "./session-planner-training.mjs";
 import { mountCoachSheet } from "./session-planner-print-fit.mjs";
 import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
 import { retainGoalkeeperChoices } from "./session-goalkeeper-exercise-fields.mjs";
@@ -65,10 +66,8 @@ export function createSessionPlannerWorkspaceView({
       month: "short",
     });
     const sessionMatchDayLabel = getPeriodizationMatchDayLabel(getPeriodizationDay(local.sessionPlannerState.selectedDate).matchDay);
-    const sessionTitle =
-  session.title && session.title.toLowerCase() !== "no session planned"
-    ? session.title
-    : getScheduledSessionTitleForDate(local.sessionPlannerState.selectedDate) || "Session";
+    const sessionTitle = plannerTitle(session.title)
+      || getScheduledSessionTitleForDate(local.sessionPlannerState.selectedDate) || "Session";
     const sessionTotalMinutes = getDashboardSessionTotalMinutes(session);
     let canAwardLeaderboardPoints = false;
     try {

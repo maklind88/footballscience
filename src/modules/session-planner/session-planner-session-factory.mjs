@@ -1,3 +1,4 @@
+import { plannerTitle, plannerTraining } from "./session-planner-training.mjs";
 import { eligiblePlayerPlanEvent } from "./session-player-sharing.mjs";
 
 function defaultFormatDateValue(date = new Date()) {
@@ -19,10 +20,23 @@ export function createSessionPlannerSessionFactory(options = {}) {
     typeof options.getScheduleEventsForDate === "function" ? options.getScheduleEventsForDate : () => [];
   const getScheduleMainEvent =
     typeof options.getScheduleMainEvent === "function" ? options.getScheduleMainEvent : (events = []) => events[0] ?? null;
-  const getScheduledSessionTitle =
+  const fallbackTitle =
     typeof options.getScheduledSessionTitle === "function" ? options.getScheduledSessionTitle : () => "";
   const isScheduleSessionEvent =
     typeof options.isScheduleSessionEvent === "function" ? options.isScheduleSessionEvent : (event) => event?.type === "training";
+
+  function getScheduleSessionEventForDate(dateValue) {
+    for (const event of getScheduleEventsForDate(dateValue)) {
+      const training = plannerTraining(event);
+      if (training) return training;
+    }
+    return null;
+  }
+
+  function getScheduledSessionTitleForDate(dateValue) {
+    const training = getScheduleSessionEventForDate(dateValue);
+    return training?.title || plannerTitle(fallbackTitle(dateValue));
+  }
 
   function createDefaultSession(dateValue = formatDateValue(new Date())) {
     const possessionBlock = getActiveExerciseLibrary()[0] || defaultExerciseLibrary[0];
@@ -77,7 +91,7 @@ export function createSessionPlannerSessionFactory(options = {}) {
     return {
       id: `session-${dateValue}`,
       date: dateValue,
-      title: getScheduledSessionTitle(dateValue) || "Session",
+      title: getScheduledSessionTitleForDate(dateValue) || "Session",
       theme: "",
       selectedBlockId: "",
       blocks: [],
@@ -140,6 +154,8 @@ export function createSessionPlannerSessionFactory(options = {}) {
     createSessionForNewPlan,
     getPlayerPlanEvent: date => isOffDate(date) ? null : eligiblePlayerPlanEvent(getScheduleEventsForDate(date), date),
     getPeriodizationOverride,
+    getScheduleSessionEventForDate,
+    getScheduledSessionTitleForDate,
     isGeneratedDefaultSession,
     isOffDate,
     shouldClearSessionForDate,

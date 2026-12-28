@@ -43,7 +43,12 @@ async function readGameModelFocusSchedule(scope, date, activityId, {
   if (!await verifySchedule(scope)) {
     return { ok: false, status: 403, reason: "Player app focus is unavailable for this team." };
   }
-  const activities = await readTrainingSessions(date);
+  // The planner picker and direct focus requests must agree on the training id.
+  const { plannerTraining } = await import("../../src/modules/session-planner/session-planner-training.mjs");
+  const activities = (await readTrainingSessions(date)).flatMap(activity => {
+    const training = plannerTraining({ ...activity, type: "training" });
+    return training ? [{ ...activity, title: training.title }] : [];
+  });
   const selected = activityId === undefined
     ? (activities.length === 1 ? activities[0] : null)
     : activities.find(({ id }) => id === activityId);

@@ -1,3 +1,4 @@
+import { plannerTitle } from "./session-planner-training.mjs";
 import { getTeamGoalkeeperRequirements } from "./session-goalkeeper-requirements.mjs";
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { isSessionPlannerWarmUpBlock } from "./session-planner-medical-block-rules.mjs";
@@ -237,8 +238,8 @@ ${getState().printSections[option.key] ? "checked" : ""}
   }
   function renderSheetHeading(session, dateValue, day, blocks, snapshots) {
     const date = getSessionDateLabel(dateValue, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const title = session?.title && session.title.toLowerCase() !== "no session planned"
-      ? session.title : getScheduledSessionTitle(dateValue) || getDayScheduleLabel(day) || day.sessionType || "Training";
+    const title = plannerTitle(session?.title) || getScheduledSessionTitle(dateValue)
+      || plannerTitle(getDayScheduleLabel(day)) || plannerTitle(day.sessionType) || "Training";
     const total = blocks.reduce((sum, block) => sum + (Number(block.minutes) || 0), 0);
     const metrics = [
       ["Block time", `${total} min`],

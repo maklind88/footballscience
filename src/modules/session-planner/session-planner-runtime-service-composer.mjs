@@ -3,6 +3,10 @@ import { createSessionPlannerStateMergeHelpers } from "./session-planner-state-m
 import { createSessionPlannerToastController } from "./session-planner-toast-controller.mjs";
 
 export function createSessionPlannerRuntimeServiceComposition(deps = {}) {
+  const {
+    getScheduleSessionEventForDate = deps.getScheduleSessionEventForDate,
+    getScheduledSessionTitleForDate = deps.getScheduledSessionTitleForDate,
+  } = deps.sessionPlannerSessionFactory ?? {};
   const sessionPlannerToastController = createSessionPlannerToastController({
     escapeHtml: deps.escapeHtml,
     getState: deps.sessionPlannerLocalUiState.getState,
@@ -20,7 +24,7 @@ export function createSessionPlannerRuntimeServiceComposition(deps = {}) {
     createBlock: deps.createSessionPlannerBlock,
     createEmptySession: deps.createSessionPlannerEmptySession,
     formatDateValue: deps.formatScheduleDateValue,
-    getScheduledSessionTitleForDate: deps.getScheduledSessionTitleForDate,
+    getScheduledSessionTitleForDate,
     getSessionPlannerState: deps.getSessionPlannerState,
     normalizeBlockFieldMeta: deps.normalizeSessionPlannerBlockFieldMeta,
     parseTimestampMs: deps.parseSessionPlannerTimestampMs,
@@ -57,8 +61,8 @@ export function createSessionPlannerRuntimeServiceComposition(deps = {}) {
     getPlatformAuthStore: deps.getPlatformAuthStore,
     getPlayerProfileRoleFitScore: deps.getPlayerProfileRoleFitScore,
     getPlayerRoleDnaDefinition: deps.getPlayerRoleDnaDefinition,
-    getScheduleSessionEventForDate: deps.getScheduleSessionEventForDate,
-    getScheduledSessionTitleForDate: deps.getScheduledSessionTitleForDate,
+    getScheduleSessionEventForDate,
+    getScheduledSessionTitleForDate,
     getSessionPlannerHistoryActionLabelFromModule: deps.getSessionPlannerHistoryActionLabelFromModule,
     getSessionPlannerHistoryActorLabelFromModule: deps.getSessionPlannerHistoryActorLabelFromModule,
     getSessionPlannerPeriodizationBridge: deps.getSessionPlannerPeriodizationBridge,

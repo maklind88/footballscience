@@ -3,7 +3,7 @@ const { isUuid } = require("./leaderboard-contract.js");
 const { membershipCoversTeam } = require("./leaderboard-scope.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 const { readAppStateRecord } = require("./app-state-records-database.js");
-const { resolvePerformanceTeam } = require("./performance-load-sources.js");
+const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
 const { currentStaffTeam } = require("./schedule-agenda-staff.js");
 const { agendaConfig } = require("./schedule-agenda.js");
 const { readApprovedWindow } = require("./schedule-agenda-snapshot.js");
@@ -13,7 +13,7 @@ const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 // Team selection is a hint. The live staff membership, not the requested ID or UI role, grants access.
 async function staffContext(actor, requested, {
   readScope = resolvePlatformActorScope, now = Date.now, config = agendaConfig, loadAgenda = readApprovedWindow,
-  read = readAppStateRecord, resolve = resolvePerformanceTeam, getAccess = workspaceAccess,
+  read = readAppStateRecord, resolve = resolvePerformanceTeam, getAccess = workspaceAccess, readRoster = readPerformanceRoster,
 } = {}) {
   if (actor?.playerOnly || !isUuid(actor?.id) || actor.status !== "active" || !requested ||
     !hasModulePermission(actor, "home", "write")) return null;
@@ -38,14 +38,19 @@ async function staffContext(actor, requested, {
     if (!records.has(k)) records.set(k, read(key, org));
     return records.get(k);
   };
-  let owner;
-  const deps = { readRecord, resolveTeam: (p, action) =>
-    p === platform && action === "read" ? (owner ??= resolve(p, action)) : resolve(p, action) };
+  let owner, roster;
+  const deps = {
+    readRecord,
+    readIdpRoster: () => roster ??= readRoster(undefined, { squadOnly: true }),
+    resolveTeam: (p, action) => p === platform && action === "read" ? (owner ??= resolve(p, action)) : resolve(p, action),
+  };
   const access = await getAccess(readRecord);
   const canView = id => hasModulePermission(actor, id, "read")
     && (actor.role === "admin" || access[id]?.view?.includes(actor.role) === true);
+  const canEdit = id => canView(id) && hasModulePermission(actor, id, "write")
+    && (actor.role === "admin" || access[id]?.edit?.includes(actor.role) === true);
   const stamp = now();
-  const ctx = { actor, platform, team, role: actor.role, now: stamp, deps, canView };
+  const ctx = { actor, platform, team, role: actor.role, now: stamp, deps, canView, canEdit };
   if (canView("schedule")) {
     try {
       const sources = config();

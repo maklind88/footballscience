@@ -72,11 +72,70 @@ test("Home rejects mismatched or inactive coaching contexts before reading any s
   expect(reads).toBe(0);
 });
 
+test("Home requests pending IDP exercises for assigned active players only and shows the next one per player", async () => {
+  const ctx = { ...input, canView: () => true };
+  const calls = [];
+  const first = { playerId: "one", date: input.date, activityId: "next", time: "16:00" };
+  const deps = {
+    ...dependencies([profile("one"), profile("two"), profile("off"), { ...profile("other"), primary_owner_id: team.id }]),
+    readRoster: async () => ["one", "two", "off", "other"].map(id => ({ id, idp: { status: id === "off" ? "none" : "active" } })),
+    listPendingIdpBoard: async (context, ids) => {
+      calls.push([context.actor.id, ids]);
+      return [
+        { ...first, activityId: "later", time: "17:00" }, first, first,
+        { ...first, playerId: "other" }, { ...first, playerId: "off" },
+        { ...first, playerId: "two", date: "2027-01-20" },
+        { ...first, playerId: "two", date: "2027-01-22", time: null },
+      ];
+    },
+  };
+  const pending = rows => rows.filter(row => row.kind === "idp-training");
+  expect(pending(await coach.coachNotices(ctx, deps))).toEqual([
+    { kind: "idp-training", playerId: "one", date: input.date, time: "16:00", revision: "next" },
+    { kind: "idp-training", playerId: "two", date: "2027-01-22", time: null, revision: "next" },
+  ]);
+  for (const hidden of ["idp", "schedule", "player-profiles"]) {
+    expect(pending(await coach.coachNotices({ ...ctx, canView: key => key !== hidden }, deps))).toEqual([]);
+  }
+  expect(calls).toEqual([[actor.id, ["one", "two"]]]);
+  for (const listPendingIdpBoard of [async () => [], async () => { throw new Error("Unavailable"); }]) {
+    expect(await coach.coachNotices(ctx, { ...deps, listPendingIdpBoard })).toEqual([{ kind: "idp-reviews", count: 2 }]);
+  }
+});
+
 test("Home preserves verified changes when a player source fails and never trusts partial unread results", async () => {
   const deps = { ...dependencies([profile("one")]), rpc: async () => ({ unknown: true }) };
   await expect(coach.coachNotices(input, deps)).rejects.toThrow("Coach notifications unavailable");
   const change = { kind: "availability", count: 1 };
   expect(await coach.coachNotices(input, { ...deps, participation: async () => change })).toEqual([change]);
+});
+
+test("An admin coach sees only her own pending training, including untimed work and active overnight sessions", async () => {
+  const now = Date.parse("2027-01-21T05:10:00Z");
+  for (const role of ["admin", "club-admin", "team-admin"]) {
+    const user = { ...actor, role };
+    const ctx = { ...input, role, actor: user, now, canView: () => true,
+      platform: { ...platform, actor: user, scope: { ...platform.scope, memberships: [{ ...member, role }] } } };
+    const until = [];
+    const calls = [];
+    const deps = {
+      ...dependencies([profile("one"), profile("two"), profile("ended"),
+        { ...profile("someone-else"), primary_owner_id: team.id }, { ...profile("unassigned"), primary_owner_id: null }]),
+      resolveTeam: async () => ({ ...scope, actor: user }),
+      listPendingIdpBoard: async (_, ids) => {
+        calls.push(ids);
+        return [
+          { playerId: "one", activityId: "plan", date: "2027-01-23", time: null },
+          { playerId: "two", activityId: "train", date: "2027-01-20", time: "23:45", endMs: now + 1000 },
+          { playerId: "ended", activityId: "review", date: input.date, time: "00:05", endMs: now },
+        ];
+      },
+    };
+    const notices = await coach.coachNotices({ ...ctx, onTrainingEnd: end => until.push(end) }, deps);
+    expect(calls).toEqual([["one", "two", "ended"]]);
+    expect(notices.filter(row => row.kind === "idp-training").map(row => row.playerId)).toEqual(["two", "one"]);
+    expect(until).toEqual([now + 1000]);
+  }
 });
 
 test("Squad and Performance share only today's approved, active, deduplicated participation updates", async () => {

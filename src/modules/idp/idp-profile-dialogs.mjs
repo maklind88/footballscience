@@ -1,3 +1,5 @@
+import { trainingStations } from "./idp-training-stations.mjs";
+import { gameModelTechnicalSkills } from "../game-model/technical-skills.mjs";
 import { activeFocusStatuses, focusLevel, focusLevels } from "./domain/idp-focus-selection.mjs";
 import {
   escapeHtml,
@@ -30,6 +32,17 @@ import { renderConversationForm } from "./idp-player-bio.mjs";
 import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { renderObservationForm } from "./idp-observation-form.mjs";
 import { renderReviewForm } from "./idp-review.mjs";
+
+const supported = new Set(trainingStations.flatMap(station => Object.keys(station.skills)));
+
+function skillOptions(selected) {
+  const groups = ["With a Player Board exercise", "Other technical skills"];
+  return groups.map((group, i) => {
+    const options = gameModelTechnicalSkills.filter(s => supported.has(s.id) === (i === 0))
+      .map(s => `<option value="${escapeHtml(s.id)}" ${selected === s.id ? "selected" : ""}>${escapeHtml(s.title)} · ${escapeHtml(s.category)}</option>`);
+    return `<optgroup label="${group}">${options.join("")}</optgroup>`;
+  }).join("");
+}
 
 function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") {
   const focusId = focus?.id && !String(focus.id).startsWith("legacy-focus-") ? focus.id : "";
@@ -69,6 +82,14 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
               <span>Review date</span>
               <input name="reviewDate" type="date" value="${escapeHtml(focus?.reviewDate || "")}">
             </label>
+            <label class="idp-form-wide">
+              <span>Technical skill (optional)</span>
+              <select name="technicalSkillId">
+                <option value="" ${!focus?.technicalSkillId ? "selected" : ""}>No skill selected</option>
+                ${skillOptions(focus?.technicalSkillId)}
+              </select>
+            </label>
+            <small class="idp-form-wide">Review the focus together in 4–6 weeks. Player Board suggests a drill when there’s a match. Otherwise, use the Exercise Bank.</small>
             ${renderGameModelField(focus, detail.profile)}
             ${focusId ? `
               <details class="idp-form-wide idp-focus-management">

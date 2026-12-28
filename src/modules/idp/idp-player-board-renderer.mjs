@@ -1,3 +1,4 @@
+import { renderTrainingBoard } from "./idp-training-view.mjs";
 import { escapeHtml } from "./idp-view-helpers.mjs";
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
 import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
@@ -257,16 +258,18 @@ export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, 
     selectedInterventionId: uiState.idpPlayerBoardSelectedInterventionId,
   });
   const renderer = createIdpPlayerBoardVisualRenderer(block, ui);
+  const training = renderTrainingBoard(detail, ui, canEdit);
   const hasBoardContent = Boolean(block.visualImage || block.tacticalFrames.some((frame) => frame.elements.length));
   return `
     <section class="idp-profile-subpage idp-profile-player-board-page">
       <article class="idp-player-board-panel">
         <aside class="idp-player-board-sidebar">
+          ${training.html}
           ${renderExerciseBank(interventions, block, canEdit, uiState, detail, canShare)}
         </aside>
         <div class="idp-player-board-visual-stack">
           <div class="idp-player-board-stage">
-            ${renderBoardStage(renderer, block, { hasBoardContent, canEdit, playerName: detail.profile?.playerName })}
+            ${training.diagram || renderBoardStage(renderer, block, { hasBoardContent, canEdit, playerName: detail.profile?.playerName })}
           </div>
         </div>
       </article>

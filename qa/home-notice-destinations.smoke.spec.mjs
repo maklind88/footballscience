@@ -21,6 +21,25 @@ test("Only one authorized player may be opened directly, regardless of local ros
   expect(rows({ ...notice, playerIds: [] }).playerId).toBeUndefined();
 });
 
+test("An IDP proposal only names an exact, active player from the coach's authorized Squad", () => {
+  const item = { kind: "idp-training", date: "2026-12-01", revision: "e".repeat(64), playerId: "one" };
+  const player = { id: "one", name: "Player One" };
+  const rows = ({ role = "coach", hidden, archived = [], players = [player] } = {}) =>
+    noticeRows({ role, today: item.date, notices: [item, item] }, {
+      getWorkspaces: () => ["home", "idp", "schedule", "player-profiles"].filter(key => key !== hidden).map(id => ({ id })),
+      getPlayers: () => players, getArchivedPlayers: () => archived,
+    });
+  expect(rows({ role: "admin" })).toMatchObject([{
+    playerId: "one", title: "IDP exercise ready · Player One", detail: "Today · Review on Player Board", sticky: true,
+  }]);
+  for (const hidden of ["home", "idp", "schedule", "player-profiles"]) expect(rows({ hidden })).toEqual([]);
+  expect(rows({ role: "performance" })).toEqual([]);
+  expect(rows({ archived: [player] })).toEqual([]);
+  for (const players of [[], [player, player], [{ ...player, id: "other" }]]) {
+    expect(rows({ players })[0].title).toBe("IDP exercise ready");
+  }
+});
+
 test("Home opens the feedback dialog only for an exact player and cancels stale requests", async ({ page }) => {
   await page.route("**/__notice_destinations__", route => route.fulfill({ contentType: "text/html", body: "<main></main>" }));
   await page.goto("/__notice_destinations__");
@@ -58,6 +77,14 @@ test("Home opens the feedback dialog only for an exact player and cancels stale 
     open("reflections", { playerId: "one" });
     await tick();
     root.innerHTML = '<article data-idp-profile-player="one"><button type="button" data-idp-staff-player-feedback id="feedback"></button></article>';
+    await tick();
+
+    root.innerHTML = '<input data-idp-search><div data-idp-player="one" data-idp-assigned="false">' +
+      '<button type="button" class="idp-overview-player-button" id="reassigned"></button></div>';
+    open("idp-training", { playerId: "one" });
+    await tick();
+    user.teamId = "another-team";
+    root.innerHTML = root.innerHTML.replace('assigned="false"', 'assigned="true"');
     await tick();
 
     root.dataset.workspaceView = "performance-room";

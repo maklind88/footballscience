@@ -1,37 +1,17 @@
-const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
-const { isUuid } = require("./leaderboard-contract.js");
-const { membershipCoversTeam } = require("./leaderboard-scope.js");
+const { verifyCoach } = require("./home-coach-access.js");
 const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
 const { buildTeamParams, selectRows } = require("./idp-database-core.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 const { isWellnessDay } = require("./wellness-body-report.cjs");
 const { participationNotice } = require("./home-coach-participation.js");
 
-const coaching = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const idp = { organizationId: "club-ncc", teamId: "team-ncc-first" };
 const unavailable = () => new Error("Coach notifications unavailable.");
 
-// Verify the canonical team before using the IDP legacy scope. A role in another
-// team and a bootstrap administrator without a staff membership are insufficient.
-async function verifyCoach({ actor, platform, role, team }, resolveTeam) {
-  if (!coaching.has(role) || !coaching.has(actor?.role) || actor.status !== "active" || actor.playerOnly
-    || !isUuid(actor.id) || !hasModulePermission(actor, "idp", "read") || !platform?.ok
-    || platform.actor?.id !== actor.id || platform.actor.status !== "active" || !coaching.has(platform.actor.role)
-    || !isUuid(team?.id) || !isUuid(team.organizationId) || team.status !== "active") return false;
-  const { profile } = platform.actor;
-  if ((profile && profile.status !== "active") || (profile?.primaryTeamId && profile.primaryTeamId !== team.id)
-    || (profile?.primaryOrganizationId && profile.primaryOrganizationId !== team.organizationId)) return false;
-  const members = platform.scope?.memberships?.filter(member => member.relationship === "staff"
-    && member.role === role && member.organizationId === team.organizationId && membershipCoversTeam(member, team));
-  if (!members?.length) return false;
-  const owner = await resolveTeam(platform, "read");
-  return owner?.teamId === team.id && owner.organizationId === team.organizationId
-    && owner.actor?.id === actor.id && coaching.has(owner.actor.role);
-}
-
 // Mirror FS Player's assigned-coach delivery rules. Only request identifiers
 // and review dates. The database keeps the feedback text and the read receipts.
-async function assigned(actor, { readProfiles = selectRows, readRoster = readPerformanceRoster }) {
+async function assigned(actor, { readProfiles = selectRows, readRoster = readPerformanceRoster,
+  readIdpRoster = () => readRoster(undefined, { squadOnly: true }) }) {
   const params = buildTeamParams(idp);
   params.set("select", "player_id,primary_owner_id,idp_focuses(player_id,review_date,status)");
   params.set("primary_owner_id", "ilike." + actor.id);
@@ -45,13 +25,33 @@ async function assigned(actor, { readProfiles = selectRows, readRoster = readPer
   const result = await readProfiles("idp_profiles", params);
   if (!result?.ok || !Array.isArray(result.payload) || result.payload.length > 80) throw unavailable();
   if (!result.payload.length) return [];
-  const eligible = new Set((await readRoster(undefined, { squadOnly: true }))
+  const eligible = new Set((await readIdpRoster())
     .filter(player => !["none", "archived"].includes(player.idp?.status)).map(player => player.id));
   return result.payload.filter(row => row.primary_owner_id?.toLowerCase() === actor.id.toLowerCase()
     && eligible.has(row.player_id) && row.player_id.length <= 160);
 }
 
-async function playerNotices({ actor, team, date }, deps) {
+// Home only needs the next unanswered proposal per assigned player. IDP owns
+// the session window, proposal eligibility and any decisions already made.
+async function trainingRows(input, players, deps) {
+  if (!["idp", "schedule", "player-profiles"].every(key => input.canView?.(key))) return [];
+  const list = deps.listPendingIdpBoard || require("./idp-training.js").listPendingIdpBoard;
+  const proposals = await list(input, [...players]);
+  const next = new Map();
+  const byStart = (a, b) => a.date.localeCompare(b.date) || (a.time || "24:00").localeCompare(b.time || "24:00");
+  for (const { playerId, date, time, activityId, endMs } of proposals) {
+    if (!players.has(playerId) || !isWellnessDay(date) || !activityId) continue;
+    if (Number.isFinite(endMs) ? endMs <= input.now : date < input.date) continue;
+    if (Number.isFinite(endMs)) input.onTrainingEnd?.(endMs);
+    const prior = next.get(playerId);
+    if (prior && byStart(prior, { date, time }) <= 0) continue;
+    next.set(playerId, { kind: "idp-training", playerId, date, time, revision: activityId });
+  }
+  return [...next.values()].sort(byStart);
+}
+
+async function playerNotices(input, deps) {
+  const { actor, team, date } = input;
   const profiles = await assigned(actor, deps);
   if (!profiles.length) return [];
   const { activeFocusStatuses } = await import("../../src/modules/idp/domain/idp-focus-selection.mjs");
@@ -78,12 +78,18 @@ async function playerNotices({ actor, team, date }, deps) {
       if (pending) unread.push(playerId);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(4, players.size) }, check));
-  return [
-    unread.length && { kind: "reflections", count: unread.length,
+  const [feedback, training] = await Promise.allSettled([
+    Promise.all(Array.from({ length: Math.min(4, players.size) }, check)),
+    trainingRows(input, players, deps),
+  ]);
+  const rows = [
+    feedback.status === "fulfilled" && unread.length && { kind: "reflections", count: unread.length,
       ...(deps.includeFeedbackLinks && { playerIds: unread.sort() }) },
-    due.size && { kind: "idp-reviews", count: due.size },
+    feedback.status === "fulfilled" && due.size && { kind: "idp-reviews", count: due.size },
+    ...(training.value || []),
   ].filter(Boolean);
+  if (!rows.length && [feedback, training].some(result => result.status === "rejected")) throw unavailable();
+  return rows;
 }
 
 async function coachNotices(input, deps = {}) {

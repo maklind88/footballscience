@@ -20,6 +20,7 @@
 @import url("./idp-goal-cards.css");
 @import url("./idp-profile-stage.css");
 @import url("./idp-profile-actions.css");
+@import url("./idp-training.css");
 
 .idp-profile-player-board-page {
   display: grid;

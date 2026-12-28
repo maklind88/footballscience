@@ -1,0 +1,137 @@
+.idp-overview-status:has(.idp-training-link) {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.idp-shell button.idp-training-link {
+  background: none;
+  border: 0;
+  color: var(--idp-teal);
+  padding: 2px 0;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: normal;
+}
+
+.idp-training-card, .idp-training-pitch {
+  background: var(--idp-panel);
+  color: var(--idp-ink);
+  border: 1px solid var(--idp-line);
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.idp-training-card {
+  border-inline-start: 3px solid var(--idp-teal);
+}
+.idp-training-card[aria-busy] {
+  pointer-events: none;
+  opacity: .72;
+}
+.idp-training-top, .idp-training-controls, .idp-training-pitch header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.idp-training-top, .idp-training-card small, .idp-training-pitch small {
+  color: var(--idp-muted);
+  font-size: 12px;
+}
+.idp-training-top b {
+  color: var(--idp-teal);
+}
+.idp-training-card h3 {
+  margin: 8px 0 4px;
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+.idp-training-card p, .idp-training-pitch p {
+  margin: 8px 0;
+}
+.idp-training-card ul {
+  padding-left: 19px;
+  margin: 7px 0 11px;
+}
+.idp-training-card li::marker {
+  color: var(--idp-teal);
+}
+.idp-training-card details {
+  min-width: 0;
+  max-width: 100%;
+  margin: 6px 0;
+}
+.idp-training-card summary {
+  color: var(--idp-teal);
+  cursor: pointer;
+  font-weight: 700;
+  padding: 5px 0;
+}
+.idp-training-controls {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+.idp-training-controls details[open] {
+  width: 100%;
+}
+.idp-training-card label {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+.idp-training-card :is(input, select), .idp-shell [data-idp-training] {
+  font: inherit;
+  font-size: 13px;
+  color: var(--idp-ink);
+  background: var(--idp-panel);
+  border: 1px solid var(--idp-line);
+  padding: 8px 11px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+.idp-shell [data-idp-training] {
+  font-weight: 700;
+  cursor: pointer;
+}
+.idp-shell [data-idp-training].is-primary {
+  background: var(--idp-ink);
+  color: var(--idp-panel);
+}
+.idp-shell [data-idp-training][aria-pressed="true"] {
+  border-color: var(--idp-teal);
+  color: var(--idp-teal);
+}
+.idp-shell [data-idp-training]:hover {
+  border-color: var(--idp-teal);
+}
+.idp-shell .idp-training-alert {
+  color: var(--idp-red);
+}
+.idp-training-pitch {
+  background: var(--idp-subtle);
+}
+.idp-training-pitch svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 9px;
+  border-radius: 9px;
+}
+@media (max-width: 720px) {
+  .idp-training-card, .idp-training-pitch { padding: 12px; }
+  .idp-training-card :is(input, select) { width: 100%; font-size: 16px; }
+  .idp-shell [data-idp-training] { min-height: 42px; }
+}

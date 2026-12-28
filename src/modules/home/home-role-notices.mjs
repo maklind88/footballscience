@@ -92,7 +92,7 @@ export function createRoleNotices({ api, scope, onChange }) {
       if (!read) reader.reset();
       state.partial = Boolean(data.partial);
       delay = Math.max(5000, Math.min(delay, Number(data.refreshMs) || delay));
-      if (state.canReflect && Number.isFinite(data.trainingRefreshMs)) {
+      if (Number.isFinite(data.trainingRefreshMs) && (state.canReflect || state.notices.some(row => row.kind === "idp-training"))) {
         delay = Math.min(delay, Math.max(250, data.trainingRefreshMs));
       }
     } catch (error) {
@@ -146,6 +146,14 @@ export function createRoleNotices({ api, scope, onChange }) {
   win.addEventListener("platform:user-change", () => {
     if (!isCurrent(current)) reset();
     queueMicrotask(onChange);
+  });
+  win.addEventListener("fs:idp-training-changed", () => {
+    if (!isCurrent(current) || (!current.busy && !current.notices.some(row => row.kind === "idp-training"))) return;
+    // Invalidate any in-flight snapshot and ask IDP which proposals still need a decision.
+    current.version++;
+    current.notices = current.notices.filter(row => row.kind !== "idp-training");
+    onChange();
+    void refresh();
   });
   win.addEventListener("idp:player-feedback-read", ({ detail }) => {
     if (!isCurrent(current) || (!current.busy && !current.notices.some(row => row.kind === "reflections"))) return;

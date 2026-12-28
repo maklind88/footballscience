@@ -1,3 +1,4 @@
+import { trainingState } from "./idp-training-controller.mjs";
 import { getDocument } from "./idp-view-helpers.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
@@ -155,6 +156,7 @@ function queueSyncCheck(activeRuntime = runtime) {
   if (activeRuntime.syncInFlight) return;
   activeRuntime.lastSyncCheckAt = now;
   activeRuntime.syncInFlight = true;
+  trainingState(activeRuntime, true);
   Promise.resolve()
     .then(() => Promise.all([
       activeRuntime.actions.checkForExternalUpdates(),
@@ -235,11 +237,15 @@ function paint(activeRuntime = runtime) {
     && draftDetail.profile.playerId === state.playerDetail?.profile?.playerId
     ? draftDetail
     : state.playerDetail;
+  const training = trainingState(activeRuntime);
   const renderState = {
     ...state,
+    trainingRows: training?.rows,
     playerDetail,
     ui: getIdpPlayerBoardRuntimeUi(activeRuntime),
   };
+  const uiSignature = JSON.stringify(renderState.ui);
+  if (training?.playerId) renderState.ui.training = training;
   const markup = renderMarkup(renderState, {
     canEdit: canEdit(activeRuntime.context),
     canReviewSeason: activeRuntime.context.seasonReview?.isCurrent() === true,
@@ -253,7 +259,6 @@ function paint(activeRuntime = runtime) {
     squadFacts: getSquadFacts(renderState, activeRuntime.context),
     conversation: getConversation(activeRuntime, canEdit),
   });
-  const uiSignature = JSON.stringify(renderState.ui);
   const previous = activeRuntime.lastPaint;
   const retainedBoardPreview = retainIdpBoardPreview(activeRuntime, root, renderState);
   void syncIdpPlayerFeedback(activeRuntime, canEdit);

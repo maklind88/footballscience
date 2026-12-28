@@ -1,5 +1,5 @@
 const destinations = new Map([
-  ["reflections", "idp"], ["idp-reviews", "idp"],
+  ["reflections", "idp"], ["idp-reviews", "idp"], ["idp-training", "idp"],
   ["body-medical", "medical-team"], ["medical-followup", "medical-team"], ["rtp-review", "medical-team"],
   ["body-performance", "performance-room"], ["wellness-complete", "performance-room"],
   ["rpe-missing", "performance-room"], ["session-load", "performance-room"],
@@ -19,7 +19,8 @@ function press(button) {
 }
 
 function idpSteps(root, id, row) {
-  const player = row.kind === "reflections" && row.playerId;
+  const training = row.kind === "idp-training";
+  const player = (training || row.kind === "reflections") && row.playerId;
   return [
     () => {
       if (root.querySelector(".idp-notice.is-loading")) return false;
@@ -42,12 +43,17 @@ function idpSteps(root, id, row) {
       () => {
         const item = Array.from(root.querySelectorAll("[data-idp-player]"))
           .find(element => element.dataset.idpPlayer === player);
+        // An assigned admin may be absent from the coach filter. Recheck
+        // ownership on the loaded row instead of trusting the old notice.
+        if (training && item?.dataset.idpAssigned !== "true") return false;
         return press(item?.querySelector("button.idp-overview-player-button"));
       },
       () => {
         const profile = root.querySelector("[data-idp-profile-player]");
         if (profile?.dataset.idpProfilePlayer !== player) return false;
-        return press(profile.querySelector("button[data-idp-staff-player-feedback]"));
+        const target = training ? '.idp-profile-menu button[data-idp-profile-view="player-board"]'
+          : "button[data-idp-staff-player-feedback]";
+        return press(profile.querySelector(target));
       },
     ] : []),
   ];
@@ -93,6 +99,7 @@ export function openNoticeDestination(row, api) {
   const team = user && (api.getTeam(user)?.id || user.teamId);
   if (!root || !user?.id || !team) return;
   const { id, role } = user;
+  if (row.kind === "idp-training" && !row.playerId) return;
   const current = () => {
     const active = api.getUser();
     return root.isConnected && api.getActive() === workspace && active?.id === id && active.role === role

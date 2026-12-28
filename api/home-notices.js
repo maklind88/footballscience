@@ -9,17 +9,18 @@ const { trainingAccess, trainingNotices } = require("./_lib/home-training-notice
 const { completedDates, personalDates } = require("./_lib/session-reflections.js");
 const { withReminders } = require("./_lib/coach-reflection-reminders.js");
 const { canReadCoaches } = require("./_lib/reflection-readers.js");
+const { isWellnessDay } = require("./_lib/wellness-body-report.cjs");
 
 const coachRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const source = {
-  "training-review": "session-planner", reflections: "idp", "idp-reviews": "idp",
+  "training-review": "session-planner", reflections: "idp", "idp-reviews": "idp", "idp-training": "idp",
   availability: "player-profiles", participation: "player-profiles", "schedule-change": "schedule",
   "body-medical": "medical-team", "medical-followup": "medical-team", "rtp-review": "medical-team",
   "body-performance": "performance-room", "rpe-missing": "performance-room",
   "session-load": "performance-room", "wellness-complete": "performance-room",
 };
 const audiences = {
-  coach: ["reflections", "idp-reviews", "availability", "training-review"],
+  coach: ["reflections", "idp-reviews", "idp-training", "availability", "training-review"],
   medical: ["body-medical", "medical-followup", "rtp-review"],
   performance: ["body-performance", "rpe-missing", "session-load", "wellness-complete", "participation"],
 };
@@ -36,6 +37,11 @@ function project(ctx, row) {
     for (const key of ["title", "start", "previous", "location", "venueChanged"]) {
       if (row[key]) item[key] = row[key];
     }
+  } else if (kind === "idp-training") {
+    if (!ctx.canView("schedule") || !ctx.canView("player-profiles")
+      || typeof row.playerId !== "string" || !row.playerId || row.playerId.trim() !== row.playerId
+      || row.playerId.length > 160 || !isWellnessDay(row.date)) return null;
+    item.playerId = row.playerId;
   } else if (kind === "training-review") {
     item.teamPending = row.teamPending === true;
     item.personalPending = row.personalPending === true;
@@ -104,7 +110,7 @@ function createHandler({ readActor = getCurrentActor, context = staffContext, so
       // Wake the existing feed once at the boundary, even if processing crossed it.
       if (nextEnd - sent < 120000) feed.trainingRefreshMs = Math.max(250, nextEnd - sent);
       if (!ttl) {
-        feed.notices = feed.notices.filter(item => item.kind !== "schedule-change");
+        feed.notices = feed.notices.filter(item => item.kind !== "schedule-change" && item.kind !== "idp-training");
         feed.partial = true;
       }
       return sendJson(res, 200, { ok: true, userId: actor.id, teamId: ctx.team.id, role: ctx.role,

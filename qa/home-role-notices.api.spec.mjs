@@ -65,6 +65,17 @@ test("Staff context resolves only a single active team and the paired approved a
   expect(await context("medical", { readScope: async () => ambiguous })).toBeNull();
 });
 
+test("IDP notice readers share a lazy Squad snapshot only within the same authenticated request", async () => {
+  const calls = [];
+  const readRoster = async (_, options) => { calls.push(options); return [{ id: calls.length }]; };
+  const first = await context("coach", { readRoster });
+  const second = await context("coach", { readRoster });
+  expect(calls).toHaveLength(0);
+  const reads = await Promise.all([first.deps.readIdpRoster(), first.deps.readIdpRoster(), second.deps.readIdpRoster()]);
+  expect(reads).toEqual([[{ id: 1 }], [{ id: 1 }], [{ id: 2 }]]);
+  expect(calls).toEqual([{ squadOnly: true }, { squadOnly: true }]);
+});
+
 test("Revoked, role-mismatched, player and cross-tenant accounts cannot start reading staff data", async () => {
   for (const mutate of [
     p => { p.actor.id = teamId; }, p => { p.actor.bootstrapRole = "coach"; },
@@ -126,6 +137,22 @@ test("A failed agenda cannot suppress an outstanding training review, and comple
   expect((await collect(ctx, sources)).notices).toMatchObject([{ teamPending: false, personalPending: true }]);
   personal.add(date);
   expect((await collect(ctx, sources)).notices).toEqual([]);
+});
+
+test("Player Board notices require IDP, Squad and Schedule and contain no exercise or personal details", async () => {
+  const notice = { kind: "idp-training", date, playerId: "one", time: "17:30", title: "Private", activityId: "private" };
+  const sources = {
+    coach: () => [notice, { ...notice, playerId: "" }, { ...notice, date: "2027-02-31" }],
+    schedule: () => [], access: () => false,
+  };
+  const ctx = await context("coach");
+  expect((await collect(ctx, sources)).notices).toEqual([
+    { kind: notice.kind, date, playerId: "one", time: "17:30", revision },
+  ]);
+  for (const hidden of ["idp", "player-profiles", "schedule"]) {
+    expect((await collect({ ...ctx, canView: key => key !== hidden }, sources)).notices).toEqual([]);
+  }
+  expect((await collect(await context("admin"), sources)).notices).toHaveLength(1);
 });
 
 test("Hidden workspaces withhold private links and disallow reads from their role-specific source", async () => {

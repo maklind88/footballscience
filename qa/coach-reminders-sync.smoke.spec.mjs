@@ -20,6 +20,15 @@ async function openDevice(page, baseURL, account, token) {
   });
   const fixture = await installSetPiecesCentralFixture(page, { viewport: { width: 1418, height: 754 } });
   fixture.actor.user_metadata.teamId = teamId;
+  if (account.profile) {
+    fixture.actor.app_metadata.role = account.role;
+    await page.route("**/api/idp**", route => {
+      const { profile } = account;
+      const action = new URL(route.request().url()).searchParams.get("action");
+      if (route.request().method() !== "GET") return route.abort();
+      return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses: [], interventions: [] } });
+    });
+  }
   await page.route("**/npm/@supabase/supabase-js@2/**", route => route.fulfill({
     contentType: "text/javascript",
     body: `
@@ -51,7 +60,7 @@ async function openDevice(page, baseURL, account, token) {
     account.noticeReads.add(token);
     return route.fulfill({ json: {
       ok: true, userId: qaCoach.id, teamId, role: fixture.actor.app_metadata.role, canReflect: false,
-      notices: [{ kind: "schedule-change", date: account.date, start: "14:00", previous: "13:30",
+      today: account.date, notices: account.notices ?? [{ kind: "schedule-change", date: account.date, start: "14:00", previous: "13:30",
         title: eventTitle, revision: "a".repeat(64) }],
     } });
   });
@@ -91,6 +100,34 @@ async function expectRead({ bell, dialog }) {
   await expect(dialog.getByRole("status")).toHaveText("No new notifications");
   await dialog.getByRole("button", { name: "Close" }).click();
 }
+
+for (const role of ["coach", "admin"]) test(`Home opens the assigned ${role}'s Player Board and removes a decided proposal`, async ({ page, baseURL }) => {
+  const date = new Date().toISOString().slice(0, 10);
+  const profile = { playerId: "qa-player", playerName: "QA Player", ownerId: qaCoach.id, status: "active", position: "CB" };
+  const notice = { kind: "idp-training", date, time: "10:00", playerId: profile.playerId, revision: "d".repeat(64) };
+  const account = { date, schedule: JSON.stringify({ events: [] }), receipts: new Set(), reads: new Set(), noticeReads: new Set(),
+    writes: [], profile, role, notices: [notice, notice] };
+  const { bell, dialog } = await openDevice(page, baseURL, account, "qa-idp");
+  const row = page.locator('#dashboardGrid [data-notice-kind="idp-training"]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("IDP exercise ready");
+  await expect(row).toContainText("Today · 10:00 · Review on Player Board");
+  await expect(bell).toHaveAttribute("data-unread", "");
+  await expect(page.locator("[data-todo-summary]")).toHaveText("1 task");
+  await row.click();
+  const board = page.locator('[data-idp-profile-player="qa-player"] [data-idp-profile-view="player-board"]');
+  await expect(board).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Individual exercise bank" })).toBeVisible();
+  await bell.click();
+  await expect(dialog.locator('[data-notice-kind="idp-training"]')).toHaveCount(1);
+  account.notices = [];
+  const nextRead = page.waitForResponse(response => response.url().includes("/api/home-notices?"));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("fs:idp-training-changed")));
+  await nextRead;
+  await expect(dialog.getByRole("status")).toHaveText("No new notifications");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  expect(account.writes).toEqual([]);
+});
 
 test("Bell receipts follow the signed-in coach across active devices and a fresh sign-in", async ({ page, browser, baseURL }) => {
   test.slow(); // Three independent app starts with no shared cookies or browser storage.

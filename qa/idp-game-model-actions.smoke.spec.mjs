@@ -66,6 +66,27 @@ async function chooseCreatingAction(form, permission) {
   await expect(form.locator(".idp-gm-summary")).toContainText("Creating Phase · CMF – 8");
 }
 
+test("Coach sets one technical target without rewriting the active focus", async ({ page }) => {
+  const { writes, focuses } = await mount(page, { occupied: true });
+  const edit = page.getByRole("button", { name: "Edit focus: Receive under pressure" });
+  await edit.click();
+  const form = page.locator("[data-idp-create-focus]");
+  const displayed = await form.getByLabel("Focus areas").inputValue();
+  const skill = form.locator('select[name="technicalSkillId"]');
+  await expect(skill.locator('optgroup[label="With a Player Board exercise"] option[value="receiving-on-the-half-turn"]')).toHaveCount(1);
+  await expect(skill).toHaveValue("");
+  await skill.selectOption("receiving-on-the-half-turn");
+  await form.getByRole("button", { name: "Save focus", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  expect(writes).toEqual([{ action: "update-focus", focus: { id: "existing", focusId: "existing", playerId: "p1",
+    rowVersion: "5", technicalSkillId: "receiving-on-the-half-turn" } }]);
+  await edit.click();
+  await expect(skill).toHaveValue("receiving-on-the-half-turn");
+  await expect(form.getByLabel("Review date")).toHaveValue("2026-12-08");
+  await expect(form.getByLabel("Focus areas")).toHaveValue(displayed);
+  expect(focuses[0].description).toBe(baselineText);
+});
+
 test("Add focus retains a coach’s draft while selecting a Game Model action", async ({ page }) => {
   const { writes } = await mount(page);
   await page.getByRole("button", { name: "Add focus (Supporting focus)", exact: true }).click();

@@ -7,6 +7,7 @@ const coach = ["admin", "coach", "team-admin", "club-admin"];
 const kinds = new Map([
   ["reflections", [coach, "idp", "feedback", "hot", "Open IDP", true, 0]],
   ["training-review", [coach, "session-planner", "review", "due", "Reflect", true, 1]],
+  ["idp-training", [coach, "idp", "idp", "due", "Open Player Board", true, 2]],
   ["idp-reviews", [coach, "idp", "idp", "due", "Open IDP", true, 4]],
   ["availability", [coach, "player-profiles", "staff", "update", "Open Squad", false, 3]],
   ["body-medical", [["medical"], "medical-team", "body", "hot", "Open Medical inbox", true, 0]],
@@ -32,6 +33,7 @@ function copy(item, today) {
       return [item.personalPending ? "My reflection" : "Team reflection", session + range];
     }
     case "reflections": return [players + " shared feedback", "FS Player · Unread reflections"];
+    case "idp-training": return ["IDP exercise ready", [day, item.time, "Review on Player Board"].filter(Boolean).join(" · ")];
     case "idp-reviews": return [count + " IDP review" + plural + " due", "Player development"];
     case "availability": return ["Player availability updated", "Squad · " + players];
     case "participation": return ["Participation plan updated", players + " · " + day];
@@ -78,6 +80,8 @@ export function noticeRows(feed, api) {
   const allowed = new Set(api.getWorkspaces().map(w => w.id));
   if (!allowed.has("home")) return [];
   const rows = [];
+  const trainingPlayers = new Set();
+  let squad;
   const archived = new Set(api.getArchivedPlayers?.().map(p => p.id));
   for (let item of feed.notices) {
     if (archived.size && item?.kind === "reflections" && Array.isArray(item.playerIds)) {
@@ -98,6 +102,18 @@ export function noticeRows(feed, api) {
     const [title, detail] = copy(item, feed.today);
     const row = { title, detail, workspace, icon, tone, action: summaryOnly ? "" : action, sticky, priority, kind: item.kind, time: item.time,
       type: sticky ? "notice" : "update", id: item.date, date: item.date, keywords: item.revision };
+    if (item.kind === "idp-training") {
+      const { playerId } = item;
+      if (!allowed.has("player-profiles") || !allowed.has("schedule") || archived.has(playerId)
+        || typeof playerId !== "string" || !playerId || playerId.trim() !== playerId || playerId.length > 160
+        || trainingPlayers.has(playerId)) continue;
+      trainingPlayers.add(playerId);
+      row.playerId = playerId;
+      row.time = undefined;
+      squad ??= selectPerformanceSquadPlayers({ players: api.getPlayers() });
+      const player = squad.find(p => p.id === playerId && !p.archived);
+      if (typeof player?.name === "string" && player.name.trim()) row.title += " · " + player.name.trim();
+    }
     if (item.kind === "training-review") {
       row.time = undefined;
       row.personalPending = item.personalPending === true;

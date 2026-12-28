@@ -38,13 +38,14 @@ export function renderFeedbackNotice(row, unread = false) {
 }
 
 export function isUnreadNotice(row) {
-  // A personal reflection stays highlighted until this coach's save is confirmed.
-  return !row.sticky || row.personalPending === true || row.kind === "reflections" || row.kind === "body-medical";
+  // Keep assigned training and personal reflections highlighted until the coach saves a decision.
+  return !row.sticky || row.personalPending === true || row.kind === "idp-training"
+    || row.kind === "reflections" || row.kind === "body-medical";
 }
 
 function todoSummary(rows) {
   if (!rows?.length) return "Tasks & updates";
-  const tasks = rows.filter(row => row.type === "task" || row.personalPending || !isUnreadNotice(row)).length;
+  const tasks = rows.filter(row => row.type === "task" || row.personalPending || row.kind === "idp-training" || !isUnreadNotice(row)).length;
   const updates = rows.length - tasks;
   return [
     tasks && (tasks === 1 ? "1 task" : tasks + " tasks"),
@@ -99,7 +100,8 @@ export function createHomeNotifications({ doc, openAll, onRead }) {
     if (button.hasAttribute("data-notices-all")) return openAll();
     if (button.hasAttribute("data-notice-index")) {
       selected = preview?.[Number(button.dataset.noticeIndex)];
-      if (selected?.kind === "training-review" || (selected?.kind === "reflections" && selected.playerId)) {
+      if (selected?.kind === "training-review" || selected?.kind === "idp-training"
+        || (selected?.kind === "reflections" && selected.playerId)) {
         const row = selected;
         selected = null;
         return onRead(owner, row, true, row.playerId);

@@ -66,6 +66,8 @@ export function createIdpApiService(context = {}) {
       request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId, kind, id })}`),
     savePlayerSharingItem: (playerId, body) =>
       request(`/api/idp?action=player-sharing&playerId=${encodeURIComponent(playerId)}`, { method: "POST", body }),
+    loadTraining: (playerId = "") => request(`/api/idp?${new URLSearchParams({ action: "training", playerId })}`),
+    decideTraining: (playerId, body) => request(`/api/idp?${new URLSearchParams({ action: "training", playerId })}`, { method: "POST", body }),
     loadDashboard: () => request("/api/idp?action=dashboard"),
     loadPlayer: (playerId) => request(`/api/idp?action=player&playerId=${encodeURIComponent(playerId)}`),
     loadSync: (playerId = "") =>

@@ -161,6 +161,16 @@ function filterDashboardRows(state = {}, options = {}) {
   return { rows, selectedPlayerId };
 }
 
+function trainingLink(rows, playerId) {
+  const relevant = (rows || []).filter(row => row.playerId === playerId && row.status !== "removed");
+  const row = relevant.find(r => r.status === "pending" && r.available) || relevant[0];
+  if (!row) return "";
+  const label = { pending: row.available ? "New IDP exercise" : "Check availability", changed: "Review exercise",
+    approved: "IDP planned", completed: "IDP completed", missed: "IDP not completed" }[row.status];
+  if (!label) return "";
+  return `<button type="button" data-idp-training-link class="idp-training-link" title="Open Player Board · ${escapeHtml(row.date)}">${label} ↗</button>`;
+}
+
 function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), options = {}) {
   const { rows, selectedPlayerId } = dashboard;
   if (!rows.length) {
@@ -180,7 +190,7 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
     const idpInactive = isInactiveIdpProfile(profile);
     const tone = statusTone(entry.overallStatus);
     return `
-      <div class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" role="row" data-idp-player="${escapeHtml(profile.playerId)}">
+      <div class="idp-overview-row is-${escapeHtml(tone)}${active ? " is-active" : ""}" role="row" data-idp-player="${escapeHtml(profile.playerId)}" data-idp-assigned="${Boolean(profile.ownerId && String(profile.ownerId).toLowerCase() === String(options.currentUser?.id || "").toLowerCase())}">
         <span class="idp-overview-player" role="cell">
           <button type="button" class="idp-overview-player-button" aria-label="${escapeHtml(playerName)}">
             ${renderOverviewPlayerAvatar(profile)}
@@ -189,6 +199,7 @@ function renderOverviewRows(state = {}, dashboard = filterDashboardRows(state), 
         </span>
         <span class="idp-overview-status" role="cell">
           ${renderPlayerStatusBadge(entry.overallStatus, playerName)}
+          ${idpInactive ? "" : trainingLink(state.trainingRows, profile.playerId)}
         </span>
         <span class="idp-overview-focus" role="cell">
           <strong>${escapeHtml(idpInactive ? "No active IDP" : focus.title || "No active focus")}</strong>

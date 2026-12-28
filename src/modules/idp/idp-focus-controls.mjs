@@ -142,7 +142,7 @@ export function saveIdpFocusForm(form, save) {
   if (formData.get("focusId")) {
     // Only patch fields the coach edited. Re-saving displayed values can otherwise
     // rewrite stored notes or defaults even when only the Game Model link changed.
-    for (const name of ["title", "description", "category", "focusLevel", "status", "reviewDate"]) {
+    for (const name of ["title", "description", "category", "focusLevel", "status", "reviewDate", "technicalSkillId"]) {
       const control = form.elements.namedItem(name);
       if (!control || !formData.has(name)) continue;
       const initial = control.tagName === "SELECT"

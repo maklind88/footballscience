@@ -55,7 +55,7 @@ async function resolveCatalogAction(payload, actor) {
   return { ok: true, action };
 }
 
-async function gameModelActionMetadata(payload, currentMetadata = {}, actor = null) {
+async function actionMetadata(payload, currentMetadata = {}, actor = null) {
   const hasAction = Object.hasOwn(payload, "gameModelActionId");
   const hasPosition = Object.hasOwn(payload, "gameModelPositionId");
   if (!hasAction && !hasPosition) return { ok: true };
@@ -96,6 +96,23 @@ async function gameModelActionMetadata(payload, currentMetadata = {}, actor = nu
   if (!action) return { ok: false, status: 400, reason: "Choose a valid Game Model action and position." };
   if (metadata.game_model_action?.actionId === actionId && metadata.game_model_action?.positionId === positionId) return { ok: true };
   metadata.game_model_action = action;
+  return { ok: true, metadata };
+}
+
+async function gameModelActionMetadata(payload, currentMetadata = {}, actor = null) {
+  const result = await actionMetadata(payload, currentMetadata, actor);
+  if (!result.ok || !Object.hasOwn(payload, "technicalSkillId")) return result;
+  const id = payload.technicalSkillId;
+  const { gameModelTechnicalSkills } = await import("../../src/modules/game-model/technical-skills.mjs");
+  if (id !== "" && !gameModelTechnicalSkills.some(skill => skill.id === id)) {
+    return { ok: false, status: 400, reason: "Choose an existing technical skill." };
+  }
+  if (!currentMetadata || typeof currentMetadata !== "object" || Array.isArray(currentMetadata)) {
+    return { ok: false, status: 409, reason: "Check this focus before changing its skill." };
+  }
+  const metadata = { ...(result.metadata || currentMetadata) };
+  if (id) metadata.technical_skill_id = id;
+  else delete metadata.technical_skill_id;
   return { ok: true, metadata };
 }
 

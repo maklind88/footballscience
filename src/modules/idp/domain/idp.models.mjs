@@ -72,6 +72,8 @@ export function normalizeIdpFocus(value = {}) {
     description: normalizeText(value.description || value.focusAreas, 1200),
     category: pickOption(value.category, idpDevelopmentCategories, "Tactical"),
     focusLevel: normalizeText(value.focusLevel || value.focus_level || "main", 40),
+    ...(value.technicalSkillId || value.metadata?.technical_skill_id
+      ? { technicalSkillId: normalizeText(value.technicalSkillId || value.metadata?.technical_skill_id, 160) } : {}),
     gameModelAction: normalizeGameModelAction(value.gameModelAction || value.metadata?.game_model_action),
     linkedPhase: normalizeText(value.linkedPhase || value.linked_phase, 80),
     linkedSubPhase: normalizeText(value.linkedSubPhase || value.linked_sub_phase, 80),

@@ -1,3 +1,4 @@
+import { handleTrainingClick } from "./idp-training-controller.mjs";
 import {
   runtime,
   canEdit,
@@ -88,7 +89,7 @@ export function handleClick(event) {
     return;
   }
   if (handleIdpFocusLinkClick(event, runtime)) return;
-  if (handleIdpPlayerBoardClick(event, runtime)) return;
+  if (handleTrainingClick(event, runtime) || handleIdpPlayerBoardClick(event, runtime)) return;
   const deletePlayerBoardTrigger = event?.target?.closest?.("[data-idp-board-delete]");
   if (deletePlayerBoardTrigger) {
     event?.preventDefault?.();
@@ -192,7 +193,8 @@ export function handleClick(event) {
     const fromClipStatus = Boolean(event.target.closest("[data-idp-clip-status]"));
     const playerId = playerTrigger.dataset.idpPlayer || "";
     runAction(async () => {
-      await runtime?.actions.selectPlayer(playerId, { profileView: fromClipStatus ? "clip-bank" : "development" });
+      const board = Boolean(event.target.closest("[data-idp-training-link]"));
+      await runtime?.actions.selectPlayer(playerId, { profileView: board ? "player-board" : fromClipStatus ? "clip-bank" : "development" });
       if (runtime?.store.getState().ui.selectedPlayerId !== playerId) return;
       if (fromClipStatus) focusClipBankTab();
       scrollWorkspaceTop(runtime);

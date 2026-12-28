@@ -1803,6 +1803,17 @@ function statusPayload(actor) {
 
 async function handleIdpRequest(req, res, actor) {
   const url = new URL(req.url || "/api/idp", "https://footballscience.local");
+  if (url.searchParams.get("action") === "training") {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    if (req.method === "POST" && String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
+      return sendJson(res, 415, { ok: false, reason: "Send a training decision as JSON." });
+    }
+    const body = req.method === "POST" ? await parseJsonBody(req, { maxBytes: 4096 }) : undefined;
+    const { handleTraining } = require("./idp-training.js");
+    const result = await handleTraining({ actor, query: url.searchParams, body });
+    return sendJson(res, result.status, result.payload);
+  }
   if (url.searchParams.get("action") === "profile-conversation") {
     res.setHeader("Cache-Control", "private, no-store");
     if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

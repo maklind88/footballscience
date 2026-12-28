@@ -2,7 +2,7 @@ import { createLift } from "./performance-lift.mjs";
 import { validSchedule } from "./performance-schedule-source.mjs";
 import { isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
 
-export function mountLiftWorkspace({ root, params, getToken, escape, active, getLiftSquad, getEvents, getSessionType }) {
+export function mountLiftWorkspace({ root, params, getToken, escape, active, getLiftSquad, getEvents, getSessionType, teamReady = () => true }) {
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(new Date());
   const initial = params.get("performanceDate");
   let day = isValidDate(initial) ? initial : today;
@@ -16,14 +16,17 @@ export function mountLiftWorkspace({ root, params, getToken, escape, active, get
         <button type="button" data-lift-step="0">Today</button>
       </div>
     </header>
+    <p data-lift-calendar-notice role="status" hidden>Team calendar unavailable. You can still plan a Lift session by date.</p>
     <section class="pr-panel pr-lift" data-pr-lift></section>
   </div>`;
   const shell = root.firstElementChild;
   const date = shell.querySelector("[data-lift-date]");
   const editor = shell.querySelector("[data-pr-lift]");
+  const notice = shell.querySelector("[data-lift-calendar-notice]");
   const lift = createLift({ getToken, escape, active, getLiftSquad, openDate(next) { date.value = day = next; mount(); } });
 
   function mount() {
+    notice.hidden = teamReady();
     const dates = weekDates(day);
     const events = validSchedule(getEvents(), dates[0], shiftDate(dates[0], 7));
     const calendar = dates.map(date => {
@@ -56,5 +59,12 @@ export function mountLiftWorkspace({ root, params, getToken, escape, active, get
   date.value = day;
   lift.selectPlayer(params.get("performancePlayer") || "");
   mount();
-  return { active: () => active() && shell.isConnected, reset: () => { lift.reset(); shell.remove(); } };
+  return {
+    active: () => active() && shell.isConnected,
+    refreshTeam() {
+      // A late sync can enrich the board, never replace an editor or dialog.
+      if (!notice.hidden && teamReady() && lift.canRefreshBoard()) mount();
+    },
+    reset: () => { lift.reset(); shell.remove(); },
+  };
 }

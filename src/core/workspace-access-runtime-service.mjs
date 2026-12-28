@@ -236,7 +236,12 @@ function repairWorkspaceState(candidateState = getHubState()) {
 function getWorkspaceIdFromUrl() {
 try {
 const params = new URLSearchParams(win.location.search);
-return params.get("workspace") ?? params.get("space") ?? null;
+const requested = params.get("workspace") ?? params.get("space") ?? null;
+// The staff Lift endpoint is independent of the owner-only preview. Resolve
+// only an explicit Lift link, never another Performance tab or a saved hub id.
+if (requested === "performance-room" && params.get("performancePlan") === "lift" &&
+    !getSafeWorkspaceId(requested) && canUserAccessWorkspace(liftWorkspace)) return liftWorkspace.id;
+return requested;
 } catch {
 return null;
 }

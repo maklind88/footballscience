@@ -319,6 +319,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     }
     const s = state;
     s.host = host;
+    if (s.data && s.screen === "board" && !s.busy) s.data.players = rosterPlayers(s.data.players, getLiftSquad?.());
     s.teamDays = teamLiftDays(calendar);
     host.onclick = event => click(s, event);
     host.oninput = event => input(s, event.target);
@@ -354,5 +355,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     else draw(s);
   }
 
-  return { mount, reset, canLeave, selectPlayer: id => { playerId = id; detail = Boolean(id); } };
+  const canRefreshBoard = () => state?.screen === "board" && !state.busy && !state.dirty &&
+    !state.host.querySelector("dialog[open], :focus");
+  return { mount, reset, canLeave, canRefreshBoard, selectPlayer: id => { playerId = id; detail = Boolean(id); } };
 }

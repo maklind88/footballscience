@@ -9,6 +9,7 @@ export function createPerformanceSurfaceRuntime({
   let loading;
   let lift;
   let loadingLift;
+  let liftWait;
   const central = () => win.footballScienceCentralState;
   const getScope = () => central()?.getReadScope?.() || "";
   let verifiedScope = central()?.isHydrated?.() ? getScope() : "";
@@ -24,14 +25,18 @@ export function createPerformanceSurfaceRuntime({
   );
   const isReady = () => getAuth()?.isDevMode?.() === true || Boolean(verifiedScope && verifiedScope === getScope());
   const isActive = () => isSelected() && isTeamSupported() && isReady();
-  const getLiftSquad = () => canRead("player-profiles") ? sources.getSquad()?.players : null;
+  const getLiftSquad = () => isReady() && canRead("player-profiles") ? sources.getSquad()?.players : null;
   const liftScope = () => JSON.stringify([getUser()?.id, getUser()?.role, getScope()]);
-  const liftActive = () => getActiveWorkspace() === "lift" && canRead("lift") && isTeamSupported()
-    && isReady() && Boolean(getAuthToken) && !getAuth()?.isDevMode?.();
+  const wantsLift = () => getActiveWorkspace() === "lift" ||
+    (isSelected() && new URLSearchParams(win.location?.search).get("performancePlan") === "lift");
+  // Lift reads its roster, permissions and sessions from the staff API. No
+  // cached Squad, Schedule or Periodization data may cross an unverified scope.
+  const liftActive = () => wantsLift() && canRead("lift") && isTeamSupported() && Boolean(getScope())
+    && Boolean(getAuthToken) && !getAuth()?.isDevMode?.();
 
   // The Squad shortcut can read permitted calendar inputs without mounting the owner-only room.
   function renderLift() {
-    if (lift?.active()) return;
+    if (lift?.active()) return lift.refreshTeam();
     lift?.reset();
     lift = null;
     if (loadingLift) return;
@@ -45,8 +50,9 @@ export function createPerformanceSurfaceRuntime({
       lift = module.mountLiftWorkspace({
         root, getLiftSquad, params: new URLSearchParams(win.location?.search), getToken: getAuthToken, escape: sources.escapeHtml,
         active: () => liftActive() && scope === liftScope(),
-        getEvents: () => canRead("schedule") ? sources.getSchedule()?.events : [],
-        getSessionType: date => canRead("periodization") ? sources.getPeriodizationDay(date, false)?.sessionType : "",
+        teamReady: isReady,
+        getEvents: () => isReady() && canRead("schedule") ? sources.getSchedule()?.events : [],
+        getSessionType: date => isReady() && canRead("periodization") ? sources.getPeriodizationDay(date, false)?.sessionType : "",
       });
     }).catch(() => {
       if (liftActive()) root.textContent = "Could not load Lift. Reopen this workspace to try again.";
@@ -60,13 +66,31 @@ export function createPerformanceSurfaceRuntime({
 
   function render() {
     if (!root) return;
-    if (liftActive()) return renderLift();
+    // Allow normal startup to load the full room. A stalled central read
+    // must not indefinitely block a direct link or later replace its draft.
+    if (liftActive() && !isReady() && !lift && !loadingLift && !central()?.getStatus?.()?.lastError) {
+      root.textContent = "Loading Lift…";
+      if (!liftWait) {
+        const scope = liftScope();
+        liftWait = win.setTimeout(() => {
+          liftWait = null;
+          if (scope === liftScope() && liftActive() && !isReady()) renderLift();
+          else render();
+        }, 2500);
+      }
+      return;
+    }
+    if (liftWait) {
+      win.clearTimeout(liftWait);
+      liftWait = null;
+    }
+    if (liftActive() && (getActiveWorkspace() === "lift" || !isReady() || lift?.active() || loadingLift)) return renderLift();
     if (lift) {
       lift.reset();
       lift = null;
     }
     if (getActiveWorkspace() === "lift") {
-      root.textContent = isReady() ? "Lift is unavailable for this account." : "Loading Lift…";
+      root.textContent = "Lift is unavailable for this account. Check your sign-in and team permissions.";
       return;
     }
     if (!isSelected()) {

@@ -60,6 +60,25 @@ test("Lift cannot be opened by a role override or retained after staff access is
   expect(service.getSafeWorkspaceId("lift")).toBeNull();
 });
 
+test("only explicit staff Lift links can fall back to the standalone route", () => {
+  for (const role of ["performance", "admin", "team-admin", "club-admin", "coach", "guest"]) {
+    const { window, service, user } = fixture(role);
+    window.location.search = "?workspace=performance-room&performancePlan=lift";
+    const resolve = () => service.getSafeWorkspaceId(service.getWorkspaceIdFromUrl());
+    expect(resolve()).toBe(["coach", "guest"].includes(role) ? null : "lift");
+    window.location.search = "?workspace=performance-room&performancePlan=team-week";
+    expect(resolve()).toBeNull();
+    window.location.search = "?workspace=performance-room&performancePlan=lift";
+    user.playerOnly = true;
+    expect(resolve()).toBeNull();
+    if (role === "admin") {
+      user.playerOnly = false;
+      user.id = "owner";
+      expect(resolve()).toBe("performance-room");
+    }
+  }
+});
+
 test("Lift has no saved hub record or role configuration and preserves the previous workspace", () => {
   const { service, window, state } = fixture("performance");
   service.rememberActiveWorkspaceId("player-profiles");

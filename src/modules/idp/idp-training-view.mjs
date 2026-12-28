@@ -67,7 +67,7 @@ function setup(row) {
     ${c.transfer ? `<p><b>In the game</b> · ${esc(c.transfer)}</p>` : ""}
     <p><b>At review</b> · ${esc(c.measure)} ${esc(c.outcome)}</p>
     ${prior ? `<p><b>Last completed</b> · ${esc(dateLabel(prior.date))} · ${esc(prior.title)} · ${prior.minutes} min ${esc(prior.rating || "")}</p>` : ""}
-    <small>${c.sourceType === "adaptation" ? "Adapted from " : c.sourceType === "station" ? "Exercise Library · " : ""}${esc([c.sourceTitle, c.sourceNote].filter(Boolean).join(" · "))}</small>
+    <small>${c.libraryExerciseId ? "Individual Technical Training · " : ""}${esc([c.sourceTitle, c.sourceNote].filter(Boolean).join(" · "))}</small>
   </details>`;
 }
 
@@ -125,7 +125,7 @@ function renderDiagram(card, player) {
       <defs>${Object.entries(colors).map(([key,color]) => `<marker id="idp-arrow-${key}" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path fill="${color}" d="M0 0L5 2.5L0 5Z"/></marker>`).join("")}</defs>
       ${Array.from({ length: 8 }, (_,i) => `<rect x="${26+i*width/8}" y="26" width="${width/8+1}" height="${height}" fill="${i%2 ? "#9ecc8e" : "#8abe77"}"/>`).join("")}
       <rect x="26" y="26" width="${width}" height="${height}" fill="none" stroke="#fff" stroke-width="2"/>
-      ${d.goals.map(([a,b])=>`<rect x="${x(a)}" y="${y(b)-goal/2}" width="8" height="${goal}" fill="white" stroke="#375353"/>`).join("")}
+      ${d.goals.map(([a,b])=>`<rect x="${x(a)-(card.goalRotation === 270 ? 8 : 0)}" y="${y(b)-goal/2}" width="8" height="${goal}" fill="white" stroke="#375353"/>`).join("")}
       ${d.cones.map(([a,b])=>`<path d="M${x(a)} ${y(b)-6}l-6 12h12z" fill="#f89b2c" stroke="#782b00"/>`).join("")}
       ${d.paths.map(path => `<polyline points="${path.points.map(([a,b])=>x(a)+","+y(b)).join(" ")}" fill="none" stroke="${colors[path.type]}" stroke-width="2.6" stroke-dasharray="${path.type === "pass" ? "none" : "7 4"}" marker-end="url(#idp-arrow-${path.type})"/>`).join("")}
       ${d.players.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="14" fill="${p.role === "player" ? "#102954" : p.role === "coach" ? "#313134" : "#933916"}" stroke="white" stroke-width="2"/>

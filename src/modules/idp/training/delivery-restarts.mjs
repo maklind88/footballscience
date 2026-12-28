@@ -133,6 +133,7 @@ export const restartStations = [
       lightMeasure: "Count hits in the selected band per corner.",
     },
     "disguised-penalty-finish": {
+      lighterProgression: "Use a full run-up. Keep the same approach for both corners.",
       title: "One Run-Up, Two Penalty Targets", task: "Vary the corner while keeping the approach and plant identical. Change the foot angle late in a continuous swing.",
       cues: ["Same stride pattern.", "Hold your shape.", "Change the foot angle late."],
       mistake: "Changing the approach reveals the side. Keep the last two steps the same.",

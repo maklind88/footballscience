@@ -54,7 +54,7 @@ test("measured player copies keep their area across frame edits, save, reload an
   const playerDetail = { profile: { playerId }, interventions: [] };
   const runtime = { context: { canEdit: () => true }, store: createIdpStore({ playerDetail }) };
   const boardState = { trainingArea: { ...area, extra: "not a dimension" }, tacticalPitchMode: "full-wide",
-    tacticalElements: [{ id: "cone", type: "cone", x: 30, y: 70 }] };
+    tacticalElements: [{ id: "cone", type: "cone", x: 100 / 3, y: 70 }] };
   const block = buildIdpPlayerBoardBlock(playerDetail, { intervention: { title: "Receive", boardState } });
   assert.deepEqual(block.trainingArea, area);
   persistBlockToDetail(runtime, block);
@@ -68,6 +68,7 @@ test("measured player copies keep their area across frame edits, save, reload an
   const reopened = getCurrentBlock(reload);
   assert.deepEqual(idpPlayerBoardHelpers.getTacticalPitchDimensionsForBlock(reopened), area);
   assert.equal(reopened.tacticalFrames.length, 2);
+  assert.equal(reopened.tacticalElements[0].x, 100 / 3);
   reopened.title = "Receive & play";
   const patch = () => exerciseSavePayload(reload, persistIdpPlayerBoardDraft(reload));
   assert.equal(Object.hasOwn(patch(), "boardState"), false);

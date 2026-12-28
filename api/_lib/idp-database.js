@@ -229,22 +229,28 @@ function normalizeTacticalPlayerBadge(value) {
   return normalizeBoardLabel(value, 8).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2);
 }
 
+// A metre on a 12 m board is 8.333… percent. Only round display labels.
+function tacticalPercent(value, fallback = 50) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : fallback;
+}
+
 function normalizeTacticalElement(value = {}, index = 0) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const type = normalizeTacticalElementType(value.type);
   const points = normalizeBoardArray(value.points, 200, (point = {}) => ({
-    x: clampPercent(point.x, 50),
-    y: clampPercent(point.y, 50),
+    x: tacticalPercent(point.x, 50),
+    y: tacticalPercent(point.y, 50),
   }));
   return {
     id: normalizeBoardLabel(value.id || `tactical-${index + 1}`, 120),
     type,
-    x: clampPercent(value.x, 50),
-    y: clampPercent(value.y, 50),
-    x2: value.x2 === null || value.x2 === undefined ? null : clampPercent(value.x2, 50),
-    y2: value.y2 === null || value.y2 === undefined ? null : clampPercent(value.y2, 50),
-    controlX: value.controlX === null || value.controlX === undefined ? null : clampPercent(value.controlX, 50),
-    controlY: value.controlY === null || value.controlY === undefined ? null : clampPercent(value.controlY, 50),
+    x: tacticalPercent(value.x, 50),
+    y: tacticalPercent(value.y, 50),
+    x2: value.x2 === null || value.x2 === undefined ? null : tacticalPercent(value.x2, 50),
+    y2: value.y2 === null || value.y2 === undefined ? null : tacticalPercent(value.y2, 50),
+    controlX: value.controlX === null || value.controlX === undefined ? null : tacticalPercent(value.controlX, 50),
+    controlY: value.controlY === null || value.controlY === undefined ? null : tacticalPercent(value.controlY, 50),
     label: normalizeBoardLabel(value.label, 180),
     playerNumber: normalizeTacticalPlayerBadge(value.playerNumber || value.player_number) || null,
     color: normalizeBoardColor(value.color, "#111827"),

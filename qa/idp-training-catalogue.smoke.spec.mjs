@@ -51,6 +51,7 @@ test("All 187 technical targets reach the scheduled Player Board with a full and
   expect(new Set(rows.map(r => r.card.id)).size).toBe(374);
   const issues = await page.evaluate(async cards => {
     const { renderTrainingBoard } = await import("/src/modules/idp/idp-training-view.mjs");
+    const { measuredCard } = await import("/src/modules/idp/training/measured-practice.mjs");
     const root = document.querySelector("main");
     const failures = [];
     for (const row of cards) {
@@ -60,7 +61,13 @@ test("All 187 technical targets reach the scheduled Player Board with a full and
       const text = root.textContent;
       const svg = root.querySelector('svg[role="img"]');
       const card = row.card;
+      const { trainingArea } = measuredCard(card);
+      const field = svg?.querySelector('rect[stroke="#fff"]');
+      const fieldRatio = field?.width.baseVal.value / field?.height.baseVal.value;
       if (![row.skill, card.title, card.sourceTitle, card.measure, card.setup, ...card.cues].every(s => s && text.includes(s))
+        || !trainingArea || !text.includes(trainingArea.x + " × " + trainingArea.y + " m")
+        || !Number.isFinite(fieldRatio) || Math.abs(fieldRatio - trainingArea.x / trainingArea.y) > .001
+        || card.diagram.players.length > 2
         || /undefined|\[object Object\]|NaN/.test(text + diagram)
         || root.querySelectorAll("li").length !== 3
         || !root.querySelector('[data-idp-training="approved"]')

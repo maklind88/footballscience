@@ -1,26 +1,42 @@
-import { player, coach, defender, pass, carry, run, press, diagram, practice } from "./station.mjs";
+import { player, coach, pass, carry, run, press, diagram, metricDiagram, individual, practice } from "./station.mjs";
 
-const threeGates = {
-  sourceId: "fs-0121-12", sourceTitle: "Activator – Change of Direction & Acceleration", sourceType: "adaptation",
-};
+function receiveDiagram(sole) {
+  return metricDiagram(16, 12, [coach(1, 6), player(10, 6)], [[4, 5], [4, 7], [7, 5], [7, 7]], [[16, 2], [16, 10]],
+    pass([1.6, 6], [9.4, 6]), ...(sole ? [] : [carry([10.4, 5.5], [11.2, 4.5])]),
+    pass(sole ? [10.5, 5.5] : [11.2, 4.5], [16, 2]));
+}
+
+function turnDiagram(sameGate, light) {
+  const finish = sameGate ? [1.5, 6.4] : [1.5, 2];
+  const start = light ? [6.1, 4.63] : [1, 6];
+  return metricDiagram(10, 8, [player(...start)], [[2, 1], [2, 3], [2, 5], [2, 7], [8, 4]], [],
+    carry(light ? [6.4, 4.53] : [1.5, 6], [7.5, 4], [7, sameGate ? 4.6 : 3.4],
+      light ? [5.5, sameGate ? 5 : 3] : finish));
+}
+
+function backShoulderDiagram(light) {
+  return metricDiagram(15, 12, [player(9, 6), coach(light ? 7.5 : 10, light ? 5.2 : 4.5)],
+    [[7.5, 4.5], [7.5, 7.5]], [[15, 2], [15, 10]],
+    pass([8.4, 5.7], [0, 5.7]), pass([0, 5.7], [5.6, 6.4]), run([8.5, 6.4], [5.6, 6.4]),
+    ...(light ? [] : [press([9.5, 4.2], [7.5, 3.8], [6.1, 5.6])]),
+    carry([5.6, 6.4], [6.2, 8.5], [9, 9]), pass([9, 9], [15, 10]));
+}
 
 export const controlStations = [
   practice({
     id: "receive-off-the-line", title: "Receive Off the Passing Line",
-    sourceId: "fs-0121-04", sourceTitle: "Technical & Passing – Play Through (Pass N Move)",
-    sourceType: "adaptation", sourceNote: "Keep B’s receiving position after the two gates. Replace C and D with mini goals.",
+    ...individual("Set your feet before the pass arrives. Leave room for the next pass."),
     minutes: 6, area: "16 × 12 m", players: "1 player + coach", equipment: "4 cones, 2 mini goals and balls",
     objective: "Get the first touch ready for a pass off either side.",
-    setup: "Face the coach at an angle beyond two central gates. The coach passes through both gates and calls a wide goal. Receive, play on the next touch and reset. Alternate sides.",
+    setup: "Set two 2 m gates 3 m apart. Start 3 m beyond the second, facing the coach. Coach passes through both gates and calls a wide goal. Receive and pass on the next touch. Alternate sides.",
     timing: "Two 2½ min blocks with 1 min between. Change the angle of the feed.",
-    lighterSetup: "Coach serves a slow straight pass through the nearest gate. Choose the wide target before the feed.",
+    lighterSetup: "Set two 2 m gates 3 m apart. Stand 3 m beyond the second. Pick a wide goal before the coach rolls a pass through both gates.",
     lighterOutcome: "Count controlled passes to the agreed goal from the first touch.",
     easier: "Take one gate away. Set the angle of the receiving foot before the pass.",
     harder: "Call the target later and vary the pace through both gates.",
     transfer: "When the ball breaks a line, can the next player connect wide before the line recovers?",
     outcome: "Count passes into the correct goal on the second touch.",
-    diagram: diagram([coach(10, 49), player(64, 49)], [[28, 40], [28, 58], [48, 40], [48, 58]], [[91, 18], [91, 82]],
-      pass([15, 49], [59, 49]), carry([64, 43], [70, 32]), pass([70, 32], [90, 18])),
+    diagram: receiveDiagram(false),
   }, {
     "inside-foot-receiving": {
       title: "Soften It with the Inside",
@@ -48,8 +64,7 @@ export const controlStations = [
       measure: "Count sole stops that leave the ball still and playable with the other foot.",
       lightTask: "Trap the roll with the sole and use the other foot to pass.",
       lightMeasure: "Count stops with no rebound or second trap.",
-      diagram: diagram([coach(10, 49), player(64, 49)], [[28, 40], [28, 58], [48, 40], [48, 58]], [[91, 18], [91, 82]],
-        pass([15, 49], [59, 49]), pass([68, 45], [90, 18])),
+      diagram: receiveDiagram(true),
     },
     "back-foot-receiving": {
       title: "Let It Reach the Back Foot",
@@ -62,20 +77,20 @@ export const controlStations = [
     },
   }),
   practice({
-    ...threeGates, id: "check-and-go", title: "Check & Receive in Stride",
-    sourceNote: "Keep the check from gate two to gate one. Angle the feed to meet the run out.",
+    id: "check-and-go", title: "Check & Receive in Stride",
+    ...individual("Meet the ball in front of your stride. Run through the first touch."),
     minutes: 6, area: "15 × 7 m", players: "1 player + coach", equipment: "6 cones and balls",
     objective: "Carry the pace of the run into the first touch.",
     setup: "Set three 3 m gates in line, 5 m apart. Check from the middle gate to the first and turn. The coach feeds from the side as the player starts back towards the middle.",
     timing: "Two 2½ min blocks with 1 min between. Change the side of service.",
-    lighterSetup: "Walk through the first gate. The coach rolls the ball from the side along the running line.",
+    lighterSetup: "Set three 3 m gates 5 m apart. Walk from the middle to the first and turn. Coach rolls the ball from the side into your path.",
     lighterOutcome: "Check the player keeps moving all the way through the middle gate.",
     easier: "Feed parallel to the run and agree a steady jog.",
     harder: "Play from a flatter angle. Keep the same running speed through the first touch.",
     transfer: "After Pass n' Move, can she meet the next pass without slowing down?",
     outcome: "Count runs that continue through the last gate with the ball in reach.",
-    diagram: diagram([player(50, 53), coach(12, 12)], [[16, 30], [16, 73], [50, 30], [50, 73], [84, 30], [84, 73]], [],
-      run([45, 56], [16, 56], [31, 42]), pass([15, 18], [31, 42]), carry([31, 42], [51, 41], [90, 48])),
+    diagram: metricDiagram(15, 7, [player(7.5, 3.7), coach(1, 1)], [[2.5, 2], [2.5, 5], [7.5, 2], [7.5, 5], [12.5, 2], [12.5, 5]], [],
+      run([7, 4], [2.5, 4], [5, 3]), pass([1.4, 1.2], [5, 3]), carry([5, 3], [7.5, 3], [14, 3.5])),
   }, {
     "receiving-on-the-move": {
       title: "Meet the Pass on the Run",
@@ -134,20 +149,19 @@ export const controlStations = [
   }),
   practice({
     id: "turn-back-to-the-gate", title: "Turn Back Through the Free Gate",
-    sourceId: "fs-0121-17", sourceTitle: "Individual Technique – Outside Foot Turn", sourceType: "adaptation",
-    sourceNote: "Keep the diagonal approach to a cone. Change the turning surface and return through either gate.",
+    ...individual("Finish the turn with the ball just ahead of your first step."),
     minutes: 6, area: "10 × 8 m", players: "1 player", equipment: "5 cones and 1 ball",
     objective: "Change direction at the cone and be ready to accelerate on the next touch.",
     setup: "Set two 2 m gates on the start line and a cone 6 m ahead between them. Drive diagonally in from one gate, turn just short of the cone and exit through a gate. Mirror each rep.",
     timing: "Two 2½ min blocks with 1 min between. Walk back to reset.",
-    lighterSetup: "Start 2 m from the cone. Walk in, rehearse the turn and take two steps towards a fixed gate.",
+    lighterSetup: "Set two 2 m gates and a cone 6 m ahead between them. Start 2 m short of the cone. Walk in and take two steps out of the turn.",
     lighterOutcome: "Check the first step and the ball leave on the same line.",
     easier: "Slow the last two touches and fix the exit before starting.",
-    harder: "Add a shadow defender on one shoulder. Exit on the free side.",
+    harder: "Drive in faster and accelerate straight out of the turn.",
     transfer: "When the forward lane closes, can she turn back out and find the next pass?",
     outcome: "Count exits through a gate with the ball under control and no pause after the turn.",
-    diagram: diagram([player(12, 74)], [[22, 14], [22, 39], [22, 61], [22, 86], [82, 50]], [],
-      carry([17, 74], [70, 54], [73, 48], [16, 26])),
+    diagram: turnDiagram(false, false),
+    lighterDiagram: turnDiagram(false, true),
   }, {
     "inside-turn": {
       title: "Hook Back with the Inside",
@@ -157,7 +171,8 @@ export const controlStations = [
       measure: "Count inside hooks that reverse the ball in one touch without a stopping step.",
       lightTask: "Walk past the ball and hook it back with the inside.",
       lightMeasure: "Check the hook brings the ball back towards the starting gate.",
-      diagram: returnDiagram(),
+      diagram: turnDiagram(true, false),
+      lighterDiagram: turnDiagram(true, true),
     },
     "sole-turn": {
       title: "Sweep Across with the Sole",
@@ -185,7 +200,8 @@ export const controlStations = [
       measure: "Count straight drag-backs that let the player face the starting gate before the next touch.",
       lightTask: "Pull back along the approach line, then turn and follow.",
       lightMeasure: "Check the ball rolls directly back on the line of approach.",
-      diagram: returnDiagram(),
+      diagram: turnDiagram(true, false),
+      lighterDiagram: turnDiagram(true, true),
     },
     "roll-turn": {
       title: "Roll Across & Exit on the Other Foot",
@@ -198,23 +214,23 @@ export const controlStations = [
     },
   }),
   practice({
-    ...threeGates, id: "carry-change-gears", title: "Carry Through Three Gates",
-    sourceNote: "Keep the three gates and the drive. Change the distance between gates for the type of carry.",
+    id: "carry-change-gears", title: "Carry Through Three Gates",
+    ...individual("Leave space to open your stride. Keep the last touch close."),
     minutes: 6, area: "24 × 6 m", players: "1 player + coach", equipment: "6 cones and balls",
     objective: "Match the length of the touch to the space ahead.",
     setup: "Set three 3 m gates in a row, 8 m apart. Start at the first gate. Coach serves from the side. Carry through both remaining gates, then bring the ball under control.",
     timing: "Two 2½ min blocks with 1 min between. Take 30–45 sec to walk back after each run.",
-    lighterSetup: "Bring the three gates 4 m apart and start with the ball at the first gate.",
+    lighterSetup: "Set three 3 m gates 4 m apart. Start with the ball at the first and carry through the other two.",
     lighterPlayers: "1 player",
-    lighterDiagram: diagram([player(13, 51)], [[22, 26], [22, 76], [51, 26], [51, 76], [82, 26], [82, 76]], [],
-      carry([18, 51], [51, 51], [90, 51])),
     lighterOutcome: "Count clean exits under control.",
     easier: "Start with a stationary ball and line up the gates.",
     harder: "Move the last gate a metre to either side and keep the exit in stride.",
     transfer: "After the first line opens, can she carry through the space and still play the next pass?",
     outcome: "Count controlled arrivals with the ball ready to pass within two steps of the last gate.",
-    diagram: diagram([coach(9, 13), player(13, 51)], [[22, 26], [22, 76], [51, 26], [51, 76], [82, 26], [82, 76]], [],
-      pass([10, 20], [13, 44]), carry([18, 51], [51, 51], [90, 51])),
+    diagram: metricDiagram(24, 6, [coach(2, 1), player(4, 3)], [[4, 1.5], [4, 4.5], [12, 1.5], [12, 4.5], [20, 1.5], [20, 4.5]], [],
+      pass([2.4, 1.4], [3.7, 2.6]), carry([4.6, 3], [12, 3], [22, 3])),
+    lighterDiagram: metricDiagram(24, 6, [player(4, 3)], [[4, 1.5], [4, 4.5], [8, 1.5], [8, 4.5], [12, 1.5], [12, 4.5]], [],
+      carry([4.6, 3], [8, 3], [14, 3])),
   }, {
     "high-speed-carrying": {
       title: "Open the Stride, Shorten the Last Touch",
@@ -237,21 +253,19 @@ export const controlStations = [
   }),
   practice({
     id: "back-shoulder", title: "Hold or Roll the Marker",
-    sourceId: "fs-0121-05", sourceTitle: "Position Specific 1v1 – Back to Goal", sourceType: "station",
-    sourceNote: "Use one active group. Keep the check through the gate and the defender’s run around a pole.",
-    minutes: 8, area: "15 × 12 m", players: "2 players + coach", equipment: "2 poles, 2 mini goals and balls",
+    ...individual("Play a firm pass off the wall so you meet the rebound in front of the gate."),
+    minutes: 8, area: "15 × 12 m", players: "1 player + coach", equipment: "Wall, 2 poles, 2 mini goals and balls",
     objective: "Own the space around the first touch with a defender arriving from behind.",
-    setup: "Check through a 3 m gate towards the coach. The defender follows around one pole. Receive with your back to the two goals and play out on the free side.",
+    setup: "Set a 3 m gate halfway between a wall and two mini goals. Start 9 m from the wall. Pass against it and check through the gate. Coach follows round one pole to mark from behind. Meet the rebound, turn and finish.",
     timing: "1 min walk-through. Two 3 min blocks with 1 min between. Change the defender’s side.",
-    lighterSetup: "The coach rolls the ball in. The marker stands at one pole without contact. Check through the gate at walking pace.",
+    lighterSetup: "Set a 3 m gate halfway between a wall and two mini goals. Coach stands just inside the gate on one side without contact. Pass off the wall from 9 m, walk through the gate and turn towards the free goal.",
     lighterOutcome: "Count controlled exits on the free side before adding pressure.",
-    easier: "Choose the marker’s starting side and keep the service steady.",
-    harder: "Allow the defender to choose either shoulder. Bounce the pass if both exits close.",
+    easier: "Agree which pole the coach will go round. Use a steady rebound.",
+    harder: "Coach closes either shoulder. Play back off the wall if both exits close.",
     transfer: "Can the 9 keep the first ball under pressure and turn when the marker overcommits?",
     outcome: "Count possessions kept and turns to goal separately.",
-    diagram: diagram([coach(8, 50), player(61, 50), defender(71, 25)], [[49, 36], [49, 64]], [[93, 19], [93, 81]],
-      run([56, 48], [36, 48]), pass([13, 54], [35, 54]), press([66, 25], [48, 23], [39, 38]),
-      carry([35, 54], [42, 71], [61, 77]), pass([61, 77], [92, 81])),
+    diagram: backShoulderDiagram(false),
+    lighterDiagram: backShoulderDiagram(true),
   }, {
     "establishing-body-position": {
       title: "Win the Receiving Line",
@@ -264,34 +278,33 @@ export const controlStations = [
     },
     "rolling-the-defender": {
       title: "Roll Off the Free Shoulder",
-      task: "Let the pass run across as the marker steps in. Turn the hips around her free shoulder and carry towards goal.",
+      task: "Let the pass run across as the marker steps in. Turn round the free shoulder and carry towards goal.",
       cues: ["Feel her step.", "Let it run.", "Take your hips round."],
       mistake: "Turning into a balanced marker loses the ball. Hold it until her weight comes forwards.",
       measure: "On feeds where the marker steps in, count turns beyond her shoulder with the ball protected.",
-      lightTask: "Let the ball travel across the body and turn round the far side of the pole.",
+      lightTask: "Let it run across your body. Turn away from the coach and take it past the far pole.",
       lightMeasure: "Check the hips and ball clear the pole together. Judge the roll later against pressure.",
     },
   }),
   practice({
     id: "protect-the-lane", title: "Hold the Lane on the Run",
-    sourceId: "fs-0121-08", sourceTitle: "1v1 Duels – Protect & Turn", sourceType: "adaptation",
-    sourceNote: "Use the recovery race through the middle. End at the far gate before the turn.",
+    ...individual("Shorten your stride when the coach catches you. Keep the ball on the far foot."),
     minutes: 6, area: "14 × 8 m", players: "1 player + coach", equipment: "6 cones and balls",
     objective: "Keep the ball playable as the defender draws level.",
-    setup: "Mark a 3 m lane with two gates and a cone on either side of the start. The coach serves then goes round one cone and recovers alongside. Take the ball through the lane.",
+    setup: "Set two 3 m gates 6 m apart. Start 4 m before the first. Coach serves from the first gate, runs round a cone on either side of the start and chases. Carry through both gates.",
     timing: "Two 2½ min blocks with 1 min between. Alternate the recovery side. Walk back between runs.",
-    lighterSetup: "Start together at the first gate. The coach walks alongside with no contact. Use both sides.",
-    lighterDiagram: diagram([player(36, 58), coach(36, 39)],
-      [[25, 23], [25, 77], [44, 32], [44, 68], [88, 32], [88, 68]], [],
-      carry([41, 58], [94, 58]), run([41, 39], [94, 39])),
+    lighterEquipment: "4 cones and 1 ball",
+    lighterSetup: "Set two 3 m gates 6 m apart. Start together at the first. Coach walks alongside without contact. Change sides each rep.",
     lighterOutcome: "Check the carrier keeps the lane to the far gate.",
     easier: "Let the player get two strides ahead before the recovery starts.",
     harder: "Start the recovery sooner. Let the coach challenge for the ball once level.",
     transfer: "After escaping the first press, can she keep possession as the defender catches her?",
     outcome: "Count runs through the last gate with possession when the coach draws level.",
-    diagram: diagram([player(11, 50), coach(44, 49)], [[25, 23], [25, 77], [44, 32], [44, 68], [88, 32], [88, 68]], [],
-      pass([39, 48], [16, 48]), press([41, 44], [25, 14], [19, 33], [77, 43]),
-      carry([16, 56], [45, 60], [94, 60])),
+    diagram: metricDiagram(14, 8, [player(2, 4), coach(6, 4)], [[2, 2], [2, 6], [6, 2.5], [6, 5.5], [12, 2.5], [12, 5.5]], [],
+      pass([5.4, 4], [2.6, 4]), press([5.5, 3.5], [2, 1.2], [1, 2.6], [10, 3.3]),
+      carry([2.4, 4.6], [6, 4.7], [13, 4.7])),
+    lighterDiagram: metricDiagram(14, 8, [player(6, 4.6), coach(6, 3.4)], [[6, 2.5], [6, 5.5], [12, 2.5], [12, 5.5]], [],
+      carry([6.5, 4.6], [13, 4.6]), run([6.5, 3.4], [13, 3.4])),
   }, {
     "protect-ball-on-the-move": {
       title: "Far-Foot Carry with a Runner Alongside",
@@ -304,8 +317,3 @@ export const controlStations = [
     },
   }),
 ];
-
-function returnDiagram() {
-  return diagram([player(12, 74)], [[22, 14], [22, 39], [22, 61], [22, 86], [82, 50]], [],
-    carry([17, 71], [72, 47], [73, 55], [16, 78]));
-}

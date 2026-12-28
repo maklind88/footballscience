@@ -227,6 +227,21 @@ test("Stale claims and disappeared participants fail, while rescheduling updates
   assert.equal(writes.length, 2);
 });
 
+test("An upcoming approval belongs to the actual individual practice, including its drawing", async () => {
+  const { source, first, main, save, writes } = fixture();
+  main.metadata.technical_skill_id = "drive-release";
+  const initial = await first();
+  assert.equal((await save(initial, "approved")).status, 200);
+  assert.equal((await first()).status, "approved");
+  source.squad.get(playerId).position = "RW";
+  const mirrored = await first();
+  assert.equal(initial.card.id, mirrored.card.id);
+  assert.notDeepEqual(initial.card.diagram, mirrored.card.diagram);
+  assert.equal(mirrored.status, "pending");
+  assert.equal(source.blocks[0].status, "approved");
+  assert.equal(writes.length, 1);
+});
+
 test("Concurrent inserts and version mismatches return conflicts without retrying or overwriting", async () => {
   const { io, first, save, writes } = fixture();
   const insert = io.insertRow;

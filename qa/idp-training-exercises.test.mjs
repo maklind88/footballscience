@@ -8,17 +8,18 @@ const focus = { id: "sample", level: "main", category: "Technical", status: "Act
 const named = (title, position, role) => idpTrainingExercises({ focus: { ...focus, title }, position, role });
 const skillIds = (cards) => cards.filter((card) => card.variant === "standard").map((card) => card.skillId);
 
-test("three pilot cards retain duration, setup and attribution without inventing a saved link", () => {
+test("three pilot cards retain duration and technical tasks without linking to team sessions", () => {
   const [cb] = named("Ball Carrying", "CB");
   const [eight] = named("Receiving under pressure", "CMF", "8");
   const [wing] = named("First touch inside", "LW");
   assert.deepEqual([cb, eight, wing].map(({ skillId, sourceId, minutes, sourceType, actionId }) =>
     [skillId, sourceId, minutes, sourceType, actionId]), [
-    ["drive-release", "fs-0121-07", 8, "adaptation", ""],
-    ["receiving-on-the-half-turn", "fs-0121-11", 6, "station", ""],
-    ["directional-first-touch", "fs-0121-19", 9, "station", ""],
+    ["drive-release", "", 8, "individual", ""],
+    ["receiving-on-the-half-turn", "", 6, "individual", ""],
+    ["directional-first-touch", "", 9, "individual", ""],
   ]);
-  assert.match(cb.sourceNote, /11-minute 2v2/);
+  assert.match(cb.setup, /3 m gate/);
+  assert.match(cb.sourceNote, /passing foot/);
   assert.equal(cb.diagram.cones.length, 6);
   assert.match(cb.measure, /settling touch/);
   assert.equal(eight.diagram.goals.length, 1);
@@ -72,13 +73,13 @@ test("coach titles suggest observable work without matching a name fragment in n
   assert.deepEqual(idpTrainingExercises({ focus: { ...focus, title: "Dribble 1v1", category: "Leadership" } }), []);
 });
 
-test("the keeper set is a new proposal, never a saved exercise or a guess from position alone", () => {
+test("the keeper set is an individual practice, never a saved exercise or a guess from position alone", () => {
   const title = "Eliminate preemptive movements (balanced and set on contact)";
   const [card, lighter] = named(title, "GK");
   assert.equal(card.skillId, "set-position");
-  assert.equal(card.sourceType, "proposal");
+  assert.equal(card.sourceType, "individual");
   assert.equal(card.sourceId, "");
-  assert.equal(lighter.sourceType, "proposal");
+  assert.equal(lighter.sourceType, "individual");
   assert.match(card.measure, /feet grounded/);
   assert.deepEqual(named(title, "LB"), []);
   assert.deepEqual(named("Positioning", "GK"), []);
@@ -150,7 +151,8 @@ test("every card has a canonical skill, repeatable coaching task, diagram and sh
     for (const item of [card, lighter]) {
       assert.equal(item.cue, item.cues.join(" "));
       assert.ok(!item.variations && !item.skills, "Return only the selected task");
-      assert.equal(item.sourceType === "proposal", item.sourceId === "");
+      assert.equal(item.sourceType, item.libraryExerciseId ? "proposal" : "individual");
+      assert.equal(item.sourceId, "");
       assert.ok(item.id.length <= 320 && item.title.length <= 180);
       assert.ok(!seen.has(item.id));
       seen.add(item.id);
@@ -158,10 +160,10 @@ test("every card has a canonical skill, repeatable coaching task, diagram and sh
         "mistake", "measure", "outcome", "easier", "harder", "transfer", "sourceTitle", "sourceNote"]) {
         assert.ok(item[key].trim(), item.id + " " + key);
       }
-      if (item.sourceType !== "proposal") assert.match(item.sourceId, /^(fs-|exercise-)/);
+      assert.doesNotMatch(JSON.stringify(item), /fs-0121|exercise-\d{8}|session planner|\b[2-9]v[2-9]\b/i);
       assert.equal(item.cues.length, 3);
       const { players, cones, goals, paths } = item.diagram;
-      assert.ok(players.length && paths.length);
+      assert.ok(players.length >= 1 && players.length <= 2 && paths.length, item.id);
       assert.ok(players.every((p) => p.label && ["player", "coach", "opponent"].includes(p.role)));
       assert.ok(paths.every((path) => path.points.length > 1 && ["pass", "carry", "press", "run"].includes(path.type)));
       const points = [...players.map((p) => [p.x, p.y]), ...cones, ...goals, ...paths.flatMap((path) => path.points)];
@@ -197,7 +199,7 @@ test("Each skill variation teaches a specific task with a distinct lighter pract
       }
     }
   }
-  assert.equal(titles.size, 150);
+  assert.equal(titles.size, 187);
 });
 
 test("the caller cannot mutate the next team's recommendations through a previous result", () => {

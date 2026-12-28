@@ -1,11 +1,12 @@
 import { forSkill } from "./station.mjs";
+import { pairDrawing } from "./pair-practice.mjs";
 
 // Match the unmirrored source used by the Player Board before applying any
 // metric positions. Never use this to replace a coach's own drawing.
 export function variantDiagram(station, skillId, variant) {
   if (!station?.skills || !Object.hasOwn(station.skills, skillId)) return;
   const { diagram, lighterDiagram } = forSkill(station, skillId);
-  if (variant !== "lighter") return diagram;
+  if (variant !== "lighter") return pairDrawing(station.id, diagram);
   if (lighterDiagram) return lighterDiagram;
   return { ...diagram, paths: diagram.paths.filter(path => path.type !== "press") };
 }
@@ -140,7 +141,7 @@ export function variantLayout(station, skillId, variant, layout) {
   if (!layout) return;
   const light = variant === "lighter";
   if (station.id === "free-kick-window") return freeKick(layout, skillId, light);
-  if (station.id === "corner-flight") return corner(layout, skillId, light);
+  if (station.id === "corner-flight") return pairDrawing(station.id, corner(layout, skillId, light));
   if (station.id === "throw-into-run") return throwIn(layout, skillId, light);
   if (station.id === "gk-reach-wide") return keeperReach(layout, skillId, light);
   if (light) return lighterLayout(station.id, skillId, layout);
@@ -148,7 +149,10 @@ export function variantLayout(station, skillId, variant, layout) {
     return { ...layout, players: [layout.players[0], [8.5, 9]],
       paths: [layout.paths[0], [[8.7, 8.5], [9.5, 5], [10, 2.5]], [[9.5, 5], [7.5, 3.5]]] };
   }
-  if (skillId === "winning-position-in-aerial-duels") return { ...layout, paths: layout.paths.slice(0, 3) };
+  if (station.id === "meet-wide-flight") {
+    const paths = skillId === "winning-position-in-aerial-duels" ? layout.paths.slice(0, 3) : layout.paths;
+    return pairDrawing(station.id, { ...layout, paths });
+  }
   if (skillId === "low-block-save") return { ...layout, paths: [layout.paths[0], [[1.5, 4], [7, 4]]] };
   return layout;
 }

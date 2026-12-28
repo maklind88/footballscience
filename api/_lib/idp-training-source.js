@@ -70,13 +70,14 @@ async function readTrainingSource(ctx, allowedIds, playerId = "") {
     linkedActions(ctx, active),
     trainingParticipation({ medical, squad, people, activities }).catch(() => null),
   ]);
-  // The library is a team-wide Session Planner resource. Load its large
-  // snapshot only when a due suggestion needs a linked individual drill.
+  // Only the original Individual Technical Training templates may supply a
+  // shared suggestion. A matching name, folder or ID prefix is insufficient.
   async function loadLibrary() {
     if (!ctx.canView("session-planner")) return new Map();
+    const { isIndividualTemplate } = await import("../../src/modules/exercise-library/individual-training.mjs");
     const rows = await snapshot(ctx, "football-session-exercise-library-v1").catch(() => null);
     return new Map((Array.isArray(rows) ? rows : [])
-      .filter(row => typeof row?.id === "string" && row.id.startsWith("idp-training-"))
+      .filter(isIndividualTemplate)
       .map(row => [row.id, row]));
   }
   return { squad, people, focuses: active, blocks, participation, days: plan?.days, activities, actions, loadLibrary };

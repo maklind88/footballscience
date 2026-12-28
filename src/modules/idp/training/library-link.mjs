@@ -1,4 +1,4 @@
-import { individualContent, selectedContent } from "./library-content.mjs";
+import { individualContent, individualExerciseId, selectedContent } from "./library-content.mjs";
 import { sameLibraryRecord } from "../../exercise-library/library-save-protocol.mjs";
 import { readStationDrawing } from "./library-diagram.mjs";
 
@@ -8,7 +8,7 @@ const join = (...parts) => parts.filter(Boolean).join(" ");
 // Project only the approved coaching fields. Versions, private notes and
 // unrelated session data never belong in a player's suggestion.
 export function libraryDrill(station, skillId, drill, exercise) {
-  if (!exercise || exercise.archivedAt || exercise.deletedAt || exercise.exerciseKind ||
+  if (!exercise || exercise.id !== individualExerciseId(station) || exercise.archivedAt || exercise.deletedAt || exercise.exerciseKind ||
       !text(exercise.title) || !Number.isInteger(exercise.minutes) ||
       exercise.minutes < 1 || exercise.minutes > 120) return null;
   const original = individualContent(station);

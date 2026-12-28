@@ -2,6 +2,7 @@ import { gameModelTechnicalSkills } from "../game-model/technical-skills.mjs";
 import { activeFocusStatuses } from "./domain/idp-focus-selection.mjs";
 import { trainingStations } from "./idp-training-stations.mjs";
 import { forSkill } from "./training/station.mjs";
+import { pairPractice } from "./training/pair-practice.mjs";
 import { individualExerciseId, isIndividualExercise } from "./training/library-content.mjs";
 import { libraryDrill } from "./training/library-link.mjs";
 
@@ -94,30 +95,18 @@ function stationDiagram(diagram, position) {
   };
 }
 
-function deliveryVariation(skillId, diagram) {
-  const early = skillId === "early-cross";
-  const start = [early ? 34 : 81, 16];
-  const target = skillId === "cutback-delivery" ? [63, 54] : [83, 71];
-  const paths = [
-    { type: "carry", points: [[27, 16], start] },
-    { type: "pass", points: [start, target] },
-    { type: "run", points: [[49, 80], target] },
-    { type: "pass", points: [target, [93, 61]] },
-  ];
-  return { ...diagram, paths };
-}
-
 function proposal(station, skillId, actionId, position, library) {
   let drill = forSkill(station, skillId);
   if (isIndividualExercise(station)) {
     const id = individualExerciseId(station);
     if (library !== undefined) drill = libraryDrill(station, skillId, drill, library.get(id));
     if (!drill) return [];
+    drill = pairPractice(station, skillId, drill);
     drill.libraryExerciseId = id;
   }
   const {
     skills, roles, diagram, lighterSetup, lighterOutcome, lightMeasure, lighterDiagram,
-    lighterPlayers, lighterEquipment, lighterCues, ...card
+    lighterPlayers, lighterEquipment, lighterCues, lighterNote, lighterProgression, ...card
   } = drill;
   const context = {
     "middle-gate": ["CB", "Can she release into the free lane as the next defender steps?"],
@@ -130,29 +119,20 @@ function proposal(station, skillId, actionId, position, library) {
   const role = roles?.[skillId];
   if (role) card.players += " · Work as " + role;
   if (card.id === "middle-gate" && position !== "CB") card.outcome = "Count passes through the free gate.";
-  let simple = lighterSetup;
-  if (card.id === "wide-delivery") {
-    const instruction = {
-      "early-cross": "Cross from the first cone before the back line drops.",
-      "cutfront-delivery": "Drive on and angle the ball forward towards the second post.",
-      "cutback-delivery": "Reach the byline and pass back towards the arriving 9.",
-    }[skillId];
-    card.setup += " " + instruction;
-    simple += " " + instruction;
-    card.cues = [card.cues[0], card.cues[1], instruction];
-  }
   if (card.id === "finish-across" && skillId === "first-time-finish") {
     card.easier = "Fix the starting angle. Roll the ball at the same speed for each first-time strike.";
   }
   const standard = {
     ...card, id: card.id + "-" + skillId, skillId, actionId, variant: "standard",
     cue: card.cues.join(" "), cues: [...card.cues], measure: skills[skillId],
-    diagram: stationDiagram(card.id === "wide-delivery" ? deliveryVariation(skillId, diagram) : diagram, position),
+    diagram: stationDiagram(diagram, position),
   };
-  const reduced = lighterPractice(standard, simple, lighterOutcome, lightMeasure);
+  const reduced = lighterPractice(standard, lighterSetup, lighterOutcome, lightMeasure);
   if (lighterDiagram) reduced.diagram = stationDiagram(lighterDiagram, position);
   if (lighterPlayers) reduced.players = lighterPlayers;
   if (lighterEquipment) reduced.equipment = lighterEquipment;
+  if (lighterNote && card.sourceNote === station.sourceNote) reduced.sourceNote = lighterNote;
+  if (lighterProgression && card.easier === station.easier) reduced.harder = lighterProgression;
   if (lighterCues) {
     reduced.cues = [...lighterCues];
     reduced.cue = lighterCues.join(" ");
@@ -160,25 +140,13 @@ function proposal(station, skillId, actionId, position, library) {
   return standard.libraryExerciseId && reduced.minutes >= standard.minutes ? [standard] : [standard, reduced];
 }
 
-const simplerChecks = {
-  "receiving-with-defender-behind": "Check the ball stays within reach and away from the marker’s side.",
-  "ball-protection": "Count touches with the hip between the stationary marker and ball.",
-  "first-touch-turn": "Count clean turns away from the marker on the first touch.",
-  "turn-under-contact": "Check the turn stays within a stride. This version does not test contact.",
-  "explosive-exit": "Check that the exit touch and next two steps follow the same line. Test speed later.",
-  "controlled-1v1-approach": "Count approaches that finish balanced and side-on at walking pace.",
-  "reacceleration": "Check the first step matches the runner. Test speed later.",
-  "stepping-in": "Count steps that put the defender across the return lane without contact.",
-  "early-cross": "Check the flight clears the near marker and drops ahead of the runner.",
-};
-
 function lighterPractice(card, setup, outcome, lightMeasure) {
   const minutes = card.minutes < 8 ? 3 : 4;
   const block = minutes === 3 ? "1" : "1½";
   return {
     ...card, id: card.id + "-lighter", title: card.title.slice(0, 164) + " · Less pressure", variant: "lighter", minutes,
-    sourceType: card.sourceType === "proposal" ? "proposal" : "adaptation",
-    setup, outcome, measure: lightMeasure || simplerChecks[card.skillId] || card.measure,
+    sourceType: card.libraryExerciseId && card.sourceId ? "adaptation" : card.sourceType,
+    setup, outcome, measure: lightMeasure || card.measure,
     timing: "Two " + block + " min blocks with 1 min between. Walk back and reset between reps.",
     easier: "Walk through one rep. Pause at the key contact.", harder: card.easier,
     cues: [...card.cues],

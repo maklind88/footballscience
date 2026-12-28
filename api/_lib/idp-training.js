@@ -38,7 +38,7 @@ function exerciseOptions(source, profile, exercises, library) {
       position: player.position || profile.position_label, role: player.primaryRole || profile.role_label,
     });
     for (const card of cards) choices.push({ card, focus, action: linked?.title || "",
-      contentVersion: card.libraryExerciseId && library ? signature(card) : "" });
+      contentVersion: card.sourceType === "individual" || (card.libraryExerciseId && library) ? signature(card) : "" });
   }
   return choices;
 }

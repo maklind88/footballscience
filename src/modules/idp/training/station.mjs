@@ -7,6 +7,22 @@ export const press = (...points) => ({ type: "press", points });
 export const run = (...points) => ({ type: "run", points });
 export const diagram = (players, cones, goals, ...paths) => ({ players, cones, goals, paths });
 
+// Individual practice is self-contained. Only shared templates have a
+// library ID. Never resolve a session block when selecting an IDP drill.
+export const individual = sourceNote => ({
+  sourceId: "", sourceType: "individual", sourceTitle: "Individual Technical Training", sourceNote,
+});
+
+// Author distances in metres, then convert to the board's relative points.
+export function metricDiagram(width, height, players, cones, goals, ...paths) {
+  const point = ([x, y]) => [100 * x / width, 100 * y / height];
+  return diagram(players.map(p => {
+    const [x, y] = point([p.x, p.y]);
+    return { ...p, x, y };
+  }), cones.map(point), goals.map(point),
+  ...paths.map(path => ({ ...path, points: path.points.map(point) })));
+}
+
 // A pitch layout can serve several skills. Keep the task, cue and measurement
 // together and resolve only the requested variation for the Player Board.
 export function practice(base, variations) {

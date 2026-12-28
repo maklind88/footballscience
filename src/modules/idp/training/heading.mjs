@@ -1,4 +1,4 @@
-import { player, coach, defender, pass, run, diagram, practice } from "./station.mjs";
+import { player, coach, individual, metricDiagram, pass, run, diagram, practice } from "./station.mjs";
 
 const service = {
   sourceType: "proposal", sourceId: "", sourceTitle: "New IDP exercise · Heading",
@@ -68,23 +68,24 @@ const lift = practice({
 });
 
 const wideService = {
-  ...service, sourceId: "fs-0121-01", sourceTitle: "Position Specific – #9 v 2 CBs (Attack the Box)",
-  sourceType: "adaptation", sourceNote: "Use one end and alternate sides of service. Agree heading work with staff first.",
-  area: "Inside the penalty area", equipment: "Goal, 2 flat markers and a ball",
+  ...service, ...individual("Agree the heading allowance with staff. Walk through between feeds."),
+  area: "16 × 16 m", goalType: "big-goal", equipment: "Big goal, 2 flat markers and a ball",
 };
 
 const finish = practice({
   ...wideService, id: "near-post-flight", title: "Attack the Near Post",
   objective: "Arrive across the line of a cross and direct the header on goal.",
-  setup: "Mark a starting point near the penalty spot and a finish point off the near post. The coach serves a soft ball from wide. The runner attacks the finish point. Start with the goal empty.",
-  lighterSetup: "Walk the line to the near post. The coach stands close to the finish point and gives a gentle hand feed. Stay on the ground.",
+  setup: "Start 11 m from goal. Mark a finish point 6 m out, in line with the near post. The coach gives a soft feed from the side. Attack the finish point.",
+  lighterSetup: "Start a step from the finish point. The coach tosses gently from 3 m to the side. Stay on the ground.",
   lighterOutcome: "Record whether the header reaches the named side.",
   easier: "Start at the finish point and rehearse the angle without a run.",
-  harder: "Vary the depth of the delivery. Add a GK once the service is consistent.",
+  harder: "Vary the height of the feed and the starting angle.",
   transfer: "Can the 9 cross the CB’s front shoulder and finish a wide delivery?",
   outcome: "Separate efforts on target from clean contacts.",
-  diagram: diagram([player(39, 64, "9"), coach(43, 9)], [[36, 76], [67, 31]], [[95, 50]],
-    run([43, 60], [65, 39]), pass([46, 15], [65, 39]), pass([66, 40], [94, 53])),
+  diagram: metricDiagram(16, 16, [player(5, 8, "9"), coach(10, 1)],
+    [[4.5, 8.5], [10, 4.34]], [[16, 8]], run([5.4, 7.7], [10, 4.34]), pass([10, 1.4], [10, 4.34]), pass([10, 4.34], [16, 11])),
+  lighterDiagram: metricDiagram(16, 16, [player(9, 5, "9"), coach(10, 1.34)],
+    [[8.5, 5.5], [10, 4.34]], [[16, 8]], run([9.3, 4.8], [10, 4.34]), pass([10, 1.7], [10, 4.34]), pass([10, 4.34], [16, 11])),
 }, {
   "attacking-header": {
     title: "Arrive & Head on Goal", task: "Get in line with the feed. Make firm contact and head towards the open half of goal.",
@@ -105,16 +106,19 @@ const finish = practice({
 const defend = practice({
   ...wideService, id: "head-outside-box", title: "Head Out of the Middle",
   objective: "Meet the cross and send it away from the central shooting lane.",
-  equipment: "Goal, 4 flat markers and a ball",
-  setup: "Mark a 4 m wide exit gate on each side beyond the box. The CB starts goal side of the penalty spot. The coach serves from wide. Attack the flight and head through the far gate.",
-  lighterSetup: "Use one wide target and no opponent. Start behind the flight of a short hand feed. Stay on the ground.",
+  area: "22 × 22 m", equipment: "Big goal, 4 flat markers and a ball",
+  setup: "Set two 4 m gates 18 m from goal, one on each side. Start 9 m from goal. The coach serves from wide. Step into the flight and head through the far gate.",
+  lighterEquipment: "Big goal, 2 flat markers and a ball",
+  lighterSetup: "Use one 4 m gate 5 m ahead. The coach tosses from 3 m to the side. Stay on the ground.",
   lighterOutcome: "Check which side of the box the ball leaves.",
   easier: "Bring the exit gate closer and fix the service point.",
   harder: "Switch delivery sides and change the target. Keep the landing space clear.",
   transfer: "When the cross comes in, can she head it wide for a teammate to win the second ball?",
   outcome: "Record headers that leave the central shooting lane.",
-  diagram: diagram([player(74, 48, "CB"), coach(57, 9)], [[16, 10], [16, 31], [16, 69], [16, 90]], [[95, 50]],
-    pass([57, 16], [61, 43]), run([69, 46], [61, 43]), pass([61, 43], [13, 80])),
+  diagram: metricDiagram(22, 22, [player(13, 11, "CB"), coach(11, 2)],
+    [[4, 2], [4, 6], [4, 16], [4, 20]], [[22, 11]], pass([11, 2.5], [11, 10]), run([12.6, 10.8], [11, 10]), pass([11, 10], [4, 18])),
+  lighterDiagram: metricDiagram(22, 22, [player(11, 11, "CB"), coach(11, 8)],
+    [[6, 12], [6, 16]], [[22, 11]], pass([11, 8.5], [11, 10.6]), pass([10.6, 11.2], [6, 14])),
 }, {
   "defensive-header": {
     title: "Head Clear to the Far Side", task: "Adjust behind the ball, turn the shoulders out and drive the header high and wide.",
@@ -124,19 +128,18 @@ const defend = practice({
     lightTask: "Direct the header up and away from goal.", lightMeasure: "Check the shoulder line and first direction.",
   },
   "heading-under-contact": {
-    title: "Hold the Line & Head Clear", players: "CB + passive marker + coach",
-    setup: "Mark a 4 m gate on each side beyond the box. Start with feet planted near the penalty spot. A passive marker rests shoulder to shoulder. The coach gives a soft hand feed from wide.",
+    title: "Hold the Line & Head Clear", players: "1 player + coach",
+    equipment: "Big goal, 2 flat markers and a ball",
+    setup: "Set one 4 m gate 5 m ahead and wide. Coach steps alongside before the toss. Self-toss straight up with both feet planted. The coach holds light, steady contact.",
+    harder: "Move the gate to the other side. Keep the contact light.",
     task: "Stay on the ground. Hold the base through light, steady contact and head towards the far gate. No jump or challenge.",
-    cues: ["Set a strong base.", "Arms clear of the marker.", "Forehead through the target."],
-    mistake: "Leaning on the marker loses the line. Stay over your own feet.",
+    cues: ["Set a strong base.", "Arms clear of the coach.", "Forehead through the target."],
+    mistake: "Leaning on the coach loses the line. Stay over your own feet.",
     measure: "Count headers directed wide while holding balance through shoulder contact.",
     lightTask: "Hold a split stance and guide the ball through the gate.", lightMeasure: "Check balance without a marker. Assess contact separately.",
-    diagram: diagram([player(64, 44, "CB"), defender(72, 50), coach(52, 12)],
-      [[16, 10], [16, 31], [16, 69], [16, 90]], [[95, 50]], pass([54, 18], [62, 38]), pass([61, 48], [13, 80])),
+    diagram: metricDiagram(22, 22, [player(11, 11, "CB"), coach(11, 9)],
+      [[6, 12], [6, 16]], [[22, 11]], pass([10.6, 11.2], [6, 14])),
     lighterCues: ["Set a split stance.", "Keep your balance.", "Head towards the gate."],
-    lighterPlayers: "CB + coach",
-    lighterDiagram: diagram([player(64, 44, "CB"), coach(52, 12)],
-      [[16, 69], [16, 90]], [[95, 50]], pass([54, 18], [62, 38]), pass([61, 48], [13, 80])),
   },
 });
 

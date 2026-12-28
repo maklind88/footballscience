@@ -1,26 +1,44 @@
-import { player, coach, pass, carry, run, press, diagram, practice } from "./station.mjs";
+import { player, coach, pass, carry, run, press, metricDiagram, individual, practice } from "./station.mjs";
 import { passingStations } from "./on-ball-passing.mjs";
 import { controlStations } from "./on-ball-control.mjs";
+
+function reachDiagram(drag, light) {
+  return metricDiagram(12, 16, [player(1, 8), coach(11, 8)], [[5, 6.5], [5, 9.5]], [[12, 3], [12, 13]],
+    pass([10.4, 8], [1.6, 8]),
+    ...(light ? [] : [press([10.5, 7.3], [5, 5], [4, 7.5])]),
+    carry([1.5, 8.4], [4.5, 9], [drag ? 3.5 : 4.6, 10.2], [7, 11]), pass([7, 11], [12, 13]));
+}
+
+function stopDiagram(solo) {
+  return metricDiagram(14, 6, solo ? [player(1.5, 3.6)] : [player(1.5, 3.6), coach(1, 2.3)],
+    [[5, 5], [8, 5], [13, 1.5], [13, 4.5]], [],
+    carry([2, 3.6], [6.3, 3.6]), carry([6.8, 3.6], [13.7, 3.6]),
+    ...(solo ? [] : [press([1.5, 2.3], [7, 2.3])]));
+}
+
+function escapeDiagram(light) {
+  return metricDiagram(12, 10, [player(1, 5), coach(6, 5)], [[12, 1], [12, 3], [12, 7], [12, 9]], [],
+    carry([1.5, 5], [4.5, 5], [6, 7.8], [12, 8]), ...(light ? [] : [press([6, 4.4], [5.5, 3])]));
+}
 
 export const onBallStations = [
   ...passingStations,
   ...controlStations,
   practice({
     id: "face-and-escape", title: "Face Up & Escape",
-    sourceId: "exercise-1779142525044-2t1n5", sourceTitle: "1v1 Def/Off",
-    sourceType: "adaptation", sourceNote: "Use the facing 1v1. Add two exit gates and isolate one move at a time.",
+    ...individual("Watch the coach’s front foot. Make the move a stride before it can reach the ball."),
     minutes: 8, area: "12 × 10 m", players: "1 player + coach", equipment: "4 cones and balls",
     objective: "Move the defender’s weight and take the ball past her front foot.",
     setup: "Set two 2 m gates on the end line. Coach defends from halfway. Drive straight at the coach, sell one side, then carry through the free gate. Reset after a regain or exit. Work both feet.",
     timing: "1 min demo. Two 3 min blocks with 1 min between. Walk back after each rep.",
-    lighterSetup: "Coach stays still on halfway. Approach at a jog, practise the move and carry through the agreed gate.",
+    lighterSetup: "Set two 2 m gates on the end line. Coach stands still on halfway. Jog in, make the move and carry through the agreed gate.",
     lighterOutcome: "Check the first two steps after the move take the player through the chosen side.",
     easier: "Walk through the footwork against a stationary coach. Build speed on the way out.",
     harder: "Vary the defender’s distance and starting angle. Keep driving if the lane stays open.",
     transfer: "After a Switch of Play, can the winger move the fullback and win the first two steps?",
     outcome: "Count controlled exits separately from times the defender shifts her weight.",
-    diagram: diagram([player(10, 51), coach(56, 51)], [[92, 11], [92, 31], [92, 69], [92, 89]], [],
-      carry([15, 51], [42, 51], [61, 78], [95, 78]), press([55, 44], [49, 29])),
+    diagram: escapeDiagram(false),
+    lighterDiagram: escapeDiagram(true),
   }, {
     "body-feint": {
       title: "Step One Way, Exit the Other",
@@ -61,21 +79,19 @@ export const onBallStations = [
   }),
   practice({
     id: "beat-the-reach", title: "Two Touches Past the Front Foot",
-    sourceId: "fs-0121-19", sourceTitle: "1v1 Duels – First Touch Away from Pressure",
-    sourceType: "adaptation", sourceNote: "Keep the serve and curved approach. Allow two close contacts to escape.",
+    ...individual("Make the second touch take you beyond the coach, ready to finish."),
     minutes: 6, area: "12 × 16 m", players: "1 player + coach", equipment: "2 cones, 2 mini goals and balls",
     objective: "Move the ball out of tackling range and get the next touch beyond the defender.",
     setup: "Start 4 m beyond a 3 m gate. Coach serves from between the goals, comes around one cone and closes down. Bring the pass under control, beat the front foot and finish into either goal.",
     timing: "Two 2½ min blocks with 1 min between. Change the side of pressure and reset after each attack.",
-    lighterSetup: "Coach rolls a soft pass and stays between the goals. Approach one cone as if it were the tackling foot. Work both sides.",
+    lighterSetup: "Start 4 m from a 3 m gate. Coach rolls the ball from between two goals and stays there. Beat a cone and finish. Change sides.",
     lighterOutcome: "Count exits that leave a clear pass into a goal on the next touch.",
     easier: "Keep the approach slow and agree which cone the coach will close.",
     harder: "The coach varies the side and length of the first step. Play the duel to a finish.",
     transfer: "In a tight 1v1, can she shift the ball past the tackling foot and keep the next action?",
     outcome: "Count duels won with possession. Track finishes separately.",
-    diagram: diagram([player(12, 51), coach(78, 51)], [[47, 41], [47, 61]], [[93, 20], [93, 80]],
-      pass([73, 51], [17, 51]), press([75, 45], [51, 26], [34, 38]),
-      carry([17, 57], [31, 52], [32, 69], [55, 74]), pass([55, 74], [92, 80])),
+    diagram: reachDiagram(false, false),
+    lighterDiagram: reachDiagram(false, true),
   }, {
     "double-touch": {
       title: "Across on One Foot, Through on the Other",
@@ -112,30 +128,27 @@ export const onBallStations = [
       measure: "Count sole pulls clear of the challenge followed by a forward push in the next stride.",
       lightTask: "Draw the ball back from the cone with the sole and push around it with the instep.",
       lightMeasure: "Check the drag finishes in front of the hip, ready to push.",
-      diagram: diagram([player(12, 51), coach(78, 51)], [[47, 41], [47, 61]], [[93, 20], [93, 80]],
-        pass([73, 51], [17, 51]), press([75, 45], [51, 26], [36, 40]),
-        carry([17, 57], [35, 51], [26, 65], [55, 76]), pass([55, 76], [92, 80])),
+      diagram: reachDiagram(true, false),
+      lighterDiagram: reachDiagram(true, true),
     },
   }),
   practice({
     id: "restart-the-race", title: "Stop & Win the Next Two Steps",
-    sourceId: "fs-0121-08", sourceTitle: "1v1 Duels – Protect & Turn", sourceType: "adaptation",
-    sourceNote: "Take the race with the recovering defender. Add one stop before the exit instead of a turn.",
+    ...individual("Keep your weight over the ball when you stop. Push off with the next step."),
     minutes: 6, area: "14 × 6 m", players: "1 player + coach", equipment: "4 cones and balls",
     objective: "Create separation by stopping the ball and starting again before the marker.",
     setup: "Drive down a lane with the coach tracking half a step behind. Mark a 3 m stopping zone with two cones and a 3 m exit gate 5 m beyond it. Keep the ball on the far side.",
     timing: "Two 2½ min blocks with 1 min between. Change the tracking side. Walk back after each rep.",
-    lighterSetup: "Walk down the lane alone. Use the same stop zone and exit gate.",
+    lighterSetup: "Mark a 3 m stop zone with two cones and a 3 m gate 5 m beyond it. Walk in with the ball.",
     lighterPlayers: "1 player",
-    lighterDiagram: diagram([player(12, 62)], [[36, 80], [57, 80], [91, 27], [91, 77]], [],
-      carry([17, 62], [48, 62]), carry([50, 62], [95, 60])),
     lighterOutcome: "Count balanced stops followed by controlled exits.",
+    lighterProgression: "Jog in. Stop the ball dead and burst through the gate in two strides.",
     easier: "Start with the coach walking alongside without reaching for the ball.",
     harder: "Allow the coach to compete for the ball after the stop. Vary the starting gap.",
     transfer: "When the fullback matches her pace, can she stop and get beyond the front foot again?",
     outcome: "Count exits where the player reaches the far gate first with the ball in stride.",
-    diagram: diagram([player(12, 62), coach(9, 36)], [[36, 80], [57, 80], [91, 27], [91, 77]], [],
-      carry([17, 62], [48, 62]), carry([50, 62], [95, 60]), press([14, 36], [51, 39])),
+    diagram: stopDiagram(false),
+    lighterDiagram: stopDiagram(true),
   }, {
     "stop-accelerate": {
       title: "Sole Stop & Burst Through",
@@ -149,24 +162,23 @@ export const onBallStations = [
   }),
   practice({
     id: "through-and-round", title: "Play Through & Run Around",
-    sourceId: "exercise-1786388436865-6lwlq", sourceTitle: "1v1 Duels", sourceType: "adaptation",
-    sourceNote: "Use the tight 1v1 and add a recovery line so the move ends with possession.",
-    minutes: 6, area: "9 × 6 m", players: "1 player + coach", equipment: "4 cones and balls",
+    ...individual("Use just enough pace to meet the ball on the far side."),
+    minutes: 6, area: "9 × 6 m", players: "1 player + coach", equipment: "2 cones and balls",
+    lighterEquipment: "4 cones and 1 ball",
     objective: "Regain control beyond the defender after passing between her feet.",
     setup: "Mark a 6 m finish line 3 m beyond the coach. Start 4 m away. Coach jockeys and sometimes opens the stance. If the gap stays shut, take the outside instead. Reset at the line.",
     timing: "Two 2½ min blocks with 1 min between. Alternate the side of the run around the coach.",
-    lighterSetup: "Use two cones 50 cm apart in place of the coach. Start 2 m away. Keep the far line.",
+    lighterSetup: "Set two cones 50 cm apart. Start 2 m away. Mark a 6 m finish line 3 m beyond the cones.",
     lighterPlayers: "1 player",
     lighterOutcome: "Count controlled arrivals before the far line.",
-    easier: "Use a wider cone gap and slow the approach.",
+    easier: "Coach holds a wider stance. Slow the approach.",
     harder: "The coach can close the gap and turn to recover. Keep the outside exit available.",
     transfer: "If the direct opponent opens her stance, is there room to collect beyond her?",
     outcome: "Count duels won with the next touch. Include successful outside exits separately.",
-    diagram: diagram([player(10, 50), coach(54, 50)], [[84, 8], [84, 92]], [],
-      carry([15, 50], [39, 50]), pass([39, 50], [49, 50]), pass([59, 50], [74, 50]),
-      run([39, 54], [54, 73], [74, 50])),
-    lighterDiagram: diagram([player(10, 50)], [[54, 45], [54, 55], [84, 8], [84, 92]], [],
-      carry([15, 50], [39, 50]), pass([39, 50], [74, 50]), run([39, 54], [54, 73], [74, 50])),
+    diagram: metricDiagram(9, 6, [player(1, 3), coach(5, 3)], [[8, 0], [8, 6]], [],
+      carry([1.5, 3], [4, 3]), pass([4, 3], [7, 3]), run([4, 3.3], [5, 4.5], [7, 3])),
+    lighterDiagram: metricDiagram(9, 6, [player(3, 3)], [[5, 2.75], [5, 3.25], [8, 0], [8, 6]], [],
+      carry([3.4, 3], [4, 3]), pass([4, 3], [7, 3]), run([4, 3.3], [5, 4.5], [7, 3])),
   }, {
     nutmeg: {
       title: "Through the Feet, Collect Beyond",
@@ -174,6 +186,7 @@ export const onBallStations = [
       cues: ["Short contact.", "Round the shoulder.", "Win the next touch."],
       mistake: "A long push wins the gap but loses possession. Take pace off and run around immediately.",
       measure: "Count chances with an open stance. How often does she play through and collect before the line?",
+      lighterCues: ["Short contact.", "Round the cone.", "Win the next touch."],
       lightTask: "Push through the gap and run round a cone to collect before the line.",
       lightMeasure: "Count short pushes through the gate that stay within two running strides.",
     },

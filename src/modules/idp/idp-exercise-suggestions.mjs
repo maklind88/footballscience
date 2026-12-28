@@ -30,7 +30,7 @@ function exerciseDraft(card, focusId) {
     objective: [card.objective, [card.minutes + " min", card.area, card.players, card.equipment].filter(Boolean).join(" · "),
       card.setup, card.timing].join("\n"),
     coachingCue: card.cue, successCriteria: [card.measure, card.outcome],
-    boardState: { ...exerciseBoardState(card.diagram, card.goalType), trainingArea: card.trainingArea },
+    boardState: { ...exerciseBoardState(card.diagram, card.goalType, card.goalRotation), trainingArea: card.trainingArea },
   };
 }
 

@@ -1,4 +1,4 @@
-import { practice, diagram, player, coach, run, pass } from "./station.mjs";
+import { practice, diagram, individual, metricDiagram, player, coach, run, pass } from "./station.mjs";
 
 const service = {
   sourceId: "", sourceType: "proposal", sourceTitle: "New IDP exercise · GK distribution",
@@ -8,21 +8,22 @@ const service = {
 };
 
 const roll = practice({
-  ...service, sourceId: "exercise-1790184878236-b7hik", sourceTitle: "Isolated offensive BUGK", sourceType: "adaptation",
-  sourceNote: "Take the GK–CB connection from the central station. Start after a catch and take out the press.",
+  ...service, ...individual("Start with the ball in hand. Roll into the coach’s first step."),
   id: "gk-roll-to-cb", title: "Roll to the Away Foot",
   area: "15 × 12 m", equipment: "4 cones and balls",
-  objective: "Give the CB a first touch away from the press.",
+  objective: "Give the receiver a first touch away from pressure.",
   setup: "Mark a 2 m gate on each side, 10 m from the GK. The coach checks to one gate as the GK secures the ball.",
   lighterSetup: "Move the gates to 6 m. The coach offers one foot from a fixed spot.",
   lighterOutcome: "Check the coach can play without moving her feet.",
   easier: "Roll from a stationary split stance to a wider gate.",
   harder: "The coach checks one way, then leaves through the other gate. Match her stride.",
   transfer: "After a catch, can the GK roll into the CB’s first step before the 9 closes?",
-  outcome: "Count receptions that let the CB play forward with the next touch.",
-  diagram: diagram([player(12, 49, "GK"), coach(85, 52)],
-    [[72, 13], [72, 33], [72, 67], [72, 87]], [],
-    run([85, 44], [81, 23]), pass([17, 48], [79, 23])),
+  outcome: "Count rolls that let the coach play forward with the next touch.",
+  diagram: metricDiagram(15, 12, [player(2, 6, "GK"), coach(13, 6)],
+    [[11.6, 2.2], [11.6, 4.2], [11.6, 7.8], [11.6, 9.8]], [],
+    run([12.9, 5.6], [11.8, 3.2]), pass([2.5, 5.85], [11.8, 2.9])),
+  lighterDiagram: metricDiagram(15, 12, [player(2, 6, "GK"), coach(7.5, 2.4)],
+    [[6.8, 1.4], [6.8, 3.4], [6.8, 8.6], [6.8, 10.6]], [], pass([2.4, 5.7], [7.3, 2])),
 }, {
   "underarm-roll": {
     title: "Roll to the Away Foot", task: "Roll through the gate to the foot furthest from the centre.",
@@ -97,21 +98,24 @@ const fromHands = practice({
 
 const restart = practice({
   ...service, id: "gk-drive-wide", title: "Drive the Restart Wide",
-  sourceId: "fs-0121-21", sourceTitle: "Game Exercise – 7v4 (Build with GK & Change Corridor)", sourceType: "adaptation",
-  sourceNote: "Use the GK restart and opposite wide outlet. Isolate the strike before returning to the 7v4.",
-  area: "Half pitch", equipment: "8 cones and balls", minutes: 8,
+  ...individual("Mark the ball position and repeat the same approach from both sides."),
+  area: "38 × 36 m", equipment: "8 cones and balls", minutes: 8,
   timing: "Two 3 min blocks with 2 min between. Switch the target side.",
   objective: "Drive a stationary ball beyond the first line into the opposite wide lane.",
-  setup: "Place the ball in the goal area. Mark two 8 m squares 30 m away, one on either side. The coach shows in one square.",
-  lighterSetup: "Use a single square 18 m away. Set the ball still and keep the same angle each time.",
+  setup: "Set the ball 5 m from the start line. Mark two 8 m squares with centres 30 m from the ball, one on each side. The coach shows in one square.",
+  lighterSetup: "Use one 8 m square with its centre 18 m from the ball. Set the ball still and keep the same angle each time.",
+  lighterEquipment: "4 cones and balls",
   lighterOutcome: "Check first contact in the square.",
   easier: "Mark the plant spot. Strike off two steps towards the centre of the square.",
   harder: "Show the receiving side later. Keep the run-up consistent to both sides.",
   transfer: "When pressure comes to one side in Build Up with GK, can she reach the free player opposite?",
   outcome: "Count deliveries the receiver controls inside the square.",
-  diagram: diagram([player(10, 60, "GK"), coach(89, 18)],
-    [[70, 8], [94, 8], [70, 30], [94, 30], [70, 70], [94, 70], [70, 92], [94, 92]], [],
-    run([15, 56], [21, 49]), pass([21, 49], [83, 20])),
+  diagram: metricDiagram(38, 36, [player(1, 20, "GK"), coach(34.8, 9.6)],
+    [[29.8, 5.6], [37.8, 5.6], [29.8, 13.6], [37.8, 13.6], [29.8, 22.4], [37.8, 22.4], [29.8, 30.4], [37.8, 30.4]], [],
+    run([1.5, 19.75], [5, 18]), pass([5, 18], [33.8, 9.6])),
+  lighterDiagram: metricDiagram(38, 36, [player(2, 19.5, "GK"), coach(20.4, 7.2)],
+    [[15.4, 3.2], [23.4, 3.2], [15.4, 11.2], [23.4, 11.2]], [],
+    run([2.5, 19.25], [5, 18]), pass([5, 18], [19.4, 7.2])),
 }, {
   "driven-goal-kick": {
     title: "Drive the Restart Wide", task: "Take an angled run-up and drive through the lower half towards the coach.",

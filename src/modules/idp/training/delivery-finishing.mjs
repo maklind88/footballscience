@@ -1,33 +1,40 @@
-import { practice, player, coach, defender, pass, carry, run, press, diagram } from "./station.mjs";
+import { practice, player, coach, individual, metricDiagram, pass, carry, run, press, diagram } from "./station.mjs";
 
 const bigGoal = [[95, 50]];
 const twoSides = "Two 3 min blocks. Take 1 min between blocks to change sides.";
-const tenVC = {
-  sourceId: "exercise-1782842441728-whzx2", sourceTitle: "Finishing Phase (10vC)", sourceType: "adaptation",
-};
+function laneShot(light) {
+  const x = light ? 6 : 4;
+  const half = light ? 1.5 : 1;
+  return metricDiagram(24, 18, [player(x - 2, 8), coach(x - 1, 16)], [[9, 9 - half], [9, 9 + half]], [[24, 9]],
+    pass([x - 1, 15.4], [x - 1, 9]), run([x - 1.7, 8.3], [x - 1, 9]), carry([x - 1, 9], [x, 9]), pass([x, 9], [24, 11]));
+}
 
-function arrivingFinish(target, contact = [58, 39]) {
-  return diagram([player(9, 10), coach(13, 88), defender(85, 50, "GK")],
-    [[36, 12], [36, 42], [36, 72]], bigGoal, run([14, 13], contact), pass([18, 83], contact), pass(contact, target));
+function angleShot(...flight) {
+  return metricDiagram(16, 18, [player(2, 9), coach(2, 16)], [[6, 6], [6, 12], [6, 9]], [[16, 9]],
+    pass([2, 15.5], [2, 9.4]), carry([2.2, 8.8], [3.2, 7.6]), pass([3.2, 7.6], ...flight));
+}
+
+function arrivingFinish(target, contact = [11, 10]) {
+  return metricDiagram(24, 24, [player(2, 4), coach(12, 22)], [[7.5, 6], [7.5, 12], [7.5, 18]],
+    [[24, 12]], run([2.5, 4.3], contact), pass([12, 21.4], contact), pass(contact, target));
 }
 
 export const finishingStations = [
   practice({
     id: "edge-of-box-lane", title: "Shoot through the Lane",
-    ...tenVC, sourceNote: "Use the extra distance shooting block. Add a gate for the shot.",
-    minutes: 7, area: "24 × 18 m in front of goal", players: "1 player + coach + GK",
-    equipment: "Big goal, 2 mannequins and balls",
+    ...individual("Check the line from the strike through the gate to the target."), goalType: "big-goal",
+    minutes: 7, area: "24 × 18 m in front of goal", players: "1 player + coach",
+    equipment: "Big goal, 2 cones and balls",
     objective: "Hit the target before the lane closes.",
     setup: "Set a 2 m gate 15 m from goal. Roll the ball across the edge of the box from the side.",
     timing: twoSides, lighterPlayers: "1 player + coach", lighterSetup: "Mark a 3 m gate 15 m from the empty goal.",
     easier: "Set the ball still in line with the gap.", harder: "Give the shooter a slightly heavier feed from either side.",
     transfer: "When the Cutback reaches the 10 outside the box, can she shoot through the first gap?",
-    outcome: "Record shots on target and saves separately.", lighterOutcome: "Check where the ball crosses the goal line.",
-    diagram: diagram([player(10, 38), coach(24, 87), defender(85, 50, "GK")], [[41, 37], [41, 55]], bigGoal,
-      pass([24, 80], [22, 42]), run([15, 39], [21, 42]), pass([23, 42], [94, 55])),
+    outcome: "Count shots through the gate that find the net.", lighterOutcome: "Check where the ball crosses the goal line.",
+    diagram: laneShot(false), lighterDiagram: laneShot(true),
   }, {
     "striking-from-distance": {
-      title: "Strike through the Gap from 20 m", task: "Set it one stride ahead and strike through the gate from 18–20 m.",
+      title: "Strike through the Gap from Distance", task: "Set it one stride ahead and strike through the gate from 18–20 m.",
       cues: ["Set it out of your feet.", "Plant beside it.", "Drive through the gap."],
       mistake: "A long reach lifts the strike. Move the standing foot closer.",
       measure: "Count clean strikes through the gate per playable feed. Record the distance.",
@@ -39,22 +46,20 @@ export const finishingStations = [
 
   practice({
     id: "angle-and-strike", title: "Two Touches to Finish",
-    sourceId: "exercise-1783542718939-srzxu", sourceTitle: "Swedish Rondo", sourceType: "adaptation",
-    sourceNote: "Isolate the finishing contacts from the rondo. This is a two-touch feed with a GK.",
-    minutes: 7, area: "16 × 18 m in front of goal", players: "1 player + coach + GK",
-    equipment: "Big goal, 2 flat cones, 1 mannequin and balls",
+    ...individual("Repeat the feed to both feet before changing the angle."), goalType: "big-goal",
+    minutes: 7, area: "16 × 18 m in front of goal", players: "1 player + coach",
+    equipment: "Big goal, 3 flat cones and balls",
     objective: "Prepare and finish in two touches while the shooting angle is open.",
-    setup: "Start 14 m out. Mark two lanes beside a mannequin 10 m from goal. Play into the striker from the side.",
+    setup: "Start 14 m out. Mark two 3 m lanes with three cones 10 m from goal. Play into the striker from the side.",
     timing: twoSides, lighterPlayers: "1 player + coach",
-    lighterSetup: "Set a mannequin 10 m from goal. From the side roll to the same foot 14 m out. Use one open lane.",
-    easier: "Rehearse the last two steps slowly.", harder: "Vary the pass weight and let a defender close one lane.",
+    lighterSetup: "Keep the three cones 10 m from goal. From the side roll to the same foot 14 m out. Use one open lane.",
+    easier: "Rehearse the last two steps slowly.", harder: "Change the pass weight and call the lane as the ball travels.",
     transfer: "Can she set and finish before the nearest defender gets across?",
     outcome: "Log shots on target from each lane.", lighterOutcome: "Check whether the strike goes to the planned side.",
-    diagram: diagram([player(15, 47), coach(12, 85), defender(84, 50, "GK")], [[43, 26], [43, 70], [45, 48]], bigGoal,
-      pass([13, 78], [23, 47]), carry([23, 47], [33, 34]), pass([33, 34], [94, 44])),
+    diagram: angleShot([16, 6.2]),
   }, {
     "preparation-touch": {
-      title: "Set to Shoot in One Step", task: "Take the first touch across either side of the mannequin. Shoot on the next step.",
+      title: "Set to Shoot in One Step", task: "Set the first touch in line with either gate. Shoot on the next step.",
       cues: ["Guide it past the marker.", "Leave room to swing.", "Plant on the next step."],
       mistake: "If she shuffles before shooting, move the touch further outside the standing foot.",
       measure: "Count feeds set for a strike on the next step without a shuffle.",
@@ -70,21 +75,20 @@ export const finishingStations = [
       lightMeasure: "Count clean laces contacts with a firm ankle.",
     },
     "finesse-finish": {
-      title: "Bend It Back Inside the Far Post", task: "Set wide of the mannequin. Start outside the GK’s reach and bend the finish inside the far post.",
+      title: "Bend It Back Inside the Far Post", task: "Set towards the outside lane. Curl through the gap into the far corner.",
       cues: ["Open your hip.", "Wrap the instep.", "Finish across your body."],
       mistake: "A flat inside-foot strike stays straight. Brush round the side of the ball.",
-      measure: "Count shots that start outside the GK and bend back inside the far post.",
-      lightTask: "Start from a fixed angle and bend the ball round the mannequin into the far corner.",
-      lightMeasure: "Count shots with a clear bend past the mannequin.",
-      diagram: diagram([player(15, 47), coach(12, 85), defender(84, 50, "GK")], [[43, 26], [43, 70], [45, 48]], bigGoal,
-        pass([13, 78], [23, 47]), carry([23, 47], [33, 34]), pass([33, 34], [46, 36], [60, 43], [77, 57], [94, 56])),
+      measure: "Count shots that bend past the centre cone and finish inside the far post.",
+      lightTask: "Start from a fixed angle and bend the ball round the centre cone into the far corner.",
+      lightMeasure: "Count shots with a clear bend past the centre cone.",
+      diagram: angleShot([6, 7.3], [10, 8], [13, 10], [16, 12]),
     },
   }),
 
   practice({
     id: "close-range-release", title: "Finish before the Block",
-    ...tenVC, sourceNote: "Use the central breakthrough. Shorten the feed for Uncomfortable Shots.",
-    minutes: 7, area: "12 × 12 m in the box", players: "1 player + coach + GK",
+    ...individual("Keep the feed close for Uncomfortable Shots."), goalType: "big-goal",
+    minutes: 7, area: "12 × 12 m in the box", players: "1 player + coach",
     equipment: "Big goal, 2 cones and balls",
     objective: "Release the shot while the ball is close to the feet.",
     setup: "Mark a 2 m gate 8 m from goal. Play from beside the gate into the striker’s stride. Close from the side and stop at the cone.",
@@ -93,8 +97,8 @@ export const finishingStations = [
     easier: "Strike a stationary ball from a short step.", harder: "Bring the feed closer to the feet. Keep the gate clear.",
     transfer: "When a loose ball drops inside the box, can she shoot before the block arrives?",
     outcome: "Track shots released through the gate before the coach gets there.", lighterOutcome: "Check which corner the ball reaches.",
-    diagram: diagram([player(11, 51), coach(42, 14), defender(83, 50, "GK")], [[46, 40], [46, 61]], bigGoal,
-      pass([40, 20], [32, 49]), press([46, 20], [46, 37]), run([16, 51], [31, 49]), pass([33, 49], [94, 56])),
+    diagram: metricDiagram(12, 12, [player(1, 6), coach(4, 1.5)], [[4, 5], [4, 7]], [[12, 6]],
+      pass([3.7, 2], [2.6, 6]), press([4.3, 2], [4, 4.8]), run([1.4, 6], [2.6, 6]), pass([2.6, 6], [12, 9])),
   }, {
     "outside-foot-finish": {
       title: "Outside Laces through the Gate", task: "Keep the hips facing goal. Finish with the outside laces to the corner on the striking side.",
@@ -183,18 +187,17 @@ export const finishingStations = [
 
   practice({
     id: "run-and-place", title: "Finish off a Diagonal Run",
-    sourceId: "fs-0121-18", sourceTitle: "Position Specific – Winger (Timed Run into the Box)", sourceType: "adaptation",
-    sourceNote: "Keep the winger’s run between FB and CB. Change the finish.",
-    minutes: 7, area: "Final third", players: "1 player + coach + GK",
-    equipment: "Big goal, 3 mannequins and balls",
+    ...individual("Use the same run to finish to both corners."), goalType: "big-goal",
+    minutes: 7, area: "24 × 24 m", players: "1 player + coach",
+    equipment: "Big goal, 3 cones and balls",
     objective: "Control the angle of the shot while running diagonally into the box.",
-    setup: "Set three mannequins 6 m apart at the box. Start wide. Run between FB and CB onto the coach’s pass from the opposite side.",
+    setup: "Place three cones 6 m apart on the edge of the box. Start wide. Run through the first gap onto the coach’s pass from the other side.",
     timing: twoSides, lighterPlayers: "1 player + coach",
     lighterSetup: "Start wide. Jog through a 6 m gap at the box onto a slow feed from the opposite side.",
-    easier: "Walk the diagonal and plant beside a still ball.", harder: "Replace the wide mannequin with a recovering FB.",
-    transfer: "Can the winger arrive in the Shooting Zone and steer the shot past the moving GK?",
+    easier: "Walk the diagonal and plant beside a still ball.", harder: "Delay the feed or play it a stride further ahead.",
+    transfer: "Can she arrive in the Shooting Zone and finish in stride?",
     outcome: "Track goals by target corner.", lighterOutcome: "Track shots inside the chosen post.",
-    diagram: arrivingFinish([94, 56]),
+    diagram: arrivingFinish([24, 15]),
   }, {
     "inside-foot-finish": {
       title: "Pass the Finish inside the Post", task: "Meet the feed with the broad inside of the foot. Pass the ball low to the far corner.",
@@ -205,7 +208,7 @@ export const finishingStations = [
       lightMeasure: "Count contacts through the flat inside surface without a bobble.",
     },
     "shooting-across-the-body": {
-      title: "Finish across the Keeper", task: "Use the foot nearest the touchline you started from. Bring the strike across the body towards the far post.",
+      title: "Strike across the Body", task: "Use the foot nearest the touchline you started from. Bring the strike across the body towards the far post.",
       cues: ["Shorten the last stride.", "Plant alongside.", "Swing across to the far post."],
       mistake: "A plant behind the ball opens the shot too far. Step level with it.",
       measure: "Count strikes crossing the body and reaching the far third of goal per pass in stride.",
@@ -213,37 +216,35 @@ export const finishingStations = [
       lightMeasure: "Count balanced strikes across the body without a settling touch.",
     },
     "shooting-against-the-body-movement": {
-      title: "Run across, Finish Back", task: "Carry the run towards the far post. Guide the ball back towards the near post as the GK moves across.",
+      title: "Run across, Finish Back", task: "Carry the run towards the far post. Guide the ball back towards the near post without slowing the run.",
       cues: ["Keep travelling.", "Angle the foot late.", "Guide it back."],
       mistake: "Stopping to turn gives away the shot. Keep moving as the foot redirects it.",
       measure: "Count shots sent back towards the near third while the body keeps moving across.",
       lightTask: "Take two steps across the ball and steer it back towards the near post.",
       lighterCues: ["Two steps across.", "Stay balanced.", "Steer it back."],
       lightMeasure: "Count redirects back across the run with no pause.",
-      diagram: arrivingFinish([94, 44], [58, 53]),
+      diagram: arrivingFinish([24, 9], [11, 13]),
     },
   }),
 
   practice({
     id: "turn-and-hit", title: "Turn to Finish",
-    sourceId: "fs-0121-05", sourceTitle: "Position Specific 1v1 – Back to Goal", sourceType: "adaptation",
-    sourceNote: "Keep the defender’s run around a pole. Add a finish on the next contact.",
-    minutes: 7, area: "15 × 12 m", players: "2 players + coach",
-    equipment: "2 small goals, 2 poles and balls",
-    objective: "Get the strike away as the hips turn clear of the defender.",
-    setup: "Start with back to goal. Check through a 3 m gate towards the coach. As the coach passes, the defender circles one pole to recover.",
+    ...individual("Check through the gate before the feed."),
+    minutes: 7, area: "15 × 12 m", players: "1 player + coach",
+    equipment: "2 small goals, 2 cones and balls",
+    objective: "Turn the first touch into a clear line to goal.",
+    setup: "Set a 3 m gate 9 m from the goals. Check through it with your back to goal. The coach passes to feet and calls the turning side.",
     timing: twoSides, lighterPlayers: "1 player + coach",
     lighterSetup: "Check through a 3 m gate with back to two small goals. Play straight into the feet.",
-    easier: "Name the turning side before the pass.", harder: "Let the defender change sides late.",
+    easier: "Name the turning side before the pass.", harder: "Call the turning side just before the first touch.",
     transfer: "When the CB comes round one shoulder, can the 9 turn clear and shoot before cover arrives?",
     outcome: "Count goals separately from quick releases.", lighterOutcome: "Track the target hit after each turn.",
-    diagram: diagram([coach(6, 50), player(48, 50), defender(66, 48)], [[41, 30], [41, 70]], [[94, 23], [94, 77]],
-      pass([11, 50], [31, 50]), run([43, 50], [32, 50]), press([62, 44], [42, 20], [35, 29], [34, 39]),
-      carry([31, 51], [48, 62]), pass([49, 62], [93, 77])),
+    diagram: metricDiagram(15, 12, [coach(1, 6), player(7, 6)], [[6, 4.5], [6, 7.5]], [[15, 3], [15, 9]],
+      pass([1.5, 6], [5, 6]), run([6.6, 6], [5, 6]), carry([5, 6], [6.5, 7]), pass([6.5, 7], [15, 9])),
   }, {
     "finish-after-turning": {
-      title: "Turn off the CB and Strike", task: "Turn off the opposite shoulder and shoot into the open goal on the next touch.",
-      cues: ["Turn across her line.", "Plant as the hips come round.", "Short backswing."],
+      title: "Turn and Strike on the Next Touch", task: "Turn to the called side and shoot at that goal on your next touch.",
+      cues: ["Turn towards the target.", "Plant as the hips come round.", "Short backswing."],
       mistake: "A straight first touch needs another adjustment. Turn the ball diagonally into the strike.",
       measure: "Count turns followed immediately by a strike per feed with room to turn.",
       lightTask: "Turn through the free side and strike on the second touch. Alternate shoulders.",

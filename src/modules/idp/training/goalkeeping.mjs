@@ -1,4 +1,4 @@
-import { player, coach, pass, run, diagram, practice } from "./station.mjs";
+import { player, coach, pass, run, diagram, practice, individual, metricDiagram } from "./station.mjs";
 
 const gk = (x, y) => player(x, y, "GK");
 const handling = {
@@ -123,22 +123,28 @@ const reach = practice({
   },
 });
 
+function serveCross(punch, light) {
+  const target = [9, 11];
+  const serverY = light ? 6 : 1;
+  return metricDiagram(16, 22, [gk(16, 11), coach(9, serverY)],
+    [[7.5, 9.5], [10.5, 9.5], [7.5, 12.5], [10.5, 12.5]], [[16, 11]],
+    pass([9, serverY + 0.5], target, ...(punch ? [[3, 19]] : [])), run([15.5, 11], target));
+}
+
 const cross = practice({
   id: "gk-own-the-cross", title: "Meet the Cross",
-  sourceId: "fs-0121-01", sourceTitle: "Position Specific – #9 v 2 CBs (Attack the Box)", sourceType: "adaptation",
-  sourceNote: "Use the alternating wide service at one end. Start with a clear path for the GK.",
-  area: "Penalty area", players: "GK + wide server", equipment: "Goal, 4 flat markers and balls",
+  ...individual("Leave the landing area clear. Switch sides between sets."), goalType: "big-goal",
+  area: "16 × 22 m", players: "GK + coach", equipment: "Big goal, 4 flat markers and balls",
   minutes: 8, timing: "Two 3 min blocks, 2 min between. Switch the side of service.",
   objective: "Meet the delivery before it drops into the central finishing lane.",
-  setup: "Mark a 3 m service box just beyond the six-yard line. Start on the goal line. The server clips a cross from wide into the box. Move to meet it.",
-  lighterSetup: "Walk from the line into the same box. The coach tosses from 5 m to the front edge. Work without traffic.",
+  setup: "Mark a 3 m square centred 7 m from goal. Start on the goal line. The coach clips a ball into the square from 10 m to one side. Move to meet it.",
+  lighterSetup: "Walk from the line into the same box. The coach tosses from 5 m to the centre. Work without traffic.",
   lighterOutcome: "Finish in balance and face the next ball.",
   easier: "Use a hand feed to one fixed spot. Walk the path first.",
-  harder: "Add a passive runner outside the landing area. Vary the depth of the delivery.",
-  transfer: "Can she deal with the cross before the 9 arrives between the CBs?",
+  harder: "Alternate a flatter delivery with a higher one. Vary the depth.",
+  transfer: "Can she meet the cross at the Highest Point?",
   outcome: "Count deliveries that leave no immediate finish.",
-  diagram: diagram([gk(88, 50), coach(20, 10)], [[51, 30], [66, 30], [51, 60], [66, 60]], [[96, 50]],
-    pass([24, 14], [58, 44]), run([83, 49], [61, 44])),
+  diagram: serveCross(false, false), lighterDiagram: serveCross(false, true),
 }, {
   punching: {
     title: "Punch Past the Central Lane", task: "Serve a ball to punch. Drive both fists through the lower half towards the far side.",
@@ -146,8 +152,7 @@ const cross = practice({
     mistake: "Bent elbows at contact leave it central. Extend through the ball.",
     measure: "Count clean punches beyond the far edge of the service box.",
     lightTask: "Punch from a standing base towards the far side.", lightMeasure: "Check both fists meet the lower half together.",
-    diagram: diagram([gk(88, 50), coach(20, 10)], [[51, 30], [66, 30], [51, 60], [66, 60]], [[96, 50]],
-      pass([24, 14], [58, 44], [20, 87]), run([83, 49], [61, 44])),
+    diagram: serveCross(true, false), lighterDiagram: serveCross(true, true),
   },
   "cross-claiming": {
     title: "Come & Claim", task: "Adjust the last steps, take off towards the cross and catch it above the head. Secure it as you land.",
@@ -184,6 +189,7 @@ const closeRange = practice({
     cues: ["Sink as she strikes.", "Knee behind the heel.", "Hands low beside the legs."],
     mistake: "A wide knee leaves daylight. Narrow the gap before the ball arrives.",
     measure: "Count low blocks with no gap between heel and knee.",
+    lighterSetup: "Start on the line. The coach rolls from a fixed spot. Reset after each block.",
     lightTask: "Roll centrally. Make a compact barrier before contact.", lightMeasure: "Check the ball cannot pass under the hips.",
   },
   "foot-save": {

@@ -73,6 +73,45 @@ test("Standard and lighter suggestions keep every skill's path, mirror and appro
   assert.equal(count, 96);
 });
 
+test("Independent practices never query a team drill, and a different exercise cannot stand in for a shared template", () => {
+  const forbidden = { get() { assert.fail("Unexpected exercise lookup"); } };
+  let count = 0;
+  for (const station of trainingStations.filter(s => !isIndividualExercise(s))) {
+    for (const skillId of Object.keys(station.skills)) {
+      const cards = idpTrainingExercises({ skillId, library: forbidden });
+      assert.equal(cards.length, 2);
+      for (const card of cards) {
+        assert.equal(card.sourceId, "");
+        assert.ok(measuredCard(card).trainingArea, skillId);
+        count++;
+      }
+    }
+  }
+  assert.equal(count, 278);
+  const id = "idp-training-gk-hands-to-line";
+  const copy = { ...library.get(id), id: id + "-session-copy" };
+  assert.deepEqual(idpTrainingExercises({ skillId: "low-catch", library: new Map([[id, copy]]) }), []);
+});
+
+test("Cone spacing, shooting positions and gate widths are actual metres on both flanks", () => {
+  for (const position of ["LW", "RW"]) {
+    const practice = skillId => idpTrainingExercises({ skillId, position, library }).map(measuredCard);
+    for (const { diagram, trainingArea: area } of practice("outside-turn")) {
+      const [a, b] = diagram.cones;
+      close((b[0] - a[0]) * area.x / 100, 2);
+      close(Math.abs(b[1] - a[1]) * area.y / 100, 4);
+    }
+    for (const { diagram, trainingArea: area, variant } of practice("striking-from-distance")) {
+      const [a, b] = diagram.cones;
+      const line = diagram.goals[0][0];
+      const strike = diagram.paths.at(-1).points[0];
+      close((line - a[0]) * area.x / 100, 15);
+      close(Math.abs(b[1] - a[1]) * area.y / 100, variant === "lighter" ? 3 : 2);
+      close((line - strike[0]) * area.x / 100, variant === "lighter" ? 18 : 20);
+    }
+  }
+});
+
 test("Custom drawings and extra frames are never reset when sizing a template or its suggestions", () => {
   const id = "idp-training-gk-hands-to-line";
   const row = structuredClone(library.get(id));

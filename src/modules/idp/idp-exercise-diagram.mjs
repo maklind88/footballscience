@@ -17,11 +17,11 @@ function pathSegments({ type, points }) {
   });
 }
 
-export function exerciseBoardState(diagram, goalType = "mini-goal") {
+export function exerciseBoardState(diagram, goalType = "mini-goal", goalRotation = 90) {
   const elements = [
     ...diagram.paths.flatMap(pathSegments),
     ...diagram.cones.map(([x, y]) => ({ type: "cone", x, y })),
-    ...diagram.goals.map(([x, y]) => ({ type: goalType, x, y, rotation: 90 })),
+    ...diagram.goals.map(([x, y]) => ({ type: goalType, x, y, rotation: goalRotation })),
     ...diagram.players.map(({ role, label, x, y }) => ({
       type: playerTypes[role], playerNumber: label, x, y,
     })),

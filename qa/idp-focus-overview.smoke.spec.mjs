@@ -1180,6 +1180,18 @@ test("a delayed player reflection leaves an open observation draft untouched", a
   expect(writes).toEqual([]);
 });
 
+test("without a focus or current goals, empty goal slots appear only on Goals", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { writes } = await mount(page, { courageCoach: true, rows: [], goals: [] });
+  await expectProfileObservations(page);
+  await expect(page.locator(".idp-goals-board, [data-idp-goal-slot]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Add goal/ })).toHaveCount(3);
+  await page.getByRole("button", { name: "IDP", exact: true }).click();
+  await expect(page.locator(".idp-workflow-board > article")).toHaveCount(2);
+  expect(writes).toEqual([]);
+});
+
 test("reflections can retry independently and show earlier messages without a main focus", async ({ page }) => {
   let reads = 0;
   const entries = Array.from({ length: 6 }, (_, i) => ({
@@ -1195,7 +1207,10 @@ test("reflections can retry independently and show earlier messages without a ma
   await expect(right.locator("p").last()).toHaveText(entries[0].message);
   await expect(right.locator("p").last()).toBeVisible();
   await expectProfileObservations(page);
-  const goals = await page.getByRole("article", { name: "Development goals" }).boundingBox();
+  const panel = page.getByRole("article", { name: "Development goals" });
+  await expect(panel.locator("[data-idp-goal-slot]")).toHaveCount(1);
+  await expect(panel).toContainText("Three controlled receptions");
+  const goals = await panel.boundingBox();
   const player = await right.boundingBox();
   expect(goals.y).toBeGreaterThanOrEqual(player.y + player.height);
   expect(goals.width).toBeGreaterThan(player.width);

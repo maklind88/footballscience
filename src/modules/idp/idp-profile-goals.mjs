@@ -120,7 +120,7 @@ function renderGoalSlots(goals, detail, canEdit, options, preview = false) {
   return idpGoalRoles.map((role) => {
     const label = `${goalRoleLabel(role)} goal`;
     const slotGoals = goals.filter((goal) => goalSlotRole(goal) === role);
-    if (options.linkedGoalsOnly && !slotGoals.length) return "";
+    if ((preview || options.linkedGoalsOnly) && !slotGoals.length) return "";
     const ordered = preview ? newestFirst(slotGoals, ["createdAt", "updatedAt"]) : slotGoals;
     const [first, ...remaining] = ordered;
     const more = preview
@@ -135,8 +135,10 @@ function renderGoalSlots(goals, detail, canEdit, options, preview = false) {
 }
 
 export function renderProfileGoalPanel(detail, canEdit, options) {
+  const goals = activeGoals(detail);
+  if (!goals.length) return "";
   return `<article class="idp-goals-board idp-profile-goal-panel" aria-label="Development goals">
-    ${renderGoalSlots(activeGoals(detail), detail, canEdit, options, true)}
+    ${renderGoalSlots(goals, detail, canEdit, options, true)}
   </article>`;
 }
 

@@ -43,10 +43,13 @@ test("empty exercise bank keeps its shortcut without adding a second panel", () 
   assert.doesNotMatch(html, /Next session|Open Exercise Bank|idp-profile-goal-panel/);
 });
 
-test("profiles without a current main focus keep the inline goals panel", () => {
+test("profiles without a current main focus omit the empty goals panel", () => {
   for (const focuses of [[], [{ ...focus, status: "Completed" }], [{ ...focus, focusLevel: "secondary" }]]) {
-    const html = renderProfile(focuses, [exercise], true);
-    assert.match(html, /idp-profile-goal-panel/);
-    assert.doesNotMatch(html, /Next session|idp-focus-plan/);
+    for (const canEdit of [true, false]) {
+      const html = renderProfile(focuses, [exercise], canEdit);
+      assert.match(html, /data-idp-profile-view="goals"/);
+      assert.match(html, /idp-signal-stream-panel/);
+      assert.doesNotMatch(html, /Next session|idp-focus-plan|idp-profile-goal-panel|data-idp-goal-slot/);
+    }
   }
 });

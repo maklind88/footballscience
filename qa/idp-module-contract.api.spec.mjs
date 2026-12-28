@@ -1468,12 +1468,8 @@ test("idp renderer separates the overview from the player development profile", 
   expect(profileHtml).not.toContain("Success Criteria");
   expect(profileHtml).not.toContain("idp-criteria-track");
   expect(profileHtml).not.toContain("idp-goals-snapshot");
-  expect(profileHtml).toContain("idp-profile-goal-panel");
-  expect([...profileHtml.matchAll(/data-idp-goal-slot="([^"]+)"\s*>\s*<article class="idp-development-slot-empty"/g)].map((match) => match[1]))
-    .toEqual(["primary", "supporting", "leadership"]);
-  expect(profileHtml).toContain('data-idp-action="goal" data-idp-action-default="primary"');
-  expect(profileHtml).toContain('data-idp-action="goal" data-idp-action-default="supporting"');
-  expect(profileHtml).toContain('data-idp-action="leadership-goal" data-idp-action-default="leadership"');
+  expect(profileHtml).not.toContain("idp-profile-goal-panel");
+  expect(profileHtml).not.toContain("data-idp-goal-slot");
   expect(profileHtml).not.toContain("Own the next on-pitch action");
   expect(profileHtml).not.toContain("Make receive under pressure visible");
   expect(profileHtml).not.toContain("data-idp-edit-goal");
@@ -1643,7 +1639,8 @@ test("idp renderer separates the overview from the player development profile", 
   expect(goalsHtml).not.toContain("Make receive under pressure visible");
   expect(goalsHtml).not.toContain("Development Goals");
   expect(goalsHtml).not.toContain("Leadership & Responsibility");
-  expect(goalsHtml.match(/class="idp-development-slot-empty"/g)).toHaveLength(3);
+  expect([...goalsHtml.matchAll(/data-idp-goal-slot="([^"]+)"\s*>\s*<article class="idp-development-slot-empty"/g)].map((match) => match[1]))
+    .toEqual(["primary", "supporting", "leadership"]);
   expect(goalsHtml).toContain('data-idp-action="goal" data-idp-action-default="primary"');
   expect(goalsHtml).toContain('data-idp-action="goal" data-idp-action-default="supporting"');
   expect(goalsHtml).toContain('data-idp-action="leadership-goal" data-idp-action-default="leadership"');
@@ -2829,7 +2826,8 @@ test("idp profile shows Squad-owned inactive IDP status", async () => {
   expect(html).toMatch(/class="idp-coach-assist-card">\s*<strong>IDP paused in Squad Room<\/strong>\s*<\/div>/);
   expect(html).toContain("No Active IDP");
   expect(html.match(/data-idp-focus-slot="[^"]+"[^>]*>\s*<article class="idp-development-slot-empty"/g)).toHaveLength(3);
-  expect(html.match(/data-idp-goal-slot="[^"]+"\s*>\s*<article class="idp-development-slot-empty"/g)).toHaveLength(3);
+  expect(html).not.toContain("idp-profile-goal-panel");
+  expect(html).not.toContain("data-idp-goal-slot");
   expect(html).not.toContain("Add goal (");
   expect(html).not.toContain('data-idp-action="new-focus"');
   expect(html).not.toContain("Old active focus");

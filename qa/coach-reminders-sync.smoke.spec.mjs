@@ -9,7 +9,7 @@ const eventTitle = "QA private match reminder";
 const eventId = "qa-private-match";
 const receiptPattern = /^[a-f0-9]{64}$/;
 
-async function openDevice(page, baseURL, account, token) {
+async function openDevice(page, baseURL, account, token, path = "/?workspace=home") {
   const origin = new URL(baseURL).origin;
   // Only local static files may reach the network. No real sessions or team writes.
   await page.route("**/*", route => {
@@ -83,7 +83,7 @@ async function openDevice(page, baseURL, account, token) {
     }
     return route.fulfill({ json: { ok: true, userId: qaCoach.id, teamId, receipts: [...account.receipts] } });
   });
-  await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
+  await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isHydrated()
     && document.body.dataset.activeWorkspace === "home");
   await expect.poll(() => account.reads.has(token)).toBe(true);
@@ -92,6 +92,48 @@ async function openDevice(page, baseURL, account, token) {
   if (await dismiss.isVisible()) await dismiss.click();
   return { bell: page.locator("#homeNotifications"), dialog: page.getByRole("dialog", { name: "Notifications" }) };
 }
+
+test("New Staff notices appear at top right without taking focus or marking anything read", async ({ page, baseURL }) => {
+  const date = new Date().toISOString().slice(0, 10);
+  const account = { date, schedule: JSON.stringify({ events: [] }), receipts: new Set(), reads: new Set(),
+    noticeReads: new Set(), writes: [], notices: [] };
+  const { bell, dialog } = await openDevice(page, baseURL, account, "qa-first");
+  const banner = page.locator(".staff-arrival");
+  await expect(page.locator("[data-home-notifications] .home-todo-clear")).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await bell.focus();
+  account.notices = [{ kind: "training-review", personalPending: true, date, revision: "c".repeat(64) }];
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(banner).toContainText("Training reflection reminder");
+  await expect(bell).toBeFocused();
+  const rect = await banner.boundingBox();
+  expect(rect.y).toBeLessThan(32);
+  expect(rect.x + rect.width).toBeGreaterThan(page.viewportSize().width - 32);
+  await banner.getByRole("button", { name: "Dismiss banner" }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(bell).toHaveAccessibleName("Notifications, unread");
+  expect(account.writes).toEqual([]);
+  account.notices.push({ kind: "reflections", count: 1, date, revision: "d".repeat(64) });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(banner).toContainText("New player feedback");
+  await banner.locator("[data-open-notices]").click();
+  await expect(dialog).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});
+
+test("A reminder push opens the Staff bell once without replaying old notices", async ({ page, baseURL }) => {
+  const date = new Date().toISOString().slice(0, 10);
+  const account = { date, schedule: JSON.stringify({ events: [] }), receipts: new Set(), reads: new Set(),
+    noticeReads: new Set(), writes: [], notices: [{ kind: "training-review", personalPending: true, date, revision: "c".repeat(64) }] };
+  const { dialog } = await openDevice(page, baseURL, account, "qa-first", "/?workspace=home&staffNotices=1");
+  await expect(dialog).toBeVisible();
+  await expect(page).not.toHaveURL(/staffNotices/);
+  await expect(page.locator(".staff-arrival")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.reload();
+  await expect(page.locator("#homeNotifications")).toHaveAccessibleName("Notifications, unread");
+  await expect(dialog).not.toBeVisible();
+});
 
 async function expectRead({ bell, dialog }) {
   await expect(bell).toHaveAccessibleName("Notifications");

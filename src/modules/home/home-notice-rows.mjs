@@ -117,6 +117,7 @@ export function noticeRows(feed, api) {
     if (item.kind === "training-review") {
       row.time = undefined;
       row.personalPending = item.personalPending === true;
+      row.teamPending = item.teamPending === true;
       if (row.personalPending) row.priority = item.date === feed.today ? -1 : 0;
       if (row.personalPending && Number.isSafeInteger(item.remindedAt)) {
         row.title = "My reflection · Reminder";
@@ -126,6 +127,7 @@ export function noticeRows(feed, api) {
       }
     }
     if (item.kind === "schedule-change") row.changed = item.previous ? "New time" : "New location";
+    if (item.kind === "reflections") row.count = item.count;
     if (item.kind === "reflections" && Array.isArray(item.playerIds) && allowed.has("player-profiles")) {
       attachSenders(row, item, api.getPlayers());
     }

@@ -1247,6 +1247,7 @@ bindStaffDesktopNotifications({
   documentRef: document,
   win,
   push: dashboardChatPushClient,
+  getTeamId: () => getPlatformTeamDisplayTeam()?.id || getCurrentPlatformUser()?.teamId || "",
   getStaffUserId: () => {
     const user = getPlatformAuthStore()?.getCurrentUser?.();
     return isPlatformStaffUser(user) && user.playerOnly !== true && user.staffIdentityUnknown !== true ? user.id : "";

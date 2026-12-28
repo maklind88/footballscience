@@ -46,6 +46,39 @@ async function openDesktopNotifications(page) {
   return page.getByRole("dialog", { name: "Desktop notifications", exact: true });
 }
 
+test("Reminders are an independent preference for this active team and device", async ({ page }) => {
+  await installStorageHealthAppFixture(page);
+  await installPushBrowserFixture(page, { initialPermission: "granted", initiallySubscribed: true });
+  const requests = [];
+  let reminders = false;
+  await page.route("**/api/client-config?push=*", route => route.fulfill({ json: { chatPush: { enabled: true, publicKey: "AQID" } } }));
+  await page.route("**/api/push-subscriptions", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, configured: true, staffReminders: true,
+      subscriptions: [anotherDevice, { id: "this-device", endpoint_hash: endpointHash }] } });
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    if (body.action === "staff-reminders-opt-in") reminders = body.enabled;
+    return route.fulfill({ json: { ok: true, enabled: body.action === "staff-feedback-status" || reminders } });
+  });
+  await page.goto("/?workspace=home");
+  await waitForStorageHealthApp(page);
+  const dialog = await openDesktopNotifications(page);
+  const button = dialog.getByRole("button", { name: "Reminders & updates" });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.locator('[data-staff-notification-action="feedback"]')).toHaveAttribute("aria-pressed", "true");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  const writes = requests.filter(r => r.action.endsWith("-opt-in"));
+  expect(writes).toEqual([true, false].map(enabled => ({
+    action: "staff-reminders-opt-in", teamId: expect.any(String), subscriptionId: "this-device", enabled,
+  })));
+  expect(writes[0].teamId).toBeTruthy();
+  expect(writes[0].teamId).toEqual(writes[1].teamId);
+});
+
 test("Staff can enable and send a test to this desktop without changing another device", async ({ page }) => {
   await installStorageHealthAppFixture(page);
   await installPushBrowserFixture(page);

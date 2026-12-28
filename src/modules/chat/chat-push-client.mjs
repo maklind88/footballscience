@@ -391,6 +391,7 @@ export function createChatPushClient(options = {}) {
         permission: win?.Notification?.permission || "unsupported",
         subscribed: Boolean(subscription),
         serverConfigured: Boolean(serverStatus?.configured),
+        staffReminders: serverStatus?.staffReminders === true,
         serverSubscriptions,
         registeredHere: Boolean(device),
         deviceId: device?.id || "",
@@ -476,6 +477,10 @@ export function createChatPushClient(options = {}) {
 
   return {
     disableThisDevice,
+    staffReminders(subscriptionId, teamId, enabled) {
+      const action = enabled === undefined ? "staff-reminders-status" : "staff-reminders-opt-in";
+      return apiRequest("POST", { action, subscriptionId, teamId, enabled });
+    },
     getStaffFeedback,
     refreshExistingSubscription,
     sendDeviceTest,

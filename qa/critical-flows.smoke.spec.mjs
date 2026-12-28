@@ -997,6 +997,9 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   await expect(toastOpen).toHaveAttribute("data-dashboard-chat-toast-message", messageId);
   await expect(toastBrand).toBeVisible();
   await expect(toast).toBeInViewport({ ratio: 1 });
+  const popup = await toast.boundingBox();
+  expect(popup.y).toBeLessThan(100);
+  expect(popup.x + popup.width).toBeGreaterThan(1100);
   await expect(toastBrand).toHaveText("Football Science");
   await expect(toastBrand.locator('img[src="/assets/football-science-mark.png"]')).toBeVisible();
   await expect(toast.getByRole("button", { name: "Dismiss chat notification", exact: true })).toBeVisible();

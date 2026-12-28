@@ -7,6 +7,7 @@ import { createHomeNotifications, isUnreadNotice, renderFeedbackNotice } from ".
 import { createRoleNotices } from "../home/home-role-notices.mjs";
 import { openNoticeDestination } from "../home/home-notice-destinations.mjs";
 import { homeIcon } from "../home/home-icons.mjs";
+import { createStaffBanners } from "./staff-banners.mjs";
 
 const symbols = {
   review: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
@@ -52,6 +53,10 @@ export function bindCoachTools(options) {
   let items = [];
   let reviewGroups = [];
   const history = createReminderHistory(doc.defaultView);
+  const banners = createStaffBanners({ doc, scope, open: openNotifications });
+  const win = doc.defaultView;
+  let launchBell = new URLSearchParams(win.location.search).get("staffNotices") === "1";
+  let settled = false;
   const updateHome = createHomeNotifications({
     doc, openAll: openNotifications,
     onRead(owner, item, open, playerId) {
@@ -100,7 +105,8 @@ export function bindCoachTools(options) {
     const waiting = account.observe(current, receipts);
     const visible = actions.filter(row => row.sticky);
     if (!waiting) visible.push(...unread);
-    const checking = !visible.length && (waiting || review?.checking() || feed.status().loading);
+    settled = !(waiting || review?.checking() || feed.status().loading);
+    const checking = !visible.length && !settled;
     visible.sort((a, b) => (a.priority ?? 6) - (b.priority ?? 6));
     return { unread: checking ? null : visible, due: waiting ? [] : due };
   }
@@ -118,6 +124,14 @@ export function bindCoachTools(options) {
     // Only the bell dialog may display private follow-ups.
     const owner = scope();
     const visible = owner && api.getActive() === "home";
+    banners(owner, rows, settled, dialog.open || Boolean(openedFor), feed.status().partial);
+    if (launchBell && visible && settled && !openedFor && !doc.querySelector("dialog[open]")) {
+      launchBell = false;
+      const url = new URL(win.location.href);
+      url.searchParams.delete("staffNotices");
+      win.history.replaceState(win.history.state, "", url.href);
+      queueMicrotask(() => { if (owner === scope() && api.getActive() === "home") openNotifications(); });
+    }
     const publicRows = visible ? rows?.filter(row => row.type !== "review") : [];
     updateHome(visible ? owner : "", publicRows?.map(row => ({
       ...row, key: reminderKey(row),

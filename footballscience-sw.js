@@ -93,6 +93,14 @@ function describeNotification(payload) {
       },
     };
   }
+  if (payload.schema === "footballscience-staff-push-v1" && payload.kind === "reminder") {
+    return {
+      title: "Football Science",
+      body: "New reminders or updates in Staff. Open Notifications to review.",
+      tag: /^footballscience-reminder-[0-9a-f]{32}$/.test(payload.tag) ? payload.tag : "footballscience-reminder",
+      data: { url: notificationUrl("/?workspace=home&staffNotices=1") },
+    };
+  }
   const isPlayerFeedback = payload.schema === "footballscience-staff-push-v1" && payload.kind === "player-feedback";
   return {
     title: "Football Science",
@@ -128,6 +136,19 @@ async function displayPush(payload) {
     throw error;
   }
   reportTestResult(payload, "accepted");
+  if (payload.schema === "footballscience-staff-push-v1" && ["player-feedback", "reminder"].includes(payload.kind)) {
+    // A hint only. Each open Staff page reads its own authorized bell feed.
+    try {
+      const windows = await self.clients.matchAll({ type: "window" });
+      for (const page of windows) {
+        const url = new URL(page.url);
+        if (page.visibilityState === "visible" && page.frameType !== "nested" &&
+            url.origin === self.location.origin && ["/", "/index.html"].includes(url.pathname)) {
+          page.postMessage({ type: "staff-notices-changed" });
+        }
+      }
+    } catch {}
+  }
 }
 
 self.addEventListener("push", (event) => {

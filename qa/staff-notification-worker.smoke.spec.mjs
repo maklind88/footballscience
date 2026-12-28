@@ -46,10 +46,13 @@ test("Chromium acknowledges each Staff test and keeps both notifications", async
   expect(stored.sort()).toEqual(tags.sort());
 });
 
-test("Chromium receives a Staff feedback push after closing the app window", async ({ baseURL, context, page }) => {
+for (const [kind, body, destination] of [
+  ["player-feedback", "New player feedback is available.", "/?workspace=idp"],
+  ["reminder", "New reminders or updates in Staff. Open Notifications to review.", "/?workspace=home&staffNotices=1"],
+]) test("Chromium receives a Staff " + kind + " push after closing the app window", async ({ baseURL, context, page }) => {
   const origin = new URL(baseURL).origin;
   const fixtureUrl = `${origin}/qa/staff-worker-probe.html`;
-  const tag = "staff-feedback-browser-qa";
+  const tag = kind === "reminder" ? "footballscience-reminder-" + "b".repeat(32) : "staff-feedback-browser-qa";
   await context.route(fixtureUrl, route => route.fulfill({
     contentType: "text/html",
     body: "<!doctype html><title>Staff worker probe</title>",
@@ -78,7 +81,7 @@ test("Chromium receives a Staff feedback push after closing the app window", asy
   await cdp.send("ServiceWorker.deliverPushMessage", {
     origin,
     registrationId,
-    data: JSON.stringify({ schema: "footballscience-staff-push-v1", kind: "player-feedback", tag }),
+    data: JSON.stringify({ schema: "footballscience-staff-push-v1", kind, tag }),
   });
 
   const probe = await context.newPage();
@@ -88,7 +91,7 @@ test("Chromium receives a Staff feedback push after closing the app window", asy
     return (await registration.getNotifications({ tag })).map(({ title, body, data }) => ({ title, body, data }));
   }, tag)).toEqual([{
     title: "Football Science",
-    body: "New player feedback is available.",
-    data: { url: `${origin}/?workspace=idp` },
+    body,
+    data: { url: origin + destination },
   }]);
 });

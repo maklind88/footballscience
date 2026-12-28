@@ -109,7 +109,10 @@ export function createRoleNotices({ api, scope, onChange }) {
     } finally {
       if (isCurrent(state)) {
         state.busy = state.loading = false;
-        if (state.version !== version) void refresh();
+        if (state.version !== version || state.pushPending) {
+          state.pushPending = false;
+          void refresh();
+        }
         else {
           state.timer = win.setTimeout(() => {
             state.timer = null;
@@ -173,6 +176,12 @@ export function createRoleNotices({ api, scope, onChange }) {
     void refresh();
   });
   win.addEventListener("online", () => refresh());
+  win.navigator.serviceWorker?.addEventListener?.("message", event => {
+    if (!event.source || event.source !== win.navigator.serviceWorker.controller ||
+        event.data?.type !== "staff-notices-changed" || doc.hidden || !isCurrent(current)) return;
+    if (current.busy) current.pushPending = true;
+    else void refresh();
+  });
   win.addEventListener("focus", () => refresh(10000));
   doc.addEventListener("visibilitychange", () => {
     if (!doc.hidden) void refresh(current?.timer ? 2000 : 0);

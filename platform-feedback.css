@@ -1,3 +1,48 @@
+.staff-arrival {
+  position: fixed;
+  z-index: 12000;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  width: min(338px, calc(100vw - 28px));
+  background: var(--fs-panel-bg-strong, white);
+  color: var(--fs-text, #141e31);
+  border: 1px solid var(--fs-border, #dde3ea);
+  border-radius: 16px;
+  box-shadow: 0 5px 22px rgb(10 25 50 / 16%);
+  overflow-wrap: anywhere;
+}
+body:has([data-dashboard-chat-widget-toast]:not([hidden])) .staff-arrival {
+  top: calc(max(14px, env(safe-area-inset-top)) + 164px);
+}
+.staff-arrival button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  min-width: 40px;
+  min-height: 44px;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.staff-arrival [data-open-notices] {
+  flex: 1;
+  gap: 12px;
+  padding: 12px 0 12px 14px;
+  text-align: left;
+  justify-content: flex-start;
+  font: 400 14px/1.4 system-ui, sans-serif;
+}
+.staff-arrival strong { display: block; font-weight: 600; }
+.staff-arrival img { border-radius: 9px; }
+.staff-arrival button:focus-visible { outline: 2px solid var(--fs-accent, #007aff); outline-offset: -3px; }
+
 dialog.staff-desktop-notifications {
   --notice-muted: var(--fs-text-muted, #596579);
   --notice-ok: #087456;
@@ -119,7 +164,7 @@ dialog.staff-desktop-notifications .staff-notification-settings button {
 }
 .staff-notification-settings button > :last-child { margin-left: auto; }
 .staff-notification-settings svg { color: var(--notice-muted); }
-.staff-notification-settings [data-staff-feedback-row]:not([hidden]) + button { border-top: 1px solid var(--notice-line); }
+.staff-notification-settings > :not([hidden]) ~ button { border-top: 1px solid var(--notice-line); }
 .staff-notification-switch {
   flex: 0 0 40px;
   background: #707c90;

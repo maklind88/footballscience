@@ -3,6 +3,7 @@ const { guardApiRequest } = require("./_lib/platform-security.js");
 const { sendJson } = require("./_lib/supabase-admin.js");
 const { isChatPushConfigured, sendStaffPlayerFeedbackPush } = require("./_lib/chat-push-notifications.js");
 const { dispatchStaffPlayerFeedback } = require("./_lib/staff-player-feedback-notifications.js");
+const { dispatchStaffReminders } = require("./_lib/staff-reminder-push.js");
 
 function authorized(req, env) {
   const secret = String(env.CRON_SECRET || "").trim();
@@ -12,7 +13,8 @@ function authorized(req, env) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-function createStaffNotificationDispatch({ env = process.env, dispatch = dispatchStaffPlayerFeedback, configured = isChatPushConfigured } = {}) {
+function createStaffNotificationDispatch({ env = process.env, dispatch = dispatchStaffPlayerFeedback,
+  reminders = dispatchStaffReminders, configured = isChatPushConfigured } = {}) {
   return async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
@@ -23,8 +25,11 @@ function createStaffNotificationDispatch({ env = process.env, dispatch = dispatc
     if (!security.ok) return;
     try {
       if (!configured()) return sendJson(res, 503, { ok: false, reason: "Staff push is unavailable." });
-      const summary = await dispatch({ sendNotification: sendStaffPlayerFeedbackPush });
-      return sendJson(res, 200, { ok: true, ...summary });
+      const transport = { sendNotification: sendStaffPlayerFeedbackPush };
+      const [feedback, updates] = await Promise.allSettled([dispatch(transport), reminders(transport)]);
+      if (feedback.status === "rejected" || updates.status === "rejected") throw new Error("Staff dispatch unavailable");
+      if (Object.values(updates.value).some(n => n > 0)) console.info("[staff-reminders]", updates.value);
+      return sendJson(res, 200, { ok: true, ...feedback.value, reminders: updates.value });
     } catch {
       return sendJson(res, 503, { ok: false, reason: "Staff push dispatch is unavailable." });
     }

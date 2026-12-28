@@ -19,6 +19,10 @@ test("only the production cron identity can dispatch Staff feedback", async () =
   const env = { CRON_SECRET: "synthetic-staff-cron", VERCEL_ENV: "production" };
   let runs = 0;
   const handle = createStaffNotificationDispatch({
+    reminders: async ({ sendNotification }) => {
+      expect(sendNotification).toBe(sendStaffPlayerFeedbackPush);
+      return { sent: 2 };
+    },
     env, configured: () => true, dispatch: async ({ sendNotification }) => {
       expect(sendNotification).toBe(sendStaffPlayerFeedbackPush);
       runs++;
@@ -46,7 +50,7 @@ test("only the production cron identity can dispatch Staff feedback", async () =
   await handle(request("GET", "Bearer synthetic-staff-cron"), prod);
   expect(prod.statusCode).toBe(200);
   expect(prod.headers["Cache-Control"]).toBe("no-store");
-  expect(prod.body).toEqual({ ok: true, sent: 1, skipped: 0, retry: 0, failed: 0, unsettled: 0 });
+  expect(prod.body).toEqual({ ok: true, sent: 1, skipped: 0, retry: 0, failed: 0, unsettled: 0, reminders: { sent: 2 } });
   expect(runs).toBe(1);
   expect(JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url))).crons)
     .toContainEqual({ path: "/api/staff-notification-dispatch", schedule: "* * * * *" });

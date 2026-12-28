@@ -223,3 +223,12 @@ function createSeasonReviewHandler({ readActor = getCurrentActor, call = snapsho
 
 module.exports = createSeasonReviewHandler();
 module.exports.createSeasonReviewHandler = createSeasonReviewHandler;
+// Only return the bell projection for the verified private workspace owner.
+module.exports.staffReminderCandidates = async (actor, team, today) => {
+  if (!isUuid(actor?.id) || actor.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin" ||
+      actor.role !== "admin" || actor.status !== "active" || actor.playerOnly ||
+      !hasModulePermission(actor, "season-review", "read") || !validDay(today)) return [];
+  const state = verifyState(await snapshot(actor.id), actor);
+  if (state.teamId !== team.id || state.clubId !== team.clubId) return [];
+  return reminderProjection(state, today).reminders;
+};

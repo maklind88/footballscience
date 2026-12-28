@@ -79,7 +79,9 @@ async function playerNotices(input, deps) {
     }
   }
   const [feedback, training] = await Promise.allSettled([
-    Promise.all(Array.from({ length: Math.min(4, players.size) }, check)),
+    // The scheduled reminder job has a separate, permission-checked feedback
+    // outbox. It never needs to poll each player's unread state as well.
+    deps.skipFeedback === true ? [] : Promise.all(Array.from({ length: Math.min(4, players.size) }, check)),
     trainingRows(input, players, deps),
   ]);
   const rows = [

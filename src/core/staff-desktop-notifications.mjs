@@ -80,6 +80,11 @@ function createPanel(doc) {
           <span class="staff-notification-switch" aria-hidden="true"></span>
         </button>
       </div>
+      <button type="button" data-staff-notification-action="reminders" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7 2v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
+        <span>Reminders &amp; updates</span>
+        <span class="staff-notification-switch" aria-hidden="true"></span>
+      </button>
       <button type="button" data-staff-notification-action="test" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg>
         <span>Send a test</span>
@@ -102,7 +107,7 @@ function createPanel(doc) {
 }
 
 export function bindStaffDesktopNotifications({
-  documentRef, win, push, getStaffUserId, closeAccountMenu, getChatLevel,
+  documentRef, win, push, getStaffUserId, closeAccountMenu, getChatLevel, getTeamId = () => "",
 }) {
   const entry = documentRef.getElementById("staffDesktopNotificationsButton");
   if (!entry) return;
@@ -111,6 +116,7 @@ export function bindStaffDesktopNotifications({
   let openedFor = "";
   let operation = 0;
   let feedback = null;
+  let reminders = null;
   let lastCheck = null;
   let fromSignIn = false;
   const find = selector => dialog.querySelector(selector);
@@ -126,6 +132,7 @@ export function bindStaffDesktopNotifications({
     fromSignIn = Boolean(initialStatus);
     openedFor = user;
     feedback = null;
+    reminders = null;
     lastCheck = null;
     dialog = createPanel(documentRef);
     const panel = dialog;
@@ -150,15 +157,15 @@ export function bindStaffDesktopNotifications({
     if (!initialStatus) void run();
   }
 
-  function render(status, { message, failed, feedbackUnavailable, diagnostic } = {}) {
-    lastCheck = { status, feedbackUnavailable };
+  function render(status, { message, failed, feedbackUnavailable, remindersUnavailable, diagnostic } = {}) {
+    lastCheck = { status, feedbackUnavailable, remindersUnavailable };
     const blocked = status.permission === "denied";
     const unsupported = status.supported === false;
     const verified = status.ok === true && status.supported === true && !blocked;
     const enabled = enabledHere(status);
     const serviceAvailable = verified && status.serverConfigured === true;
     const enable = serviceAvailable && !enabled;
-    const retry = blocked || (!unsupported && (!serviceAvailable || feedbackUnavailable));
+    const retry = blocked || (!unsupported && (!serviceAvailable || feedbackUnavailable || remindersUnavailable));
     const detail = blocked ? "Notifications are blocked for this site. Allow them in your browser settings."
       : unsupported ? status.hint || "Desktop notifications are unavailable in this browser."
       : !verified ? "This device could not be checked. Try again."
@@ -167,9 +174,10 @@ export function bindStaffDesktopNotifications({
         : enabled ? "Enabled on this device."
         : fromSignIn ? "Get notifications on this device?"
         : "Turn on system notifications for this device?");
-    dialog.dataset.state = !serviceAvailable || failed || feedbackUnavailable ? "attention" : enabled ? "enabled" : "off";
-    find("[data-staff-notification-status]").textContent = feedbackUnavailable
-      ? `${detail} Player feedback settings could not be checked.` : detail;
+    dialog.dataset.state = !serviceAvailable || failed || feedbackUnavailable || remindersUnavailable ? "attention" : enabled ? "enabled" : "off";
+    find("[data-staff-notification-status]").textContent = detail
+      + (feedbackUnavailable ? " Player feedback settings could not be checked." : "")
+      + (remindersUnavailable ? " Reminder settings could not be checked." : "");
     const hint = find("[data-staff-hint]");
     hint.textContent = blocked ? "Choose Allow under Notifications, then check again."
       : diagnostic && enabled ? diagnostic
@@ -182,11 +190,13 @@ export function bindStaffDesktopNotifications({
       enable, test: serviceAvailable && enabled, disable: enabled,
       display: enabled && Boolean(diagnostic) && failed,
       check: retry, feedback: enabled && Boolean(feedback),
+      reminders: enabled && Boolean(reminders),
     };
     for (const button of dialog.querySelectorAll("[data-staff-notification-action]")) {
       button.disabled = button.hidden = !visible[button.dataset.staffNotificationAction];
     }
-    find(".staff-notification-settings").hidden = !visible.test && !visible.feedback && !visible.display;
+    find(".staff-notification-settings").hidden = !visible.test && !visible.feedback && !visible.display && !visible.reminders;
+    find('[data-staff-notification-action="reminders"]').setAttribute("aria-pressed", String(reminders?.enabled === true));
     find("[data-staff-feedback-row]").hidden = !visible.feedback;
     find('[data-staff-notification-action="feedback"]').setAttribute("aria-pressed", String(feedback?.enabled === true));
     find("footer [data-dismiss]").hidden = !fromSignIn || enabled;
@@ -207,6 +217,8 @@ export function bindStaffDesktopNotifications({
       const result = action === "enable" ? await push.subscribe(getChatLevel())
         : action === "test" ? await push.sendDeviceTest()
         : action === "display" ? await push.testLocalDisplay()
+        : action === "reminders" && reminders?.teamId === getTeamId()
+          ? await push.staffReminders(reminders.deviceId, reminders.teamId, !reminders.enabled)
         : action === "disable" ? await push.disableThisDevice()
         : action === "feedback" && feedback ? await push.setStaffFeedback(feedback.deviceId, !feedback.enabled) : null;
       failed = result?.ok === false;
@@ -229,7 +241,7 @@ export function bindStaffDesktopNotifications({
       // Neither test changes preferences. A second round trip can mask the
       // receipt and would make the local-only display test depend on a server.
       if (lastCheck && (action === "display" || delivery)) {
-        render(lastCheck.status, { message, failed, diagnostic, feedbackUnavailable: lastCheck.feedbackUnavailable });
+        render(lastCheck.status, { ...lastCheck, message, failed, diagnostic });
         if (trigger && !dialog.contains(documentRef.activeElement)) {
           (trigger.hidden ? find('[data-staff-notification-action="test"]') : trigger).focus();
         }
@@ -238,19 +250,25 @@ export function bindStaffDesktopNotifications({
     }
     const status = await push.status({ force: true }).catch(() => ({ ok: false }));
     if (!stillOpen()) return;
-    let preference = null;
-    let feedbackUnavailable = false;
-    if (enabledHere(status) && status.deviceId) {
+    async function preference(read) {
       try {
-        preference = await push.getStaffFeedback(status.deviceId);
-        feedbackUnavailable = typeof preference?.enabled !== "boolean";
+        const value = await read();
+        return typeof value?.enabled === "boolean" ? { deviceId: status.deviceId, enabled: value.enabled } : undefined;
       } catch (error) {
-        feedbackUnavailable = error?.status !== 403;
+        return error?.status === 403 ? null : undefined;
       }
     }
+    const ready = enabledHere(status) && status.deviceId;
+    const teamId = ready && status.staffReminders && getTeamId();
+    const [feedbackState, reminderState] = await Promise.all([
+      ready ? preference(() => push.getStaffFeedback(status.deviceId)) : null,
+      teamId ? preference(() => push.staffReminders(status.deviceId, teamId)) : null,
+    ]);
     if (!stillOpen()) return;
-    feedback = typeof preference?.enabled === "boolean" ? { deviceId: status.deviceId, enabled: preference.enabled } : null;
-    render(status, { message, failed, feedbackUnavailable, diagnostic });
+    feedback = feedbackState;
+    reminders = reminderState && getTeamId() === teamId ? { ...reminderState, teamId } : null;
+    render(status, { message, failed, diagnostic, feedbackUnavailable: feedbackState === undefined,
+      remindersUnavailable: reminderState === undefined || Boolean(teamId && getTeamId() !== teamId) });
     if (trigger && !dialog.contains(documentRef.activeElement)) {
       (trigger.hidden ? find("header button") : trigger).focus();
     }

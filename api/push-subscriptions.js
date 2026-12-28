@@ -15,6 +15,7 @@ const {
   getStaffPlayerFeedbackOptIn,
   setStaffPlayerFeedbackOptIn,
 } = require("./_lib/staff-player-feedback-notifications.js");
+const { staffReminderPreference } = require("./_lib/staff-reminder-push.js");
 
 function actionFromBody(body = {}) {
   return String(body.action || body.intent || "").trim().toLowerCase();
@@ -48,6 +49,7 @@ module.exports = async (req, res) => {
       const result = await readChatPushSubscriptionStatus(actor);
       return sendJson(res, result.ok ? 200 : result.status || 400, {
         ...result,
+        staffReminders: true,
         schema: "footballscience-chat-push-subscriptions-v1",
       });
     }
@@ -67,6 +69,10 @@ module.exports = async (req, res) => {
 
     const body = await parseJsonBody(req);
     const action = actionFromBody(body);
+    if (action === "staff-reminders-status" || action === "staff-reminders-opt-in") {
+      const result = await staffReminderPreference(actor, body, action === "staff-reminders-status" ? null : body.enabled);
+      return sendJson(res, result.ok ? 200 : result.status, result);
+    }
     if (action === "staff-feedback-status" || action === "staff-feedback-opt-in") {
       const result = action === "staff-feedback-status" ? await getStaffPlayerFeedbackOptIn(actor, body)
         : await setStaffPlayerFeedbackOptIn(actor, body);

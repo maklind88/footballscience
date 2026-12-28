@@ -65,13 +65,30 @@ test("Staff feedback produces a private desktop notification without open window
     icon: "/assets/football-science-mark.png",
     badge: "/assets/football-science-mark.png",
     data: { url: idpUrl },
-  }]]);
+  }], ["match", { type: "window" }]]);
   await worker.dispatch("notificationclick", clickedNotification(worker.calls[0][2].data.url, worker.calls));
-  expect(worker.calls.slice(1)).toEqual([
+  expect(worker.calls.slice(2)).toEqual([
     ["close"],
     ["match", { type: "window", includeUncontrolled: true }],
     ["open", idpUrl],
   ]);
+});
+
+test("Staff reminder is neutral, refreshes only visible Staff windows and opens the bell without navigating an editor", async () => {
+  const hints = [];
+  const editor = { url: origin + "/?workspace=session-planner", visibilityState: "visible", postMessage: data => hints.push(data) };
+  const worker = createWorkerHarness([editor, { ...editor, url: origin + "/player/" },
+    { ...editor, url: "https://other.test/" }, { ...editor, frameType: "nested" }, { ...editor, visibilityState: "hidden" }]);
+  const tag = "footballscience-reminder-" + "c".repeat(32);
+  await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1", kind: "reminder",
+    title: "Private name", body: "Private note", url: "https://other.test", tag }));
+  const url = homeUrl + "&staffNotices=1";
+  expect(worker.calls[0]).toEqual(["show", "Football Science", expect.objectContaining({
+    tag, body: "New reminders or updates in Staff. Open Notifications to review.", data: { url },
+  })]);
+  expect(hints).toEqual([{ type: "staff-notices-changed" }]);
+  await worker.dispatch("notificationclick", clickedNotification(url, worker.calls));
+  expect(worker.calls.at(-1)).toEqual(["open", url]);
 });
 
 test("Staff worker brands a Chat notification and preserves its exact message link", async () => {

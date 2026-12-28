@@ -8,7 +8,7 @@ function session(playerId, title, status = "published", done = false, day = toda
     { ...base, name: "Step up", id: "step", done: true }] };
 }
 
-test("Lift board shows the Squad, player status by day, filters and deep links", async ({ page }, testInfo) => {
+test("Lift board shows the Squad once per player with date controls only in the detail", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1470, height: 830 });
   const roster = ["Dana Rivera", "Alex Morgan", "Charlie Brown", "Toni Reed", "Blair Ellis"].map((name, i) =>
     ({ id: "p" + i, name }));
@@ -20,12 +20,16 @@ test("Lift board shows the Squad, player status by day, filters and deep links",
   const sessions = [session("p0", "Upper body"), session("p0", "Core", "draft", false, "2026-11-27"),
     session("p1", "Lower body", "published", true), session("p3", "Matchday primer", "draft"),
     session("p4", "Full body", "published", true)];
-  const { lift, mock } = await openRoom(page, { board: true, entries, roster: [...roster].reverse(), sessions });
+  const { room, lift, mock } = await openRoom(page, { board: true, entries, roster: [...roster].reverse(), sessions });
+  await expect(room.getByLabel("Selected date")).toBeHidden();
+  await expect(room.locator(".pr-dates")).toBeHidden();
+  await expect(lift.locator(".pr-lift-columns span").nth(1)).toHaveText("Program");
   const rows = lift.locator("[data-lift-action=open]:visible");
   await expect(rows.locator(".pr-lift-person strong")).toHaveText(roster.map(p => p.name));
   await expect(rows.first().locator("img")).toHaveAttribute("src", "/test-player-0.svg");
   await expect(rows.first()).toContainText("1/2 completed");
-  await expect(rows.first()).toContainText("Wed · Fri");
+  await expect(rows.first()).toContainText("2 sessions");
+  await expect(rows.first()).not.toContainText("Wed");
   await expect(rows.nth(2)).toContainText("Add exercises");
   await expect(rows.nth(3)).toContainText("Draft");
   await expect(lift.getByRole("form")).toHaveCount(0);
@@ -37,8 +41,10 @@ test("Lift board shows the Squad, player status by day, filters and deep links",
   await expect(rows).toHaveCount(2);
   await rows.first().click();
   await expect(lift.getByRole("heading", { name: "Alex Morgan" })).toBeVisible();
+  await expect(room.getByLabel("Selected date")).toBeVisible();
   await expect(button(lift, "Load program")).toHaveCount(0);
   await button(lift, /All players/).click();
+  await expect(room.getByLabel("Selected date")).toBeHidden();
   await expect(rows).toHaveCount(2);
   await lift.getByRole("searchbox").fill("");
   await lift.getByLabel("Filter programs").selectOption("");
@@ -50,6 +56,59 @@ test("Lift board shows the Squad, player status by day, filters and deep links",
   await rows.nth(2).click();
   await expect(lift.getByLabel("Select player")).toHaveValue("p2");
   expect(mock.writes).toHaveLength(0);
+});
+
+test("Lift ignores another tab's date and opens the matching program across the week boundary", async ({ page }) => {
+  const sessions = [
+    session("one", "Last session", "published", true, "2026-11-24"),
+    session("one", "Cancelled", "withdrawn"),
+    session("one", "Power", "published", false, "2026-11-30"),
+    session("one", "Core", "draft", false, "2026-12-01"),
+  ];
+  const { room, lift, mock } = await openRoom(page, { deepLink: false, sessions });
+  const date = room.getByLabel("Selected date");
+  await date.fill("2026-10-08");
+  await button(room.getByRole("navigation", { name: "Performance Room" }), "Lift").click();
+  const alex = button(lift, "Open program for Alex Example");
+  await expect(alex).toContainText("Power");
+  await expect(alex).toContainText("3 sessions");
+  await expect(lift.getByLabel("Filter programs")).toContainText("Published (1)");
+  await expect(button(lift, "Open program for Blair Example")).toContainText("Add exercises");
+  await alex.click();
+  await expect(date).toHaveValue("2026-11-30");
+  await expect(button(lift, /Mon.*30 Nov.*Power/)).toHaveAttribute("aria-pressed", "true");
+  await button(lift, /All players/).click();
+  await expect(date).toBeHidden();
+  await lift.getByRole("searchbox").fill("Core");
+  await expect(alex).toContainText("Draft");
+  await alex.click();
+  await expect(date).toHaveValue("2026-12-01");
+  await button(lift, /All players/).click();
+  await expect(lift.getByRole("searchbox")).toHaveValue("Core");
+  await lift.getByRole("searchbox").fill("");
+  await lift.getByLabel("Filter programs").selectOption("Complete");
+  await expect(alex).toContainText("Last session");
+  await button(lift, "Create program").click();
+  await expect(date).toBeHidden();
+  await button(room.getByRole("navigation", { name: "Performance Room" }), "Overview").click();
+  await expect(date).toBeVisible();
+  expect(mock.writes).toEqual([]);
+});
+
+test("Lift never combines different rosters or starts editing a fallback player", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (path, options) => {
+      const response = await fetch(path, options);
+      if (!String(path).includes("view=lift&week=2026-11-30")) return response;
+      const body = await response.json();
+      return Response.json({ ...body, players: body.players.slice(1) });
+    };
+  });
+  const { lift, mock } = await openRoom(page, { board: true });
+  await expect(lift.getByRole("alert")).toContainText("Could not load Lift");
+  await expect(lift.locator("[data-lift-action=open]")).toHaveCount(0);
+  expect(mock.writes).toEqual([]);
 });
 
 test("Lift creates a reusable program, assigns an independent draft, loads and appends in place", async ({ page }, testInfo) => {

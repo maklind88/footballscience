@@ -140,7 +140,7 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
   await button(room.getByRole("navigation", { name: "Performance Room" }), "Lift").click();
   await button(lift, "Open program for Alex Example").click();
   await expect(button(lift, /Alex Example No plan/)).toBeVisible();
-  expect(mock.calls).toEqual(["2026-11-23"]);
+  expect(mock.calls.sort()).toEqual(["2026-11-23", "2026-11-30"]);
   await button(lift, "Save draft").click();
   expect(mock.writes).toHaveLength(0);
   await exercise(lift, "Squat");

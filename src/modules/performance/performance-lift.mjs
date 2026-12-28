@@ -8,6 +8,10 @@ import { openLiftLibrary } from "./performance-lift-library.mjs";
 import { renderLift } from "./performance-lift-renderer.mjs";
 import { editMedia, previewMedia, uploadFiles } from "./performance-lift-media.mjs";
 
+// Use the same club day as FS Player, regardless of which day was being
+// reviewed in another tab. Only an individual session has a selected date.
+export const liftToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(new Date());
+
 // Squad supplies display order and photos. Only the Lift response determines membership.
 function rosterPlayers(players, squad) {
   if (!Array.isArray(squad)) return players;
@@ -58,8 +62,8 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     const { host } = s;
     const scrollTop = host.querySelector("[data-lift-roster]")?.scrollTop;
     host.querySelector("dialog")?.close();
+    host.toggleAttribute("data-lift-detail", s.screen === "editor");
     host.innerHTML = renderLift(s, escape);
-    filterBoard(s);
     const roster = host.querySelector("[data-lift-roster]");
     if (roster) {
       if (scrollTop != null) roster.scrollTop = scrollTop;
@@ -76,7 +80,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
   function failure(s, error, action) {
     if ([401, 403].includes(error.status)) {
       detail = false;
-      Object.assign(s, { screen: "board", data: null, saved: null, editor: null, player: null, dirty: false });
+      Object.assign(s, { screen: "board", data: null, nextWeek: null, saved: null, editor: null, player: null, dirty: false });
       s.error = "Lift access is unavailable. Check your sign-in and team permissions.";
     } else if (action === "save-program") {
       s.error = error.reason || "Could not confirm the program was saved. Check the library before trying again.";
@@ -112,8 +116,20 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
         s.notice = `“${saved.title}” saved to the program library.`;
         return;
       }
-      const data = await requestLift(week, token, s.controller.signal, body);
+      // Never extend a write or a player-specific read. Only the roster
+      // needs both weeks, including the next Monday when today is Sunday.
+      const boardRead = s.screen === "board" && !copy && !body;
+      const [data, nextWeek] = await Promise.all([
+        requestLift(week, token, s.controller.signal, body),
+        boardRead ? requestLift(shiftDate(week, 7), token, s.controller.signal) : null,
+      ]);
       if (!current(s)) return;
+      if (nextWeek) {
+        const roster = new Set(data.players.map(p => p.id));
+        // A team change between reads must not open a different player.
+        if (data.today !== nextWeek.today || roster.size !== nextWeek.players.length ||
+            nextWeek.players.some(p => !roster.has(p.id))) throw new Error("Lift roster changed");
+      }
       if (copy) {
         if (day < data.today || !data.players.some(p => p.id === s.copyPlayer)) {
           s.error = "Choose a current player and a date from today onward.";
@@ -127,6 +143,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
         detail = true;
         s.screen = "editor";
       }
+      s.nextWeek = nextWeek;
       s.data = { ...data, players: rosterPlayers(data.players, getLiftSquad?.()) };
       // During the first read the date picker may move within this week.
       select(s, copy ? day : s.day, copy);
@@ -184,14 +201,24 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     if (action === "board" && canLeave()) {
       detail = false;
       s.screen = "board";
-      select(s, s.day);
-      draw(s, "[data-lift-search]");
+      select(s, s.data.today);
+      if (s.nextWeek) draw(s, "[data-lift-search]");
+      else {
+        s.data = s.player = null;
+        void request(s);
+      }
     } else if (action === "open") {
+      const day = control.dataset.sessionDay || s.data.today;
+      const week = weekDates(day)[0];
+      if (week === s.nextWeek.week) {
+        s.data = { ...s.nextWeek, players: rosterPlayers(s.nextWeek.players, getLiftSquad?.()) };
+        s.nextWeek = null;
+      }
       detail = true;
       s.screen = "editor";
       playerId = control.value;
-      select(s, s.day);
-      draw(s);
+      select(s, day);
+      openDate(day);
     } else if (action === "create") {
       startProgram(s);
     } else if (["library", "exercises", "csv"].includes(action)) {
@@ -282,7 +309,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     if (!current(s) || s.busy) return;
     if (field.matches("[data-lift-search]")) {
       s.query = field.value;
-      return filterBoard(s);
+      return filterBoard(s, escape);
     }
     if (field.matches("[data-program-name]")) {
       field.setCustomValidity("");
@@ -313,9 +340,11 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
       if (state) reset();
       return;
     }
+    if (!detail) day = state?.data?.today || liftToday();
     if (!state || weekDates(state.day)[0] !== weekDates(day)[0]) {
       state?.controller.abort();
-      state = { day, screen: detail ? "editor" : "board", controller: new AbortController() };
+      state = { day, screen: detail ? "editor" : "board", query: state?.query, filter: state?.filter,
+        controller: new AbortController() };
     }
     const s = state;
     s.host = host;
@@ -327,7 +356,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
       if (!current(s) || s.busy) return;
       if (target.matches("[data-lift-filter]")) {
         s.filter = target.value;
-        return filterBoard(s);
+        return filterBoard(s, escape);
       }
       if (target.matches("[data-lift-file]") && (s.screen === "builder" || canEdit(s)) && target.files[0]) {
         changeMedia(s, target, "file", target.files[0]);

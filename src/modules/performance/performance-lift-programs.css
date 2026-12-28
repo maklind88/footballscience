@@ -1,4 +1,9 @@
-/* Lift's player board follows the FS program list, with day-specific strength data. */
+/* Only the player editor has a day. Both entry points use the same Lift state. */
+#performanceWorkspace .pr-room:has([data-pr-lift]:not([data-lift-detail]))
+  :is(.pr-dates, .pr-lift-toolbar > [role="group"], [data-lift-calendar-notice], .pr-next-match) {
+  display: none;
+}
+
 #performanceWorkspace .pr-panel.pr-lift:has(> .pr-lift-board) {
   padding: 0;
   border-radius: 9px;
@@ -36,7 +41,7 @@
 }
 .pr-lift-line, #performanceWorkspace .pr-lift button.pr-lift-line {
   display: grid;
-  grid-template-columns: minmax(0,1.35fr) minmax(0,1.35fr) minmax(0,.83fr) 1fr 1fr 66px;
+  grid-template-columns: minmax(0,1.35fr) minmax(0,1.35fr) minmax(0,.83fr) 1fr 1fr 126px;
   align-items: center;
   gap: 18px;
   width: 100%;
@@ -58,13 +63,13 @@
 .pr-lift-line strong { display: block; }
 .pr-lift .pr-lift-line small { display: block; margin-top: 3px; font-size: 14px; }
 .pr-lift-line .pr-lift-link { color: var(--pr-blue); font-weight: 610; }
-.pr-lift-line > .pr-lift-link { justify-content: end; }
-.pr-lift-line :is(.pr-lift-weekdays, .pr-lift-progress), .pr-lift-line[data-status="No program"] .pr-lift-status {
+.pr-lift-line > .pr-lift-link { grid-column: -2; justify-content: end; }
+.pr-lift-line :is(.pr-lift-count, .pr-lift-progress), .pr-lift-line[data-status="No program"] .pr-lift-title {
   color: var(--pr-muted);
   font-weight: 450;
 }
 .pr-lift-line[data-status="Complete"] .pr-lift-status { color: var(--pr-full); }
-.pr-lift-board > p { padding: 14px var(--board-pad); }
+.pr-lift-board > p, .pr-lift-board .pr-lift-none { padding: 14px var(--board-pad); }
 .pr-lift-back { margin: -8px 0 12px -8px; }
 .pr-lift-program-name { align-items: end; margin-top: 18px; }
 .pr-lift-program-name label { flex: 1; }
@@ -134,8 +139,8 @@
 @container lift (max-width: 1040px) {
   .pr-lift-tools > div { margin: 0; width: 100%; }
   .pr-lift-tools > div button { flex: auto; }
-  .pr-lift-line, #performanceWorkspace .pr-lift button.pr-lift-line { grid-template-columns: 1.35fr 1.2fr .8fr 1fr 64px; }
-  .pr-lift-line > :nth-child(5) { display: none; }
+  .pr-lift-line, #performanceWorkspace .pr-lift button.pr-lift-line { grid-template-columns: 1.35fr 1.2fr .8fr 1fr 126px; }
+  .pr-lift-line > .pr-lift-count, .pr-lift-columns > :nth-child(5) { display: none; }
 }
 @container lift (max-width: 760px) {
   .pr-lift-board .pr-lift-columns { display: none; }
@@ -144,7 +149,7 @@
   .pr-lift-line .pr-lift-title { grid-column: 1; }
   .pr-lift-line .pr-lift-title small { display: none; }
   .pr-lift-line .pr-lift-status { text-align: right; }
-  .pr-lift-line[data-status="No program"] .pr-lift-progress { display: none; }
+  .pr-lift-line[data-status="Draft"] .pr-lift-progress { display: none; }
   .pr-lift-tools label { flex-basis: 130px; }
   .pr-lift-tools > div { gap: 6px; }
   #performanceWorkspace .pr-lift-tools button:is(.pr-lift-primary,.pr-lift-secondary) { padding-inline: 8px; font-size: 13px; }

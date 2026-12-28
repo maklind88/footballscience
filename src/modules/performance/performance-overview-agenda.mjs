@@ -50,15 +50,14 @@ export function renderAgenda(ctx) {
 export function renderDayHeading(ctx, day, activity, sessionCount) {
   const { date, planning, escape, canRead } = ctx;
   const ready = planning?.phase === "ready";
+  const sample = ready && planning.gps.sample ? "<small>Example GPS data</small>" : "";
+  if (!activity && !day.events.some(event => types.has(event.type))) return sample;
   const dayLabel = dateLabel(date, {weekday: "long", day: "numeric", month: "long"});
   const minutes = day.plan?.minutes;
   const matchDay = day.matchContext || day.matchDay;
   const info = [activity?.time, day.physicalLoad,
     minutes != null ? `${minutes} min planned${day.plan.hasUntimedBlocks ? " (timed blocks)" : ""}${sessionCount > 1 ? " (day)" : ""}` : ""
   ].filter(value => value && value !== "—");
-  const scheduled = day.events.some(event => types.has(event.type));
-  const rest = !ready ? "" : scheduled ? "No verified session for this date"
-    : "No training or match scheduled";
   const action = activity ? `<button type="button" class="pr-link" data-pr-action="view" data-pr-value="session">Session details</button>
       <button type="button" class="pr-start" data-pr-action="open-review" data-pr-date="${date}" data-pr-value="${escape(activity.id)}">Review players</button>`
     : canRead("schedule") ? `<button type="button" class="pr-link" data-pr-action="source" data-pr-date="${date}" data-pr-value="schedule">Open Schedule <span aria-hidden="true">↗</span></button>` : "";
@@ -66,7 +65,7 @@ export function renderDayHeading(ctx, day, activity, sessionCount) {
     ${activity ? `<p><time datetime="${date}">${dayLabel}</time>${matchDay && matchDay !== "—" ? `<span>${escape(matchDay)}</span>` : ""}</p>` : ""}
     <h2>${escape(activity ? activity.title || activity.type : dayLabel)}</h2>
     ${activity && info.length ? `<div class="pr-session-plan">${escape(info.join(" · "))}</div>` : ""}
-    ${!activity && rest ? `<p>${rest}</p>` : ""}
-    ${ready && planning.gps.sample ? "<small>Example GPS data</small>" : ""}
+    ${!activity && ready ? "<p>No verified session for this date</p>" : ""}
+    ${sample}
   </div><div class="pr-session-info">${action}</div></header>`;
 }

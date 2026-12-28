@@ -1,9 +1,9 @@
-import { createLift } from "./performance-lift.mjs";
+import { createLift, liftToday } from "./performance-lift.mjs";
 import { validSchedule } from "./performance-schedule-source.mjs";
 import { isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
 
 export function mountLiftWorkspace({ root, params, getToken, escape, active, getLiftSquad, getEvents, getSessionType, teamReady = () => true }) {
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(new Date());
+  const today = liftToday();
   const initial = params.get("performanceDate");
   let day = isValidDate(initial) ? initial : today;
   root.innerHTML = `<div class="pr-room">

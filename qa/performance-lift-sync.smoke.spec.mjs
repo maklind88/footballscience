@@ -35,6 +35,10 @@ test("a dropped profile and team read still allow staff to open only Lift", asyn
   const { room, lift } = await openRoom(page, { board: true });
   await expect(button(lift, "Program library")).toBeVisible();
   await expect(button(room, "Overview")).toHaveCount(0);
+  await expect(room.getByLabel("Lift calendar")).toBeHidden();
+  await expect(room.locator("[data-lift-calendar-notice]")).toBeHidden();
+  await button(lift, "Open program for Alex Example").click();
+  await expect(room.getByLabel("Lift calendar")).toBeVisible();
   await expect(room.locator("[data-lift-calendar-notice]")).toBeVisible();
   expect(await page.evaluate(() => window.liftReads)).toEqual(expect.arrayContaining(["profile", "sync"]));
 });
@@ -44,7 +48,7 @@ test("when profile and team reads fail, the Lift link still uses verified server
   const { room, lift, mock } = await openRoom(page, { board: true });
   await expect(button(lift, "Create program")).toBeVisible();
   await expect(button(room, "Overview")).toHaveCount(0);
-  await expect(room.locator("[data-lift-calendar-notice]")).toBeVisible();
+  await expect(room.locator("[data-lift-calendar-notice]")).toBeHidden();
   await expect(page.locator("#platformSaveWarning")).toBeVisible();
   expect(await page.evaluate(() => window.liftReads)).toContain("sync");
   await button(lift, "Create program").click();
@@ -58,6 +62,7 @@ test("when profile and team reads fail, the Lift link still uses verified server
   await dialog.getByRole("combobox", { name: "Player", exact: true }).selectOption("two");
   await button(dialog, "Prepare draft").click();
   await expect(lift.getByRole("status")).toContainText("unsaved draft");
+  await expect(room.locator("[data-lift-calendar-notice]")).toBeVisible();
   await button(lift, "Publish to FS Player").click();
   await expect(lift.getByRole("status")).toContainText("Published to FS Player for Blair Example");
   expect(mock.writes).toHaveLength(1);
@@ -69,12 +74,15 @@ test("a slow team read never blocks staff Lift and restores the calendar on the 
   await interrupt(page, "slow");
   const { room, lift, mock } = await openRoom(page, { role: "performance", board: true });
   const notice = room.locator("[data-lift-calendar-notice]");
-  await expect(notice).toBeVisible();
   await expect(button(lift, "Program library")).toBeVisible();
+  await expect(notice).not.toHaveAttribute("hidden");
   await page.evaluate(() => window.completeTeamRead());
-  await expect(notice).toBeHidden();
+  await expect(notice).toHaveAttribute("hidden");
   await expect(button(lift, "Create program")).toBeVisible();
-  expect(mock.calls).toHaveLength(1);
+  await button(lift, "Open program for Alex Example").click();
+  await expect(room.getByLabel("Lift calendar")).toBeVisible();
+  await expect(notice).toBeHidden();
+  expect(mock.calls.sort()).toEqual(["2026-11-23", "2026-11-30"]);
 });
 
 test("an owner can start Lift during a team outage and keep the editor through central recovery", async ({ page }) => {

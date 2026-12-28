@@ -1,4 +1,3 @@
-import { dateLabel } from "./performance-overview.mjs";
 import { renderPlayerProfileAvatar } from "../squad/player-profile-ui-helpers.mjs";
 
 const icons = {
@@ -25,44 +24,65 @@ export function sessionLabel(session) {
   return done === session.exercises.length ? "Complete" : done ? "In progress" : "Published";
 }
 
-function playerRow(s, player, escape) {
-  const sessions = s.data.sessions.filter(row => row.playerId === player.id);
-  const session = sessions.find(row => row.day === s.day);
+// A player appears once. Show today's session or the next one, then the most
+// recent session. A withdrawn session must never displace an active program.
+function groups(s) {
+  const { players, sessions, today } = s.data;
+  const byPlayer = new Map(players.map(p => [p.id, []]));
+  for (const row of sessions.concat(s.nextWeek.sessions)) byPlayer.get(row.playerId)?.push(row);
+  const priority = row => (row.status === "withdrawn" ? 2 : 0) + Number(row.day < today);
+  return players.map(player => {
+    const rows = byPlayer.get(player.id);
+    rows.sort((a, b) => priority(a) - priority(b) ||
+      (a.day < today ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)));
+    return { player, rows };
+  });
+}
+
+function matches(row, filter) {
+  return !filter || (filter === "published" ? row.status === "published" : sessionLabel(row) === filter);
+}
+
+function playerRow({ player, rows }, filter, query, escape) {
+  const session = rows.find(row => matches(row, filter) &&
+    normalize([player.name, player.position, row.title, ...row.exercises.map(ex => ex.name)].join(" ")).includes(query));
+  if (!session && (rows.length || (filter && filter !== "No program") ||
+    !normalize([player.name, player.position].join(" ")).includes(query))) return "";
   const title = session && (session.title === "Strength training" ? session.exercises[0].name : session.title);
   const status = sessionLabel(session);
   const count = session?.exercises.length;
   const progress = session?.status === "published"
     ? `${session.exercises.filter(row => row.done).length}/${count} completed` : "—";
-  const tags = sessions.map(row => dateLabel(row.day, { weekday: "short" }));
-  const week = tags.length ? tags.join(" · ") : "No sessions";
-  const query = [player.name, player.position, title, ...(session?.exercises.map(item => item.name) ?? [])].join(" ");
+  const total = rows.filter(row => row.status !== "withdrawn").length;
   return `<button type="button" data-lift-action="open" value="${escape(player.id)}" class="pr-lift-line"
-    data-query="${escape(normalize(query))}" data-status="${status}" aria-label="Open program for ${escape(player.name)}">
+    data-session-day="${session?.day || ""}" data-status="${status}" aria-label="Open program for ${escape(player.name)}">
     <span class="pr-lift-person">${portrait(player)}<span><strong>${escape(player.name)}</strong>
       ${player.position ? `<small>${escape(player.position)}</small>` : ""}</span></span>
     <span class="pr-lift-title">${session ? `<strong>${escape(title)}</strong><small>${count} exercise${count === 1 ? "" : "s"}</small>`
-      : s.day < s.data.today ? "—" : '<span class="pr-lift-link">Add exercises</span>'}</span>
-    <span class="pr-lift-status">${status}</span><span class="pr-lift-progress">${progress}</span>
-    <span class="pr-lift-weekdays">${week}</span>
-    <span class="pr-lift-link">Open ${icon("arrow")}</span></button>`;
+      : "No program"}</span>
+    ${session ? `<span class="pr-lift-status">${status}</span><span class="pr-lift-progress">${progress}</span>
+      <span class="pr-lift-count">${total ? total + (total === 1 ? " session" : " sessions") : "—"}</span>` : ""}
+    <span class="pr-lift-link">${session ? "Open" : "Add exercises"} ${icon("arrow")}</span></button>`;
+}
+
+function results(s, players, escape) {
+  const query = normalize(s.query || "");
+  return players.map(group => playerRow(group, s.filter, query, escape)).join("") ||
+    `<p class="pr-lift-none">${players.length ? "No players match these filters." : "No players on the active roster."}</p>`;
 }
 
 export function renderBoard(s, escape) {
-  const today = s.data.sessions.filter(row => row.day === s.day);
-  const filters = [
-    ["", "All players", s.data.players.length],
-    ["published", "Published", today.filter(row => row.status === "published").length],
-    ["Draft", "Draft", today.filter(row => row.status === "draft").length],
-    ["Complete", "Complete", today.filter(row => sessionLabel(row) === "Complete").length],
-    ["Withdrawn", "Withdrawn", today.filter(row => row.status === "withdrawn").length],
-    ["No program", "No program", s.data.players.length - today.length],
-  ];
+  const players = groups(s);
+  const filters = [["", "All players"], ["published", "Published"], ["Draft", "Draft"],
+    ["Complete", "Complete"], ["Withdrawn", "Withdrawn"], ["No program", "No program"]];
+  const count = filter => players.filter(({ rows }) =>
+    !filter || (filter === "No program" ? !rows.length : rows.some(row => matches(row, filter)))).length;
   return `<div class="pr-lift-board">
     <div class="pr-lift-tools">
       <label>${icon("search")}<input type="search" aria-label="Search player or program" data-lift-search
         placeholder="Search player or program" value="${escape(s.query || "")}"></label>
-      <select aria-label="Filter programs" data-lift-filter>${filters.map(([value, label, count]) =>
-        `<option value="${value}"${s.filter === value ? " selected" : ""}>${label} (${count})</option>`).join("")}</select>
+      <select aria-label="Filter programs" data-lift-filter>${filters.map(([value, label]) =>
+        `<option value="${value}"${s.filter === value ? " selected" : ""}>${label} (${count(value)})</option>`).join("")}</select>
       <div><button type="button" data-lift-action="library" class="pr-lift-secondary">${icon("book")} Program library</button>
         <button type="button" data-lift-action="exercises" class="pr-lift-secondary">${icon("lift")} Browse exercises</button>
         <button type="button" data-lift-action="create" class="pr-lift-primary">${icon("plus")} Create program</button>
@@ -70,24 +90,13 @@ export function renderBoard(s, escape) {
     </div>
     ${s.error ? `<p role="alert">${escape(s.error)} <button type="button" data-lift-action="refresh">Refresh Lift</button></p>` : ""}
     ${s.notice ? `<p role="status" tabindex="-1">${escape(s.notice)}</p>` : ""}
-    <div class="pr-lift-line pr-lift-columns"><span>Player</span><span>Program · ${dateLabel(s.day)}</span>
-      <span>Status</span><span>Progress</span><span>This week</span></div>
-    ${s.data.players.map(player => playerRow(s, player, escape)).join("")}
-    <p class="pr-lift-none" hidden>${s.data.players.length ? "No players match these filters." : "No players on the active roster."}</p>
+    <div class="pr-lift-line pr-lift-columns"><span>Player</span><span>Program</span>
+      <span>Status</span><span>Progress</span><span>This week &amp; next</span></div>
+    <div data-lift-results>${results(s, players, escape)}</div>
   </div>`;
 }
 
-export function filterBoard(s) {
-  const board = s.host.querySelector(".pr-lift-board");
-  if (!board) return;
-  const query = normalize(s.query || "");
-  let visible = 0;
-  for (const row of board.querySelectorAll("button[data-query]")) {
-    const { status } = row.dataset;
-    const match = s.filter === "published" ? ["Published", "In progress", "Complete"].includes(status)
-      : !s.filter || status === s.filter;
-    row.hidden = !match || !row.dataset.query.includes(query);
-    if (!row.hidden) visible++;
-  }
-  board.querySelector(".pr-lift-none").hidden = visible > 0;
+export function filterBoard(s, escape) {
+  const list = s.host.querySelector("[data-lift-results]");
+  if (list) list.innerHTML = results(s, groups(s), escape);
 }

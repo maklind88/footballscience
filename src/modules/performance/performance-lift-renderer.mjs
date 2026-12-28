@@ -95,12 +95,9 @@ function editSession(s, escape) {
       ${button("exercises", icon("lift") + " Browse exercises")}</header>
     ${s.screen === "builder" ? `<footer><p>Shared with Performance staff. Assign to players separately.</p>
       ${button("save-program", "Save program", 'class="pr-lift-primary"')}</footer>` : `
-    <footer>
-      <p>Only ${escape(s.player.name)} will see this session in FS Player after publication.</p>
-      <div class="pr-lift-buttons">
-        ${button("draft", "Save draft", 'class="pr-lift-secondary"')}
-        ${button("publish", "Publish to FS Player", 'class="pr-lift-primary"')}
-      </div>
+    <footer class="pr-lift-buttons">
+      ${button("draft", "Save draft", 'class="pr-lift-secondary"')}
+      ${button("publish", "Publish to FS Player", 'class="pr-lift-primary"')}
     </footer>`}
   </form>`;
 }

@@ -153,6 +153,9 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
   await button(lift, "+ Add exercise").click();
   await button(lift, "Remove exercise 3").click();
   await expect(lift.locator(".pr-lift-order")).toHaveCount(0);
+  const footer = lift.locator(".pr-lift-editor > footer");
+  await expect(footer).toHaveText("Save draft Publish to FS Player");
+  await expect(footer).toHaveCSS("justify-content", "flex-end");
   await room.screenshot({ path: testInfo.outputPath("lift-staff.png") });
   await button(lift, "Save draft").click();
   await expect(lift.getByRole("status")).toContainText("Draft saved");

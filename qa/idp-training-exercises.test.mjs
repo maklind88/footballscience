@@ -136,7 +136,9 @@ test("every card has a canonical skill, repeatable coaching task, diagram and sh
   const seen = new Set();
   for (const skillId of supported) {
     assert.ok(allIds.has(skillId), skillId);
-    const [card, lighter] = idpTrainingExercises({ skillId, focus });
+    const options = idpTrainingExercises({ skillId, focus });
+    assert.equal(options.length, 2, skillId);
+    const [card, lighter] = options;
     assert.equal(card.skillId, skillId);
     assert.equal(card.variant, "standard");
     assert.equal(lighter.variant, "lighter");
@@ -146,6 +148,10 @@ test("every card has a canonical skill, repeatable coaching task, diagram and sh
     assert.ok(lighter.minutes < card.minutes);
     assert.ok(!lighter.diagram.paths.some((path) => path.type === "press"));
     for (const item of [card, lighter]) {
+      assert.equal(item.cue, item.cues.join(" "));
+      assert.ok(!item.variations && !item.skills, "Return only the selected task");
+      assert.equal(item.sourceType === "proposal", item.sourceId === "");
+      assert.ok(item.id.length <= 320 && item.title.length <= 180);
       assert.ok(!seen.has(item.id));
       seen.add(item.id);
       for (const key of ["title", "setup", "players", "area", "equipment", "objective", "timing", "cue",
@@ -162,7 +168,36 @@ test("every card has a canonical skill, repeatable coaching task, diagram and sh
       assert.ok(points.every((xy) => xy.length === 2 && xy.every((n) => Number.isFinite(n) && n >= 0 && n <= 100)));
     }
   }
-  assert.equal(supported.size, 37);
+  assert.equal(allIds.size, 187);
+  assert.deepEqual(supported, allIds);
+  assert.equal(seen.size, 2 * allIds.size);
+  assert.equal(new Set(trainingStations.map(s => s.id)).size, trainingStations.length);
+});
+
+test("Each skill variation teaches a specific task with a distinct lighter practice", () => {
+  const titles = new Set(), tasks = new Set(), checks = new Set();
+  for (const station of trainingStations.filter(s => s.variations)) {
+    for (const [skillId, variation] of Object.entries(station.variations)) {
+      const [full, short] = idpTrainingExercises({ skillId, focus, position: "LW" });
+      assert.ok(!titles.has(full.title), full.title);
+      titles.add(full.title);
+      for (const item of [full, short]) {
+        assert.ok(!tasks.has(item.setup), item.id);
+        assert.ok(!checks.has(item.measure), item.id);
+        tasks.add(item.setup);
+        checks.add(item.measure);
+      }
+      assert.equal(short.measure, variation.lightMeasure, skillId);
+      if (variation.lighterCues) assert.deepEqual(short.cues, variation.lighterCues);
+      const right = idpTrainingExercises({ skillId, focus, position: "RW" });
+      for (const [i, item] of [full, short].entries()) {
+        assert.deepEqual(right[i].diagram.paths, item.diagram.paths.map(path => ({
+          ...path, points: path.points.map(([x,y]) => [x,100-y]),
+        })));
+      }
+    }
+  }
+  assert.equal(titles.size, 150);
 });
 
 test("the caller cannot mutate the next team's recommendations through a previous result", () => {

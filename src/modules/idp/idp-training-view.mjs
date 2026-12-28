@@ -65,7 +65,7 @@ function setup(row) {
     <p><b>In the game</b> · ${esc(c.transfer)}</p>
     <p><b>At review</b> · ${esc(c.measure)} ${esc(c.outcome)}</p>
     ${prior ? `<p><b>Last completed</b> · ${esc(dateLabel(prior.date))} · ${esc(prior.title)} · ${prior.minutes} min ${esc(prior.rating || "")}</p>` : ""}
-    <small>${esc(c.sourceTitle)} · ${esc(c.sourceNote)}</small>
+    <small>${c.sourceType === "adaptation" ? "Adapted from " : c.sourceType === "station" ? "Exercise Library · " : ""}${esc(c.sourceTitle)} · ${esc(c.sourceNote)}</small>
   </details>`;
 }
 
@@ -124,7 +124,7 @@ function renderDiagram(card, player) {
       ${d.players.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="14" fill="${p.role === "player" ? "#102954" : p.role === "coach" ? "#313134" : "#933916"}" stroke="white" stroke-width="2"/>
         <text x="${x(p.x)}" y="${y(p.y)+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${esc(p.label)}</text>`).join("")}
     </svg>
-    <small>Solid · pass or shot &nbsp; / &nbsp; Dashed · movement &nbsp; / &nbsp; C · coach</small>
+    <small>Solid · ball path &nbsp; / &nbsp; Dashed · movement &nbsp; / &nbsp; C · coach</small>
     <p>${esc(card.setup)}</p>
   </div>`;
 }

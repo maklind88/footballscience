@@ -1,4 +1,3 @@
-import { trainingStations } from "./idp-training-stations.mjs";
 import { gameModelTechnicalSkills } from "../game-model/technical-skills.mjs";
 import { activeFocusStatuses, focusLevel, focusLevels } from "./domain/idp-focus-selection.mjs";
 import {
@@ -33,14 +32,18 @@ import { canSharePlayerDevelopment } from "./idp-player-sharing.mjs";
 import { renderObservationForm } from "./idp-observation-form.mjs";
 import { renderReviewForm } from "./idp-review.mjs";
 
-const supported = new Set(trainingStations.flatMap(station => Object.keys(station.skills)));
+// Keep the station catalogue on the staff API. The editor only needs Game Model IDs.
+const skillGroups = new Map();
+for (const skill of gameModelTechnicalSkills) {
+  if (!skillGroups.has(skill.category)) skillGroups.set(skill.category, []);
+  skillGroups.get(skill.category).push(skill);
+}
 
 function skillOptions(selected) {
-  const groups = ["With a Player Board exercise", "Other technical skills"];
-  return groups.map((group, i) => {
-    const options = gameModelTechnicalSkills.filter(s => supported.has(s.id) === (i === 0))
-      .map(s => `<option value="${escapeHtml(s.id)}" ${selected === s.id ? "selected" : ""}>${escapeHtml(s.title)} · ${escapeHtml(s.category)}</option>`);
-    return `<optgroup label="${group}">${options.join("")}</optgroup>`;
+  return Array.from(skillGroups, ([category, skills]) => {
+    const options = skills.map(s =>
+      `<option value="${escapeHtml(s.id)}" ${selected === s.id ? "selected" : ""}>${escapeHtml(s.title)}</option>`);
+    return `<optgroup label="${escapeHtml(category)}">${options.join("")}</optgroup>`;
   }).join("");
 }
 
@@ -89,7 +92,7 @@ function renderFocusDialog(title, focus = null, detail = {}, initialLevel = "") 
                 ${skillOptions(focus?.technicalSkillId)}
               </select>
             </label>
-            <small class="idp-form-wide">Review the focus together in 4–6 weeks. Player Board suggests a drill when there’s a match. Otherwise, use the Exercise Bank.</small>
+            <small class="idp-form-wide">Review the focus together in 4–6 weeks. Player Board suggests an exercise two days before IDP training for Main and Supporting focuses.</small>
             ${renderGameModelField(focus, detail.profile)}
             ${focusId ? `
               <details class="idp-form-wide idp-focus-management">

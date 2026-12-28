@@ -1,6 +1,15 @@
 import { gameModelTechnicalSkills } from "../game-model/technical-skills.mjs";
 import { activeFocusStatuses } from "./domain/idp-focus-selection.mjs";
 import { trainingStations } from "./idp-training-stations.mjs";
+import { forSkill } from "./training/station.mjs";
+
+const stationsBySkill = new Map();
+for (const station of trainingStations) {
+  for (const id of Object.keys(station.skills)) {
+    if (!stationsBySkill.has(id)) stationsBySkill.set(id, []);
+    stationsBySkill.get(id).push(station);
+  }
+}
 
 const text = (value) => typeof value === "string" ? value.trim() : "";
 const words = (value) => text(value).toLowerCase().replace(/['’]/g, "").replace(/&/g, " and ")
@@ -97,7 +106,10 @@ function deliveryVariation(skillId, diagram) {
 }
 
 function proposal(station, skillId, actionId, position) {
-  const { skills, roles, diagram, lighterSetup, lighterOutcome, ...card } = station;
+  const {
+    skills, roles, diagram, lighterSetup, lighterOutcome, lightMeasure, lighterDiagram,
+    lighterPlayers, lighterEquipment, lighterCues, ...card
+  } = forSkill(station, skillId);
   const context = {
     "middle-gate": ["CB", "Can she release into the free lane as the next defender steps?"],
     "receive-half-turn": ["CMF-8", "When the next line opens, can she receive facing forward?"],
@@ -128,7 +140,15 @@ function proposal(station, skillId, actionId, position) {
     cue: card.cues.join(" "), cues: [...card.cues], measure: skills[skillId],
     diagram: stationDiagram(card.id === "wide-delivery" ? deliveryVariation(skillId, diagram) : diagram, position),
   };
-  return [standard, lighterPractice(standard, simple, lighterOutcome)];
+  const reduced = lighterPractice(standard, simple, lighterOutcome, lightMeasure);
+  if (lighterDiagram) reduced.diagram = stationDiagram(lighterDiagram, position);
+  if (lighterPlayers) reduced.players = lighterPlayers;
+  if (lighterEquipment) reduced.equipment = lighterEquipment;
+  if (lighterCues) {
+    reduced.cues = [...lighterCues];
+    reduced.cue = lighterCues.join(" ");
+  }
+  return [standard, reduced];
 }
 
 const simplerChecks = {
@@ -143,13 +163,13 @@ const simplerChecks = {
   "early-cross": "Check the flight clears the near marker and drops ahead of the runner.",
 };
 
-function lighterPractice(card, setup, outcome) {
+function lighterPractice(card, setup, outcome, lightMeasure) {
   const minutes = card.minutes < 8 ? 3 : 4;
   const block = minutes === 3 ? "1" : "1½";
   return {
     ...card, id: card.id + "-lighter", title: card.title + " · Less pressure", variant: "lighter", minutes,
     sourceType: card.sourceType === "proposal" ? "proposal" : "adaptation",
-    setup, outcome, measure: simplerChecks[card.skillId] || card.measure,
+    setup, outcome, measure: lightMeasure || simplerChecks[card.skillId] || card.measure,
     timing: "Two " + block + " min blocks with 1 min between. Walk back and reset between reps.",
     easier: "Walk through one rep. Pause at the key contact.", harder: card.easier,
     cues: [...card.cues],
@@ -169,8 +189,7 @@ export function idpTrainingExercises({ focus = {}, position, role, skillId, acti
   const linked = current.technicalSkillIds ?? current.technical_skill_ids;
   const cards = [];
   for (const choice of choices) {
-    for (const station of trainingStations) {
-      if (!Object.hasOwn(station.skills, choice)) continue;
+    for (const station of stationsBySkill.get(choice) || []) {
       const confirmed = Array.isArray(linked) && linked.includes(choice);
       cards.push(...proposal(station, choice, confirmed ? selectedAction : "", positionKey));
     }

@@ -73,7 +73,10 @@ test("Coach sets one technical target without rewriting the active focus", async
   const form = page.locator("[data-idp-create-focus]");
   const displayed = await form.getByLabel("Focus areas").inputValue();
   const skill = form.locator('select[name="technicalSkillId"]');
-  await expect(skill.locator('optgroup[label="With a Player Board exercise"] option[value="receiving-on-the-half-turn"]')).toHaveCount(1);
+  await expect(skill.locator("optgroup")).toHaveCount(19);
+  await expect(skill.locator("optgroup option")).toHaveCount(187);
+  await expect(skill.locator('optgroup[label="Turning"] option[value="receiving-on-the-half-turn"]')).toHaveCount(1);
+  await expect(skill.locator('optgroup[label="Goalkeeping – Distribution"] option[value="side-volley"]')).toHaveCount(1);
   await expect(skill).toHaveValue("");
   await skill.selectOption("receiving-on-the-half-turn");
   await form.getByRole("button", { name: "Save focus", exact: true }).click();

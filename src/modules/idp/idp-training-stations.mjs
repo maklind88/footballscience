@@ -1,13 +1,12 @@
 // Staff proposals based on the Exercise Library. Source IDs are attribution,
 // never a request to fetch, edit or assign a player's private exercise.
-const player = (x, y, label = "") => ({ x, y, label, role: "player" });
-const coach = (x, y) => ({ x, y, label: "C", role: "coach" });
-const defender = (x, y, label = "D") => ({ x, y, label, role: "opponent" });
-const pass = (...points) => ({ type: "pass", points });
-const carry = (...points) => ({ type: "carry", points });
-const press = (...points) => ({ type: "press", points });
-const run = (...points) => ({ type: "run", points });
-const diagram = (players, cones, goals, ...paths) => ({ players, cones, goals, paths });
+import { onBallStations } from "./training/on-ball.mjs";
+import { defendingStations } from "./training/defending.mjs";
+import { deliveryStations } from "./training/delivery.mjs";
+import { headingStations } from "./training/heading.mjs";
+import { goalkeeperSaveStations } from "./training/goalkeeping.mjs";
+import { goalkeeperDistributionStations } from "./training/gk-distribution.mjs";
+import { player, coach, defender, pass, carry, press, run, diagram } from "./training/station.mjs";
 
 // A station can serve several techniques. Each key names the one contact or
 // movement to watch for that focus. Keep the game outcome separate.
@@ -401,4 +400,10 @@ export const trainingStations = [
     diagram: diagram([player(77, 50, "GK"), coach(16, 62)], [[89, 22], [89, 78]], [],
       carry([18, 55], [22, 33]), pass([22, 33], [78, 35]), run([77, 43], [77, 35])),
   },
+  ...onBallStations,
+  ...defendingStations,
+  ...deliveryStations,
+  ...headingStations,
+  ...goalkeeperSaveStations,
+  ...goalkeeperDistributionStations,
 ];

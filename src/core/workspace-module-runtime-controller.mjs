@@ -28,6 +28,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     canDeleteGameplan = () => false,
     canEditVideoAnalysis = () => false,
     canEditIdp = () => false,
+    canEditExerciseLibrary = () => false,
     canViewGameModel = () => false,
     canEditGameModel = () => false,
     canViewLeaderboard = () => false,
@@ -288,6 +289,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       getGameModelCatalog: gameModelCatalog.getSnapshot,
       renderPlayerProfileScoutingSpider,
       canEdit: canEditIdp,
+      canEditExerciseLibrary,
       seasonReview: seasonReview.idpAccess(),
     };
   }

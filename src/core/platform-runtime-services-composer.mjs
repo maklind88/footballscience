@@ -323,6 +323,7 @@ export function createPlatformRuntimeServices(deps = {}) {
     },
     canEditVideoAnalysis: () => canCurrentUserEditWorkspace("analysis-room"),
     canEditIdp: () => canCurrentUserEditWorkspace("idp"),
+    canEditExerciseLibrary: canEditSessionPlanner,
     canViewGameModel: () => workspaceAccessRuntimeService.canCurrentUserAccessWorkspace(
       workspaceAccessRuntimeService.getWorkspaceByIdFromPool("game-model"),
     ),

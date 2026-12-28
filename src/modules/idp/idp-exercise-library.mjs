@@ -1,4 +1,5 @@
 import { libraryRecords } from "../exercise-library/library-save-protocol.mjs";
+import { individualCopyDescription, individualTemplateEditor } from "../exercise-library/individual-training-edit.mjs";
 import { trainingStations } from "./idp-training-stations.mjs";
 import { individualExerciseId, isIndividualExercise } from "./training/library-content.mjs";
 import { normalizeIdpPlayerBoardState } from "./idp-player-board-helpers.mjs";
@@ -39,38 +40,83 @@ function templateDraft(row, focusId) {
       delete item.playerDisplay;
     }
   }
-  const details = [row.minutes ? row.minutes + " min" : "", text(row.pitchSize), text(row.material)].filter(Boolean).join(" · ");
   return {
     title: text(row.title).slice(0, 180), focusId,
-    objective: [text(row.objective), details, text(row.organization)].filter(Boolean).join("\n").slice(0, 1200),
+    objective: individualCopyDescription(row).slice(0, 1200),
     coachingCue: text(row.principles).slice(0, 800),
     boardState: { tacticalFrames: drawing.tacticalFrames, tacticalActiveFrameId: drawing.tacticalActiveFrameId,
       tacticalPitchMode: drawing.tacticalPitchMode },
   };
 }
 
-export function showIndividualExercises(content, { library, focuses, preferred, accept, back }) {
+export function showIndividualExercises(content, { library, focuses, preferred, accept, back, runtime, current }) {
+  const { context } = runtime;
+  const editor = individualTemplateEditor({
+    bridge: context.win.footballScienceCentralState, actorId: context.currentUser?.id,
+    canEdit: () => current() && context.canEditExerciseLibrary(),
+  });
   content.innerHTML = `<div class="idp-action-form">
     <div class="idp-form-dialog-body">
       ${focuses.length ? renderFocusSelect({ focuses }, preferred?.id || "", { attribute: "data-start-focus" }) : ""}
-      <label class="idp-skill-search"><span>Choose a copy to edit on Player Board</span>
+      <label class="idp-skill-search"><span>Choose an exercise to copy for this player</span>
         <input type="search" placeholder="Search exercises or skills" autocomplete="off">
       </label><div class="idp-skill-list"></div>
+      <p class="idp-template-notice" role="status" hidden></p>
     </div>
     <footer class="idp-form-dialog-footer"><button type="button" data-back>‹ Back</button></footer>
   </div>`;
   const input = content.querySelector("input");
   const list = content.querySelector(".idp-skill-list");
-  const rows = [...library.values()].sort((a,b) => a.title.localeCompare(b.title));
+  const notice = content.querySelector(".idp-template-notice");
+  function message(value) {
+    notice.hidden = !value;
+    notice.textContent = value;
+  }
+  function renderRow(row, editable) {
+    const title = esc(row.title);
+    const id = esc(row.id);
+    return `<div class="idp-template-row">
+      <button type="button" data-template="${id}">${title}<span aria-hidden="true">›</span></button>
+      ${editable ? `<button type="button" data-template-edit="${id}" aria-label="Edit template for all players · ${title}">Edit template</button>` : ""}
+    </div>`;
+  }
   function filter() {
+    const rows = [...library.values()].sort((a,b) => a.title.localeCompare(b.title));
     const query = input.value.trim().toLowerCase();
+    const editable = editor.allowed();
     list.innerHTML = rows.filter(row => [row.title, row.focus, ...(Array.isArray(row.tags) ? row.tags : [])]
       .some(field => text(field).toLowerCase().includes(query)))
-      .map(row => `<button type="button" data-template="${esc(row.id)}">${esc(row.title)}<span aria-hidden="true">›</span></button>`)
-      .join("") || '<p role="status">No matching exercises.</p>';
+      .map(row => renderRow(row, editable)).join("") || '<p role="status">No matching exercises.</p>';
     list.scrollTop = 0;
   }
+  async function edit(row, button) {
+    if (!editor.allowed() || button.disabled) return;
+    button.disabled = true;
+    message("");
+    try {
+      const { editSharedTemplate } = await import("./idp-template-editor.mjs");
+      if (!button.isConnected || !editor.allowed()) return;
+      editSharedTemplate(content, row, editor, saved => {
+        if (saved && saved !== row) {
+          library.set(row.id, saved);
+          if (saved.title !== row.title) input.value = "";
+          filter();
+          message("Saved for all players. Saved player copies are unchanged.");
+          runtime.training = null;
+          runtime.paint(runtime);
+          context.win.dispatchEvent(new CustomEvent("fs:idp-training-changed"));
+        }
+        list.querySelector(`[data-template-edit="${row.id}"]`)?.focus();
+      });
+    } catch {
+      message("The template editor could not open. Try again.");
+    } finally {
+      button.disabled = false;
+    }
+  }
   list.addEventListener("click", event => {
+    const button = event.target.closest("[data-template-edit]");
+    if (button) return void edit(library.get(button.dataset.templateEdit), button);
     const row = library.get(event.target.closest("[data-template]")?.dataset.template);
     if (row) accept(templateDraft(row, content.querySelector("[data-start-focus]")?.value || ""));
   });

@@ -184,3 +184,61 @@ body.is-dark-mode .idp-new-exercise { --start-ink: #79dcd1; }
   .idp-new-exercise .idp-action-form :is(input,select) { font-size: 16px; }
   .idp-new-exercise .idp-start-content button:not(.idp-start-choice, [data-use]) { min-height: 42px; }
 }
+
+.idp-template-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 0;
+}
+.idp-template-row + .idp-template-row { border-top: 1px solid var(--idp-line); }
+.idp-new-exercise .idp-start-content .idp-template-row [data-template] {
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.idp-new-exercise .idp-start-content .idp-template-row [data-template-edit] {
+  color: var(--start-ink);
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--dialog-section);
+  white-space: nowrap;
+}
+.idp-template-notice { font-size: 14px; margin: 0; color: var(--start-ink); }
+.idp-new-exercise.is-template-editor { --dialog-width: 900px; }
+.idp-template-form :is(label, .idp-template-main, .idp-template-title, .idp-template-pair, .idp-template-basics) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.idp-template-title { grid-template-columns: minmax(0, 1fr) 88px; }
+.idp-template-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.idp-template-main { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.idp-template-pitch { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.idp-new-exercise .idp-start-content [data-edit-drawing] { background: var(--dialog-section); }
+.idp-template-skill {
+  border: 1px solid var(--idp-line);
+  background: var(--dialog-section);
+  border-radius: 10px;
+  padding: 12px;
+}
+.idp-template-skill h3 { font-size: 15px; color: var(--start-ink); margin: 0 0 8px; }
+.idp-new-exercise .idp-template-form textarea {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 8px 11px;
+  border: 1px solid var(--idp-line);
+  border-radius: 8px;
+  color: var(--idp-ink);
+  resize: vertical;
+}
+.idp-template-form .idp-form-dialog-footer { flex-wrap: wrap; }
+.idp-template-form [role="alert"] { flex-basis: 100%; }
+.idp-template-form :is(input,textarea) { box-sizing: border-box; }
+@media (max-width: 680px) {
+  .idp-template-main, .idp-template-pair { grid-template-columns: minmax(0, 1fr); }
+  .idp-new-exercise .idp-template-form textarea { font-size: 16px; }
+  .idp-template-pitch { justify-items: center; }
+  .idp-new-exercise .idp-template-form .idp-form-dialog-footer { padding: 9px 12px; }
+}

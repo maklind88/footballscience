@@ -70,7 +70,7 @@ function createDraftRenderer(helpers, boards, local, getPlayerProfilesState) {
 }
 
 function createDraftBoards({ draft, host, local, helpers, history, canEdit, confirmSessionPlannerAction,
-  getPlayerProfilesState, render, showToast, win }) {
+  getPlayerProfilesState, render, showToast, win, maxFrames }) {
   const boards = createSessionPlannerWorkspaceBoards({
     local, confirmSessionPlannerAction,
     getSessionPlannerSelectedBlock: () => draft,
@@ -81,7 +81,7 @@ function createDraftBoards({ draft, host, local, helpers, history, canEdit, conf
     deps: {
       ...helpers, win, ui: { sessionPlannerWorkspace: host },
       canEditSessionPlanner: canEdit, clamp: defaultClamp,
-      createSessionPlannerTacticalController, sessionPlannerTacticalMaxFrames, sessionPlannerTacticalSnapStep,
+      createSessionPlannerTacticalController, sessionPlannerTacticalMaxFrames: maxFrames, sessionPlannerTacticalSnapStep,
       cloneSessionPlannerTacticalElement: helpers.cloneTacticalElement,
       cloneSessionPlannerTacticalFrame: helpers.cloneTacticalFrame,
       createSessionPlannerLineElement: helpers.createLineElement,
@@ -116,12 +116,16 @@ function bindingWindow(win, host, signal) {
 export function openLibraryDrawingEditor({
   exercise, dialog, onApply, canEditSessionPlanner, confirmSessionPlannerAction, bindRuntime,
   getPlayerProfilesState = () => ({}),
+  maxFrames = sessionPlannerTacticalMaxFrames, allowImageUpload = true,
 }) {
   if (!dialog?.isConnected || !exercise || !canEditSessionPlanner()) return;
   const doc = dialog.ownerDocument;
   if (doc.querySelector(".session-library-board-host")) return;
   const win = doc.defaultView;
-  const host = doc.createElement("div");
+  // A native modal makes the rest of the document inert. Open the drawing
+  // above it without closing the caller or losing the unsaved form fields.
+  const parent = dialog.closest("dialog[open]");
+  const host = doc.createElement(parent ? "dialog" : "div");
   host.className = "session-library-board-host";
   const previousFocus = doc.activeElement;
   const scope = new AbortController();
@@ -132,7 +136,7 @@ export function openLibraryDrawingEditor({
   const canEdit = () => !signal.aborted && dialog.isConnected && host.isConnected && canEditSessionPlanner();
   const helpers = createSessionPlannerTacticalHelpers({
     tacticalPitchModeOptions: sessionPlannerTacticalPitchModeOptions,
-    tacticalMaxFrames: sessionPlannerTacticalMaxFrames,
+    tacticalMaxFrames: maxFrames,
     getSelectedBlock: () => draft,
     getLineState: () => ({
       color: local.sessionPlannerTacticalColor,
@@ -146,7 +150,7 @@ export function openLibraryDrawingEditor({
   });
   const { boards, renderer } = createDraftBoards({
     draft, host, local, helpers, history, canEdit, confirmSessionPlannerAction, getPlayerProfilesState,
-    render, showToast, win,
+    render, showToast, win, maxFrames,
   });
   let bindings = {};
   let uploadPending = false;
@@ -162,6 +166,7 @@ export function openLibraryDrawingEditor({
     if (!canEdit()) return;
     const restore = prepareTacticalViewport(host);
     host.innerHTML = renderer.renderTacticalboardOverlay(boards.tacticalFramesController.getEditorBlock());
+    if (!allowImageUpload) host.querySelector(".session-tacticalboard-upload")?.remove();
     host.querySelector("[data-session-close-tacticalboard]").disabled = uploadPending;
     boards.tacticalPlaybackController.mount();
     boards.tacticalRosterController.mount();
@@ -169,7 +174,7 @@ export function openLibraryDrawingEditor({
     host.querySelector("[data-session-tactical-canvas]")?.focus({ preventScroll: true });
   }
   async function upload(file) {
-    if (!canEdit() || uploadPending || !file?.type.startsWith("image/")) return;
+    if (!allowImageUpload || !canEdit() || uploadPending || !file?.type.startsWith("image/")) return;
     uploadPending = true;
     host.querySelector("[data-session-close-tacticalboard]").disabled = true;
     try {
@@ -195,13 +200,14 @@ export function openLibraryDrawingEditor({
     boards.tacticalPlaybackController.destroy();
     boards.tacticalFramesController.reset();
     Object.values(bindings).forEach(controller => controller?.unbind?.());
+    if (parent) host.close();
     host.remove();
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   }
   async function cancel() {
     if (history.changes() && !(await confirmSessionPlannerAction({
       title: "Discard drawing changes?", message: "Your text edits will stay in the library draft.",
-      confirmLabel: "Discard", tone: "warning", signal,
+      confirmLabel: "Discard", tone: "warning", signal, parentDialog: parent ? host : undefined,
     }))) return;
     close();
   }
@@ -214,6 +220,12 @@ export function openLibraryDrawingEditor({
   }
 
   doc.body.append(host);
+  if (parent) {
+    host.setAttribute("role", "presentation");
+    host.addEventListener("cancel", event => { event.preventDefault(); cancel(); }, { signal });
+    parent.addEventListener("close", close, { signal });
+    host.showModal();
+  }
   const observer = new win.MutationObserver(() => {
     if (!dialog.isConnected || !host.isConnected) return close();
     // Selection changes replace the focused canvas. Keep shortcuts local to the new one.

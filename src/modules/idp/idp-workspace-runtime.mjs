@@ -48,6 +48,7 @@ function normalizeContext(context = {}) {
     getPlayerProfilesState:
       typeof context.getPlayerProfilesState === "function" ? context.getPlayerProfilesState : () => ({}),
     canEdit: typeof context.canEdit === "function" ? context.canEdit : () => Boolean(context.canEdit),
+    canEditExerciseLibrary: typeof context.canEditExerciseLibrary === "function" ? context.canEditExerciseLibrary : () => false,
   };
 }
 

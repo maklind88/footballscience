@@ -60,7 +60,7 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
   async function getSessionCatalog(focusDate, activityId) {
     const scope = currentScope();
     if (!focusDatePattern.test(focusDate)) throw new Error("Choose a session date.");
-    const params = new URLSearchParams({ focusDate });
+    const params = new URLSearchParams({ focusDate, includePlayers: "1" });
     if (scope.teamId) params.set("teamId", scope.teamId);
     if (activityId) params.set("activityId", activityId);
     const catalog = await send(`/api/game-model?${params}`, {}, scope);
@@ -71,6 +71,17 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
         || (activityId && schedule.activityId !== null && schedule.activityId !== activityId) || !Array.isArray(catalog.positionFocuses)
         || (schedule.activityId === null && catalog.positionFocuses.length)) {
       throw new Error("Position focus could not be read for the selected session.");
+    }
+    if (catalog.focusPlayers !== undefined || catalog.playerFocuses !== undefined) {
+      const { focusPlayers, playerFocuses } = catalog;
+      if (!schedule.activityId || !Array.isArray(focusPlayers) || !Array.isArray(playerFocuses)
+        || focusPlayers.some(row => typeof row?.id !== "string" || !row.id.trim() || row.id.length > 193
+          || typeof row.name !== "string" || !row.name.trim() || !row.positionId || typeof row.linked !== "boolean")
+        || new Set(focusPlayers.map(row => row.id)).size !== focusPlayers.length
+        || playerFocuses.some(row => !Array.isArray(row?.items) || !focusPlayers.some(player =>
+          row.playerId === player.id && row.positionId === player.positionId))) {
+        throw new Error("Player focus could not be read for the selected session.");
+      }
     }
     return catalog;
   }
@@ -131,6 +142,7 @@ export function createGameModelCatalogClient({ request, getAuthToken, getCurrent
       body: JSON.stringify({ teamId, focusDate, activityId, positionFocus }),
     }, scope);
     if (result.activityId !== activityId || result.positionFocus?.positionId !== positionFocus.positionId
+        || result.positionFocus?.playerId !== positionFocus.playerId
         || !Array.isArray(result.positionFocus.items)) {
       throw new Error("Game Model returned a different session or position.");
     }

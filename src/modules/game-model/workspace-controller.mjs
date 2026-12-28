@@ -1,6 +1,7 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
 import { getPositionFocusSelection, renderPositionFocusPanel } from "./position-focus-panel.mjs";
+import { createSessionFocusDialog } from "./session-focus-dialog.mjs";
 import { renderGameModelWorkspace, sections } from "./workspace-renderer.mjs";
 
 function initialState() {
@@ -46,6 +47,9 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
   let model = initialState();
   let generation = 0;
   let paintedEditable = false;
+  const teamFocus = positionFocusOnly && createSessionFocusDialog({
+    root, getModel: () => model, canWrite, savePositionFocus, selectFocusActivity, reload: load, paint,
+  });
 
   function canWrite() {
     return model.catalog?.canEdit === true && Boolean(canEdit());
@@ -69,7 +73,12 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
   function paint(focusSelector) {
     paintedEditable = canWrite();
     const view = { ...model, editable: paintedEditable };
-    root.innerHTML = positionFocusOnly ? renderPositionFocusPanel(view) : renderGameModelWorkspace(view);
+    if (positionFocusOnly && model.focusMode === "team") {
+      teamFocus.render(view);
+    } else {
+      if (positionFocusOnly) teamFocus.close();
+      root.innerHTML = positionFocusOnly ? renderPositionFocusPanel(view) : renderGameModelWorkspace(view);
+    }
     if (focusSelector) focus(focusSelector);
   }
 
@@ -149,6 +158,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
 
   function reset() {
     generation += 1;
+    if (positionFocusOnly) teamFocus.reset();
     model = initialState();
     root.replaceChildren();
   }
@@ -384,6 +394,7 @@ export function createGameModelWorkspace({ root, getCatalog, saveItem, savePosit
     if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
     const control = event.target.closest?.("button");
     if (!control || !root.contains(control) || model.saving) return;
+    if (positionFocusOnly && control.hasAttribute("data-focus-open")) return teamFocus.open();
     if (control.hasAttribute("data-gm-reload") || control.hasAttribute("data-gm-focus-reload")) {
       void load({ moveFocus: true });
       return;

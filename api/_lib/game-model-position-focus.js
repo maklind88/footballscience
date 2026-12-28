@@ -2,6 +2,7 @@ const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { readGameModelCatalog } = require("./game-model-catalog.js");
 const { validActivityId } = require("./player-home-schedule.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
+const { positionForSquadPlayer, savePersonalFocus, validPlayerId } = require("./game-model-personal-focus.js");
 
 const itemIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const maxRevision = 2147483647;
@@ -59,13 +60,15 @@ async function readGameModelPositionFocuses(scope, { activityId, rpc = callCheck
 }
 
 async function saveGameModelPositionFocus(scope, value, {
-  activityId, rpc = callCheckinRpc, readCatalog = readGameModelCatalog,
+  activityId, date, rpc = callCheckinRpc, readCatalog = readGameModelCatalog, ...store
 } = {}) {
   if (!scope?.ok || !hasModulePermission(scope.actor, "game-model", "write")) {
     return fail(403, "You do not have permission to publish position focus.");
   }
   const { gameModelActionForFocus } = await import("../../src/modules/game-model/catalog.mjs");
-  if (!record(value) || Object.keys(value).length !== 3
+  const personal = record(value) && Object.hasOwn(value, "playerId");
+  if (!record(value) || Object.keys(value).length !== (personal ? 4 : 3)
+    || (personal && (!validPlayerId(value.playerId) || value.positionId === "GK" || !validActivityId(activityId) || !date))
     || !await focusPosition(value.positionId, { sessionScoped: Boolean(activityId) })
     || !validRevision(value.revision) || value.revision === maxRevision
     || !Array.isArray(value.items) || value.items.length > 2 || !value.items.every(validItemReference)
@@ -95,6 +98,9 @@ async function saveGameModelPositionFocus(scope, value, {
     }
   }
 
+  if (personal) {
+    return savePersonalFocus(scope, { activityId, date }, value, projectPublishedItems(snapshots), { ...store, rpc });
+  }
   const result = await rpc(activityId ? "save_game_model_session_focus" : "save_game_model_position_focus", {
     ...scopeFields(scope), ...(activityId ? { p_activity_id: activityId } : {}),
     p_position_id: value.positionId, p_expected_revision: value.revision, p_items: snapshots,
@@ -107,14 +113,7 @@ async function saveGameModelPositionFocus(scope, value, {
   return { ok: true, positionFocus: await projectPositionFocus(result.positionFocus, activityId) };
 }
 
-function positionForSquadPlayer(player = {}) {
-  const value = player.primaryRole ?? player.primary_role;
-  const role = typeof value === "string" ? value.trim().toUpperCase() : "";
-  if (["6", "8", "10"].includes(role)) return `CMF-${role}`;
-  return role === "ST" ? "9" : role;
-}
-
-async function readPlayerPositionFocus({ actor, player, date, activities }, { rpc = callCheckinRpc } = {}) {
+async function readPlayerPositionFocus({ actor, player, date, activities }, { rpc = callCheckinRpc, readPersonal } = {}) {
   if (!activities.length) return null;
   const { defaultGameModelItems, gameModelActionForFocus } = await import("../../src/modules/game-model/catalog.mjs");
   const positionId = positionForSquadPlayer(player);
@@ -127,7 +126,8 @@ async function readPlayerPositionFocus({ actor, player, date, activities }, { rp
   });
   if (result === null) return null;
   if (!Array.isArray(result)) throw new Error(unavailable);
-  const sessions = result.flatMap(({ activityId, items: raw }) => {
+  const sessionsById = new Map();
+  for (const { activityId, items: raw } of result) {
     if (!validActivityId(activityId) || !byActivity.has(activityId)) throw new Error(unavailable);
     const { title, time } = byActivity.get(activityId);
     byActivity.delete(activityId);
@@ -136,8 +136,19 @@ async function readPlayerPositionFocus({ actor, player, date, activities }, { rp
         ? goalkeeperActionForFocus(item) || isPreviousGoalkeeperTopic(item)
         : item.revision > 0 || gameModelActionForFocus(defaultGameModelItems, item.id, position.id))
       .map(({ title, when }) => ({ title, when }));
-    return items.length ? [{ activityId, title, time, items }] : [];
-  });
+    if (items.length) sessionsById.set(activityId, { activityId, title, time, items });
+  }
+  // The position RPC has verified the active account and tenant before any personal read.
+  if (position.id !== "GK" && readPersonal) {
+    const own = await readPersonal({ actor, player, date, activities, positionId });
+    for (const { id: activityId, title, time } of activities) {
+      const items = own.get(activityId);
+      if (items?.length) sessionsById.set(activityId, {
+        activityId, title, time, items: projectPublishedItems(items).map(({ title, when }) => ({ title, when })),
+      });
+    }
+  }
+  const sessions = activities.map(({ id }) => sessionsById.get(id)).filter(Boolean);
   return sessions.length ? { date, positionLabel: position.label, sessions } : null;
 }
 

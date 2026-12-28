@@ -3,6 +3,7 @@ const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-secur
 const { readGameModelCatalog, saveGameModelItem } = require("./_lib/game-model-catalog.js");
 const { readGameModelPositionFocuses, saveGameModelPositionFocus } = require("./_lib/game-model-position-focus.js");
 const { readGameModelFocusSchedule } = require("./_lib/game-model-focus-schedule.js");
+const { readFocusPlayers } = require("./_lib/game-model-personal-focus.js");
 const { resolveGameModelScope } = require("./_lib/game-model-scope.js");
 
 const route = "/api/game-model";
@@ -21,6 +22,7 @@ function createGameModelHandler(dependencies = {}) {
   const readPositionFocuses = dependencies.readGameModelPositionFocuses || readGameModelPositionFocuses;
   const savePositionFocus = dependencies.saveGameModelPositionFocus || saveGameModelPositionFocus;
   const readFocusSchedule = dependencies.readGameModelFocusSchedule || readGameModelFocusSchedule;
+  const readPlayers = dependencies.readFocusPlayers || readFocusPlayers;
 
   return async (req, res) => {
     cors(res);
@@ -66,7 +68,7 @@ function createGameModelHandler(dependencies = {}) {
           return reply(res, 409, { ok: false, reason: "This training session is no longer available on the selected date." });
         }
         const result = publishing
-          ? await savePositionFocus(scope, body.positionFocus, { activityId: focusSchedule.activityId })
+          ? await savePositionFocus(scope, body.positionFocus, { activityId: focusSchedule.activityId, date: focusSchedule.date })
           : await saveItem(scope, body.item);
         return reply(res, result.ok ? 200 : result.status, result.ok
           ? { ...result, ...(publishing ? { activityId: focusSchedule.activityId } : {}) }
@@ -80,8 +82,12 @@ function createGameModelHandler(dependencies = {}) {
       const [catalog, positions] = await Promise.all([readCatalog(scope), positionsRequest]);
       const failure = [catalog, positions].find((result) => !result.ok);
       if (failure) return reply(res, failure.status, { ok: false, reason: failure.reason });
+      const personal = focusSchedule?.activityId && params.get("includePlayers") === "1"
+        ? await readPlayers(scope, focusSchedule, catalog.items).catch(() => ({ playersUnavailable: true }))
+        : {};
       return reply(res, 200, {
         ok: true, teamId: scope.teamId, canEdit: scope.canEdit, items: catalog.items, positionFocuses: positions.positionFocuses,
+        ...personal,
         ...(focusSchedule ? { focusSchedule } : {}),
       });
     } catch (error) {

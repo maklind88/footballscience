@@ -1,4 +1,5 @@
 const { readPlayerPositionFocus } = require("../../../api/_lib/game-model-position-focus.js");
+const { readOwnFocuses } = require("../../../api/_lib/game-model-personal-focus.js");
 const { readPlayerTrainingSessions } = require("../../../api/_lib/game-model-focus-schedule.js");
 const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
@@ -6,7 +7,7 @@ const { sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { authorizationHeader, playerDay, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
 function createPlayerPositionFocusHandler({
-  config, bind = readBoundPlayer, readFocus = readPlayerPositionFocus,
+  config, bind = readBoundPlayer, readFocus = input => readPlayerPositionFocus(input, { readPersonal: readOwnFocuses }),
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
   readTrainingSessions = readPlayerTrainingSessions, now = () => new Date(),
 } = {}) {

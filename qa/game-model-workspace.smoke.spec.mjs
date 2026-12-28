@@ -29,16 +29,18 @@ const gkSeeds = [
   { id: "gk-action-claim-cross", revision: 0, title: "Claim the cross", when: "When you can meet the ball above the attackers." },
 ];
 
-async function mockCatalog(page, { canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings } = {}) {
+async function mockCatalog(page, {
+  canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings, focusPlayers,
+} = {}) {
   const rows = structuredClone([...items, ...extraItems]);
   const positionFocuses = focuses && structuredClone(focuses);
   const reportsByActivity = new Map();
   const reads = [];
   const writes = [];
   const scheduled = (date) => trainings ? (trainings[date] ?? []) : [{ id: singleTrainingId, title: "Team training", time: "10:00" }];
-  function scopedFocuses(date, activityId) {
-    const key = `${date}:${activityId}`;
-    if (!reportsByActivity.has(key)) reportsByActivity.set(key, structuredClone(sessionFocuses ?? []));
+  function scopedFocuses(date, activityId, personal = false) {
+    const key = `${date}:${activityId}:${personal}`;
+    if (!reportsByActivity.has(key)) reportsByActivity.set(key, personal ? [] : structuredClone(sessionFocuses ?? []));
     return reportsByActivity.get(key);
   }
   await page.route("**/api/game-model**", async (route) => {
@@ -54,6 +56,8 @@ async function mockCatalog(page, { canEdit = true, items = starterItems, extraIt
         return route.fulfill({ json: {
           ok: true, teamId, canEdit, items: rows, focusSchedule: { date, activityId, activities },
           positionFocuses: activityId ? scopedFocuses(date, activityId) : [],
+          ...(activityId && focusPlayers && params.get("includePlayers") === "1"
+            ? { focusPlayers, playerFocuses: scopedFocuses(date, activityId, true) } : {}),
         } });
       }
       return route.fulfill({ json: { ok: true, teamId, canEdit, items: rows, positionFocuses } });
@@ -63,14 +67,18 @@ async function mockCatalog(page, { canEdit = true, items = starterItems, extraIt
     writes.push(payload);
     expect(payload.teamId).toBe(teamId);
     if (payload.positionFocus) {
-      const { positionId, revision, items } = payload.positionFocus;
+      const { positionId, playerId, revision, items } = payload.positionFocus;
       const { focusDate, activityId } = payload;
       if (focusDate) expect(scheduled(focusDate).some(({ id }) => id === activityId)).toBeTruthy();
-      const publications = focusDate ? scopedFocuses(focusDate, activityId) : positionFocuses;
-      const priorIndex = publications.findIndex((record) => record.positionId === positionId);
+      if (playerId) {
+        expect(focusDate).toBeTruthy();
+        expect(focusPlayers.find(row => row.id === playerId)).toMatchObject({ positionId, linked: true });
+      }
+      const publications = focusDate ? scopedFocuses(focusDate, activityId, Boolean(playerId)) : positionFocuses;
+      const priorIndex = publications.findIndex(record => playerId ? record.playerId === playerId : record.positionId === positionId);
       expect(revision).toBe(publications[priorIndex]?.revision ?? 0);
       const focus = {
-        positionId, revision: revision + 1,
+        positionId, ...(playerId && { playerId }), revision: revision + 1,
         items: items.map(({ id, revision: itemRevision }) => {
           if (positionId === "GK") {
             expect(focusDate).toBeTruthy();
@@ -127,6 +135,14 @@ async function selectStaffWorkspace(page, id, heading) {
 
 const selectGameModel = (page) => selectStaffWorkspace(page, "game-model", "Game Model");
 const selectSessionPlanner = (page) => selectStaffWorkspace(page, "session-planner", "Session Planner");
+
+async function openPlayerAppFocus(page, panel) {
+  await panel.locator("[data-focus-open]").click();
+  const dialog = page.getByRole("dialog", { name: "Player app focus", exact: true });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => element.matches(":modal"))).toBe(true);
+  return dialog;
+}
 
 async function openStaffHome(page) {
   // Enter through Home to install the fixture token before reading the catalogue.
@@ -234,6 +250,7 @@ test("main navigation opens Game Model and staff can create, edit and archive an
 });
 
 test("read-only staff see Game Model actions and published focus in Session Planner", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
   const { id, revision, title, when } = starterItems[2];
   const { writes } = await mockCatalog(page, {
     canEdit: false, sessionFocuses: [
@@ -253,10 +270,16 @@ test("read-only staff see Game Model actions and published focus in Session Plan
   const sessions = await selectSessionPlanner(page);
   const slot = sessions.locator(".session-blocks-card > [data-session-player-app-focus]:last-child");
   const panel = slot.getByRole("region", { name: "Player app focus", exact: true });
-  await panel.getByRole("combobox", { name: "Position", exact: true }).selectOption("CMF-6");
-  await expect(panel.getByRole("list", { name: "Published position focus" })).toContainText(title);
-  await expect(panel.getByRole("form")).toHaveCount(0);
-  await expect(panel.getByRole("button")).toHaveCount(0);
+  const dialog = await openPlayerAppFocus(page, panel);
+  await dialog.locator('[data-focus-position="CMF-6"]').click();
+  const published = dialog.getByRole("list", { name: "Published position focus" });
+  await expect(published.locator("li strong")).toHaveText(title);
+  await expect(published.locator("li p")).toHaveText(when);
+  await expect(dialog.locator("[data-focus-publish], [data-focus-action]:enabled")).toHaveCount(0);
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await dialog.locator("[data-focus-close]").click();
+  await expect(dialog).toBeHidden();
+  await expect(panel.locator("[data-focus-open]")).toBeFocused();
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   const gkPanel = slot.getByRole("region", { name: "GK app focus", exact: true });
   await expect(gkPanel.locator("header p")).toHaveText("1 published");
@@ -287,29 +310,38 @@ test("staff publish and remove two ordered player app actions from Session Plann
   const sidebar = sessions.locator(".session-blocks-card");
   const slot = sidebar.locator(":scope > [data-session-player-app-focus]:last-child");
   const panel = slot.getByRole("region", { name: "Player app focus", exact: true });
-  const position = panel.getByRole("combobox", { name: "Position", exact: true });
-  await expect(position).toHaveValue("");
-  await expect(position.locator("option:checked")).toHaveText(/Choose position/);
+  const trigger = panel.locator("[data-focus-open]");
+  await expect(trigger).toBeVisible();
   await expect(sidebar.locator("[data-session-review-local]")).toHaveCount(0);
   await expect(slot).toHaveCSS("border-top-width", "1px");
   await expect(panel).toHaveCSS("border-top-width", "0px");
-  const exercisesHeading = sidebar.getByRole("heading", { name: "Exercises", exact: true });
-  await expect(panel.getByRole("heading", { name: "Player app focus", exact: true }))
-    .toHaveCSS("font-size", await exercisesHeading.evaluate((heading) => getComputedStyle(heading).fontSize));
   await expect(panel.locator("time")).toHaveCount(0);
   await expect(panel).not.toContainText("Team training");
-  await expect(panel.getByText("Position", { exact: true })).toHaveCount(0);
-  await expect(panel.getByRole("combobox")).toHaveCount(1);
-  expect(await position.evaluate((select) => select.offsetWidth)).toBe(await panel.evaluate((section) => section.clientWidth));
-  await position.selectOption("CMF-6");
-  const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
-  const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
-  await expect(primary.locator(`option[value="${archived.id}"]`)).toHaveCount(0);
-  await expect(primary.locator(`option[value="${starterItems[3].id}"]`)).toHaveCount(0);
-  await primary.selectOption(second.id);
-  await expect(secondary.locator(`option[value="${second.id}"]`)).toHaveJSProperty("disabled", true);
-  await secondary.selectOption(first.id);
+  await expect(panel.getByRole("combobox")).toHaveCount(0);
+  await expect(panel.locator("[data-focus-action], [data-focus-publish]")).toHaveCount(0);
   expect(await panel.evaluate((section) => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
+  const dialog = await openPlayerAppFocus(page, panel);
+  const position = dialog.locator('[data-focus-position="CMF-6"]');
+  const action = item => dialog.locator(`[data-focus-action="${item.id}"]`);
+  const publish = dialog.locator("[data-focus-publish]");
+  const feedback = dialog.locator("[data-gm-focus-feedback]");
+  await position.click();
+  await expect(position).toHaveAttribute("data-published-count", "0");
+  await expect(action(archived)).toHaveCount(0);
+  await expect(action(starterItems[3])).toHaveCount(0);
+  await action(second).click();
+  await expect(action(second)).toHaveAttribute("aria-pressed", "true");
+  await action(second).click();
+  await expect(action(second)).toHaveAttribute("aria-pressed", "false");
+  await expect(publish).toBeDisabled();
+  await action(second).click();
+  await action(first).click();
+  await expect(dialog.locator('[data-focus-action][aria-pressed="true"]')).toHaveCount(2);
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(writes).toHaveLength(0);
 
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   const gkPanel = slot.getByRole("region", { name: "GK app focus", exact: true });
@@ -321,39 +353,170 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await gkFirst.selectOption("gk-action-claim-cross");
   expect(await gkPanel.evaluate((section) => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
   await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
-  await expect(position).toHaveValue("CMF-6");
-  await expect(position.locator('option[value="GK"]')).toHaveCount(0);
-  await expect(primary).toHaveValue(second.id);
-  await expect(secondary).toHaveValue(first.id);
+  await openPlayerAppFocus(page, panel);
+  await expect(dialog.locator('[data-focus-position="GK"]')).toHaveCount(0);
+  await expect(action(second)).toHaveAttribute("aria-pressed", "true");
+  await expect(action(first)).toHaveAttribute("aria-pressed", "true");
+  await dialog.locator("[data-focus-close]").click();
+  await expect(dialog).toBeHidden();
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   await expect(gkFirst).toHaveValue("gk-action-claim-cross");
   await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
 
-  const preview = panel.getByRole("list", { name: "Player app preview" });
-  await expect(preview.getByRole("listitem")).toHaveText([
-    `${second.title}${second.when}`, `${first.title}${first.when}`,
-  ]);
+  await openPlayerAppFocus(page, panel);
+  const preview = dialog.getByRole("list", { name: "Player app preview" });
+  await expect(preview.locator("li strong")).toHaveText([second.title, first.title]);
+  await expect(preview.locator("li p")).toHaveText([second.when, first.when]);
   await expect(preview).not.toContainText(second.detail);
+  await page.setViewportSize({ width: 320, height: 764 });
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   expect(writes).toHaveLength(0);
-  await panel.getByRole("button", { name: "Publish to player app" }).click();
-  await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  await publish.click();
+  await expect(feedback).toHaveText("Published to the player app.");
   expect(writes[0]).toEqual({
     teamId, focusDate, activityId: singleTrainingId, positionFocus: { positionId: "CMF-6", revision: 0, items: [
       { id: second.id, revision: second.revision }, { id: first.id, revision: first.revision },
     ] },
   });
 
-  await position.selectOption("CB");
-  await expect(panel.locator("header p")).toHaveText("Not published");
-  await position.selectOption("CMF-6");
-  await expect(panel.locator("header p")).toHaveText("2 published");
-  await expect(primary).toHaveValue(second.id);
-  await expect(secondary).toHaveValue(first.id);
-  await primary.selectOption("");
-  await secondary.selectOption("");
-  await panel.getByRole("button", { name: "Remove player app focus" }).click();
-  await expect(panel.getByRole("status")).toHaveText("Focus removed from the player app.");
+  const defender = dialog.locator('[data-focus-position="CB"]');
+  await dialog.locator("[data-focus-back]").click();
+  await defender.click();
+  await expect(defender).toHaveAttribute("data-published-count", "0");
+  await expect(action(starterItems[3])).toHaveAttribute("aria-pressed", "false");
+  await dialog.locator("[data-focus-back]").click();
+  await position.click();
+  await expect(position).toHaveAttribute("data-published-count", "2");
+  await expect(preview.locator("li strong")).toHaveText([second.title, first.title]);
+  await action(second).click();
+  await action(first).click();
+  await expect(dialog.locator('[data-focus-action][aria-pressed="true"]')).toHaveCount(0);
+  await expect(position).toHaveAttribute("data-published-count", "2");
+  expect(writes).toHaveLength(1);
+  await publish.click();
+  await expect(feedback).toHaveText("Focus removed from the player app.");
+  await expect(position).toHaveAttribute("data-published-count", "0");
+  expect(writes).toHaveLength(2);
   expect(writes[1]).toEqual({ teamId, focusDate, activityId: singleTrainingId, positionFocus: { positionId: "CMF-6", revision: 1, items: [] } });
+});
+
+test("personal focus overrides the position for one linked player and can revert to the position", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const positionId = "CMF-6";
+  const focusPlayers = [
+    { id: "qa-alex", name: "Alex Taylor", positionId, linked: true },
+    { id: "qa-casey", name: "Casey Smith", positionId, linked: true },
+    { id: "qa-jamie", name: "Jamie Day", positionId, linked: false },
+  ];
+  const group = starterItems[2];
+  const first = { ...group, id: "qa-scan", title: "Scan before receiving", when: "A teammate prepares to pass.", revision: 3 };
+  const second = { ...group, id: "qa-press", title: "Protect the centre", subPhaseId: "high-press",
+    when: "The forward starts to press.", revision: 1 };
+  const { writes } = await mockCatalog(page, {
+    extraItems: [first, second], focusPlayers, sessionFocuses: [{ positionId, items: [group], revision: 7 }],
+  });
+  await openStaffHome(page);
+  const sessions = await selectSessionPlanner(page);
+  const focusDate = await sessions.locator(".session-date-pill.is-active").getAttribute("data-session-date");
+  const panel = sessions.getByRole("region", { name: "Player app focus", exact: true });
+  const dialog = await openPlayerAppFocus(page, panel);
+  const alex = dialog.locator('[data-focus-player="qa-alex"]');
+  const casey = dialog.locator('[data-focus-player="qa-casey"]');
+  const unlinked = dialog.locator('[data-focus-player="qa-jamie"]');
+  const publish = dialog.locator("[data-focus-publish]");
+  const titles = dialog.getByRole("list", { name: "Player app preview" }).locator("li strong");
+  const action = item => dialog.locator(`[data-focus-action="${item.id}"]`);
+  await expect(dialog.getByRole("progressbar", { name: "Players with focus" })).toHaveAttribute("max", "2");
+  await unlinked.click();
+  await expect(unlinked).toContainText("Not linked");
+  await expect(dialog.locator("[data-focus-action]")).toHaveCount(0);
+  await expect(publish).toBeDisabled();
+  await expect(titles).toHaveCount(0);
+
+  const findPlayer = dialog.getByRole("searchbox", { name: "Find a player" });
+  await findPlayer.fill("taylor");
+  await expect(casey).toHaveCount(0);
+  await alex.click();
+  await findPlayer.clear();
+  await expect(titles).toHaveText([group.title]);
+  await expect(publish).toBeDisabled();
+  const findAction = dialog.getByRole("searchbox", { name: "Search actions" });
+  await findAction.fill("scan");
+  await expect(action(second)).toHaveCount(0);
+  await action(first).click();
+  await findAction.clear();
+  await action(second).click();
+  await expect(action(group)).toBeDisabled();
+  await expect(titles).toHaveText([first.title, second.title]);
+  await dialog.locator("[data-focus-swap]").click();
+  await expect(titles).toHaveText([second.title, first.title]);
+  await expect(alex).toContainText("Draft");
+  await casey.click();
+  await expect(titles).toHaveText([group.title]);
+  await expect(publish).toBeDisabled();
+  await alex.click();
+  await expect(titles).toHaveText([second.title, first.title]);
+  expect(writes).toHaveLength(0);
+
+  await publish.click();
+  await expect(alex).toContainText("Personal");
+  await expect(alex).toHaveAttribute("data-published-count", "2");
+  const scope = { teamId, focusDate, activityId: singleTrainingId };
+  const recipient = { playerId: "qa-alex", positionId };
+  expect(writes).toEqual([{ ...scope, positionFocus: {
+    ...recipient, revision: 0, items: [second, first].map(({ id, revision }) => ({ id, revision })),
+  } }]);
+  await casey.click();
+  await expect(casey).toContainText("Position");
+  await expect(titles).toHaveText([group.title]);
+  await dialog.locator('[data-focus-mode="positions"]').click();
+  await dialog.locator('[data-focus-position="CMF-6"]').click();
+  const audience = dialog.locator(".fp-audience");
+  await expect(audience).toContainText("Casey Smith");
+  await expect(audience).not.toContainText(/Alex Taylor|Jamie Day/);
+  await expect(titles).toHaveText([group.title]);
+
+  await dialog.locator('[data-focus-mode="players"]').click();
+  await alex.click();
+  await expect(titles).toHaveText([second.title, first.title]);
+  await dialog.locator('[data-focus-remove="0"]').click();
+  await dialog.locator('[data-focus-remove="0"]').click();
+  await expect(titles).toHaveText([group.title]);
+  await expect(publish).toHaveText("Restore position focus");
+  expect(writes).toHaveLength(1);
+  await publish.click();
+  await expect(alex).toContainText("Position");
+  await expect(alex).toHaveAttribute("data-published-count", "1");
+  await expect(titles).toHaveText([group.title]);
+  await expect(publish).toBeDisabled();
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual({ ...scope, positionFocus: { ...recipient, revision: 1, items: [] } });
+});
+
+test("a conflicting publication never overwrites the latest focus or clears another player's draft", async ({ page }) => {
+  const focusPlayers = ["Alex", "Charlie"].map(name => ({ name, id: name, positionId: "CMF-6", linked: true }));
+  const { writes } = await mockCatalog(page, { focusPlayers });
+  await openStaffHome(page);
+  const sessions = await selectSessionPlanner(page);
+  const dialog = await openPlayerAppFocus(page, sessions.getByRole("region", { name: "Player app focus", exact: true }));
+  const choose = name => dialog.locator(`[data-focus-player="${name}"]`).click();
+  const action = dialog.locator("[data-focus-action]");
+  const publish = dialog.locator("[data-focus-publish]");
+  await choose("Charlie");
+  await action.click();
+  await choose("Alex");
+  await action.click();
+  await page.route("**/api/game-model", route => route.fulfill({ status: 409, json: { ok: false } }), { times: 1 });
+  await publish.click();
+  await expect(dialog.getByRole("alert")).toContainText("Reload");
+  await expect(publish).toBeDisabled();
+  await dialog.locator("[data-focus-reload]").click();
+  await expect(action).toHaveAttribute("aria-pressed", "false");
+  await expect(publish).toBeDisabled();
+  await choose("Charlie");
+  await expect(action).toHaveAttribute("aria-pressed", "true");
+  await expect(publish).toBeEnabled();
+  expect(writes).toHaveLength(0);
 });
 
 test("Session Planner publishes and removes GK focus for the chosen training only", async ({ page }) => {
@@ -369,8 +532,11 @@ test("Session Planner publishes and removes GK focus for the chosen training onl
   const sessions = await selectSessionPlanner(page);
   await sessions.locator(`[data-session-date="${date}"]`).click();
   const team = sessions.getByRole("region", { name: "Player app focus", exact: true });
-  await team.getByRole("combobox", { name: "Training session" }).selectOption("qa-pm");
-  await expect(team.getByRole("combobox", { name: "Position", exact: true })).toBeVisible();
+  const dialog = await openPlayerAppFocus(page, team);
+  await dialog.locator("[data-gm-focus-activity]").selectOption("qa-pm");
+  await expect(dialog.locator('[data-focus-position="CMF-6"]')).toBeVisible();
+  await dialog.locator("[data-focus-close]").click();
+  await expect(dialog).toBeHidden();
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   const panel = sessions.getByRole("region", { name: "GK app focus", exact: true });
   const training = panel.getByRole("combobox", { name: "Training session" });
@@ -465,38 +631,49 @@ test("Session Planner scopes position focus to the selected date and training", 
   const sessions = await selectSessionPlanner(page);
   await sessions.locator(`[data-session-date="${date}"]`).click();
   const panel = sessions.getByRole("region", { name: "Player app focus", exact: true });
-  const training = panel.getByRole("combobox", { name: "Training session", exact: true });
-  const position = panel.getByRole("combobox", { name: "Position", exact: true });
-  const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
-  await expect(training).toHaveValue("");
   await expect(panel.locator("time")).toHaveCount(0);
+  const dialog = await openPlayerAppFocus(page, panel);
+  const training = dialog.getByRole("combobox", { name: "Training session", exact: true });
+  const position = dialog.locator('[data-focus-position="CMF-6"]');
+  const primary = dialog.locator(`[data-focus-action="${action.id}"]`);
+  await expect(training).toHaveValue("");
   await expect(training.locator("option")).toHaveText(["Choose training", "09:00 · Morning training", "15:00 · Afternoon training"]);
   await expect(position).toHaveCount(0);
   await training.selectOption("qa-am");
-  await position.selectOption("CMF-6");
-  await expect(primary).toHaveValue("");
-  await primary.selectOption(action.id);
+  await position.click();
+  await expect(primary).toHaveAttribute("aria-pressed", "false");
+  await primary.click();
+  await expect(primary).toHaveAttribute("aria-pressed", "true");
   await training.selectOption("qa-pm");
   await expect(training).toBeFocused();
-  await expect(primary).toHaveValue("");
-  await primary.selectOption(action.id);
-  await panel.getByRole("button", { name: "Publish to player app" }).click();
-  await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  await position.click();
+  await expect(primary).toHaveAttribute("aria-pressed", "false");
+  await primary.click();
+  expect(writes).toHaveLength(0);
+  await dialog.locator("[data-focus-publish]").click();
+  await expect(dialog.locator("[data-gm-focus-feedback]")).toHaveText("Published to the player app.");
   expect(writes).toEqual([{
     teamId, focusDate: date, activityId: "qa-pm",
     positionFocus: { positionId: "CMF-6", revision: 0, items: [{ id: action.id, revision: action.revision }] },
   }]);
+  await dialog.locator("[data-focus-close]").click();
+  await expect(dialog).toBeHidden();
   await sessions.locator(`[data-session-date="${offDay}"]`).click();
   await expect(panel).toContainText("No scheduled training");
-  await expect(position).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Publish to player app" })).toHaveCount(0);
+  await expect(panel.locator("[data-focus-open]:enabled, [data-focus-publish]")).toHaveCount(0);
+  await expect(dialog).toBeHidden();
   await sessions.locator(`[data-session-date="${date}"]`).click();
+  await openPlayerAppFocus(page, panel);
   await expect(training).toHaveValue("");
   await training.selectOption("qa-am");
-  await position.selectOption("CMF-6");
-  await expect(primary).toHaveValue("");
+  await position.click();
+  await expect(primary).toHaveAttribute("aria-pressed", "false");
+  await expect(position).toHaveAttribute("data-published-count", "0");
   await training.selectOption("qa-pm");
-  await expect(primary).toHaveValue(action.id);
+  await position.click();
+  await expect(primary).toHaveAttribute("aria-pressed", "true");
+  await expect(position).toHaveAttribute("data-published-count", "1");
+  expect(writes).toHaveLength(1);
   expect(reads).toEqual(expect.arrayContaining([[date, null], [date, "qa-am"], [date, "qa-pm"], [offDay, null]]));
 });
 

@@ -10,7 +10,8 @@ export function createEditor(session, copy = false) {
   if (!session) return { exercises: [newExercise()] };
   const exercises = session.exercises.map(({ id, name, sets, reps, load, rest, note, media }) =>
     ({ id: copy ? crypto.randomUUID() : id, name, sets, reps, load, rest, note,
-      ...(media && { media, origin: { playerId: session.playerId, day: session.day, revision: session.revision, exerciseId: id } }),
+      ...(media && { media, origin: session.programId ? { programId: session.programId, exerciseId: id }
+        : { playerId: session.playerId, day: session.day, revision: session.revision, exerciseId: id } }),
     }));
   return { exercises };
 }
@@ -26,8 +27,9 @@ export function liftPayload({ playerId, day, saved, editor }, action) {
     id, name: name.trim(), sets: Number(sets), reps: reps.trim(),
     load: load.trim(), rest: rest.trim(), note: note.trim(), ...(media && { media }),
   }));
+  if (action === "save-program") return { action, title: editor.title.trim(), exercises };
   // Preserve existing session text only on its own player/day. Copies start with no private note.
-  return { ...address, title: saved?.title || "Strength training", note: saved?.note ?? "", exercises };
+  return { ...address, title: saved?.title || editor.title || "Strength training", note: saved?.note ?? "", exercises };
 }
 
 function validWeek(data, week) {
@@ -51,9 +53,10 @@ function validWeek(data, week) {
   });
 }
 
-export async function liftRequest(week, token, signal, body) {
+export async function liftRequest(week, token, signal, body, program) {
   if (!token) throw Object.assign(new Error(), { status: 401 });
   const params = new URLSearchParams({ view: "lift", week });
+  if (program) params.set("program", program);
   const response = await fetch(`/api/performance-load-plan?${params}`, {
     cache: "no-store", method: body ? "POST" : "GET",
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),

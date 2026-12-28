@@ -1,29 +1,35 @@
 import { dateLabel, isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
-import { canEdit, createEditor, liftPayload, maxExercises, newExercise, requestLift } from "./performance-lift-data.mjs";
+import { canEdit, createEditor, liftPayload, maxExercises, newExercise, requestLift, liftRequest } from "./performance-lift-data.mjs";
 import { teamLiftDays } from "./performance-lift-schedule.mjs";
+import { positionGroup } from "./performance-squad-roster.mjs";
+import { filterBoard } from "./performance-lift-board.mjs";
+import { filledRows } from "./performance-lift-program-data.mjs";
+import { openLiftLibrary } from "./performance-lift-library.mjs";
 import { renderLift } from "./performance-lift-renderer.mjs";
 import { editMedia, previewMedia, uploadFiles } from "./performance-lift-media.mjs";
 
 // Squad supplies display order and photos. Only the Lift response determines membership.
 function rosterPlayers(players, squad) {
   if (!Array.isArray(squad)) return players;
-  const profiles = new Map(squad.map(({ id, photoUrl }, order) => [id, { order, photoUrl }]));
+  const profiles = new Map(squad.map((p, order) => [p.id, { order, photoUrl: p.photoUrl, position: positionGroup(p) }]));
   const rank = player => profiles.get(player.id)?.order ?? squad.length;
   return players.map(({ id, name }) => {
     const profile = profiles.get(id);
-    return { id, name, portrait: profile && { id, name, photoUrl: profile.photoUrl } };
+    return { id, name, position: profile?.position, portrait: profile && { id, name, photoUrl: profile.photoUrl } };
   }).sort((left, right) => rank(left) - rank(right));
 }
 
 export function createLift({ getToken, escape, active, getLiftSquad, openDate }) {
   let state;
   let playerId = "";
+  let detail = false;
   const current = s => s === state && active() && s.host.isConnected;
 
   function reset() {
     state?.host.querySelector("dialog")?.close();
     state?.controller.abort();
     state = null;
+    detail = false;
     playerId = "";
   }
 
@@ -38,6 +44,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     s.playerId = playerId = s.player?.id || "";
     s.saved = s.data.sessions.find(session => session.playerId === playerId && session.day === day);
     s.editor = createEditor(copy || s.saved, Boolean(copy));
+    if (copy?.programId) s.editor.title = copy.title;
     s.dirty = Boolean(copy);
     s.copyPlayer = playerId;
     s.copyDay = day < s.data.today ? s.data.today : shiftDate(day, 1);
@@ -52,6 +59,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     const scrollTop = host.querySelector("[data-lift-roster]")?.scrollTop;
     host.querySelector("dialog")?.close();
     host.innerHTML = renderLift(s, escape);
+    filterBoard(s);
     const roster = host.querySelector("[data-lift-roster]");
     if (roster) {
       if (scrollTop != null) roster.scrollTop = scrollTop;
@@ -67,8 +75,11 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
 
   function failure(s, error, action) {
     if ([401, 403].includes(error.status)) {
-      Object.assign(s, { data: null, saved: null, editor: null, player: null, dirty: false });
+      detail = false;
+      Object.assign(s, { screen: "board", data: null, saved: null, editor: null, player: null, dirty: false });
       s.error = "Lift access is unavailable. Check your sign-in and team permissions.";
+    } else if (action === "save-program") {
+      s.error = error.reason || "Could not confirm the program was saved. Check the library before trying again.";
     } else if (error.status === 409) {
       s.error = error.reason || "The session changed. Refresh Lift before continuing.";
     } else {
@@ -88,9 +99,19 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     try {
       const token = await getToken();
       if (!current(s)) return;
-      if (action === "draft" || action === "publish") await uploadFiles(s, token);
+      if (["draft", "publish", "save-program"].includes(action)) await uploadFiles(s, token);
       if (!current(s)) return;
       const body = action ? liftPayload(s, action) : undefined;
+      if (action === "save-program") {
+        const saved = await liftRequest(week, token, s.controller.signal, body);
+        if (!current(s)) return;
+        if (!saved.id || saved.title !== body.title) throw Error();
+        detail = false;
+        s.screen = "board";
+        select(s, day);
+        s.notice = `“${saved.title}” saved to the program library.`;
+        return;
+      }
       const data = await requestLift(week, token, s.controller.signal, body);
       if (!current(s)) return;
       if (copy) {
@@ -103,6 +124,8 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
           return;
         }
         playerId = s.copyPlayer;
+        detail = true;
+        s.screen = "editor";
       }
       s.data = { ...data, players: rosterPlayers(data.players, getLiftSquad?.()) };
       // During the first read the date picker may move within this week.
@@ -158,7 +181,25 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     const control = event.target.closest("[data-lift-action]");
     if (!control || !current(s) || s.busy) return;
     const action = control.dataset.liftAction;
-    if (action === "preview") {
+    if (action === "board" && canLeave()) {
+      detail = false;
+      s.screen = "board";
+      select(s, s.day);
+      draw(s, "[data-lift-search]");
+    } else if (action === "open") {
+      detail = true;
+      s.screen = "editor";
+      playerId = control.value;
+      select(s, s.day);
+      draw(s);
+    } else if (action === "create") {
+      startProgram(s);
+    } else if (["library", "exercises", "csv"].includes(action)) {
+      openLiftLibrary(s, action, { escape, getToken, current,
+        apply: (source, destination) => useProgram(s, source, destination),
+        denied: error => { failure(s, error); draw(s); },
+      });
+    } else if (action === "preview") {
       const row = s.editor.exercises[Number(control.dataset.mediaIndex)];
       if (row?.file || row?.origin) void previewMedia(s, row, getToken);
     } else if (action === "refresh") {
@@ -174,12 +215,18 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
       if (window.confirm(`Withdraw the ${dateLabel(s.day)} session from FS Player for ${s.player.name}?`)) {
         void request(s, { action });
       }
-    } else if (canEdit(s)) {
+    } else if (s.screen === "builder" || canEdit(s)) {
       if (action === "file") {
         control.closest("fieldset").querySelector("[data-lift-file]").click();
       } else if (["youtube", "cancel-link", "attach", "detach"].includes(action)) {
         changeMedia(s, control, action);
-      } else if (action === "draft" || action === "publish") {
+      } else if (["draft", "publish", "save-program"].includes(action)) {
+        if ((action === "save-program") !== (s.screen === "builder")) return;
+        if (action === "save-program") {
+          const name = s.host.querySelector("[data-program-name]");
+          name.setCustomValidity(name.value.trim() ? "" : "Enter a program name.");
+          if (!name.reportValidity()) return;
+        }
         if (!control.form.reportValidity()) return;
         for (const [index, row] of s.editor.exercises.entries()) {
           if (row.link === undefined) continue;
@@ -194,6 +241,36 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     }
   }
 
+  function startProgram(s, source) {
+    s.screen = "builder";
+    s.editor = { ...createEditor(source, true), title: source?.csvTitle || "" };
+    s.dirty = !!source;
+    s.copyOpen = false;
+    s.notice = s.error = "";
+    draw(s, "[data-program-name]");
+  }
+
+  function useProgram(s, source, destination) {
+    if (!current(s) || s.busy) return;
+    if (destination) {
+      s.copyPlayer = destination.playerId;
+      s.copyDay = destination.day;
+      void request(s, { copy: source });
+      return;
+    }
+    if (s.screen === "board") return startProgram(s, source);
+    if (s.screen !== "builder" && !canEdit(s)) return;
+    const existing = filledRows(s.editor);
+    if (existing.length + source.exercises.length > maxExercises) return;
+    s.editor.exercises = [...existing, ...createEditor(source, true).exercises];
+    if (s.screen === "builder") s.editor.title ||= source.csvTitle || "";
+    else if (!existing.length && source.programId) s.editor.title = source.title;
+    s.dirty = true;
+    s.copyOpen = false;
+    s.notice = "Exercises added. Review the loads before saving.";
+    draw(s, `[data-lift-row="${existing.length}"] [data-lift-field="name"]`);
+  }
+
   function choosePlayer(s, id) {
     if (s.playerId === id || !canLeave()) return;
     playerId = id;
@@ -203,9 +280,20 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
 
   function input(s, field) {
     if (!current(s) || s.busy) return;
+    if (field.matches("[data-lift-search]")) {
+      s.query = field.value;
+      return filterBoard(s);
+    }
+    if (field.matches("[data-program-name]")) {
+      field.setCustomValidity("");
+      s.editor.title = field.value;
+      s.dirty = true;
+      s.host.querySelector("[data-lift-dirty]").hidden = false;
+      return;
+    }
     if (field.matches("[data-lift-copy-day]")) s.copyDay = field.value;
     const isLink = field.matches("[data-youtube]");
-    if ((!field.dataset.liftField && !isLink) || !canEdit(s)) return;
+    if ((!field.dataset.liftField && !isLink) || (s.screen !== "builder" && !canEdit(s))) return;
     const row = field.closest("[data-lift-row]");
     if (!row) return;
     const target = s.editor.exercises[Number(row.dataset.liftRow)];
@@ -227,7 +315,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     }
     if (!state || weekDates(state.day)[0] !== weekDates(day)[0]) {
       state?.controller.abort();
-      state = { day, controller: new AbortController() };
+      state = { day, screen: detail ? "editor" : "board", controller: new AbortController() };
     }
     const s = state;
     s.host = host;
@@ -236,7 +324,11 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
     host.oninput = event => input(s, event.target);
     host.onchange = ({ target }) => {
       if (!current(s) || s.busy) return;
-      if (target.matches("[data-lift-file]") && canEdit(s) && target.files[0]) {
+      if (target.matches("[data-lift-filter]")) {
+        s.filter = target.value;
+        return filterBoard(s);
+      }
+      if (target.matches("[data-lift-file]") && (s.screen === "builder" || canEdit(s)) && target.files[0]) {
         changeMedia(s, target, "file", target.files[0]);
         return;
       }
@@ -247,17 +339,20 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
       if (target.matches("[data-lift-copy-player]")) s.copyPlayer = target.value;
     };
     host.onkeydown = event => {
-      if (event.key === "Enter" && event.target.matches("[data-youtube]") && current(s) && !s.busy && canEdit(s)) {
+      if (event.key === "Enter" && event.target.matches("[data-youtube]") && current(s) && !s.busy && (s.screen === "builder" || canEdit(s))) {
         event.preventDefault();
         changeMedia(s, event.target, "attach");
       }
     };
     host.onsubmit = event => event.preventDefault();
-    if (s.day !== day && s.data) select(s, day);
+    if (s.day !== day && s.data) {
+      if (s.screen === "builder") s.screen = "board";
+      select(s, day);
+    }
     s.day = day;
     if (!s.data && !s.busy && !s.error) void request(s);
     else draw(s);
   }
 
-  return { mount, reset, canLeave, selectPlayer: id => { playerId = id; } };
+  return { mount, reset, canLeave, selectPlayer: id => { playerId = id; detail = Boolean(id); } };
 }

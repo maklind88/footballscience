@@ -178,12 +178,56 @@ async function playback(res, rpc, store, body, actorId, playerId, teamId, last) 
   return sendJson(res, 200, { ok: true, kind: file.kind, url: await store.sign(file) });
 }
 
+// Staff programs share Lift's validation and media bucket. The library never receives a player or a day.
+async function library(res, { actor, scope, rpc, store, program, body }) {
+  const team = scope.teamId;
+  const query = p_request => rpc("performance_lift_library", { p_actor: actor.id, p_team: team, p_request });
+  if (program === "list") {
+    const { programs } = await query({ action: "list" });
+    if (!Array.isArray(programs) || !programs.every(item => exerciseKey(item?.id) && validText(item.title, 100, true)
+      && Array.isArray(item.names) && item.names.length > 0 && item.names.length <= 24
+      && item.names.every(name => validText(name, 100, true)))) throw Error();
+    return sendJson(res, 200, { ok: true, programs: programs.map(({ id, title, names }) => ({ id, title, names })) });
+  }
+  if (body?.action === "program-upload") {
+    const kind = uploadKind(body.mime, body.size);
+    if (!allowedKeys(body, ["action", "mime", "size"]) || !kind) return fail(res, 400, "Check the size and format of the file.");
+    return sendJson(res, 200, { ok: true, ...await store.upload(team, kind) });
+  }
+  if (body?.action === "save-program") {
+    if (!allowedKeys(body, ["action", "title", "exercises"])) return fail(res, 400, invalid);
+    const plan = prescription(body, false, team);
+    if (!plan) return fail(res, 400, invalid);
+    if (!await verifyFiles(plan.exercises, store)) return fail(res, 422, "Remove or replace unverified exercise media.");
+    const saved = await query({ action: "save", title: plan.title, exercises: plan.exercises });
+    if (saved?.conflict) return fail(res, 409, "This program name is taken. Choose another name.");
+    if (!exerciseKey(saved?.id) || saved.title !== plan.title) throw Error();
+    return sendJson(res, 200, { ok: true, id: saved.id, title: saved.title });
+  }
+  const id = program ?? body?.programId;
+  if (!exerciseKey(id) || (body && (!allowedKeys(body, ["action", "programId", "exerciseId"]) ||
+      !exerciseKey(body.exerciseId)))) return fail(res, 400, invalid);
+  const result = await query({ action: "read", id });
+  if (result?.missing) return fail(res, 404, "This program is unavailable.");
+  if (result?.id !== id || !Array.isArray(result.exercises)) throw Error();
+  const plan = prescription(result, true, team);
+  if (!plan) throw Error();
+  if (body) {
+    const file = result.exercises.find(item => item.id === body.exerciseId)?.media;
+    if (!file || file.kind === "youtube" || file.teamId !== team) return fail(res, 403, "This demonstration is unavailable.");
+    return sendJson(res, 200, { ok: true, kind: file.kind, url: await store.sign(file) });
+  }
+  const exercises = plan.exercises.map(({ done, ...row }) => row);
+  return sendJson(res, 200, { ok: true, program: { id, title: plan.title, exercises } });
+}
+
 async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam,
   readRoster = activeRoster, rpc = callCheckinRpc, today = playerDay, store = mediaStore }) {
   const write = req.method === "POST";
   if (!write && req.method !== "GET") return fail(res, 405, "Method not allowed.");
   const week = params.get("week");
-  if (params.size !== 2 || !checkinWeekEnd(week) || week < "0001-01-01" || !isDay(shift(week, 6))) {
+  const program = write ? null : params.get("program");
+  if (params.size !== (program === null ? 2 : 3) || !checkinWeekEnd(week) || week < "0001-01-01" || !isDay(shift(week, 6))) {
     return fail(res, 400, "Choose the Monday of the Lift week.");
   }
   if (write && !/^application\/json(?:\s*;|$)/i.test(req.headers?.["content-type"] || "")) {
@@ -200,6 +244,9 @@ async function handleStaffLift(req, res, { actor, params, readScope, resolveTeam
     if (!enforceApiPermission(req, res, { route: "/api/performance-load-plan", actor: scope.actor, requireAuth: true }).ok) return;
     const last = shift(week, 6);
     const body = write ? await parseJsonBody(req, { maxBytes: 96 * 1024 }) : null;
+    if (program !== null || ["save-program", "program-media", "program-upload"].includes(body?.action)) {
+      return await library(res, { actor, scope, rpc, store, program, body });
+    }
     const media = ["upload", "media"].includes(body?.action);
     const change = write && !media ? staffChange(body, week, last, today(), scope.teamId) : null;
     if (write && !media && !change) return fail(res, 400, invalid);

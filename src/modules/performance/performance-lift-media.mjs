@@ -86,7 +86,8 @@ export async function uploadFiles(s, token) {
     const signal = s.controller.signal;
     try {
       const { media, url } = await liftRequest(weekDates(day)[0], token, signal, {
-        action: "upload", playerId, day, size: file.size, mime: file.type,
+        ...(s.screen === "builder" ? { action: "program-upload" } : { action: "upload", playerId, day }),
+        size: file.size, mime: file.type,
       });
       if (media?.kind !== file.type.split("/")[0] || !media.id || !url.startsWith("https://")) throw Error();
       const result = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": file.type },
@@ -125,8 +126,8 @@ export async function previewMedia(s, row, getToken) {
     let file = row.file;
     if (!file) {
       const signal = AbortSignal.any([controller.signal, s.controller.signal, AbortSignal.timeout(60000)]);
-      const data = await liftRequest(weekDates(row.origin.day)[0], await getToken(), signal,
-        { action: "media", ...row.origin });
+      const data = await liftRequest(weekDates(row.origin.day || s.day)[0], await getToken(), signal,
+        { action: row.origin.programId ? "program-media" : "media", ...row.origin });
       if (data.kind !== row.media.kind || !data.url.startsWith("https://")) throw Error();
       const response = await fetch(data.url, { signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
       if (!response.ok) throw Error();

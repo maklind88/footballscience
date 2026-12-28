@@ -1,3 +1,5 @@
+@import url("./performance-lift-programs.css");
+
 /* Lift shares the Performance date picker, typography and palette. */
 #performanceWorkspace .pr-lift-toolbar,
 #performanceWorkspace .pr-lift-toolbar > div {

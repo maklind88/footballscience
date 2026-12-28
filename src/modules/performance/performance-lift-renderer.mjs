@@ -1,14 +1,9 @@
-import { renderPlayerProfileAvatar } from "../squad/player-profile-ui-helpers.mjs";
+import { renderBoard, portrait, sessionLabel as label, icon } from "./performance-lift-board.mjs";
 import { dateLabel, weekDates } from "./performance-overview.mjs";
 import { canEdit, maxExercises } from "./performance-lift-data.mjs";
 import { mediaControls } from "./performance-lift-media.mjs";
 
 const done = session => session.exercises.filter(row => row.done).length;
-const label = session => {
-  if (!session) return "Empty";
-  if (session.status !== "published") return session.status === "withdrawn" ? "Withdrawn" : "Draft";
-  return done(session) === session.exercises.length ? "Complete" : done(session) ? "In progress" : "Published";
-};
 
 function button(key, text, attrs = "") {
   return `<button type="button" data-lift-action="${key}" ${attrs}>${text}</button>`;
@@ -25,10 +20,6 @@ function weeklyStatus(sessions) {
   ].filter(Boolean).join(" · ") || "No plan";
 }
 
-function portrait(player) {
-  const avatar = renderPlayerProfileAvatar(player.portrait || { name: player.name }, "pr-lift-avatar");
-  return `<span class="pr-lift-portrait" aria-hidden="true">${avatar}</span>`;
-}
 
 function roster(s, escape) {
   const { players, sessions } = s.data;
@@ -100,14 +91,17 @@ function editSession(s, escape) {
   const { exercises } = s.editor;
   return `<form class="pr-lift-editor" aria-label="Lift session" autocomplete="off">
     <div class="pr-lift-list">${exercises.map((row, index) => exercise(row, index, exercises.length, escape)).join("")}</div>
-    ${button("add", "+ Add exercise", exercises.length === maxExercises ? "disabled" : "")}
+    <header>${button("add", "+ Add exercise", exercises.length === maxExercises ? "disabled" : "")}
+      ${button("exercises", icon("lift") + " Browse exercises")}</header>
+    ${s.screen === "builder" ? `<footer><p>Shared with Performance staff. Assign to players separately.</p>
+      ${button("save-program", "Save program", 'class="pr-lift-primary"')}</footer>` : `
     <footer>
       <p>Only ${escape(s.player.name)} will see this session in FS Player after publication.</p>
       <div class="pr-lift-buttons">
         ${button("draft", "Save draft", 'class="pr-lift-secondary"')}
         ${button("publish", "Publish to FS Player", 'class="pr-lift-primary"')}
       </div>
-    </footer>
+    </footer>`}
   </form>`;
 }
 
@@ -158,12 +152,15 @@ function session(s, escape, days) {
   const progress = uploading ? "Uploading media…" : "Working…";
   const status = s.saved ? label(s.saved) : canEdit(s) ? "New session" : "No session";
   return `<div class="pr-lift-plan">
-    <h3>${escape(s.player.name)}</h3>
+    <header><h3>${escape(s.player.name)}</h3>${canEdit(s)
+      ? button("library", icon("book") + " Load program", 'class="pr-lift-secondary"')
+      : ""}</header>
     ${calendar(s, escape, days)}
     <div class="pr-lift-date"><strong>${dateLabel(s.day, { weekday: "long", day: "numeric", month: "long" })}</strong>
       ${s.teamDays.has(s.day) ? `<span class="pr-lift-source">${escape(s.teamDays.get(s.day))}</span>` : ""}
       <span>${status}</span><span data-lift-dirty${s.dirty ? "" : " hidden"}>Unsaved changes</span></div>
     ${copySession(s, escape)}
+    ${s.editor.title ? `<p class="pr-lift-loaded">${escape(s.editor.title)}</p>` : ""}
     ${s.error ? loadError(s.error, escape) : ""}
     <p role="status" tabindex="-1">${s.busy ? progress : escape(s.notice)}</p>
     ${canEdit(s) ? editSession(s, escape) : readSession(s, escape)}
@@ -171,8 +168,22 @@ function session(s, escape, days) {
 }
 
 export function renderLift(s, escape) {
+  if (s.data && s.screen === "board") return renderBoard(s, escape);
+  const back = button("board", "‹ All players");
+  if (s.data && s.screen === "builder") {
+    return `<div class="pr-lift-plan pr-lift-builder">
+      <header>${back}${button("library", icon("book") + " Load program", 'class="pr-lift-secondary"')}</header>
+      <div class="pr-lift-program-name">
+        <label>Program name<input data-program-name required maxlength="100" placeholder="Name your strength program" value="${escape(s.editor.title)}"></label>
+        ${button("csv", icon("upload") + " Upload CSV", 'class="pr-lift-secondary"')}
+      </div>
+      <span data-lift-dirty${s.dirty ? "" : " hidden"}>Unsaved changes</span>
+      ${s.error ? `<p role="alert" tabindex="-1">${escape(s.error)}</p>` : ""}
+      <p role="status" tabindex="-1">${s.busy ? "Saving program…" : escape(s.notice)}</p>
+      ${editSession(s, escape)}</div>`;
+  }
   if (s.player) {
-    return `<div class="pr-lift-body">${roster(s, escape)}${session(s, escape, weekDates(s.day))}</div>`;
+    return `<div class="pr-lift-back">${back}</div><div class="pr-lift-body">${roster(s, escape)}${session(s, escape, weekDates(s.day))}</div>`;
   }
   if (s.error) return loadError(s.error, escape);
   return `<p class="pr-lift-empty" tabindex="-1" role="status">${s.busy ? "Loading Lift…" : "No players on the active roster."}</p>`;

@@ -3,6 +3,49 @@ import { expect, test } from "@playwright/test";
 // The full Chromium headless channel supports the browser notification store.
 test.use({ channel: "chromium" });
 
+test("Chromium acknowledges each Staff test and keeps both notifications", async ({ baseURL, context, page }) => {
+  const origin = new URL(baseURL).origin;
+  const url = origin + "/qa/staff-test-probe.html";
+  await context.route(url, route => route.fulfill({ contentType: "text/html", body: "<title>Test</title>" }));
+  await context.grantPermissions(["notifications"], { origin });
+  await page.goto(url);
+  const cdp = await context.newCDPSession(page);
+  let registrationId;
+  cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
+    const root = registrations.find(r => r.scopeURL === origin + "/" && !r.isDeleted);
+    if (root) registrationId = root.registrationId;
+  });
+  await cdp.send("ServiceWorker.enable");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/footballscience-sw.js");
+    await navigator.serviceWorker.ready;
+    window.receipts = [];
+    window.channels = [];
+  });
+  await expect.poll(() => registrationId).toBeTruthy();
+  const tags = [];
+  for (let i = 0; i < 2; i++) {
+    const tag = await page.evaluate(() => {
+      const tag = "footballscience-chat-push-test-" + crypto.randomUUID();
+      const channel = new BroadcastChannel(tag);
+      window.channels.push(channel);
+      channel.onmessage = e => { window.receipts.push([tag, e.data]); channel.close(); };
+      return tag;
+    });
+    tags.push(tag);
+    await cdp.send("ServiceWorker.deliverPushMessage", {
+      origin, registrationId,
+      data: JSON.stringify({ schema: "footballscience-chat-push-v1", tag, body: "Staff test", test: true }),
+    });
+    await expect.poll(() => page.evaluate(() => window.receipts)).toEqual(tags.map(t => [t, "accepted"]));
+  }
+  const stored = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return (await registration.getNotifications()).map(n => n.tag);
+  });
+  expect(stored.sort()).toEqual(tags.sort());
+});
+
 test("Chromium receives a Staff feedback push after closing the app window", async ({ baseURL, context, page }) => {
   const origin = new URL(baseURL).origin;
   const fixtureUrl = `${origin}/qa/staff-worker-probe.html`;

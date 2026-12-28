@@ -9,14 +9,14 @@ const chatPath = "/?workspace=home&chatThread=dm%3Astaff-a%3Astaff-b&message=mes
 const chatUrl = `${origin}${chatPath}`;
 const source = readFileSync(new URL("../footballscience-sw.js", import.meta.url), "utf8");
 
-function createWorkerHarness(windows = []) {
+function createWorkerHarness(windows = [], { BroadcastChannel, showNotification } = {}) {
   const listeners = new Map();
   const calls = [];
   const imports = [];
   const self = {
     location: { origin },
     addEventListener: (type, listener) => listeners.set(type, listener),
-    registration: { showNotification: async (title, options) => calls.push(["show", title, options]) },
+    registration: { showNotification: showNotification || (async (title, options) => calls.push(["show", title, options])) },
     clients: {
       matchAll: async options => {
         calls.push(["match", options]);
@@ -25,7 +25,7 @@ function createWorkerHarness(windows = []) {
       openWindow: async url => calls.push(["open", url]),
     },
   };
-  vm.runInNewContext(source, { self, URL, importScripts: (...paths) => imports.push(...paths) });
+  vm.runInNewContext(source, { self, URL, BroadcastChannel, importScripts: (...paths) => imports.push(...paths) });
 
   async function dispatch(type, details) {
     const pending = [];
@@ -95,6 +95,25 @@ test("Staff worker brands a Chat notification and preserves its exact message li
   })]);
   await worker.dispatch("notificationclick", clickedNotification(worker.calls[0][2].data.url, worker.calls));
   expect(worker.calls.at(-1)).toEqual(["open", chatUrl]);
+});
+
+test("Staff test reports a rejected display without sharing payloads or acknowledging real messages", async () => {
+  const tag = "footballscience-chat-push-test-8170d97e-1ec4-45cc-bebd-cce0c22a2588";
+  const events = [];
+  const worker = createWorkerHarness([], {
+    BroadcastChannel: class {
+      constructor(name) { events.push(name); }
+      postMessage(status) { events.push(status); }
+      close() { events.push("closed"); }
+    },
+    showNotification: async () => { throw new Error("display rejected"); },
+  });
+  for (const test of [false, true]) {
+    await expect(worker.dispatch("push", pushPayload({
+      schema: "footballscience-chat-push-v1", test, tag, body: "synthetic text",
+    }))).rejects.toThrow("display rejected");
+  }
+  expect(events).toEqual([tag, "rejected", "closed"]);
 });
 
 test("Staff worker retains the test notification body without repeating the brand", async () => {

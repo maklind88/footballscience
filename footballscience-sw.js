@@ -102,16 +102,36 @@ function describeNotification(payload) {
   };
 }
 
-self.addEventListener("push", (event) => {
-  const { title, ...notification } = describeNotification(parsePushPayload(event));
-  event.waitUntil(
-    self.registration.showNotification(title, {
+// Only the initiating test listens on this random, short-lived channel.
+// Neither account data nor notification contents are sent to windows.
+function reportTestResult(payload, result) {
+  if (payload.schema !== "footballscience-chat-push-v1" || payload.test !== true ||
+      !/^footballscience-chat-push-test-[a-f0-9-]{36}$/i.test(payload.tag)) return;
+  try {
+    const channel = new BroadcastChannel(payload.tag);
+    channel.postMessage(result);
+    channel.close();
+  } catch {} // A receipt is optional and must never block a notification.
+}
+
+async function displayPush(payload) {
+  const { title, ...notification } = describeNotification(payload);
+  try {
+    await self.registration.showNotification(title, {
       ...notification,
       renotify: false,
       icon: "/assets/football-science-mark.png",
       badge: "/assets/football-science-mark.png",
-    })
-  );
+    });
+  } catch (error) {
+    reportTestResult(payload, "rejected");
+    throw error;
+  }
+  reportTestResult(payload, "accepted");
+}
+
+self.addEventListener("push", (event) => {
+  event.waitUntil(displayPush(parsePushPayload(event)));
 });
 
 self.addEventListener("notificationclick", (event) => {

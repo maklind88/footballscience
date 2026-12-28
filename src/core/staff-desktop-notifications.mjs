@@ -85,6 +85,11 @@ function createPanel(doc) {
         <span>Send a test</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
+      <button type="button" data-staff-notification-action="display" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>
+        <span>Test display only</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
     </div>
     <footer>
       <button type="button" data-staff-notification-action="disable" hidden>Turn off on this device</button>
@@ -106,6 +111,7 @@ export function bindStaffDesktopNotifications({
   let openedFor = "";
   let operation = 0;
   let feedback = null;
+  let lastCheck = null;
   let fromSignIn = false;
   const find = selector => dialog.querySelector(selector);
 
@@ -120,6 +126,7 @@ export function bindStaffDesktopNotifications({
     fromSignIn = Boolean(initialStatus);
     openedFor = user;
     feedback = null;
+    lastCheck = null;
     dialog = createPanel(documentRef);
     const panel = dialog;
     panel.addEventListener("click", event => {
@@ -143,7 +150,8 @@ export function bindStaffDesktopNotifications({
     if (!initialStatus) void run();
   }
 
-  function render(status, { message, failed, feedbackUnavailable } = {}) {
+  function render(status, { message, failed, feedbackUnavailable, diagnostic } = {}) {
+    lastCheck = { status, feedbackUnavailable };
     const blocked = status.permission === "denied";
     const unsupported = status.supported === false;
     const verified = status.ok === true && status.supported === true && !blocked;
@@ -164,6 +172,7 @@ export function bindStaffDesktopNotifications({
       ? `${detail} Player feedback settings could not be checked.` : detail;
     const hint = find("[data-staff-hint]");
     hint.textContent = blocked ? "Choose Allow under Notifications, then check again."
+      : diagnostic && enabled ? diagnostic
       : enable ? status.hint || (getChatLevel() === "muted"
         ? "Chat will stay muted. You can choose player feedback separately."
         : "Stay up to date with your team, even in another tab.")
@@ -171,12 +180,13 @@ export function bindStaffDesktopNotifications({
     hint.hidden = !hint.textContent;
     const visible = {
       enable, test: serviceAvailable && enabled, disable: enabled,
+      display: enabled && Boolean(diagnostic) && failed,
       check: retry, feedback: enabled && Boolean(feedback),
     };
     for (const button of dialog.querySelectorAll("[data-staff-notification-action]")) {
       button.disabled = button.hidden = !visible[button.dataset.staffNotificationAction];
     }
-    find(".staff-notification-settings").hidden = !visible.test && !visible.feedback;
+    find(".staff-notification-settings").hidden = !visible.test && !visible.feedback && !visible.display;
     find("[data-staff-feedback-row]").hidden = !visible.feedback;
     find('[data-staff-notification-action="feedback"]').setAttribute("aria-pressed", String(feedback?.enabled === true));
     find("footer [data-dismiss]").hidden = !fromSignIn || enabled;
@@ -188,22 +198,44 @@ export function bindStaffDesktopNotifications({
     const user = openedFor;
     const stillOpen = () => operation === current && dialog?.open && getStaffUserId() === user && Boolean(user);
     for (const button of dialog.querySelectorAll("[data-staff-notification-action]")) button.disabled = true;
-    find("[data-staff-notification-status]").textContent = action === "test" ? "Sending test…" : "Checking this device…";
+    find("[data-staff-notification-status]").textContent = action === "test"
+      ? "Sending a test and waiting for this browser…" : "Checking this device…";
     let message = "";
     let failed = false;
+    let delivery;
     try {
       const result = action === "enable" ? await push.subscribe(getChatLevel())
         : action === "test" ? await push.sendDeviceTest()
+        : action === "display" ? await push.testLocalDisplay()
         : action === "disable" ? await push.disableThisDevice()
         : action === "feedback" && feedback ? await push.setStaffFeedback(feedback.deviceId, !feedback.enabled) : null;
       failed = result?.ok === false;
       if (failed) message = result.reason || "This device could not be updated.";
-      if (action === "test" && result?.ok) message = "Test sent to this device. Check your system notifications.";
+      if ((action === "test" || action === "display") && result?.ok) {
+        message = result.message;
+        delivery = result.delivery;
+        failed = action === "test" && delivery !== "accepted";
+      }
     } catch (error) {
       failed = true;
       message = error?.message || "Desktop notifications could not be updated.";
     }
     if (!stillOpen()) return;
+    let diagnostic = "";
+    if (action === "test" || action === "display") {
+      diagnostic = failed && action === "test"
+        ? "Try a local display test to check banners without sending another push."
+        : "No banner? Check Focus or Do Not Disturb and allow banners for this browser in system settings.";
+      // Neither test changes preferences. A second round trip can mask the
+      // receipt and would make the local-only display test depend on a server.
+      if (lastCheck && (action === "display" || delivery)) {
+        render(lastCheck.status, { message, failed, diagnostic, feedbackUnavailable: lastCheck.feedbackUnavailable });
+        if (trigger && !dialog.contains(documentRef.activeElement)) {
+          (trigger.hidden ? find('[data-staff-notification-action="test"]') : trigger).focus();
+        }
+        return;
+      }
+    }
     const status = await push.status({ force: true }).catch(() => ({ ok: false }));
     if (!stillOpen()) return;
     let preference = null;
@@ -218,7 +250,7 @@ export function bindStaffDesktopNotifications({
     }
     if (!stillOpen()) return;
     feedback = typeof preference?.enabled === "boolean" ? { deviceId: status.deviceId, enabled: preference.enabled } : null;
-    render(status, { message, failed, feedbackUnavailable });
+    render(status, { message, failed, feedbackUnavailable, diagnostic });
     if (trigger && !dialog.contains(documentRef.activeElement)) {
       (trigger.hidden ? find("header button") : trigger).focus();
     }

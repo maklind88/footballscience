@@ -47,6 +47,47 @@ async function parseJsonResponse(response) {
   }
 }
 
+// Listen before the POST. The push may arrive while the server is still
+// recording the provider response. No timers run outside a manual test.
+function observeDeviceTest(win, registration) {
+  const testId = win.crypto?.randomUUID?.();
+  const tag = `footballscience-chat-push-test-${testId}`;
+  let channel;
+  let timer;
+  let listTimer;
+  try {
+    if (testId) channel = new win.BroadcastChannel(tag);
+  } catch {} // Some browsers support only the notification list.
+  const receipt = new Promise(resolve => {
+    if (channel) channel.onmessage = ({ data }) => {
+      if (data === "accepted" || data === "rejected") resolve(data);
+    };
+  });
+  return {
+    testId,
+    async wait() {
+      if (!testId || (!channel && !registration.getNotifications)) return "unknown";
+      const fallback = new Promise(resolve => {
+        timer = win.setTimeout(() => resolve("unknown"), 8000);
+        if (!registration.getNotifications) return;
+        // An older worker can display the new tag without sending a receipt.
+        listTimer = win.setTimeout(async () => {
+          try {
+            const entries = await registration.getNotifications({ tag });
+            if (entries.some(entry => entry.tag === tag)) resolve("accepted");
+          } catch {} // Leave the deadline in place.
+        }, 4000);
+      });
+      return Promise.race([receipt, fallback]);
+    },
+    close() {
+      if (timer !== undefined) win.clearTimeout(timer);
+      if (listTimer !== undefined) win.clearTimeout(listTimer);
+      channel?.close();
+    },
+  };
+}
+
 export function createChatPushClient(options = {}) {
   const win = options.win || (typeof window !== "undefined" ? window : null);
   const fetchImpl = options.fetchImpl || win?.fetch?.bind(win);
@@ -188,9 +229,13 @@ export function createChatPushClient(options = {}) {
     return registration;
   }
 
-  async function currentSubscription() {
+  async function currentRegistration() {
     if (!supported()) return null;
-    const registration = await win.navigator.serviceWorker.getRegistration("/") || await registerServiceWorker();
+    return await win.navigator.serviceWorker.getRegistration("/") || registerServiceWorker();
+  }
+
+  async function currentSubscription() {
+    const registration = await currentRegistration();
     return registration?.pushManager?.getSubscription?.() || null;
   }
 
@@ -242,13 +287,42 @@ export function createChatPushClient(options = {}) {
 
   async function sendDeviceTest() {
     const actorId = getCurrentActorId();
-    const subscription = await currentSubscription();
+    const registration = await currentRegistration();
+    const subscription = await registration?.pushManager?.getSubscription?.();
     if (!subscription) return { ok: false, reason: "Enable notifications on this device first." };
-    const payload = await apiRequest("POST", { action: "test-device", endpoint: subscription.endpoint }, actorId);
-    return {
-      ...payload,
-      hint: platformHint(),
-    };
+    const probe = observeDeviceTest(win, registration);
+    try {
+      const payload = await apiRequest("POST", {
+        action: "test-device", endpoint: subscription.endpoint, testId: probe.testId,
+      }, actorId);
+      if (!payload?.ok || payload.sent !== 1) return { ok: false, reason: "The push service did not accept the test." };
+      const delivery = await probe.wait();
+      if (actorId !== getCurrentActorId()) return { ok: false, reason: "The signed-in account changed." };
+      const message = delivery === "accepted" ? "This browser accepted the test notification."
+        : delivery === "rejected" ? "The test arrived, but this browser could not display it."
+        : "No confirmation from this browser. The push service accepted the test.";
+      return { ...payload, delivery, message, hint: platformHint() };
+    } finally {
+      probe.close();
+    }
+  }
+
+  async function testLocalDisplay() {
+    const actorId = getCurrentActorId();
+    const registration = await currentRegistration();
+    if (!registration?.showNotification || actorId !== getCurrentActorId() || win.Notification.permission !== "granted") {
+      return { ok: false, reason: "This browser cannot display notifications right now." };
+    }
+    try {
+      await registration.showNotification("Football Science", {
+        body: "Local display test only. No push was sent.",
+        icon: "/assets/football-science-mark.png",
+        data: { url: "/?workspace=home" },
+      });
+      return { ok: true, message: "Local display test only. This browser accepted the notification." };
+    } catch {
+      return { ok: false, reason: "This browser could not display the local test." };
+    }
   }
 
   async function disableThisDevice() {
@@ -405,6 +479,7 @@ export function createChatPushClient(options = {}) {
     getStaffFeedback,
     refreshExistingSubscription,
     sendDeviceTest,
+    testLocalDisplay,
     setStaffFeedback,
     sendTest,
     status,

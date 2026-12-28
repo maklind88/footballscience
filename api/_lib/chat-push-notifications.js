@@ -290,7 +290,9 @@ function pushPayload(actor = {}, thread = {}, message = {}) {
     schema: "footballscience-chat-push-v1",
     title: `New message from ${senderName(actor)}`,
     body: threadTitle(thread),
-    tag: `footballscience-chat-${normalizeString(thread.id, 80)}`,
+    // The hidden-tab fallback uses the same identity. Only another copy of
+    // this message should replace the notification silently.
+    tag: message.id ? `footballscience-chat-message-${message.id}` : `footballscience-chat-${normalizeString(thread.id, 80)}`,
     url,
     threadId: thread.metadata?.legacyThreadId || thread.id,
     messageId: message.id || "",
@@ -444,12 +446,14 @@ async function sendChatPushTest(actor = {}, body = {}, { deviceOnly = false } = 
       failed: 0,
     };
   }
+  const testId = deviceOnly && typeof body.testId === "string" && body.testId.length === 36 && isUuid(body.testId)
+    ? body.testId : crypto.randomUUID();
   const payload = {
     schema: "footballscience-chat-push-v1",
     title: "Football Science notifications",
     body: deviceOnly ? "This device can receive Staff notifications."
       : normalizeString(body.body || "Push notifications are enabled.", 120),
-    tag: "footballscience-chat-push-test",
+    tag: `footballscience-chat-push-test-${testId}`,
     url: "/?workspace=home",
     test: true,
   };

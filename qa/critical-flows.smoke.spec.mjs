@@ -1130,7 +1130,7 @@ test("Chat uses a branded native fallback when the browser tab is hidden", async
     body: "New message from QA Colleague · North Carolina Courage Chat",
     icon: "/assets/football-science-mark.png",
     badge: "/assets/football-science-mark.png",
-    tag: "footballscience-chat-team",
+    tag: "footballscience-chat-message-qa-background-notification",
     renotify: false,
   }]);
 });

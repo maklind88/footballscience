@@ -24,6 +24,8 @@ async function installPushBrowserFixture(page, { initialPermission = "default", 
     };
     const registration = {
       scope: `${location.origin}/`,
+      showNotification: async (title, options) => { window.__localBanner = { title, ...options }; },
+      getNotifications: async () => [],
       pushManager: {
         async getSubscription() { return subscribed ? subscription : null; },
         async subscribe() { subscribed = true; return subscription; },
@@ -59,6 +61,14 @@ test("Staff can enable and send a test to this desktop without changing another 
     }
     const body = route.request().postDataJSON();
     actions.push(body);
+    if (body.action === "test-device") {
+      // The push can arrive before the server finishes its bookkeeping.
+      await page.evaluate(id => {
+        const receipt = new BroadcastChannel("footballscience-chat-push-test-" + id);
+        receipt.postMessage("accepted");
+        receipt.close();
+      }, body.testId);
+    }
     if (body.action === "subscribe") enabled = true;
     if (body.action === "unsubscribe") enabled = false;
     if (body.action === "staff-feedback-opt-in") feedbackEnabled = body.enabled;
@@ -86,13 +96,56 @@ test("Staff can enable and send a test to this desktop without changing another 
   });
 
   await dialog.getByRole("button", { name: "Send a test" }).click();
-  await expect(dialog.getByRole("status")).toContainText("Test sent to this device");
-  expect(actions.find(action => action.action === "test-device")).toEqual({ action: "test-device", endpoint });
+  await expect(dialog.getByRole("status")).toContainText("This browser accepted the test notification.");
+  expect(actions.find(action => action.action === "test-device")).toEqual({
+    action: "test-device", endpoint, testId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+  });
 
   await dialog.getByRole("button", { name: "Turn off on this device" }).click();
   await expect(dialog.getByRole("status")).toContainText("Turn on system notifications");
   expect(actions.at(-1)).toEqual({ action: "unsubscribe", endpoint });
   await expect(feedback).toHaveCount(0);
+});
+
+test("A provider response alone never confirms delivery and display can be tested without a second push", async ({ page }) => {
+  await installStorageHealthAppFixture(page);
+  await installPushBrowserFixture(page, { initialPermission: "granted", initiallySubscribed: true });
+  const ids = [];
+  let requests = 0;
+  await page.route("**/api/push-subscriptions", async route => {
+    requests++;
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: { ok: true, configured: true, subscriptions: [{ id: "here", endpoint_hash: endpointHash }] } });
+    }
+    const body = route.request().postDataJSON();
+    if (body.action === "test-device") {
+      ids.push(body.testId);
+      if (ids.length === 2) await page.evaluate(([oldId, newId]) => {
+        for (const [id, status] of [[oldId, "accepted"], [newId, "rejected"]]) {
+          const receipt = new BroadcastChannel("footballscience-chat-push-test-" + id);
+          receipt.postMessage(status);
+          receipt.close();
+        }
+      }, ids);
+    }
+    return route.fulfill({ json: { ok: true, sent: 1, enabled: true } });
+  });
+  await page.goto("/?workspace=medical-team");
+  await waitForStorageHealthApp(page);
+  const dialog = await openDesktopNotifications(page);
+  const status = dialog.getByRole("status");
+  const testButton = dialog.getByRole("button", { name: "Send a test" });
+  await testButton.click();
+  await expect(status).toContainText("No confirmation from this browser", { timeout: 16000 });
+  const beforeDisplay = requests;
+  await dialog.getByRole("button", { name: "Test display only" }).click();
+  await expect(status).toContainText("Local display test only");
+  expect(await page.evaluate(() => window.__localBanner?.title)).toBe("Football Science");
+  expect(ids).toHaveLength(1);
+  expect(requests).toBe(beforeDisplay);
+  await testButton.click();
+  await expect(status).toContainText("could not display");
+  expect(ids[0]).not.toEqual(ids[1]);
 });
 
 test("Staff sees blocked notifications and can retry status and preference checks without sending push", async ({ page }) => {

@@ -234,6 +234,13 @@ test("chat push test delivery fails clearly without a registered device", () => 
   expect(renderer).toContain("Send test notification");
 });
 
+test("New chat messages alert separately while retries keep the same notification tag", () => {
+  const tag = id => pushModule._private.pushPayload({}, { id: "same-thread" }, { id }).tag;
+  expect(tag("one")).toBe("footballscience-chat-message-one");
+  expect(tag("two")).not.toBe(tag("one"));
+  expect(tag("one")).toBe(tag("one"));
+});
+
 test("Staff test delivery picks the endpoint owned by this signed-in account", async () => {
   const webPush = require("web-push");
   const { publicKey, privateKey } = webPush.generateVAPIDKeys();
@@ -266,6 +273,12 @@ test("Staff test delivery picks the endpoint owned by this signed-in account", a
     expect(await send({ endpoint: foreign })).toMatchObject({ ok: false, status: 409 });
     expect(await send({ endpoint, body: "Do not use custom test content" })).toMatchObject({ ok: true, sent: 1 });
     expect(signals).toEqual([{ endpoint, payload: expect.objectContaining({ body: "This device can receive Staff notifications." }) }]);
+    const testId = "8170d97e-1ec4-45cc-bebd-cce0c22a2588";
+    expect(await send({ endpoint, testId })).toMatchObject({ ok: true, sent: 1 });
+    expect(signals[1].payload.tag).toBe(`footballscience-chat-push-test-${testId}`);
+    expect(await send({ endpoint, testId: "not-a-test-id" })).toMatchObject({ ok: true, sent: 1 });
+    expect(signals[2].payload.tag).not.toContain("not-a-test-id");
+    expect(new Set(signals.map(s => s.payload.tag)).size).toBe(3);
   } finally {
     globalThis.fetch = previousFetch;
     webPush.sendNotification = previousSend;

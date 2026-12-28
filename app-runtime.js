@@ -2814,7 +2814,7 @@ const browserNotification = new win.Notification("Football Science", {
 body,
 icon: "/assets/football-science-mark.png",
 badge: "/assets/football-science-mark.png",
-tag: `footballscience-chat-${notification.threadId || notification.messageId || "message"}`,
+tag: notification.messageId ? `footballscience-chat-message-${notification.messageId}` : `footballscience-chat-${notification.threadId || "message"}`,
 renotify: false,
 });
 browserNotification.onclick = () => {
@@ -3473,7 +3473,7 @@ reason: error?.message || "Push test failed.",
 let testPushMessage = testResult?.reason || "Push test could not be sent to this device.";
 if (testResult?.ok && Number(testResult.sent || 0) > 0) {
 writeDashboardChatWidgetNotificationState({ level });
-testPushMessage = "Test push sent. If Football Science is in the background, it should appear as a system notification.";
+testPushMessage = testResult.message;
 }
 void refreshDashboardChatPushDiagnostics({ render: false, force: true });
 renderDashboardChatWidget();

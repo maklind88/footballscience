@@ -347,7 +347,7 @@ ${medicalStatusOptions
 <input type="date" value="${escapeHtml(selectedDate)}" data-medical-date-picker aria-label="Selected medical date" />
 </div>
 </div>
-<div class="medical-position-overview">
+<div class="medical-position-overview" data-roster-date="${escapeHtml(selectedDate)}">
 ${
   squadPlayers.length
     ? positionGroups.map(renderPositionGroup).join("")

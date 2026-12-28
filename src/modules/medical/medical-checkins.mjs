@@ -4,6 +4,7 @@ import { projectMedicalReports, uuidPattern } from "./medical-wellness-body-repo
 import { buildReadOnlyMedicalReport } from "./medical-wellness-body-report-view.mjs";
 import { checkinSquad } from "./medical-checkin-period.mjs";
 import { createCheckinList } from "./medical-checkin-list.mjs";
+import { createAvailabilityCheckins } from "./medical-availability-checkins.mjs";
 
 export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getRoster, request }) {
   const doc = host.ownerDocument;
@@ -24,9 +25,14 @@ export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspa
   const observer = new win.MutationObserver(() => { if (!current()) close(); });
   observer.observe(workspace, { attributes: true, attributeFilter: ["class", "hidden"], childList: true });
   let teamId, pending, detail, list, signature, active;
+  const compact = host.dataset.medicalWellnessTeam === "compact";
+  const roster = compact ? createAvailabilityCheckins(workspace, readDay) : null;
+  let timer;
   function close() {
     if (signal.aborted) return;
     life.abort();
+    win.clearTimeout(timer);
+    roster?.clear();
     observer.disconnect();
     host.replaceChildren();
     host.hidden = true;
@@ -37,6 +43,27 @@ export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspa
     if (!current() || (user && (user.id !== id || user.role !== role || user.status !== "active"))) close();
     else void refresh();
   }, { signal });
+
+  async function readDay(playerId, date, controller) {
+    const query = new URLSearchParams({ view: clinical ? "wellness-body-reports" : "wellness-body-reader",
+      teamId, player: playerId });
+    if (!clinical) query.set("date", date);
+    const path = clinical ? "/api/performance-load-plan?" : "/api/medical?";
+    try {
+      const data = await request(path + query, {
+        signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(15000)]),
+      });
+      if (!current() || controller.signal.aborted) return;
+      const matches = projectMedicalReports(data)?.filter(report => report.date === date);
+      if (!data.ok || ((!clinical || data.playerId !== undefined) && data.playerId !== playerId)
+        || matches?.length !== 1 || !matches[0].sensations.length) throw Error();
+      return matches[0];
+    } catch (error) {
+      if (!current() || controller.signal.aborted) return;
+      if ([401, 403].includes(error.status)) return close();
+      throw error;
+    }
+  }
 
   function back() {
     active = null;
@@ -92,22 +119,11 @@ export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspa
         selected.mode === "none" ? "No symptoms reported" : "Loading report…";
       content.replaceChildren(message);
       if (selected.mode !== "reported") return;
-      const query = new URLSearchParams({ view: clinical ? "wellness-body-reports" : "wellness-body-reader",
-        teamId, player: member.playerId });
-      if (!clinical) query.set("date", date);
-      const path = clinical ? "/api/performance-load-plan?" : "/api/medical?";
       try {
-        const data = await request(path + query, {
-          signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(15000)]),
-        });
+        const report = await readDay(member.playerId, date, controller);
+        if (report) content.replaceChildren(buildReadOnlyMedicalReport(doc, report));
+      } catch {
         if (!current() || controller.signal.aborted) return;
-        const matches = projectMedicalReports(data)?.filter(report => report.date === date);
-        if (!data.ok || (!clinical && data.playerId !== member.playerId) || matches?.length !== 1
-          || !matches[0].sensations.length) throw Error();
-        content.replaceChildren(buildReadOnlyMedicalReport(doc, matches[0]));
-      } catch (error) {
-        if (!current() || controller.signal.aborted) return;
-        if ([401, 403].includes(error.status)) return close();
         message.textContent = "Could not load this report.";
         const retry = doc.createElement("button");
         retry.type = "button";
@@ -135,6 +151,7 @@ export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspa
       const data = await request("/api/medical?view=wellness-body-checkins&teamId=" + teamId, options);
       if (!current() || controller.signal.aborted) return;
       const squad = checkinSquad(data, teamId, getRoster());
+      if (compact) return roster.show(squad, data);
       const key = JSON.stringify([data.from, data.today, data.queue, squad.map(member => member.playerId)]);
       if (list && key === signature) return;
       const previous = list;
@@ -153,6 +170,7 @@ export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspa
     } catch (error) {
       if (!current() || controller.signal.aborted) return;
       if ([401, 403].includes(error.status)) return close();
+      if (compact) return roster.clear();
       detail?.abort();
       active = null;
       list = null;
@@ -170,9 +188,16 @@ export function mountCheckins(host, { workspace, win, getCurrentUser, getWorkspa
       if (pending === controller) host.removeAttribute("aria-busy");
     }
   }
-  void refresh();
+  if (compact) timer = win.setTimeout(refresh, 300);
+  else void refresh();
   // Keep the selected period and open report across same-scope shell refreshes.
   function resume(next, focused) {
+    if (next.dataset.medicalWellnessTeam !== host.dataset.medicalWellnessTeam) return false;
+    if (compact) {
+      if (host !== next || !current()) return false;
+      if (pending && !host.hasAttribute("aria-busy")) void refresh();
+      return true;
+    }
     if (!list || next.closest('[data-workspace-view="medical-team"]') !== workspace) return false;
     const previous = host;
     host = next;

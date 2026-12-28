@@ -32,9 +32,13 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
 
   return async (host, { sameScope, inboxFocus } = {}) => {
     const showCheckins = host?.dataset.medicalWellnessTeam === "checkins";
-    if (showCheckins && sameScope && checkins?.resume(host, inboxFocus)) return;
-    checkins?.close();
-    checkins = undefined;
+    const compact = host?.dataset.medicalWellnessTeam === "compact";
+    const resumed = sameScope && (showCheckins || compact) && checkins?.resume(host, inboxFocus);
+    if (resumed && showCheckins) return;
+    if (!resumed) {
+      checkins?.close();
+      checkins = undefined;
+    }
     if (sameScope && host?.dataset.medicalWellnessTeam === "inbox" && reader?.resume(host, inboxFocus)) return reader.list;
     reader?.close();
     dispose?.();
@@ -43,10 +47,10 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const workspaceTeamId = getWorkspaceTeamId();
     const workspace = host.closest('[data-workspace-view="medical-team"]');
     const win = host.ownerDocument.defaultView;
-    if (showCheckins) {
+    if (!resumed && (showCheckins || compact)) {
       checkins = mountCheckins(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getRoster, request });
-      return;
     }
+    if (showCheckins) return;
     if (currentUser?.role === "admin" && host.dataset.medicalWellnessTeam === "inbox") {
       reader = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request,
         onClose: () => { reader = undefined; },
@@ -58,7 +62,6 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const controller = new AbortController();
     const { signal } = controller;
     const doc = host.ownerDocument;
-    const compact = host.dataset.medicalWellnessTeam === "compact";
     const isCurrent = () => !signal.aborted && host.isConnected && workspace.classList.contains("is-active") &&
       !workspace.hidden && getWorkspaceTeamId() === workspaceTeamId &&
       getCurrentUser()?.id === currentUser.id && getCurrentUser()?.role === "medical";

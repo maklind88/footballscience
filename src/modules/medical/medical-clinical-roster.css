@@ -1,3 +1,5 @@
+@import url("./medical-availability-checkins.css");
+
 #medicalTeamWorkspace .medical-layout {
   display: block;
   min-width: 0;

@@ -63,6 +63,8 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       const bridge = win?.footballScienceCentralState;
       const readScope = bridge?.getReadScope?.() || "";
       const user = deps.getCurrentUser?.();
+      const showRosterCheckins = showAvailabilityWorkspace && (deps.canMountWellnessReports?.() === true ||
+        (canViewPrivateDetails() && user?.role === "admin"));
       const scope = JSON.stringify([readScope, user?.id, user?.role, user?.status, deps.getWorkspaceTeamId?.(),
         canViewPrivateDetails(), deps.canEditMedicalTeam?.()]);
       const sameScope = renderedScope === scope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
@@ -123,7 +125,7 @@ ${
     ? rosterRenderer.renderAvailabilityWorkspace(message)
     : `${message ? `<div class="medical-message platform-inline-toast" role="status" aria-live="polite">${escapeHtml(message)}</div>` : ""}${renderOperationsSystem(availabilityReportDate, summary)}`
 }
-${showAvailabilityWorkspace && deps.canMountWellnessReports?.() === true ? '<div data-medical-wellness-team="compact" hidden></div>' : ""}
+${showRosterCheckins ? '<div data-medical-wellness-team="compact" hidden></div>' : ""}
 ${modal}
 </div>
 `;

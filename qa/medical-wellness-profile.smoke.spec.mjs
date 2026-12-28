@@ -161,6 +161,109 @@ for (const [role, width] of [["admin", 1470], ["medical", 820], ["admin", 390], 
   });
 }
 
+for (const [role, width] of [["admin", 1470], ["medical", 1024], ["medical", 820], ["admin", 390], ["medical", 320]]) {
+  test("Availability check-in for the selected player and day " + role + " at " + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 810 });
+    let allowed = true;
+    const methods = [];
+    page.on("request", request => {
+      if (request.url().includes("wellness-body-")) methods.push(request.method());
+    });
+    await page.route("**/api/medical?view=wellness-body-checkins*", route => {
+      expect(new URL(route.request().url()).searchParams.get("teamId")).toBe(teamId);
+      if (!allowed) return route.fulfill({ status: 403, json: { ok: false } });
+      const days = reports.map(({ date, bodyReport }) => ({ date, mode: bodyReport.mode,
+        symptoms: bodyReport.sensations.map(({ region, intensity }) => ({ region, intensity })).reverse() }));
+      return route.fulfill({ json: { ok: true, teamId, today: day, from: "2026-11-17", queue: [
+        { playerId: "other", playerName: "Demo Two", since: "2026-11-17", days: [] },
+        { playerId, playerName: "Alex Morganfield", since: "2026-11-17", days },
+      ] } });
+    });
+    await page.route("**/api/medical?view=wellness-body-reader*", route => {
+      const query = new URL(route.request().url()).searchParams;
+      expect([role, query.get("player"), query.get("teamId")]).toEqual(["admin", playerId, teamId]);
+      return route.fulfill({ json: { ok: true, playerId, reports: reports.filter(item => item.date === query.get("date")) } });
+    });
+    const { writes } = await openProfile(page, reports, true, role);
+    const date = page.locator("[data-medical-date-picker]");
+    const row = page.locator('[data-medical-roster-row="' + playerId + '"]');
+    const cell = row.locator(".medical-availability-checkin");
+    const panel = page.locator(".medical-availability-detail");
+    const pressed = () => row.locator("[data-medical-quick-recommend]").evaluateAll(els =>
+      els.map(el => [el.disabled, el.getAttribute("aria-pressed")]));
+    await date.fill(day);
+    const firstButton = row.locator("[data-medical-quick-recommend]").first();
+    const originalX = (await firstButton.boundingBox()).x;
+    await expect(cell).toContainText("Left knee · 5/10");
+    expect((await firstButton.boundingBox()).x).toBeCloseTo(originalX, 0);
+    await expect(cell).toContainText("+1 symptom");
+    const before = await pressed();
+    expect(before.length).toBe(6);
+    await cell.click();
+    await expect(panel).toContainText(knee.note);
+    await expect(panel).toContainText("Soreness · Ongoing · Worse");
+    await expect(panel).toContainText("Right calf · 2/10");
+    await expect(panel).not.toContainText("Team training");
+    await expect(cell).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".medical-player-dialog")).toHaveCount(0);
+    expect(await pressed()).toEqual(before);
+    expect(await row.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath("availability.png") });
+    if (width === 1470) {
+      const updated = page.waitForResponse(r => r.url().includes("wellness-body-checkins"));
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", {
+        detail: { readKeys: ["football-medical-team-v1"] },
+      })));
+      await updated;
+      await expect(cell).toBeFocused();
+      await expect(panel).toContainText(knee.note);
+    }
+    await cell.press("Enter");
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator(".medical-player-dialog")).toHaveCount(0);
+    await date.fill("2026-12-15");
+    await expect(cell).toHaveText("No symptoms reported");
+    await date.fill("2026-12-14");
+    await expect(cell).toHaveText("No medical report");
+    await date.fill("2026-12-10");
+    await expect(cell).toHaveText("Left knee · 0/10");
+    await cell.click();
+    await expect(panel).toContainText("Resolved · Better");
+    await expect(panel).not.toContainText(knee.note);
+    if (width === 1024) {
+      const future = page.waitForResponse(r => r.url().includes("wellness-body-checkins"));
+      await date.fill("2026-12-17");
+      await future;
+      await expect(cell).toHaveCount(0);
+      await expect(panel).toHaveCount(0);
+      await date.fill(day);
+      await cell.click();
+      await expect(panel).toContainText(knee.note);
+    }
+    allowed = false;
+    const denied = page.waitForResponse(r => r.url().includes("wellness-body-checkins") && r.status() === 403);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", {
+      detail: { readKeys: ["football-medical-team-v1"] },
+    })));
+    await denied;
+    await expect(panel).toHaveCount(0);
+    await expect(cell).toHaveCount(0);
+    expect(new Set(methods)).toEqual(new Set(["GET"]));
+    expect(writes).toEqual([]);
+  });
+}
+
+test("Availability check-ins are not requested for a coach", async ({ page }) => {
+  const calls = [];
+  page.on("request", request => {
+    if (request.url().includes("wellness-body-checkins")) calls.push(request.url());
+  });
+  await openProfile(page, reports, true, "coach");
+  await expect(page.locator('[data-medical-roster-row="' + playerId + '"]')).toBeVisible();
+  await expect(page.locator('[data-medical-wellness-team="compact"], .medical-availability-checkin')).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
 async function canvasCoverage(figure) {
   return figure.evaluate(canvas => {
     const { width, height } = canvas;

@@ -10,15 +10,16 @@ export function renderPlayerSharingControl(session, event) {
     ? "Sharing paused. Turn off to unlink the previous training."
     : !event ? "Schedule one team training on this date to share the plan."
     : !canShare ? "Share a plan with up to 40 blocks and at least one named exercise."
-    : `For ${defaultEscapeHtml([event.title, event.time].filter(Boolean).join(" · "))} only.
-        Players see saved updates to blocks, minutes, intensity, pitch size, phases, team principles,
-        diagrams, player numbers, match day and load. Staff notes stay private.`;
+    : "";
+  const description = details
+    ? 'aria-describedby="session-player-sharing-details"'
+    : `aria-description="${defaultEscapeHtml([event.title, event.time].filter(Boolean).join(" · "))}"`;
   return `<div class="session-player-sharing">
     <label>Share plan in FS Player
-      <input type="checkbox" role="switch" data-session-player-sharing aria-describedby="session-player-sharing-details"
+      <input type="checkbox" role="switch" data-session-player-sharing ${description}
         ${shared ? "checked" : ""} ${!canShare && !shared ? "disabled" : ""}>
     </label>
-    <p id="session-player-sharing-details">${details}</p>
+    ${details ? `<p id="session-player-sharing-details">${details}</p>` : ""}
   </div>`;
 }
 

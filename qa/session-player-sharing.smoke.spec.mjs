@@ -27,17 +27,21 @@ test("Staff shares and withdraws one scheduled team plan via the Sessions journa
   const toggle = root.getByRole("switch", { name: "Share plan in FS Player" });
   await expect(toggle).toBeEnabled();
   await expect(toggle).not.toBeChecked();
-  await expect(toggle).toHaveAccessibleDescription(/Team training · 10:30.+Staff notes stay private/);
+  await expect(toggle).toHaveAccessibleDescription("Team training · 10:30");
+  const details = root.locator("#session-player-sharing-details");
+  await expect(details).toHaveCount(0);
   await toggle.click();
   await expect.poll(() => server.state.sessions[date]).toEqual({
     ...session, shareWithPlayers: true, sharedActivityId: training.id,
   });
   await expect(toggle).toBeChecked();
+  await expect(details).toHaveCount(0);
   await root.locator('[data-session-training-mode="gk"]').click();
   await expect(toggle).toHaveCount(0);
   await root.locator('[data-session-training-mode="team"]').click();
   await root.locator(`[data-session-date="${tomorrow}"]`).click();
   await expect(toggle).toBeDisabled();
+  await expect(details).toHaveText("Schedule one team training on this date to share the plan.");
   await expect(toggle).not.toBeChecked();
   await root.locator(`[data-session-date="${date}"]`).click();
   await expect(toggle).toBeChecked();
@@ -45,6 +49,7 @@ test("Staff shares and withdraws one scheduled team plan via the Sessions journa
   await open();
   await expect(toggle).toBeChecked();
   await expect(toggle).toHaveAccessibleDescription(/Sharing paused/);
+  await expect(details).toBeVisible();
   await toggle.focus();
   await toggle.press("Space");
   await expect.poll(() => server.state.sessions[date]).toEqual(session);

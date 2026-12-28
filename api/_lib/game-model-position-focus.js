@@ -33,7 +33,7 @@ const scopeFields = (scope) => ({
 
 async function focusPosition(positionId, { sessionScoped }) {
   if (positionId === "GK" && sessionScoped) {
-    const { goalkeeperPosition } = await import("../../src/modules/session-planner/session-goalkeeper-focus.mjs");
+    const { goalkeeperPosition } = await import("../../src/modules/game-model/goalkeeper-actions.mjs");
     return goalkeeperPosition;
   }
   const { gameModelPositions } = await import("../../src/modules/game-model/catalog.mjs");
@@ -75,10 +75,10 @@ async function saveGameModelPositionFocus(scope, value, {
 
   let snapshots = [];
   if (value.positionId === "GK") {
-    const { goalkeeperFocusActions } = await import("../../src/modules/session-planner/session-goalkeeper-focus.mjs");
+    const { goalkeeperActionForFocus } = await import("../../src/modules/game-model/goalkeeper-actions.mjs");
     for (const reference of value.items) {
-      const action = goalkeeperFocusActions.find(({ id, revision }) => id === reference.id && revision === reference.revision);
-      if (!action) return fail(409, "Choose a current goalkeeper focus for this session.");
+      const action = goalkeeperActionForFocus(reference);
+      if (!action) return fail(409, "Choose a current goalkeeper action for this session.");
       snapshots.push({ ...reference, title: action.title, when: action.when });
     }
   } else if (value.items.length) {
@@ -120,7 +120,7 @@ async function readPlayerPositionFocus({ actor, player, date, activities }, { rp
   const positionId = positionForSquadPlayer(player);
   const position = await focusPosition(positionId, { sessionScoped: true });
   if (!position) return null;
-  const { goalkeeperFocusActions } = await import("../../src/modules/session-planner/session-goalkeeper-focus.mjs");
+  const { goalkeeperActionForFocus, isPreviousGoalkeeperTopic } = await import("../../src/modules/game-model/goalkeeper-actions.mjs");
   const byActivity = new Map(activities.map((activity) => [activity.id, activity]));
   const result = await rpc("read_player_game_model_session_focuses", {
     p_user_id: actor.id, p_player_id: player.id, p_position_id: position.id, p_activity_ids: [...byActivity.keys()],
@@ -133,7 +133,7 @@ async function readPlayerPositionFocus({ actor, player, date, activities }, { rp
     byActivity.delete(activityId);
     const items = projectPublishedItems(raw)
       .filter((item) => position.id === "GK"
-        ? goalkeeperFocusActions.some(({ id, revision }) => item.id === id && item.revision === revision)
+        ? goalkeeperActionForFocus(item) || isPreviousGoalkeeperTopic(item)
         : item.revision > 0 || gameModelActionForFocus(defaultGameModelItems, item.id, position.id))
       .map(({ title, when }) => ({ title, when }));
     return items.length ? [{ activityId, title, time, items }] : [];

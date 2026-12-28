@@ -1,8 +1,8 @@
 import { escapeHtml } from "../../core/runtime-ui-helpers.mjs";
 import { gameModelPositions, gameModelSubPhases } from "./catalog.mjs";
 import {
-  goalkeeperFocusActions, goalkeeperFocusFields, goalkeeperPosition,
-} from "../session-planner/session-goalkeeper-focus.mjs";
+  goalkeeperActionGroups, goalkeeperActions, goalkeeperPosition, isPreviousGoalkeeperTopic,
+} from "./goalkeeper-actions.mjs";
 
 const esc = (value) => escapeHtml(value ?? "");
 
@@ -29,7 +29,7 @@ export function getPositionFocusSelection(model) {
   if ((isGK || model.focusSchedule) && !model.catalog.focusSchedule?.activityId) return null;
   const saved = model.catalog.positionFocuses.find(({ positionId }) => positionId === position.id) ??
     { positionId: position.id, revision: 0, items: [] };
-  const candidates = isGK ? goalkeeperFocusActions : model.items.filter((item) =>
+  const candidates = isGK ? goalkeeperActions : model.items.filter((item) =>
     item.kind === "individual-action" && !item.archived && item.positionIds?.includes(position.id));
   const byId = new Map(candidates.map((item) => [item.id, item]));
   const slots = [0, 1].map((index) => {
@@ -37,18 +37,20 @@ export function getPositionFocusSelection(model) {
     return byId.get(id) ?? null;
   });
   const selected = slots.filter(Boolean);
-  const published = saved.items.filter((item) => byId.get(item.id)?.revision === item.revision);
+  const published = saved.items.filter((item) => byId.get(item.id)?.revision === item.revision ||
+    (isGK && isPreviousGoalkeeperTopic(item)));
   const changed = saved.items.length !== selected.length ||
     selected.some((item, index) => item.id !== saved.items[index]?.id || item.revision !== saved.items[index]?.revision);
   return { position, saved, candidates, slots, selected, published, changed, isGK };
 }
 
 function focusOptions({ candidates, isGK }, activeId, otherId) {
-  const groups = isGK ? goalkeeperFocusFields : gameModelSubPhases;
-  return groups.map((phase) => {
-    const actions = candidates.filter(({ subPhaseId }) => subPhaseId === (isGK ? phase.key : phase.id));
+  const groups = isGK ? goalkeeperActionGroups : gameModelSubPhases.map(({ id, label }) => ({
+    label, actions: candidates.filter(({ subPhaseId }) => subPhaseId === id),
+  }));
+  return groups.map(({ label, actions }) => {
     if (!actions.length) return "";
-    return `<optgroup label="${esc(phase.label)}">${actions.map(({ id, title }) => `
+    return `<optgroup label="${esc(label)}">${actions.map(({ id, title }) => `
       <option value="${esc(id)}"${id === activeId ? " selected" : ""}${id === otherId ? " disabled" : ""}>${esc(title)}</option>`
     ).join("")}</optgroup>`;
   }).join("");
@@ -57,9 +59,9 @@ function focusOptions({ candidates, isGK }, activeId, otherId) {
 function pickAction(selection, index) {
   const activeId = selection.slots[index]?.id;
   const otherId = selection.slots[1 - index]?.id;
-  return `<label>Focus ${index + 1}
+  return `<label>${selection.isGK ? "Action" : "Focus"} ${index + 1}
     <select data-gm-focus-slot="${index}">
-      <option value="">${selection.isGK ? (index ? "Optional" : "Choose topic") : "No action"}</option>
+      <option value="">${selection.isGK ? (index ? "Optional" : "Choose action") : "No action"}</option>
       ${focusOptions(selection, activeId, otherId)}
     </select>
   </label>`;
@@ -80,6 +82,7 @@ function renderSelection(model, selection) {
   const { error, status, conflict } = model.focusByMode[model.focusMode];
   const inactive = saving || loading;
   const isRemoving = !selected.length && saved.items.length;
+  const previousTopics = selection.isGK ? published.filter(isPreviousGoalkeeperTopic) : [];
   const submitLabel = selection.isGK
     ? (isRemoving ? "Remove GK focus" : "Publish to goalkeepers")
     : (isRemoving ? "Remove player app focus" : "Publish to player app");
@@ -90,6 +93,9 @@ function renderSelection(model, selection) {
           ${pickAction(selection, 1)}
         </div>
       </fieldset>
+      ${previousTopics.length ? `<p class="gm-position-focus-notice">
+        Goalkeepers still see ${previousTopics.map(({ title }) => esc(title)).join(" · ")}. Publishing actions will replace this focus.
+      </p>` : ""}
       ${saved.items.length !== published.length ? `<p class="gm-position-focus-notice">
         An action changed or was archived. Review the selection before publishing again.
       </p>` : ""}

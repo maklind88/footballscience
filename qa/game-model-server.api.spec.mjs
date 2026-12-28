@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { Readable } from "node:stream";
 import { defaultGameModelItems, gameModelActionForFocus, gameModelTechnicalSkills } from "../src/modules/game-model/catalog.mjs";
+import { goalkeeperActions } from "../src/modules/game-model/goalkeeper-actions.mjs";
+import { goalkeeperFocusFields } from "../src/modules/session-planner/session-goalkeeper-focus.mjs";
 
 const require = createRequire(import.meta.url);
 const { createGameModelHandler } = require("../api/game-model.js");
@@ -147,9 +149,20 @@ test("position focus uses active same-position revisions and serves an ordered p
   expect(calls).toHaveLength(writes + 1);
 });
 
+test("GK actions are distinct from drill choices and have unique publication IDs", () => {
+  const topics = goalkeeperFocusFields.flatMap(({ choices }) => choices);
+  expect(new Set(goalkeeperActions.map(({ id }) => id)).size).toBe(goalkeeperActions.length);
+  for (const { id, title, when, revision } of goalkeeperActions) {
+    expect(id).toMatch(/^gk-action-[a-z0-9-]+$/);
+    expect(revision).toBe(0);
+    expect(topics).not.toContain(title);
+    expect(when).toMatch(/^When /);
+  }
+});
+
 test("GK session focus publishes ordered goalkeeper cues only to the bound goalkeeper", async () => {
   const scope = { ok: true, teamId, organizationId, actor: { id: actorId, role: "coach" } };
-  const items = ["gk-shot-stopping", "gk-crossing"].map((id) => ({ id, revision: 0 }));
+  const items = ["gk-action-set-before-shot", "gk-action-claim-cross"].map((id) => ({ id, revision: 0 }));
   const selection = { positionId: "GK", revision: 0, items };
   let saved;
   const rpc = async (name, fields) => {
@@ -159,8 +172,8 @@ test("GK session focus publishes ordered goalkeeper cues only to the bound goalk
         p_activity_id: training.id, p_position_id: "GK", p_expected_revision: 0,
       });
       expect(fields.p_items).toEqual([
-        { ...items[0], title: "Shot-stopping", when: expect.stringMatching(/\S/) },
-        { ...items[1], title: "Crossing", when: expect.stringMatching(/\S/) },
+        { ...items[0], title: "Set before the shot", when: "When the attacker draws back their foot to shoot." },
+        { ...items[1], title: "Claim the cross", when: "When you can meet the ball above the attackers." },
       ]);
       saved = { positionId: fields.p_position_id, revision: 1, items: fields.p_items };
       return { state: "saved", positionFocus: saved };
@@ -201,9 +214,20 @@ test("GK session focus publishes ordered goalkeeper cues only to the bound goalk
   } });
 });
 
+test("GK focus keeps previously published topics readable without admitting unknown IDs", async () => {
+  const previous = { title: "Shot-stopping", when: "When a shot is struck towards goal." };
+  const focus = await readPlayerPositionFocus({
+    actor: { id: actorId }, player: { id: "keeper", primaryRole: "GK" }, date: trainingDate, activities: [training],
+  }, { rpc: async () => [{ activityId: training.id, items: [
+    { id: "gk-shot-stopping", revision: 0, ...previous },
+    { id: "gk-action-unknown", revision: 0, title: "Unknown", when: "Unknown" },
+  ] }] });
+  expect(focus.sessions[0].items).toEqual([previous]);
+});
+
 test("GK focus rejects legacy publication, cross-position actions and forged snapshots before writing", async () => {
   const scope = { ok: true, teamId, organizationId, actor: { id: actorId, role: "coach" } };
-  const cue = { id: "gk-shot-stopping", revision: 0 };
+  const cue = { id: "gk-action-set-before-shot", revision: 0 };
   const selection = { positionId: "GK", revision: 0, items: [cue] };
   const service = {
     rpc: async () => { throw new Error("Invalid focus reached the database."); },
@@ -213,6 +237,10 @@ test("GK focus rejects legacy publication, cross-position actions and forged sna
   for (const invalid of [
     { ...selection, positionId: "CMF-6" },
     { ...selection, items: [{ id: actionId, revision: 0 }] },
+    { ...selection, items: [cue, cue] },
+    { ...selection, items: [cue, { id: "gk-defending-the-goal", revision: 0 }] },
+    { ...selection, items: [{ id: "gk-shot-stopping", revision: 0 }] },
+    { ...selection, items: [{ id: "gk-playing-through", revision: 0 }] },
     { ...selection, items: [{ ...cue, revision: 1 }] },
     { ...selection, items: [{ ...cue, title: "Injected title" }] },
   ]) {

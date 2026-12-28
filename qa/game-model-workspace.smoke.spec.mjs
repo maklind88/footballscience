@@ -25,8 +25,8 @@ const starterItems = [
 
 const singleTrainingId = "qa-training";
 const gkSeeds = [
-  { id: "gk-shot-stopping", revision: 0, title: "Shot-stopping", when: "Sub-Phase" },
-  { id: "gk-crossing", revision: 0, title: "Crossing", when: "Sub-Phase" },
+  { id: "gk-action-set-before-shot", revision: 0, title: "Set before the shot", when: "When the attacker draws back their foot to shoot." },
+  { id: "gk-action-claim-cross", revision: 0, title: "Claim the cross", when: "When you can meet the ball above the attackers." },
 ];
 
 async function mockCatalog(page, { canEdit = true, items = starterItems, extraItems = [], focuses, sessionFocuses, trainings } = {}) {
@@ -313,12 +313,12 @@ test("staff publish and remove two ordered player app actions from Session Plann
 
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   const gkPanel = slot.getByRole("region", { name: "GK app focus", exact: true });
-  const gkFirst = gkPanel.getByRole("combobox", { name: "Focus 1", exact: true });
+  const gkFirst = gkPanel.getByRole("combobox", { name: "Action 1", exact: true });
   await expect(gkFirst).toHaveValue("");
   await expect(panel).toHaveCount(0);
   await expect(gkPanel.getByRole("combobox", { name: "Position", exact: true })).toHaveCount(0);
   await expect(gkPanel).not.toContainText(first.title);
-  await gkFirst.selectOption("gk-crossing");
+  await gkFirst.selectOption("gk-action-claim-cross");
   expect(await gkPanel.evaluate((section) => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
   await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
   await expect(position).toHaveValue("CMF-6");
@@ -326,7 +326,7 @@ test("staff publish and remove two ordered player app actions from Session Plann
   await expect(primary).toHaveValue(second.id);
   await expect(secondary).toHaveValue(first.id);
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
-  await expect(gkFirst).toHaveValue("gk-crossing");
+  await expect(gkFirst).toHaveValue("gk-action-claim-cross");
   await sessions.getByRole("button", { name: "Team mode", exact: true }).click();
 
   const preview = panel.getByRole("list", { name: "Player app preview" });
@@ -374,18 +374,32 @@ test("Session Planner publishes and removes GK focus for the chosen training onl
   await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
   const panel = sessions.getByRole("region", { name: "GK app focus", exact: true });
   const training = panel.getByRole("combobox", { name: "Training session" });
-  const primary = panel.getByRole("combobox", { name: "Focus 1", exact: true });
-  const secondary = panel.getByRole("combobox", { name: "Focus 2", exact: true });
+  const primary = panel.getByRole("combobox", { name: "Action 1", exact: true });
+  const secondary = panel.getByRole("combobox", { name: "Action 2", exact: true });
   const publish = panel.getByRole("button", { name: "Publish to goalkeepers", exact: true });
   const publishedStatus = panel.locator("header p");
   await expect(training).toHaveValue("qa-pm");
   await expect(publish).toBeDisabled();
   await expect(publishedStatus).toHaveCount(0);
-  await primary.selectOption("gk-shot-stopping");
-  await expect(secondary.locator('option[value="gk-shot-stopping"]')).toHaveJSProperty("disabled", true);
-  await secondary.selectOption("gk-crossing");
+  await expect(primary.locator("option:checked")).toHaveText("Choose action");
+  const columns = await panel.locator(".gm-position-focus-fields label").evaluateAll((labels) =>
+    labels.map((label) => {
+      const text = document.createRange();
+      text.selectNodeContents(label.firstChild);
+      return [text.getClientRects().length, label.querySelector("select").offsetLeft];
+    }));
+  expect(columns[0][0]).toBe(1);
+  expect(columns[1]).toEqual(columns[0]);
+  for (const picker of [primary, secondary]) {
+    const options = picker.locator('option:not([value=""])');
+    await expect(options).toHaveCount(12);
+    expect(await options.evaluateAll((nodes) => nodes.every((option) => option.value.startsWith("gk-action-")))).toBe(true);
+  }
+  await primary.selectOption("gk-action-set-before-shot");
+  await expect(secondary.locator('option[value="gk-action-set-before-shot"]')).toHaveJSProperty("disabled", true);
+  await secondary.selectOption("gk-action-claim-cross");
   const preview = panel.getByRole("list", { name: "Player app preview" });
-  await expect(preview.getByRole("listitem")).toContainText(["Shot-stopping", "Crossing"]);
+  await expect(preview.getByRole("listitem")).toHaveText(gkSeeds.map(({ title, when }) => title + when));
   await expect(publishedStatus).toHaveCount(0);
   expect(writes).toHaveLength(0);
   await publish.click();
@@ -400,8 +414,8 @@ test("Session Planner publishes and removes GK focus for the chosen training onl
   await expect(secondary).toHaveValue("");
   await expect(publishedStatus).toHaveCount(0);
   await training.selectOption("qa-pm");
-  await expect(primary).toHaveValue("gk-shot-stopping");
-  await expect(secondary).toHaveValue("gk-crossing");
+  await expect(primary).toHaveValue("gk-action-set-before-shot");
+  await expect(secondary).toHaveValue("gk-action-claim-cross");
   await expect(publishedStatus).toHaveText("2 published");
   await primary.selectOption("");
   await secondary.selectOption("");
@@ -410,6 +424,29 @@ test("Session Planner publishes and removes GK focus for the chosen training onl
   await expect(publishedStatus).toHaveCount(0);
   expect(writes).toHaveLength(2);
   expect(writes[1]).toEqual({ ...scope, positionFocus: { positionId: "GK", revision: 1, items: [] } });
+});
+
+test("Session Planner keeps a previously shared GK topic until replaced with an action", async ({ page }) => {
+  const date = "2026-12-07";
+  await page.clock.setFixedTime(new Date(`${date}T17:00:00Z`));
+  const previous = { id: "gk-shot-stopping", revision: 0, title: "Shot-stopping", when: "When a shot is struck towards goal." };
+  const { writes } = await mockCatalog(page, { sessionFocuses: [{ positionId: "GK", revision: 3, items: [previous] }] });
+  await openStaffHome(page);
+  const sessions = await selectSessionPlanner(page);
+  await sessions.locator(`[data-session-date="${date}"]`).click();
+  await sessions.getByRole("button", { name: "GK mode", exact: true }).click();
+  const panel = sessions.getByRole("region", { name: "GK app focus" });
+  const primary = panel.getByRole("combobox", { name: "Action 1" });
+  await expect(panel.locator("header p")).toHaveText("1 published");
+  await expect(panel).toContainText("Goalkeepers still see Shot-stopping");
+  await expect(primary).toHaveValue("");
+  await expect(panel.locator('option[value="gk-shot-stopping"]')).toHaveCount(0);
+  await primary.selectOption(gkSeeds[1].id);
+  expect(writes).toHaveLength(0);
+  await panel.getByRole("button", { name: "Publish to goalkeepers" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Published to the player app.");
+  await expect(panel).not.toContainText(previous.title);
+  expect(writes[0].positionFocus).toEqual({ positionId: "GK", revision: 3, items: [{ id: gkSeeds[1].id, revision: 0 }] });
 });
 
 test("Session Planner scopes position focus to the selected date and training", async ({ page }) => {

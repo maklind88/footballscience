@@ -85,7 +85,7 @@ export function createPresentationAccess(editor) {
         refreshRestrictedCache(data);
       }
     } catch {
-      if (!session.saving && (!current(session) || session.mode !== "open" || !client.canManage())) stop(session);
+      if (!session.saving && previous === session.version) stop(session);
     } finally {
       session.checking = false;
     }

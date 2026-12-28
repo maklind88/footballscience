@@ -9,6 +9,7 @@ const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 const key = "football-dashboard-presentation-mode-v1";
 const id = n => "98dd332e-8053-4d60-a5e5-" + String(n).padStart(12, "0");
 const [owner, viewer, admin, player, other, former, editor] = [1, 2, 3, 4, 5, 6, 7].map(id);
+const guest = id(8), roleOnlyAdmin = id(9);
 const team = id(10), org = id(11), club = id(12);
 const date = "2027-01-03", next = "2027-01-04";
 const settings = "presentationAccess=team-ncc-first&date=" + date + "&meetingType=technical";
@@ -33,8 +34,8 @@ async function exercise(run, empty = false) {
     meetingDecks: { technical: { [date]: { title: "Secret kickoff" }, [next]: { title: "Next day" } } } });
   const db = { row: empty ? null : { state_key: key, organization_id: "global", module_id: "home", removed: false,
     revision: 7, value, value_hash: sha(value), updated_at: stamp, updated_by: owner }, writes: 0 };
-  const members = [owner, viewer, admin, player, other, former, editor].map((user_id, i) => ({
-    id: id(i + 100), user_id, role: [owner, admin].includes(user_id) ? "admin" : "coach",
+  const members = [owner, viewer, admin, player, other, former, editor, guest].map((user_id, i) => ({
+    id: id(i + 100), user_id, role: user_id === guest ? "guest" : [owner, admin].includes(user_id) ? "admin" : "coach",
     scope: "team", status: user_id === former ? "paused" : "active", relationship: "staff", updated_at: stamp,
     organization_id: org, club_id: club, team_id: user_id === other ? id(99) : team,
   }));
@@ -55,8 +56,9 @@ async function exercise(run, empty = false) {
     if (pathname.startsWith("/auth/v1/")) {
       const user = pathname.endsWith("/user") ? new Headers(options.headers).get("authorization").slice(7) : pathname.split("/").at(-1);
       const member = members.find(m => m.user_id === user);
-      if (!member) return Response.json({}, { status: 401 });
-      return Response.json({ id: user, user_metadata: { role: "admin" }, app_metadata: { status: "active", role: member.role } });
+      const role = user === roleOnlyAdmin ? "admin" : member?.authRole || member?.role;
+      if (!role) return Response.json({}, { status: 401 });
+      return Response.json({ id: user, user_metadata: { role: "admin" }, app_metadata: { status: "active", role } });
     }
     if (pathname === "/rest/v1/platform_app_state_records") {
       const filter = searchParams.get("state_key");
@@ -140,6 +142,83 @@ test("an editor's newer text merges only under the same identity, role and acces
     expect(project(marker)).not.toContain("Private text");
 });
 
+async function expectNoPresentationSync(call, user) {
+  for (const query of [scoped, ""]) {
+    const { status, data } = await call(user, query);
+    expect(status).toBe(200);
+    expect(data.entries).not.toHaveProperty(key);
+    expect(data.metadata).not.toHaveProperty(key);
+    expect(data.absentKeys).not.toContain(key);
+    expect(data.deniedKeys).toContain(key);
+    expect(JSON.stringify(data)).not.toMatch(/Secret kickoff|Team meeting|Next day/);
+  }
+}
+
+test("all active staff roles in the owning team can open and edit both meeting types by default", async () => {
+  for (const role of ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"]) {
+    await exercise(async ({ members, call, store, saved }) => {
+      members.find(m => m.user_id === viewer).role = role;
+      for (const query of [gate, gate.replace("technical", "team"), gate.replace(date, next)]) {
+        expect(await call(viewer, query), role).toEqual({ status: 200, data: {
+          ok: true, revision: 7, mode: "open", version: "", userId: viewer,
+        } });
+      }
+      const draft = await store(viewer);
+      expect(readDeck(draft).title).toBe("Secret kickoff");
+      expect(draft.decks[date].title).toBe("Team meeting");
+      draft.decks[date].title = "Team edit";
+      readDeck(draft).title = "Technical edit";
+      expect((await call(viewer, "", ordinary(7, draft))).status, role).toBe(200);
+      expect(saved().decks[date].title).toBe("Team edit");
+      expect(readDeck(saved()).title).toBe("Technical edit");
+      expect(saved().meetingDecks.technical[next].title).toBe("Next day");
+    });
+  }
+});
+
+test("default presentations exclude guests, player accounts, inactive staff, outsiders and roles without membership", async () => {
+  await exercise(async ({ call, db, saved, members }) => {
+    const draft = saved();
+    readDeck(draft).title = "Unapproved";
+    members.find(m => m.user_id === viewer).relationship = "player";
+    for (const user of [guest, player, former, other, roleOnlyAdmin, viewer]) {
+      for (const query of [gate, gate.replace("technical", "team"), gate.replace(date, next)])
+        expect((await call(user, query)).status, user).toBe(403);
+      await expectNoPresentationSync(call, user);
+      expect((await call(user, "", ordinary(7, draft))).status, user).toBe(403);
+    }
+    expect(db.writes).toBe(0);
+  });
+});
+
+test("loss of staff membership invalidates a cached default deck even with a current revision", async () => {
+  await exercise(async ({ call, db, members, store }) => {
+    const draft = await store(editor);
+    readDeck(draft).title = "Cached change";
+    members.find(m => m.user_id === editor).status = "paused";
+    expect((await call(editor, gate)).status).toBe(403);
+    await expectNoPresentationSync(call, editor);
+    expect((await call(editor, "", ordinary(7, draft))).status).toBe(403);
+    db.failedDirectory = true;
+    expect((await call(viewer, gate)).status).toBe(503);
+    await expectNoPresentationSync(call, viewer);
+    expect((await call(viewer, "", ordinary(7, draft))).status).toBe(503);
+    expect(db.writes).toBe(0);
+  });
+});
+
+test("a non-member cannot create a first presentation through a batch seed", async () => {
+  await exercise(async ({ call, db }) => {
+    await expectNoPresentationSync(call, other);
+    const missing = await call(viewer, scoped);
+    expect(missing.data.absentKeys).toContain(key);
+    expect(missing.data.deniedKeys).not.toContain(key);
+    const entries = { [key]: JSON.stringify({ decks: { [date]: { title: "Unapproved" } } }) };
+    expect((await call(other, "", { entries, metadata: {} })).data.keys).toEqual([]);
+    expect(db.writes).toBe(0);
+  }, true);
+});
+
 test("only the verified in-team owner can restrict a presentation to current staff", async () => {
   await exercise(async ({ call, db }) => {
     expect(await call(owner, settings)).toEqual({ status: 200, data: { ok: true, revision: 7, restricted: false,
@@ -175,7 +254,8 @@ test("scoped and full state never disclose a restricted deck or grants, viewer G
     const access = { mode: "viewer", version, userId: viewer };
     expect(readDeck(await store(owner))).toEqual({ title: "Secret kickoff", access: { mode: "owner", version, userId: owner } });
     expect(readDeck(await store(viewer))).toEqual({ access });
-    for (const user of [admin, viewer, player, other]) {
+    for (const user of [player, other]) await expectNoPresentationSync(call, user);
+    for (const user of [admin, viewer]) {
       const { data } = await call(user, "");
       expect(JSON.stringify(data)).not.toMatch(/Secret kickoff|membershipId|grants|ownerId/);
       expect(readDeck(JSON.parse(data.entries[key]))).toEqual({ access: user === viewer ? access : { mode: "blocked", version } });
@@ -189,7 +269,7 @@ test("scoped and full state never disclose a restricted deck or grants, viewer G
     }
     db.failedDirectory = true;
     expect((await call(viewer, gate)).status).toBe(503);
-    expect(readDeck(await store(viewer))).toEqual({ access: { mode: "blocked", version } });
+    await expectNoPresentationSync(call, viewer);
     db.failedDirectory = false;
     members[1].updated_at = "2027-01-01T00:00:00.000Z";
     expect((await call(viewer, gate)).data.mode).toBe("blocked");
@@ -321,13 +401,17 @@ test("editor writes recheck membership even when revision and grant version stil
     expect((await call(editor, "", ordinary(8, draft))).status).toBe(503);
     db.failedDirectory = false;
     const member = members.find(m => m.user_id === editor);
-    for (const update of [{ updated_at: "2027-01-01T00:00:00.000Z" }, { updated_at: stamp, role: "admin" }]) {
-      Object.assign(member, update);
-      expect((await call(editor, "", ordinary(8, draft))).status).toBe(403);
-      expect((await call(editor, gate)).data.mode).toBe("blocked");
-      expect(readDeck(await store(editor))).toEqual({ access: { mode: "blocked", version: readDeck(draft).access.version } });
-      expect((await call(owner, settings)).data.editorIds).toEqual([]);
-    }
+    member.updated_at = "2027-01-01T00:00:00.000Z";
+    expect((await call(editor, "", ordinary(8, draft))).status).toBe(403);
+    expect((await call(editor, gate)).data.mode).toBe("blocked");
+    expect(readDeck(await store(editor))).toEqual({ access: { mode: "blocked", version: readDeck(draft).access.version } });
+    expect((await call(owner, settings)).data.editorIds).toEqual([]);
+    // A role mismatch invalidates access to the whole store, not just the invitation.
+    Object.assign(member, { updated_at: stamp, authRole: "coach", role: "admin" });
+    expect((await call(editor, "", ordinary(8, draft))).status).toBe(403);
+    expect((await call(editor, gate)).status).toBe(403);
+    await expectNoPresentationSync(call, editor);
+    expect((await call(owner, settings)).data.editorIds).toEqual([]);
     expect(db.writes).toBe(1);
   });
 });

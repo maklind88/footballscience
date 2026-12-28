@@ -9,7 +9,7 @@ const key = "football-dashboard-presentation-mode-v1";
 const policy = "presentation-access-v1";
 const unavailable = "Presentation access could not be verified.";
 const conflict = "The presentation changed. Reload before saving.";
-const denied = "You do not have access to this presentation change.";
+const denied = "You do not have access to this presentation.";
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const uuid = v => typeof v === "string" && v.trim() === v && isUuid(v);
 const writable = mode => mode === "owner" || mode === "editor";
@@ -57,13 +57,19 @@ function readPolicy(deck) {
 
 // The presentation store is a legacy global record. Resolve its owning team
 // independently of the client selector before trusting any staff membership.
-async function teamContext(actor, selector) {
+async function verifiedStaff(actor, selector = "team-ncc-first", listAll = false) {
   if (!staff(actor) || !uuid(actor.id)) return null;
   const ctx = await staffContext(actor, selector, { config: () => [], getAccess: async () => ({}) });
   if (!ctx) return null;
-  const resolved = await ctx.deps.resolveTeam(ctx.platform, "read");
-  return resolved?.actor?.id === actor.id && resolved.teamId === ctx.team.id &&
-    resolved.organizationId === ctx.team.organizationId ? ctx : null;
+  // The same directory used for invitations checks active profiles and excludes
+  // player-linked accounts even if their login still carries a staff role.
+  const [resolved, people] = await Promise.all([
+    ctx.deps.resolveTeam(ctx.platform, "read"),
+    directory(ctx, listAll ? undefined : [actor.id]),
+  ]);
+  if (resolved?.actor?.id !== actor.id || resolved.teamId !== ctx.team.id ||
+      resolved.organizationId !== ctx.team.organizationId || !people.has(actor.id)) return null;
+  return { ctx, people };
 }
 
 function belongsTo(acl, ctx) {
@@ -72,18 +78,17 @@ function belongsTo(acl, ctx) {
 
 // Request-local only. Revalidate membership and grant stamps on each request.
 function resolveAccess(actor) {
-  let context, person;
+  let membership;
   return async acl => {
+    const verified = await (membership ??= verifiedStaff(actor));
+    if (!verified) return null;
+    if (!acl) return { mode: "open", version: "" };
+    const { ctx, people } = verified;
     const blocked = { mode: "blocked", version: acl.version };
+    if (!belongsTo(acl, ctx)) return blocked;
     const owner = actor.id === acl.ownerId && isOwner(actor);
     const grant = acl.grants.find(g => g.id === actor.id);
-    if (!owner && !grant) return blocked;
-    const ctx = await (context ??= teamContext(actor, acl.teamId));
-    if (!belongsTo(acl, ctx)) return blocked;
-    if (!owner) {
-      const people = await (person ??= directory(ctx, [actor.id]));
-      if (!matches(grant, people.get(actor.id))) return blocked;
-    }
+    if (!owner && (!grant || !matches(grant, people.get(actor.id)))) return blocked;
     // Existing grants predate the permission field and are always view-only.
     const mode = owner ? "owner" : grant.permission === "editor" ? "editor" : "viewer";
     return { mode, userId: actor.id, version: acl.version };
@@ -93,6 +98,8 @@ function resolveAccess(actor) {
 // Never sync viewer content to the shared cache. The checked single-date GET
 // is the only response that carries that content to an authorized viewer.
 async function project(actor, entry, accessFor = resolveAccess(actor)) {
+  // Check before returning even an unrestricted record or an absent-key probe.
+  if (!await accessFor()) return null;
   const store = savedStore(entry);
   let restricted = false;
   for (const bucket of [store.decks, store.meetingDecks?.technical]) {
@@ -100,9 +107,7 @@ async function project(actor, entry, accessFor = resolveAccess(actor)) {
       const acl = readPolicy(deck);
       if (!acl) continue;
       restricted = true;
-      // A temporary membership outage must not expose content or disable
-      // unrelated workspaces sharing this hydration response.
-      const access = await accessFor(acl).catch(() => ({ mode: "blocked", version: acl.version }));
+      const access = await accessFor(acl);
       bucket[date] = writable(access.mode) ? { ...deck, access } : { access };
     }
   }
@@ -122,6 +127,9 @@ async function protect(actor, value, {
   const reject = (status, reason) => ({ ok: false, status, reason, skipSeed: Boolean(batchSeed) });
   if (removed || !staff(actor)) return reject(403, denied);
   if (!databaseEnabled) return reject(503, unavailable);
+  try {
+    if (!await accessFor()) return reject(403, denied);
+  } catch { return reject(503, unavailable); }
   if ((batchSeed && previousEntry) || (previousEntry?.revision || 0) !== (clientBaseRevision ?? 0))
     return reject(409, conflict);
   const incoming = parseStore(value);
@@ -186,6 +194,9 @@ async function serve(req, res, actor, params, deps) {
       change = object(req.body) ? req.body : await parseJsonBody(req, { maxBytes: 24000 });
       if (!validChange(change)) return fail(400, "Check your selection.");
     }
+    const accessFor = gate ? resolveAccess(actor) : null;
+    const manager = gate ? null : await verifiedStaff(actor, selector, true);
+    if (!(gate ? await accessFor() : manager)) return fail(403, denied);
     const previous = await deps.readStateObject(key, { fresh: true });
     let revision = previous?.revision || 0;
     const store = savedStore(previous);
@@ -193,18 +204,16 @@ async function serve(req, res, actor, params, deps) {
     const deck = bucket[date] || {};
     const acl = readPolicy(deck);
     if (gate) {
-      const access = acl ? await resolveAccess(actor)(acl) : { mode: "open", version: "" };
+      const access = await accessFor(acl);
       return sendJson(res, 200, { ok: true, revision, userId: actor.id, ...access,
-        ...(access.mode === "open" && !staff(actor) && { readOnly: true }),
         ...(access.mode === "viewer" && { deck: { ...deck, access } }) });
     }
-    const ctx = await teamContext(actor, selector);
-    if (!ctx || (acl && (!belongsTo(acl, ctx) || acl.ownerId !== actor.id))) return fail(403, denied);
+    const { ctx, people } = manager;
+    if (acl && (!belongsTo(acl, ctx) || acl.ownerId !== actor.id)) return fail(403, denied);
     if (change && change.revision !== revision) return fail(409, conflict);
     // A previous version of the dialog cannot display or safely replace editors.
     if (change && !Object.hasOwn(change, "editorIds") && acl?.grants.some(g => g.permission === "editor"))
       return fail(409, conflict);
-    const people = await directory(ctx);
     people.delete(actor.id);
     if (change) {
       const editors = new Set(change.editorIds);

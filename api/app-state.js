@@ -3616,10 +3616,12 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
     const contract = dataSafetyRegistry.requireByKey(normalizedKey);
     const previousEntry = await readStateObject(normalizedKey, { fresh: true });
     const clientBaseRevision = getClientBaseRevision(metadata, normalizedKey);
+    const accessFor = normalizedKey === presentation.key ? presentation.resolveAccess(actor) : undefined;
     const authorization = await authorizeStateWrite(actor, normalizedKey, rawValue, false, {
       previousEntry,
       clientBaseRevision,
       batchSeed: true,
+      accessFor,
     });
     if (!authorization.ok) {
       // A batch entries write is used to seed a device's locally-cached state
@@ -3694,7 +3696,7 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
     }
     results.push({
       key: persistedEntry.key,
-      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry)),
+      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry, accessFor)),
       merged: Boolean(authorization.merged),
       revision: persistedEntry.revision,
     });
@@ -3939,6 +3941,11 @@ module.exports = async (req, res) => {
       const libraryAccess = await filterStateEntriesForActor(actor, { ...probeEntries,
         ...Object.fromEntries(libraryKeys.map(key => [key, "[]"])) });
       const deniedKeys = libraryKeys.filter(key => !Object.hasOwn(libraryAccess, key));
+      if ((!requestedKeys || requestedKeys.includes(presentation.key)) &&
+          (Object.hasOwn(stateObjects.entries, presentation.key) || missingKeys.includes(presentation.key)) &&
+          !Object.hasOwn(entries, presentation.key) && !absentKeys.includes(presentation.key)) {
+        deniedKeys.push(presentation.key);
+      }
       const requestsWarmUp = !requestedKeys ||
         requestedKeys.includes(SESSION_PLANNER_KEY) || requestedKeys.includes(SESSION_EXERCISE_LIBRARY_KEY);
       const canManageSessionWarmUp = requestsWarmUp && isAppStateDatabaseEnabled() &&

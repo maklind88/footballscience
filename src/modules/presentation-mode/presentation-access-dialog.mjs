@@ -1,5 +1,5 @@
 const options = [
-  ["default", "Default access", "Use the usual meeting permissions for this presentation."],
+  ["default", "Default access", "Only active staff on this team can view and edit this presentation."],
   ["private", "Only me", "Only you can open and edit this presentation."],
   ["selected", "Selected staff", "Choose who can view or edit. Only you can change access."],
 ];

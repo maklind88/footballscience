@@ -6,11 +6,11 @@ const shell = page => page.locator("[data-presentation-mode-shell]");
 const dialog = page => page.getByRole("dialog", { name: "Presentation access" });
 const alert = page => page.locator(".dashboard-meeting-loading [role=alert]");
 
-async function openMeeting(page, userId, { stale = false, offline = false } = {}) {
+async function openMeeting(page, userId, { stale = false, offline = false, denied = false, legacyGuest = false } = {}) {
   const owner = userId === "owner";
   const deck = { infoSlides: [{ id: "note", title: "Technical notes", body: note, layout: "text" }] };
   const server = { deck, revision: 3, restricted: !owner, viewerIds: owner ? [] : ["coach"],
-    editorIds: owner ? [] : ["staff"], writes: [], conflict: false };
+    editorIds: owner ? [] : ["staff"], writes: [], conflict: false, denied };
   const people = [{ id: "coach", name: "Alex North", role: "coach" }, { id: "staff", name: "Robin Öst", role: "analyst" }];
   const store = value => ({ meetingDecks: { technical: { [meeting.date]: value } } });
   function access() {
@@ -38,10 +38,13 @@ async function openMeeting(page, userId, { stale = false, offline = false } = {}
     const reply = (data, status = 200) => route.fulfill({ status, json: { ok: status === 200, revision: server.revision, ...data } });
     if (req.headers().authorization !== "Bearer test-" + userId) return reply({}, 401);
     if (query.has("keys")) {
+      if (server.denied) return reply({ store: {} });
       return reply({ store: store(projection()) });
     }
     const target = { date: query.get("date"), meetingType: query.get("meetingType") };
     if (query.get("presentationGate") === "1") {
+      if (server.denied) return reply({}, 403);
+      if (legacyGuest) return reply({ mode: "open", readOnly: true, userId, version: "" });
       const grant = target.date === meeting.date && target.meetingType === meeting.meetingType
         ? access() : { mode: "open", version: "" };
       return reply({ ...grant, userId, ...(grant.mode === "viewer" && { deck: { ...deck, access: grant } }) });
@@ -107,6 +110,7 @@ test("the owner can lock one meeting, choose staff and restore default access", 
   const panel = dialog(page);
   const save = panel.getByRole("button", { name: "Save changes" });
   await expect(panel.getByRole("radio", { name: "Default access" })).toBeChecked();
+  await expect(panel).toContainText("Only active staff on this team can view and edit this presentation.");
   await panel.getByRole("radio", { name: "Only me" }).check();
   await save.click();
   await expect(panel.getByRole("status")).toHaveText("Access saved");
@@ -292,6 +296,33 @@ test("when access cannot be verified, an old cached deck stays closed", async ({
   await expect(alert(page)).toContainText("Could not verify presentation access");
   await expect(shell(page)).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(note);
+});
+
+test("a denied nonmember cannot open a cached presentation, even with a legacy guest response", async ({ page }) => {
+  await openMeeting(page, "other", { stale: true, legacyGuest: true });
+  await expect(alert(page)).toContainText("Could not verify");
+  await expect(shell(page)).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(note);
+});
+
+test("staff-only access rejects an old local copy on open and requests a fresh projection", async ({ page }) => {
+  await openMeeting(page, "other", { stale: true, denied: true });
+  await expect(alert(page)).toContainText("do not have access");
+  await expect(shell(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain(note);
+});
+
+test("even an admin loses a default meeting on staff removal, retaining unsaved text as a draft", async ({ page }) => {
+  const server = await openMeeting(page, "owner");
+  const draft = "Admin writing before membership removal";
+  await (await editNotes(page)).fill(draft);
+  server.denied = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(alert(page)).toContainText("Access changed");
+  await expect(shell(page)).not.toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain(note);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).toContain(draft);
+  expect(server.writes).toEqual([]);
 });
 
 test("an open viewer is dismissed when their access is withdrawn", async ({ page }) => {

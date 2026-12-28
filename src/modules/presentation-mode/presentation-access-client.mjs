@@ -49,7 +49,14 @@ export function createPresentationAccessClient({ win, storageKey, services }) {
       return data;
     } catch {
       if (response?.status === 409) throw new Error(stale);
-      if (response?.status === 403) throw new Error("You do not have access to this meeting.");
+      if (response?.status === 403) {
+        // A membership change need not bump the presentation revision. Request a
+        // fresh projection so the sync bridge can retire the old read cache.
+        if (!settings && !signal.aborted && before === scope() && !services.pending()) {
+          refreshProjection().catch(() => {}); // Access remains denied if sync is unavailable.
+        }
+        throw new Error("You do not have access to this meeting.");
+      }
       throw new Error(body ? "Access was not confirmed. Reopen access settings to check." : unavailable);
     }
   }
@@ -57,6 +64,7 @@ export function createPresentationAccessClient({ win, storageKey, services }) {
   async function check(target, signal) {
     const data = await request(target, signal, false);
     if (data.userId !== user()?.id || !["open", "owner", "editor", "viewer", "blocked"].includes(data.mode)
+      || (data.mode === "open" && data.readOnly)
       || (data.mode === "owner" && !canManage())
       || (data.mode === "viewer" && (!data.deck || data.deck.access?.userId !== data.userId
         || data.deck.access?.mode !== "viewer" || data.deck.access.version !== data.version))
@@ -64,10 +72,14 @@ export function createPresentationAccessClient({ win, storageKey, services }) {
     return data;
   }
 
+  async function refreshProjection() {
+    await services.bridge()?.hydrate?.({ fresh: true, keys: [storageKey] });
+  }
+
   async function refresh(rev) {
     if (revision() >= rev) return;
     if (services.pending()) throw new Error(pending);
-    await services.bridge()?.hydrate?.({ fresh: true, keys: [storageKey] });
+    await refreshProjection();
     if (revision() < rev) throw new Error(stale);
   }
 

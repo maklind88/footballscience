@@ -1,3 +1,4 @@
+import { librarySaveKeys } from "../../exercise-library/library-save-protocol.mjs";
 import { feedbackMediaSource } from "./idp-feedback-media.mjs";
 
 async function parseJson(response) {
@@ -15,6 +16,7 @@ export function createIdpApiService(context = {}) {
 
   async function request(path = "/api/idp", options = {}) {
     const token = await getAuthToken();
+    if (options.requireToken && !token) throw new Error("Sign in to read the library.");
     const headers = {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -25,6 +27,7 @@ export function createIdpApiService(context = {}) {
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
+      ...(options.requireToken ? { cache: "no-store", redirect: "error" } : {}),
     });
     const payload = await parseJson(response);
     if (!response.ok) {
@@ -66,6 +69,14 @@ export function createIdpApiService(context = {}) {
       request(`/api/idp?${new URLSearchParams({ action: "player-sharing", playerId, kind, id })}`),
     savePlayerSharingItem: (playerId, body) =>
       request(`/api/idp?action=player-sharing&playerId=${encodeURIComponent(playerId)}`, { method: "POST", body }),
+    loadExerciseLibrary: async () => {
+      const [key] = librarySaveKeys;
+      const data = await request(`/api/app-state?${new URLSearchParams({ keys: key, fresh: "1" })}`, {
+        requireToken: true, signal: AbortSignal.timeout(12000),
+      });
+      if (!data.ok || data.deniedKeys?.includes(key) || !data.entries?.[key]) throw new Error("Library unavailable");
+      return data.entries[key];
+    },
     loadTraining: (playerId = "") => request(`/api/idp?${new URLSearchParams({ action: "training", playerId })}`),
     decideTraining: (playerId, body) => request(`/api/idp?${new URLSearchParams({ action: "training", playerId })}`, { method: "POST", body }),
     loadDashboard: () => request("/api/idp?action=dashboard"),

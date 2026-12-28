@@ -57,15 +57,15 @@ function setup(row) {
     <summary>Why &amp; setup</summary>
     <p>${esc(c.objective)} ${esc(row.action || "")}</p>
     ${row.theme ? `<p><b>Team focus</b> · ${esc(row.theme)}</p>` : ""}
-    <p><b>${esc(c.area)} · ${esc(c.players)}</b> · ${esc(c.equipment)}</p>
+    <p><b>${esc([c.area, c.players].filter(Boolean).join(" · "))}</b>${c.equipment ? " · " + esc(c.equipment) : ""}</p>
     <p>${esc(c.setup)} ${esc(c.timing)}</p>
     <p><b>Watch for</b> · ${esc(c.mistake)}</p>
-    <p><b>Start simpler</b> · ${esc(c.easier)}</p>
-    <p><b>Progression</b> · ${esc(c.harder)}</p>
-    <p><b>In the game</b> · ${esc(c.transfer)}</p>
+    ${c.easier ? `<p><b>Start simpler</b> · ${esc(c.easier)}</p>` : ""}
+    ${c.harder ? `<p><b>Progression</b> · ${esc(c.harder)}</p>` : ""}
+    ${c.transfer ? `<p><b>In the game</b> · ${esc(c.transfer)}</p>` : ""}
     <p><b>At review</b> · ${esc(c.measure)} ${esc(c.outcome)}</p>
     ${prior ? `<p><b>Last completed</b> · ${esc(dateLabel(prior.date))} · ${esc(prior.title)} · ${prior.minutes} min ${esc(prior.rating || "")}</p>` : ""}
-    <small>${c.sourceType === "adaptation" ? "Adapted from " : c.sourceType === "station" ? "Exercise Library · " : ""}${esc(c.sourceTitle)} · ${esc(c.sourceNote)}</small>
+    <small>${c.sourceType === "adaptation" ? "Adapted from " : c.sourceType === "station" ? "Exercise Library · " : ""}${esc([c.sourceTitle, c.sourceNote].filter(Boolean).join(" · "))}</small>
   </details>`;
 }
 

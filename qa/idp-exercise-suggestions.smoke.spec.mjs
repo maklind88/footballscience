@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { idpTrainingExercises } from "../src/modules/idp/idp-training-exercises.mjs";
+import { individualTrainingSeed } from "../src/modules/idp/training/library-seed.mjs";
 
-async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = null } = {}) {
+const libraryKey = "football-session-exercise-library-v1";
+
+async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = null, library = null } = {}) {
   const profile = { playerId: "p1", playerName: "Test Player", position: "Defender", role: "LB" };
   const interventions = [{ id: "saved", playerId: "p1", rowVersion: 1, title: "Keep my exercise" }];
   const writes = [];
+  const reads = [];
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("**/__idp-suggestion", route => route.fulfill({
@@ -28,20 +32,29 @@ async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = 
     if (action === "training") return route.fulfill({ json: { ok: true, rows } });
     return route.fulfill({ json: action === "dashboard" ? { players: [{ profile }] } : { profile, focuses, interventions } });
   });
+  if (library) await page.route("**/api/app-state**", route => {
+    const request = route.request();
+    const params = new URL(request.url()).searchParams;
+    reads.push([request.method(), params.get("keys"), params.get("fresh"), request.headers().authorization]);
+    return route.fulfill({ json: {
+      ok: true, deniedKeys: [], absentKeys: [], entries: { [libraryKey]: JSON.stringify(library) },
+    } });
+  });
   await page.goto("/__idp-suggestion");
-  await page.evaluate(async ({ canEdit, catalog }) => {
+  await page.evaluate(async ({ canEdit, catalog, hasLibrary }) => {
     const idp = await import("/src/modules/idp/index.mjs");
     const root = document.getElementById("idpWorkspace");
     for (const [event, handler] of [["click", idp.handleClick], ["input", idp.handleInput], ["change", idp.handleChange], ["submit", idp.handleSubmit]]) root.addEventListener(event, handler);
     idp.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => canEdit, getGameModelCatalog: () => catalog,
+      getAuthToken: () => hasLibrary ? "library-fixture" : "",
       currentUser: { id: "coach", role: "coach" } });
-  }, { canEdit, catalog });
+  }, { canEdit, catalog, hasLibrary: Boolean(library) });
   await page.locator('[data-idp-player="p1"]').click();
   await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
   const trigger = page.getByRole("button", { name: "New exercise", exact: true });
   const modal = page.locator("dialog.idp-new-exercise");
   const editor = page.getByRole("dialog", { name: "IDP Player Board" });
-  return { trigger, modal, editor, writes, errors };
+  return { trigger, modal, editor, writes, reads, errors };
 }
 
 const focus = { id: "main", title: "Dribble 1v1", status: "Active", category: "Technical", focusLevel: "main" };
@@ -165,4 +178,92 @@ test("Read-only staff cannot create drafts", async ({ page }) => {
   await expect(trigger).toBeDisabled();
   await expect(modal).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+function teamExercises() {
+  const { exercises } = individualTrainingSeed({ now: "2026-12-10T12:00:00Z", actorId: "coach" });
+  const keeper = exercises.find(row => row.id === "idp-training-gk-hands-to-line");
+  Object.assign(keeper, {
+    title: "Gather at Pace", organization: "Serve low through a three-metre gate.",
+    principles: "Get both hands behind the ball.", reviewNotes: [{ notes: "Internal review only" }],
+  });
+  for (const elements of [keeper.tacticalElements, keeper.tacticalFrames[0].elements]) {
+    elements.find(marker => marker.type === "blue-player").x = 27;
+  }
+  return { exercises, keeper, library: [...exercises, { id: "unrelated", title: "Other team exercise" }] };
+}
+
+test("Low Catch finds the edited library drill by skill and title, then saves only on request", async ({ page }) => {
+  const { library, keeper } = teamExercises();
+  const { trigger, modal, editor, writes, reads, errors } = await mount(page, { library });
+  await trigger.click();
+  await modal.getByRole("button", { name: "Suggest an exercise" }).click();
+  const search = modal.getByRole("searchbox");
+  const skill = modal.getByRole("button", { name: "Low Catch", exact: true });
+  for (const query of ["Low Catch", keeper.title]) {
+    await search.fill(query);
+    await expect(skill).toBeVisible();
+  }
+  expect(reads).toEqual([["GET", libraryKey, "1", "Bearer library-fixture"]]);
+  await skill.click();
+  const preview = modal.locator(".idp-start-preview");
+  for (const text of [keeper.title, keeper.organization, keeper.principles]) await expect(preview).toContainText(text);
+  await expect(preview).not.toContainText("Internal review only");
+  await modal.getByRole("button", { name: "Use suggestion" }).click();
+  await expect(editor.locator("[data-idp-board-title]")).toHaveValue(keeper.title);
+  await expect(editor.locator(".session-tactical-blue-player")).toHaveAttribute("style", /left:\s*27%/);
+  expect(writes).toEqual([]);
+  await editor.getByRole("button", { name: "Save exercise" }).click();
+  await expect(page.locator('[data-idp-board-select="new"]')).toContainText(keeper.title);
+  await expect(page.locator('[data-idp-board-select="saved"]')).toContainText("Keep my exercise");
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ action: "create-intervention", intervention: {
+    playerId: "p1", title: keeper.title, coachingCue: keeper.principles,
+    objective: expect.stringContaining(keeper.organization),
+  } });
+  expect(JSON.stringify(writes[0])).not.toContain("Internal review only");
+  expect(errors).toEqual([]);
+});
+
+test("Individual Technical Training offers the 20 team exercises and opens the full drawing as a draft", async ({ page }) => {
+  const { exercises, library, keeper } = teamExercises();
+  const { trigger, modal, editor, writes, reads, errors } = await mount(page, { library });
+  await trigger.click();
+  await modal.getByRole("button", { name: "Individual Technical Training" }).click();
+  const templates = modal.locator("button[data-template]");
+  await expect(templates).toHaveCount(20);
+  const labels = await templates.allTextContents();
+  for (const row of exercises) expect(labels.some(text => text.includes(row.title))).toBe(true);
+  expect(reads).toEqual([["GET", libraryKey, "1", "Bearer library-fixture"]]);
+  await templates.filter({ hasText: keeper.title }).click();
+  await expect(editor.locator("[data-idp-board-title]")).toHaveValue(keeper.title);
+  await expect(editor.locator(".session-tactical-blue-player")).toHaveAttribute("style", /left:\s*27%/);
+  expect(writes).toEqual([]);
+  await editor.getByRole("button", { name: "Save exercise" }).click();
+  await expect(page.locator('[data-idp-board-select="new"]')).toContainText(keeper.title);
+  expect(writes).toHaveLength(1);
+  const draft = writes[0].intervention;
+  expect(draft.boardState.tacticalElements).toHaveLength(keeper.tacticalElements.length);
+  expect(draft.boardState.tacticalPitchMode).toBe("full-wide");
+  expect(draft.objective).toContain(keeper.organization);
+  expect(draft.coachingCue).toEqual(keeper.principles);
+  expect(JSON.stringify(draft)).not.toContain("Internal review only");
+  expect(errors).toEqual([]);
+});
+
+test("Archived exercises are unavailable through templates and skill search", async ({ page }) => {
+  const { library, keeper } = teamExercises();
+  keeper.archivedAt = "2026-12-11T12:00:00Z";
+  const { trigger, modal, writes, errors } = await mount(page, { library });
+  await trigger.click();
+  await modal.getByRole("button", { name: "Individual Technical Training" }).click();
+  await expect(modal.locator("button[data-template]")).toHaveCount(19);
+  await expect(modal).not.toContainText(keeper.title);
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await trigger.click();
+  await modal.getByRole("button", { name: "Suggest an exercise" }).click();
+  await modal.getByRole("searchbox").fill("Low Catch");
+  await expect(modal.locator('[data-skill="low-catch"]:enabled')).toHaveCount(0);
+  expect(writes).toEqual([]);
+  expect(errors).toEqual([]);
 });

@@ -235,4 +235,44 @@ test("One real Schedule, Squad and staff source drives Home, Squad, the board an
   database.idp_training_blocks.length = 0;
   assert.deepEqual(await pending(), []);
   assert.equal((await read(playerId)).payload.rows[0].canManage, false);
+
+  const { individualTrainingSeed } = await import("../src/modules/idp/training/library-seed.mjs");
+  const libraryKey = "football-session-exercise-library-v1";
+  const record = individualTrainingSeed().exercises.find(x => x.id === "idp-training-gk-hands-to-line");
+  const normalRead = ctx.deps.readRecord;
+  let libraryReads = 0;
+  ctx.deps.readRecord = async key => {
+    if (key === libraryKey) libraryReads++;
+    return normalRead(key);
+  };
+  profile.primary_owner_id = actor.id;
+  states[libraryKey] = [record];
+  await pending();
+  assert.equal(libraryReads, 0);
+  database.idp_focuses[0].metadata = { technical_skill_id: "low-catch" };
+  ctx.canView = key => key !== "session-planner";
+  assert.deepEqual(await pending(), []);
+  assert.equal(libraryReads, 0);
+  ctx.canView = () => true;
+  assert.equal((await pending()).length, 1);
+  assert.equal(libraryReads, 1);
+  const get = async () => (await read(playerId)).payload.rows[0];
+  const approve = suggestion => read(playerId, { activityId: alert.activityId, version: suggestion.version,
+    decision: "approved", confirmed: true, exerciseId: suggestion.card.id, focusId: suggestion.focusId });
+  const stale = await get();
+  assert.equal(stale.card.sourceId, record.id);
+  record.title = "Gather & reset";
+  assert.equal((await approve(stale)).status, 409);
+  const fresh = await get();
+  assert.equal(fresh.card.title, record.title);
+  assert.equal((await approve(fresh)).status, 200);
+  record.reviewNotes = [{ text: "private library notes" }];
+  assert.equal((await get()).status, "approved");
+  record.organization = "Serve from six metres.";
+  assert.equal((await get()).status, "pending");
+  assert.equal((await get()).card.setup, record.organization);
+  assert.equal(database.idp_training_blocks[0].status, "approved");
+  record.archivedAt = "2027-01-10T17:00:00Z";
+  assert.deepEqual(await pending(), []);
+  assert.equal(await get(), undefined);
 });

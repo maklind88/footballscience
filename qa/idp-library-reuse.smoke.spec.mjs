@@ -1,0 +1,77 @@
+import { expect, test } from "@playwright/test";
+import { individualTrainingSeed } from "../src/modules/idp/training/library-seed.mjs";
+
+const libraryKey = "football-session-exercise-library-v1";
+const foldersKey = "football-session-exercise-library-folders-v1";
+const plannerKey = "football-session-planner-v3";
+const read = (page, key) => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+
+async function openFolder(page) {
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => document.body.dataset.appReady === "true");
+  await page.evaluate(() => document.querySelector("[data-dashboard-news-dismiss], [data-dashboard-modal-close]")?.click());
+  await page.locator("[data-session-open-library]").first().click();
+  const library = page.getByRole("dialog", { name: "Exercise Library", exact: true });
+  const folder = library.locator('[data-session-library-folder="idp-individual-technical-training"]');
+  await expect(folder).toContainText("Individual Technical Training");
+  await expect(folder).toContainText("Team");
+  await folder.click();
+  await expect(library.locator("[data-session-library-drag-exercise]")).toHaveCount(20);
+  await expect(library.locator("[data-session-edit-library-exercise]")).toHaveCount(20);
+  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(20);
+  await expect(library.locator('[data-session-library-drag-exercise="unrelated"]')).toHaveCount(0);
+  return library;
+}
+
+test("Individual Technical Training lets staff edit a GK exercise and use the saved drawing in a session", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { exercises, folder } = individualTrainingSeed({ now: "2026-12-10T12:00:00Z", actorId: "qa-coach" });
+  const date = "2026-12-11";
+  await page.addInitScript(({ exercises, folder, date, libraryKey, foldersKey, plannerKey }) => {
+    if (localStorage.getItem(libraryKey)) return;
+    const block = { id: "block", label: "Block 1", title: "Current session exercise" };
+    localStorage.setItem(libraryKey, JSON.stringify([...exercises, { id: "unrelated", title: "Other team exercise" }]));
+    localStorage.setItem(foldersKey, JSON.stringify([folder]));
+    localStorage.setItem(plannerKey, JSON.stringify({ selectedDate: date, sessions: {
+      [date]: { id: "session", date, title: "Training", selectedBlockId: block.id, blocks: [block] },
+    } }));
+  }, { exercises, folder, date, libraryKey, foldersKey, plannerKey });
+
+  const id = "idp-training-gk-hands-to-line";
+  const { organization, principles } = exercises.find(exercise => exercise.id === id);
+  const title = "Secure the Feed & Reset";
+  const library = await openFolder(page);
+  const original = await read(page, plannerKey);
+  await library.locator(`[data-session-edit-library-exercise="${id}"]`).click();
+  const edit = page.locator("[data-session-library-edit-dialog]");
+  const name = edit.locator('[data-session-library-edit-field="title"]');
+  await expect(name).toHaveValue("Take the Ball Cleanly");
+  await name.fill(title);
+  await edit.locator("[data-session-edit-library-diagram]").click();
+  const board = page.locator(".session-library-board-host .session-tacticalboard-modal");
+  await expect(board.locator(".session-tactical-player").first()).toBeVisible();
+  const cones = board.locator(".session-tactical-cone");
+  await expect(cones).toHaveCount(2);
+  await board.locator('[data-session-tactical-tool="cone"]').click();
+  await board.locator("[data-session-tactical-canvas]").dblclick();
+  await expect(cones).toHaveCount(3);
+  await board.locator("[data-session-close-tacticalboard]").click();
+  await edit.locator("[data-session-save-library-edit]").click();
+  await expect(edit).toBeHidden();
+  expect(await read(page, plannerKey)).toEqual(original);
+
+  const reopened = await openFolder(page);
+  await reopened.locator("[data-session-library-search]").fill("Low Catch");
+  const result = reopened.locator("[data-session-library-drag-exercise]");
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText(title);
+  await reopened.locator(`[data-session-use-exercise="${id}"]`).click();
+  await expect(reopened).toBeHidden();
+  await expect(page.locator(".session-builder-title-input")).toHaveValue(title);
+  await expect(page.locator(".session-media-preview .session-tactical-cone")).toHaveCount(3);
+  const saved = (await read(page, plannerKey)).sessions[date].blocks.find(block => block.id === "block");
+  expect(saved).toMatchObject({ title, libraryExerciseId: id, minutes: 6, organization, principles });
+  const records = await read(page, libraryKey);
+  expect(records.map(item => item.id).sort()).toEqual(["unrelated", ...folder.exerciseIds].sort());
+  expect(records.find(item => item.id === id)).toMatchObject({ title, tacticalFrames: saved.tacticalFrames });
+});

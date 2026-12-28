@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { gameModelTechnicalSkills } from "../src/modules/game-model/technical-skills.mjs";
 import { selectIdpTrainingActivities } from "../src/modules/idp/idp-training-schedule.mjs";
+import { individualTrainingSeed } from "../src/modules/idp/training/library-seed.mjs";
 import { trainingBoards } from "../api/_lib/idp-training.js";
 
 // Exercise the real server selector and the board renderer, without a signed-in
@@ -19,7 +20,15 @@ async function scheduledCards(time) {
     now: Date.parse("2027-01-10T05:00:00Z"), timeZone: "America/New_York", teamId: "home", organizationId: "club",
     events: [{ id: "am", type: "training", title: "IDP", time, date: "2027-01-12" }],
   });
-  const rows = await trainingBoards({ squad, focuses, people, activities, actions: new Map(), blocks: [], participation: new Map() });
+  const { exercises } = individualTrainingSeed();
+  let reads = 0;
+  const loadLibrary = async () => {
+    reads++;
+    return new Map(exercises.map(record => [record.id, record]));
+  };
+  const rows = await trainingBoards({ squad, focuses, people, activities, actions: new Map(), blocks: [], participation: new Map(), loadLibrary });
+  expect(reads).toBe(1);
+  expect(rows.filter(r => r.card.libraryExerciseId)).toHaveLength(48);
   expect(rows).toHaveLength(187);
   return rows.map(({ _save, ...row }, i) => {
     const skill = gameModelTechnicalSkills[i];

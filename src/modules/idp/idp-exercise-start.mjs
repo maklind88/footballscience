@@ -17,6 +17,8 @@ function startOptions(focus, draft) {
     ${draft ? `<p class="idp-start-warning">Starting a new exercise replaces the unsaved draft “${esc(draft.title)}”.</p>` : ""}
     ${choice("suggest", "Suggest an exercise", hint,
       '<circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="5"/><path d="m11 13 8-8m-3 3V5l4-4v3h3l-4 4z"/>')}
+    ${choice("library", "Individual Technical Training", "Use an editable copy from Exercise Library.",
+      '<path d="M3 6h7l2 2h9v12H3zM3 6V4h6l2 2h9v2"/>')}
     ${choice("blank", "Start from scratch", "Draw your own exercise on a blank pitch.",
       '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16M2 9h3v6H2m20-6h-3v6h3"/><circle cx="12" cy="12" r="3"/>')}
     <p role="alert" hidden></p>
@@ -73,19 +75,28 @@ export function chooseExerciseStart(runtime, trigger, start) {
   }
 
   async function suggest(button) {
-    button.disabled = true;
+    for (const choice of content.querySelectorAll('[data-start="suggest"],[data-start="library"]')) choice.disabled = true;
     button.setAttribute("aria-busy", "true");
     try {
-      const { showSuggestions } = await import("./idp-exercise-suggestions.mjs");
+      const manual = button.dataset.start === "library";
+      const { readIndividualExercises, showIndividualExercises } = await import("./idp-exercise-library.mjs");
       if (!dialog.open || !current()) return dialog.close();
-      heading.textContent = "Exercise suggestions";
+      const [library, suggestions] = await Promise.all([
+        readIndividualExercises(runtime.api).catch(() => null),
+        manual ? null : import("./idp-exercise-suggestions.mjs"),
+      ]);
+      if (!dialog.open || !current()) return dialog.close();
+      if (manual && !library) throw new Error("Library unavailable");
+      heading.textContent = manual ? "Individual Technical Training" : "Exercise suggestions";
       dialog.classList.add("is-suggesting");
-      showSuggestions(content, { profile, focuses, preferred, catalog: runtime.context.getGameModelCatalog?.(), accept, back: showOptions });
+      const render = manual ? showIndividualExercises : suggestions.showSuggestions;
+      render(content, { profile, focuses, preferred, catalog: runtime.context.getGameModelCatalog?.(), library, accept, back: showOptions });
     } catch {
       if (!dialog.open) return;
       showOptions();
       const alert = content.querySelector('[role="alert"]');
-      alert.textContent = "Suggestions could not load. Try again or start from scratch.";
+      alert.textContent = button.dataset.start === "library" ? "Exercise Library is unavailable. Try again."
+        : "Suggestions could not load. Try again or start from scratch.";
       alert.hidden = false;
     }
   }
@@ -94,7 +105,7 @@ export function chooseExerciseStart(runtime, trigger, start) {
     const button = event.target.closest("button");
     if (event.target === dialog || button?.matches(".idp-dialog-close")) dialog.close();
     else if (button?.dataset.start === "blank") accept();
-    else if (button?.dataset.start === "suggest") void suggest(button);
+    else if (["suggest", "library"].includes(button?.dataset.start)) void suggest(button);
   });
   const unsubscribe = runtime.store.subscribe(() => {
     if (dialog.open && !current()) dialog.close();

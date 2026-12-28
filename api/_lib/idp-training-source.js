@@ -70,7 +70,16 @@ async function readTrainingSource(ctx, allowedIds, playerId = "") {
     linkedActions(ctx, active),
     trainingParticipation({ medical, squad, people, activities }).catch(() => null),
   ]);
-  return { squad, people, focuses: active, blocks, participation, days: plan?.days, activities, actions };
+  // The library is a team-wide Session Planner resource. Load its large
+  // snapshot only when a due suggestion needs a linked individual drill.
+  async function loadLibrary() {
+    if (!ctx.canView("session-planner")) return new Map();
+    const rows = await snapshot(ctx, "football-session-exercise-library-v1").catch(() => null);
+    return new Map((Array.isArray(rows) ? rows : [])
+      .filter(row => typeof row?.id === "string" && row.id.startsWith("idp-training-"))
+      .map(row => [row.id, row]));
+  }
+  return { squad, people, focuses: active, blocks, participation, days: plan?.days, activities, actions, loadLibrary };
 }
 
 module.exports = { readTrainingSource, idp, scopedRows };

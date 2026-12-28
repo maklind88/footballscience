@@ -20,7 +20,7 @@ function contextLabel(days, date) {
   return normalizeText([...new Set(labels)].join(" · "), 180);
 }
 
-function exerciseOptions(source, profile, exercises) {
+function exerciseOptions(source, profile, exercises, library) {
   const player = source.squad.get(profile.player_id);
   const choices = [];
   for (const level of ["main", "secondary"]) {
@@ -34,10 +34,11 @@ function exerciseOptions(source, profile, exercises) {
     const linked = action && { ...saved, title: action.title,
       technicalSkillIds: skillId ? action.technicalSkillIds : action.directIds };
     const cards = exercises({
-      focus: { ...focus, gameModelAction: linked }, skillId,
+      focus: { ...focus, gameModelAction: linked }, skillId, library,
       position: player.position || profile.position_label, role: player.primaryRole || profile.role_label,
     });
-    for (const card of cards) choices.push({ card, focus, action: linked?.title || "" });
+    for (const card of cards) choices.push({ card, focus, action: linked?.title || "",
+      contentVersion: card.libraryExerciseId && library ? signature(card) : "" });
   }
   return choices;
 }
@@ -45,6 +46,12 @@ function exerciseOptions(source, profile, exercises) {
 function previousBlock(b) {
   return { date: b.training_on, title: b.exercise_title, minutes: b.actual_minutes,
     rating: b.rating, note: b.coaching_note, measurement: b.measurement, clipId: b.clip_id, skillId: b.skill_id };
+}
+
+// An approval belongs to the selected practice, not to other alternatives,
+// folder membership or unrelated edits in the team library.
+function approvedSchedule(schedule, choice) {
+  return choice?.contentVersion ? signature([schedule, choice.contentVersion]) : schedule;
 }
 
 function suggestion(source, profile, event, choices, skills) {
@@ -55,7 +62,8 @@ function suggestion(source, profile, event, choices, skills) {
   const possible = choices.filter(c => c.card.minutes <= duration);
   if (!possible.length) return null;
   const current = possible.find(c => c.card.id === saved?.exercise_id && c.focus.id === saved.focus_id);
-  const matches = current && saved.schedule_version === schedule && current.focus.row_version === saved.focus_version;
+  const matches = current && saved.schedule_version === approvedSchedule(schedule, current)
+    && current.focus.row_version === saved.focus_version;
   // A logged session is historical evidence even if staff later change the focus.
   if (saved && delivered.has(saved.status) && !matches) return null;
   const status = matches || (saved?.status === "removed" && saved.schedule_version === schedule) ? saved.status : "pending";
@@ -68,7 +76,7 @@ function suggestion(source, profile, event, choices, skills) {
   const history = source.blocks.filter(b => b.player_id === playerId && b.status === "completed" && b.skill_id === card.skillId &&
     b.activity_id !== event.activityId && b.training_on <= event.date);
   const version = signature([event.activityId, schedule, profile.id, profile.primary_owner_id, saved?.row_version,
-    possible.map(c => [c.focus.id, c.focus.row_version, c.card.id]), availability]);
+    possible.map(c => [c.focus.id, c.focus.row_version, c.card.id, c.contentVersion]), availability]);
   return {
     playerId, activityId: event.activityId, version, date: event.date, time: event.start, endMs: event.endMs, stage: event.stage,
     status, availability, theme: contextLabel(source.days, event.date), action, focus: focus.title,
@@ -89,10 +97,16 @@ async function trainingBoards(source) {
   ]);
   const skills = new Map(gameModelTechnicalSkills.map(s => [s.id, s.title]));
   const rows = [];
+  let library;
   for (const profile of source.people) {
-    const choices = exerciseOptions(source, profile, idpTrainingExercises);
-    for (const activity of source.activities) {
-      if (activity.playerIds && !activity.playerIds.includes(profile.player_id)) continue;
+    const activities = source.activities.filter(a => !a.playerIds || a.playerIds.includes(profile.player_id));
+    if (!activities.length) continue;
+    let choices = exerciseOptions(source, profile, idpTrainingExercises, library);
+    if (!library && source.loadLibrary && choices.some(c => c.card.libraryExerciseId)) {
+      library = await source.loadLibrary();
+      choices = exerciseOptions(source, profile, idpTrainingExercises, library);
+    }
+    for (const activity of activities) {
       const row = suggestion(source, profile, activity, choices, skills);
       if (row) rows.push(row);
     }
@@ -147,7 +161,8 @@ async function decide(row, body, actor, io) {
   if (!choice || (next !== "changed" && (row.card.id !== body.exerciseId || row.focusId !== body.focusId))) return conflict();
   const { focus, card } = choice;
   const patch = {
-    schedule_version: schedule, training_on: row.date, focus_id: focus.id, focus_version: focus.row_version,
+    schedule_version: next === "removed" ? schedule : approvedSchedule(schedule, choice),
+    training_on: row.date, focus_id: focus.id, focus_version: focus.row_version,
     exercise_id: card.id, exercise_title: card.title, skill_id: card.skillId, planned_minutes: card.minutes,
     updated_by: actor.id, status: next,
   };

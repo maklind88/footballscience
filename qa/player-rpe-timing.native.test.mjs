@@ -130,6 +130,7 @@ test("FS Player cannot submit early, and GET and POST both permit the exact end 
     rpc: async (name, fields) => {
       if (name === "read_performance_player_portal") return { playerId: "p1", demo: false, wellness: [], rpe: [] };
       if (name === "read_performance_scheduled_rpe") return [];
+      if (name === "read_performance_own_week") return { playerId: "p1", plans: [], gps: [] };
       if (name === "read_courage_player_profile_modules") return { playerId: "p1", gps: [] };
       writes.push({ name, fields });
       return "saved";

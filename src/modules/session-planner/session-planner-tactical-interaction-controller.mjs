@@ -1,3 +1,4 @@
+import { dragPitchGoal, pitchGoalElement } from "./session-planner-tactical-pitch-goals.mjs";
 import { canRotateEquipment } from "./session-planner-tactical-agility.mjs";
 import { finishSessionPlannerTacticalDraftLine } from "./session-planner-tactical-line-interaction-helpers.mjs";
 import {
@@ -45,6 +46,16 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
   function handleKeyboardAction(event) {
     if (!canEdit() || !localState.sessionPlannerTacticalboardOpen) {
       return false;
+    }
+    const goal = event.target?.closest?.("[data-session-pitch-goal]");
+    if (goal && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      event.stopPropagation();
+      const element = pitchGoalElement(goal);
+      const wrap = goal.closest("[data-session-tactical-canvas-wrap]");
+      addElement(element);
+      wrap?.querySelector(`[data-session-tactical-element-id="${element.id}"]`)?.focus({ preventScroll: true });
+      return true;
     }
     const elementTrigger = event.target?.closest?.("[data-session-tactical-element-id]");
     const elementId = elementTrigger?.dataset?.sessionTacticalElementId || "";
@@ -151,6 +162,18 @@ export function createSessionPlannerTacticalInteractionController(deps = {}) {
     canvas.focus?.({ preventScroll: true });
     const lastTap = previousPlayerTap;
     previousPlayerTap = null;
+    const goal = event.target.closest?.("[data-session-pitch-goal]");
+    if (goal) {
+      event.preventDefault();
+      if (!event.isPrimary || event.button !== 0 || localState.sessionPlannerTacticalTool === "remove") return;
+      dragPitchGoal(event, goal, canvas, (center, rect) => {
+        if (!canEdit() || !localState.sessionPlannerTacticalboardOpen) return;
+        setClickSuppression(true);
+        localState.sessionPlannerTacticalNumberPickerElementId = "";
+        addElement(pitchGoalElement(goal, getPointFromRect(center, rect)));
+      });
+      return;
+    }
     const toggleTrigger = event.target.closest?.("[data-session-tactical-element-id]");
     if (
       toggleTrigger

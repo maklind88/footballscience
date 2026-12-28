@@ -314,7 +314,7 @@ export function createSessionPlannerTacticalController(deps = {}) {
     return true;
   }
   function handleSessionPlannerTacticalCanvasClick(event, canvas) {
-    if (!canEditSessionPlanner() || !canvas) {
+    if (!canEditSessionPlanner() || !canvas || event.target.closest?.("[data-session-pitch-goal]")) {
       return;
     }
     const clickedElement = event.target.closest?.("[data-session-tactical-element-id]");
@@ -382,7 +382,7 @@ export function createSessionPlannerTacticalController(deps = {}) {
     }
   }
   function handleSessionPlannerTacticalCanvasDoubleClick(event, canvas) {
-    if (!canEditSessionPlanner() || !canvas) {
+    if (!canEditSessionPlanner() || !canvas || event.target.closest?.("[data-session-pitch-goal]")) {
       return;
     }
     event.preventDefault();

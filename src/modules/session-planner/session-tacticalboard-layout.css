@@ -221,14 +221,15 @@
   }
 }
 
-.session-visual-board-surface:has(> .session-pitch-diagram > .session-pitch-goal-photo) {
+/* Keep the pitch bounds constant even when both goals move onto it. */
+.session-visual-board > .session-visual-board-surface:has(> .session-pitch-diagram) {
   --session-goal-photo-depth: clamp(.72rem, 6%, 2rem);
   width: auto;
   height: auto;
   inset-block: max(var(--session-visual-runoff), var(--session-goal-photo-depth));
 }
 
-.session-visual-board-surface:has(> .session-pitch-diagram-landscape > .session-pitch-goal-photo) {
+.session-visual-board > .session-visual-board-surface:has(> .session-pitch-diagram-landscape) {
   inset-block: var(--session-visual-runoff);
   inset-inline: max(var(--session-visual-runoff), var(--session-goal-photo-depth));
 }

@@ -1,3 +1,4 @@
+import { pitchGoalId } from "./session-planner-tactical-pitch-goals.mjs";
 import { tacticalStrokeKind } from "./session-planner-tactical-strokes.mjs";
 import { renderTacticalGoalPhoto } from "./session-planner-tactical-symbols.mjs";
 import { visibleTacticalMarkers } from "./session-planner-tactical-player-identity.mjs";
@@ -11,10 +12,14 @@ export function createSessionPlannerVisualPreview({
   renderSessionPlannerTacticalMeasurementLabels, renderSessionPlannerTacticalNumberPicker,
   renderSessionPlannerTacticalPendingMarkers, renderSessionPlannerTacticalRotationHandle,
   renderSessionPlannerTacticalSelectionHandles, renderSessionPlannerTacticalSvgElement,
-  getPlayerProfilesState,
+  getPlayerProfilesState, plannerToolbox,
 }) {
-  function renderFixedPitchGoal(end) {
-    return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" aria-hidden="true">
+  function renderFixedPitchGoal(end, options, landscape) {
+    const side = landscape ? (end === "top" ? "left" : "right") : end;
+    const attributes = options.editor && plannerToolbox
+      ? `data-session-pitch-goal="${end}" role="button" tabindex="0" aria-label="Move ${side} pitch goal" title="Drag onto the pitch or press Enter. Delete to reset."`
+      : 'aria-hidden="true"';
+    return `<div class="session-pitch-goal session-pitch-goal-${end} session-pitch-goal-photo" ${attributes}>
     ${renderTacticalGoalPhoto()}
   </div>`;
   }
@@ -44,8 +49,8 @@ export function createSessionPlannerVisualPreview({
     const isLandscape = Boolean(options.landscape || pitchModeOption.landscape);
     return `
     <div class="session-pitch-diagram session-pitch-diagram-${escapeHtml(resolvedDiagram)} session-pitch-diagram-mode-${escapeHtml(pitchMode)}${isLandscape ? " session-pitch-diagram-landscape" : ""}" aria-label="Exercise pitch diagram">
-      ${options.hasTopGoal ? "" : renderFixedPitchGoal("top")}
-      ${renderFixedPitchGoal("bottom")}
+      ${options.hasTopGoal ? "" : renderFixedPitchGoal("top", options, isLandscape)}
+      ${options.hasBottomGoal ? "" : renderFixedPitchGoal("bottom", options, isLandscape)}
       <div class="session-pitch-box session-pitch-box-top"></div>
       <div class="session-pitch-box session-pitch-box-bottom"></div>
       <div class="session-pitch-goal-area session-pitch-goal-area-top"></div>
@@ -144,9 +149,13 @@ style="left: ${left}%; top: ${top}%;"
               : renderSessionPlannerPitchDiagram(block.diagram, {
                 landscape: options.landscape,
                 pitchMode,
-                // An editable goal at the top line already represents this goal.
-                hasTopGoal: elements.some(item => item.type === "big-goal"
-                  && Math.abs(item.x - 50) < 1 && item.y < 3 && !item.rotation),
+                editor: options.editor,
+                // Older imported drills may already have a net on the top line.
+                hasTopGoal: elements.some(item => item.type === "big-goal" && (
+                  item.id === pitchGoalId("top") ||
+                  (item.id !== pitchGoalId("bottom") && Math.abs(item.x - 50) < 1 && item.y < 3 && !item.rotation)
+                )),
+                hasBottomGoal: elements.some(item => item.type === "big-goal" && item.id === pitchGoalId("bottom")),
               })
           }
         <svg class="session-tactical-svg-layer" viewBox="0 0 100 100" preserveAspectRatio="none" role="group" aria-label="Drawn tactical elements">

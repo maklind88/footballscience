@@ -104,6 +104,22 @@
   opacity: .98;
 }
 
+.session-tacticalboard-canvas-wrap [data-session-pitch-goal] {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  z-index: 5;
+  user-select: none;
+}
+
+.session-tacticalboard-canvas-wrap [data-session-pitch-goal] > svg {
+  pointer-events: none;
+}
+
+.session-tacticalboard-canvas-wrap [data-session-pitch-goal]:active {
+  cursor: grabbing;
+}
+
 .session-tacticalboard-canvas-wrap [data-session-tactical-canvas] {
   cursor: default;
 }
@@ -148,6 +164,7 @@
   cursor: not-allowed;
 }
 
+.session-tacticalboard-canvas-wrap [data-session-pitch-goal]:focus-visible,
 .session-tacticalboard-canvas-wrap [data-session-tactical-element-id]:focus-visible,
 .session-tacticalboard-canvas-wrap [data-session-tactical-handle]:focus-visible,
 .session-tacticalboard-canvas-wrap [data-session-tactical-rotate-handle]:focus-visible,

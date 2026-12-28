@@ -421,6 +421,7 @@ export function createSessionPlannerVisualRenderer(options = {}) {
     renderSessionPlannerTacticalPendingMarkers, renderSessionPlannerTacticalRotationHandle,
     renderSessionPlannerTacticalSelectionHandles, renderSessionPlannerTacticalSvgElement,
     getPlayerProfilesState: options.getPlayerProfilesState,
+    plannerToolbox: options.plannerToolbox,
   });
 
   return {

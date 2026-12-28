@@ -146,7 +146,9 @@ async function attachLoadPlanRoutes(page, entries, backend) {
 
 test("Overview on an empty week opens upcoming days across the season boundary without inventing sessions", async ({page}, testInfo) => {
   const backend = {
-    today: "2026-12-27", records: [], writes: [], canEdit: true,
+    today: "2026-12-27", writes: [], canEdit: true,
+    records: [{ kind: "plan", subjectKey: "player:qa-player-a", activityId: "january", revision: 1,
+      targets: { distance: 7424, hsr: 350, sprint: 100 } }],
     extraEvents: [
       { id: "january", title: "Training", type: "training", date: "2027-01-05", time: "10:00" },
       { id: "lift", title: "Gym", type: "training", date: "2027-01-07", time: "14:00" },
@@ -166,7 +168,33 @@ test("Overview on an empty week opens upcoming days across the season boundary w
   await expect(desk.locator(".pr-brief-head")).toHaveCount(0);
   await expect(desk.getByText("No training or match scheduled")).toHaveCount(0);
   await expect(desk.getByRole("button", {name: "Session details"})).toHaveCount(0);
-  await expect(desk.getByRole("group", {name: "Select day"})).toHaveCount(0);
+  const plot = desk.locator(":scope > .pr-week-plot:first-child");
+  const picker = plot.getByLabel("Selected date");
+  await expect(room.locator("[data-pr-date-picker]")).toHaveCount(1);
+  await expect(plot.getByRole("group", {name: "Select day"}).getByRole("button")).toHaveCount(7);
+  await expect(plot.locator(".pr-day-bars")).toHaveCount(0);
+  await expect(plot.locator(".pr-week-range")).toContainText(/21.*27 Dec 2026/);
+  await plot.getByRole("button", { name: "Next week" }).click();
+  await expect(picker).toHaveValue("2027-01-03");
+  await expect(plot.locator(".pr-week-range")).toContainText(/28 Dec 2026.*3 Jan 2027/);
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await room.evaluate(root => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await plot.getByRole("button", { name: "Previous week" }).click();
+  await expect(picker).toHaveValue("2026-12-27");
+  await picker.fill("2027-01-10");
+  await expect(plot.locator('[data-pr-action="day"][aria-pressed="true"]')).toBeFocused();
+  await expect(plot.locator(".pr-week-range")).toBeVisible();
+  await expect(plot.locator(".pr-week-range")).toContainText(/4.*10 Jan 2027/);
+  await expect(plot.getByRole("button", { name: /5 Jan, Training/ })).toContainText("7.424");
+  await expect(plot.locator(".pr-column-plan")).toHaveCount(1);
+  await expect(plot.locator(".pr-column-gps")).toHaveCount(0);
+  await expect(desk.locator(".pr-brief-head")).toHaveCount(0);
+  expect((await plot.boundingBox()).y).toBeLessThan((await days.first().boundingBox()).y);
+  await page.screenshot({ path: testInfo.outputPath("overview-jan-10.png") });
+  await plot.getByRole("button", { name: "Go to current date" }).click();
+  await expect(picker).toHaveValue(backend.today);
+  await expect(plot.locator(".pr-column-plan")).toHaveCount(0);
   await expect(desk.getByRole("button", {name: "Open Schedule"})).toHaveCount(0);
   await expect(days.first()).toContainText("5 Jan 2027");
   await expect(days.last()).toContainText("Friendly");
@@ -1692,7 +1720,8 @@ test("Overview follows the selected day and session through review, comparison a
   await room.screenshot({path:testInfo.outputPath("daily.png")});
   await page.setViewportSize({ width: 390, height: 844 });
   await room.screenshot({path:testInfo.outputPath("daily-mobile.png")});
-  expect((await room.getByRole("heading",{name:"Midweek training"}).boundingBox()).y).toBeLessThan(290);
+  const weekBox = await chart.boundingBox();
+  expect((await room.getByRole("heading",{name:"Midweek training"}).boundingBox()).y).toBeGreaterThanOrEqual(weekBox.y + weekBox.height);
   expect(await room.evaluate(root=>root.scrollWidth-root.clientWidth)).toBeLessThanOrEqual(1);
   await click("HSR");
   await expect(chart.getByRole("button", {name:/Midweek training/})).toHaveAttribute("title", /GPS 350 m · 1 player/);
@@ -1721,7 +1750,7 @@ test("Overview follows the selected day and session through review, comparison a
   expect(backend.writes).toEqual([]);
 });
 
-test("Overview puts the selected GPS output before the week and keeps the correct sample per measure", async ({ page }, testInfo) => {
+test("Overview leads with the week and keeps the correct GPS sample per measure below it", async ({ page }, testInfo) => {
   const backend = {
     records: [], writes: [], canEdit: true,
     extraEvents: [{ id: "qa-tomorrow", date: "2026-11-26", type: "training", title: "Recovery" }],
@@ -1754,7 +1783,9 @@ test("Overview puts the selected GPS output before the week and keeps the correc
   for (const width of [1470, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 763});
     const measurement = await readings.boundingBox();
-    expect(measurement.y).toBeLessThan((await room.locator(".pr-week-plot").boundingBox()).y);
+    const week = await room.locator(".pr-overview > .pr-week-plot:first-child").boundingBox();
+    expect(measurement.y).toBeGreaterThanOrEqual(week.y + week.height);
+    expect(week.y).toBeLessThan((await room.locator(".pr-navigation").boundingBox()).y + 100);
     expect(await room.evaluate(root => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
     if ([1470,390].includes(width)) await page.screenshot({path: testInfo.outputPath(`session-output-${width}.png`)});
   }

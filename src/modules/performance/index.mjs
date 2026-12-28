@@ -405,7 +405,9 @@ export function createPerformanceSurface(context) {
     if (returnToRoster) root.querySelector(".pr-roster-row:focus")?.scrollIntoView({ block: "nearest" });
     if (prAction === "player") root.querySelector(".pr-content h2")?.scrollIntoView({ block: "nearest" });
     if (prAction === "open-targets") root.querySelector(".pr-review-editor")?.scrollIntoView({ block: "start" });
-    if (view === "overview" && prAction === "day") root.querySelector(".pr-brief-head")?.scrollIntoView({ block: "nearest" });
+    if (view === "overview" && prAction === "day" && control.closest(".pr-agenda")) {
+      root.querySelector(".pr-brief-head")?.scrollIntoView({ block: "nearest" });
+    }
   });
 
   root.addEventListener("change", (event) => {
@@ -419,6 +421,7 @@ export function createPerformanceSurface(context) {
         return;
       }
       date = event.target.value;
+      if (view === "overview") focusKey = `day:${date}`;
       render();
     } else if (view === "season" && event.target.matches("[data-pr-trend]")) {
       trend = event.target.value;

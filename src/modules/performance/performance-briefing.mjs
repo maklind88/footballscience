@@ -187,7 +187,7 @@ function briefingCoverage({teamPlayers,draft,gps},activities,date,today,day) {
   return `<p class="pr-footnote pr-day-coverage">${parts.join(" · ")} · ${action("view","balance","Week balance ›")}</p>`;
 }
 
-export function renderBriefing(ctx) {
+export function renderBriefing(ctx, dateControls) {
   const { overview, planning, view, date, escape } = ctx;
   const coach = view === "coach";
   const ready = planning?.phase === "ready";
@@ -200,17 +200,17 @@ export function renderBriefing(ctx) {
   const missing = !planning ? "Squad and Schedule access required." : planning.phase === "error" ? "Plan unavailable." : "Loading plan…";
   if (!coach) {
     const activity = ready ? planning.review.activity : null;
-    const hasWeek = ready && planning.days.some(item => item.activities.length);
     const agenda = ready && !activity ? renderAgenda(ctx) : "";
     const checkins = checkinSummary(ctx, activity);
     const squad = planning?.phase === "loading" ? "" : activity ? checkins + availability(ctx) : availability(ctx) + checkins;
     const followUp = activity ? dailyCoverage(ctx) + agendaActions(ctx) + renderFollowUp(ctx) : "";
-    const content = ready ? `${activity ? renderDayLoad(ctx) : agenda}${hasWeek ? renderWeekPlot(ctx) : ""}
+    const content = ready ? `${activity ? renderDayLoad(ctx) : agenda}
       ${!activity && previous ? `<p class="pr-last-session">${reviewLink(previous, escape,
         "Last measured session · " + dateLabel(previous.date) + " · " + escape(previous.title || previous.type) + " ›")}</p>` : ""}
       `.trim()
       : `<p role="status">${missing} ${planning?.phase === "error" ? action("plan-reload", "", "Retry") : ""}</p>`;
     return `<section class="pr-brief pr-panel pr-overview">
+      ${renderWeekPlot(ctx, dateControls)}
       ${renderDayHeading(ctx, day, activity, activities.length)}
       ${day.detachedPlan && ctx.canRead("schedule") ? `<p class="pr-quality-note">Unlinked Session Planner blocks excluded. ${action("view","data","Review source")}</p>` : ""}
       <div class="pr-brief-body">

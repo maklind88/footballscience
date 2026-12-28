@@ -20,6 +20,11 @@ export function dateLabel(value, options = { weekday: "short", day: "numeric", m
   return new Intl.DateTimeFormat("en-GB", options).format(parseScheduleDateValue(value));
 }
 
+export function weekRangeLabel(days) {
+  const format = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return format.formatRange(parseScheduleDateValue(days[0].date), parseScheduleDateValue(days.at(-1).date));
+}
+
 function sessionPlan(session) {
   const blocks = (session?.blocks ?? []).map((block) => {
     const minutes = Number(block.minutes);

@@ -24,6 +24,8 @@ declare
   plan jsonb := jsonb_build_object('action','publish','day',today,'revision',0,
     'title','Strength','note',E'First line\nSecond line','exercises',jsonb_build_array(lift,other_lift));
   response jsonb := jsonb_build_object('action','complete','day',today,'revision',2,'exerciseId',other_lift->>'id');
+  template jsonb := jsonb_build_object('action','save','title','Power','exercises',plan->'exercises');
+  program jsonb;
   bad jsonb;
   result jsonb;
 begin
@@ -33,6 +35,9 @@ begin
   assert (select relrowsecurity from pg_class where oid='public.performance_lift_sessions'::regclass);
   foreach actor in array array['anon','authenticated','service_role'] loop
     assert not has_table_privilege(actor,'public.performance_lift_sessions','SELECT,INSERT,UPDATE,DELETE');
+    assert not has_table_privilege(actor,'public.performance_lift_programs','SELECT,INSERT,UPDATE,DELETE');
+    assert has_function_privilege(actor,'public.performance_lift_library(uuid,uuid,jsonb)','EXECUTE') = (actor='service_role');
+    assert has_function_privilege(actor,'app_private.performance_lift_library(uuid,uuid,jsonb)','EXECUTE') = (actor='service_role');
     assert has_function_privilege(actor,api,'EXECUTE') = (actor='service_role');
     assert has_function_privilege(actor,internal,'EXECUTE') = (actor='service_role');
     assert not has_function_privilege(actor,'app_private.performance_lift_exercises(jsonb)','EXECUTE');
@@ -52,7 +57,36 @@ begin
   insert into public.performance_player_accounts(organization_id,team_id,player_id,user_id,linked_by)
     values (org,team,'a',player,staff),(org,team,'b',teammate,staff);
 
+  assert (select relrowsecurity from pg_class where oid='public.performance_lift_programs'::regclass);
   set local role service_role;
+  begin
+    perform public.performance_lift_library(coach,team,template);
+    raise exception 'Coach created a program';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.performance_lift_library(staff,other_team,'{"action":"list"}');
+    raise exception 'Wrong team read';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.performance_lift_library(player,team,'{"action":"list"}');
+    raise exception 'Player accessed staff programs';
+  exception when insufficient_privilege then null; end;
+  foreach bad in array array[template || '{"playerId":"a"}', template || '{"exercises":[]}',
+    jsonb_set(template,'{exercises,0,done}','true'),jsonb_set(template,'{exercises,1,media,teamId}',to_jsonb(other_team))] loop
+    begin
+      perform public.performance_lift_library(staff,team,bad);
+      raise exception 'Bad program accepted';
+    exception when invalid_parameter_value or check_violation then null; end;
+  end loop;
+  program := public.performance_lift_library(staff,team,template);
+  assert program->>'title'='Power' and program#>>'{exercises,1,media,kind}'='video';
+  assert public.performance_lift_library(staff,team,template || '{"title":"POWER"}')='{"conflict":true}'::jsonb;
+  result := public.performance_lift_library(staff,team,'{"action":"list"}');
+  assert result#>'{programs,0,names}'='["Split squat","Calf raise"]'::jsonb;
+  assert not (result#>'{programs,0}') ? 'exercises';
+  assert public.performance_lift_library(staff,team,jsonb_build_object('action','read','id',program->>'id'))=program;
+  assert public.performance_lift_library(staff,team,jsonb_build_object('action','read','id',gen_random_uuid()))='{"missing":true}'::jsonb;
+  assert public.performance_lift_access(staff,team,null,today,today,'staff',null)->'sessions'='[]'::jsonb;
   begin
     perform public.performance_lift_access(coach,team,null,today,today,'staff',null);
     raise exception 'Coach or wrong-team membership accepted';

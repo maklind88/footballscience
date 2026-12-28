@@ -1,0 +1,158 @@
+/* Lift's player board follows the FS program list, with day-specific strength data. */
+#performanceWorkspace .pr-panel.pr-lift:has(> .pr-lift-board) {
+  padding: 0;
+  border-radius: 9px;
+  border-color: var(--pr-rule);
+  overflow: clip;
+}
+.pr-lift-board {
+  --board-pad: clamp(14px, 1.7vw, 24px);
+  background: var(--pr-bg);
+  font-variant-numeric: tabular-nums;
+}
+.pr-lift-tools, .pr-lift-tools > div, .pr-lift-program-name,
+.pr-lift-history, .pr-lift-library .pr-lift-include, .pr-lift-person, .pr-lift-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pr-lift-tools { padding: 16px var(--board-pad); gap: 10px; flex-wrap: wrap; }
+.pr-lift-tools label { position: relative; flex: 1 1 16rem; }
+.pr-lift-tools label svg { position: absolute; left: 13px; top: calc(50% - 8px); color: var(--pr-muted); }
+#performanceWorkspace .pr-lift-tools label input { padding-left: 38px; min-height: 42px; }
+#performanceWorkspace .pr-lift .pr-lift-tools select { width: auto; min-height: 42px; cursor: pointer; }
+.pr-lift-tools > div { margin-left: auto; flex-wrap: wrap; }
+#performanceWorkspace .pr-lift-tools button.pr-lift-secondary,
+#performanceWorkspace .pr-lift-tools button.pr-lift-primary {
+  min-height: 42px;
+  font-weight: 620;
+  font-size: 14px;
+}
+#performanceWorkspace .pr-lift :is(.pr-lift-tools, .pr-lift-plan header, .pr-lift-program-name) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.pr-lift-line, #performanceWorkspace .pr-lift button.pr-lift-line {
+  display: grid;
+  grid-template-columns: minmax(0,1.35fr) minmax(0,1.35fr) minmax(0,.83fr) 1fr 1fr 66px;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+  border-top: 1px solid var(--pr-rule);
+  padding: 18px var(--board-pad);
+  color: var(--pr-text);
+  line-height: 1.42;
+  font-size: 14px;
+  font-weight: 500;
+}
+#performanceWorkspace .pr-lift button.pr-lift-line:focus-visible { outline-offset: -3px; }
+.pr-lift-board .pr-lift-columns { background: var(--pr-surface); font-weight: 600; padding-block: 11px; }
+.pr-lift-board .pr-lift-avatar, .pr-lift-board .pr-lift-avatar img { width: 46px; height: 46px; }
+.pr-lift-board .pr-lift-avatar { background: var(--pr-surface); color: var(--pr-muted); font-size: 14px; }
+.pr-lift-person { gap: 14px; }
+.pr-lift-person strong { font-size: 16px; font-weight: 640; }
+.pr-lift-line strong { display: block; }
+.pr-lift .pr-lift-line small { display: block; margin-top: 3px; font-size: 14px; }
+.pr-lift-line .pr-lift-link { color: var(--pr-blue); font-weight: 610; }
+.pr-lift-line > .pr-lift-link { justify-content: end; }
+.pr-lift-line :is(.pr-lift-weekdays, .pr-lift-progress), .pr-lift-line[data-status="No program"] .pr-lift-status {
+  color: var(--pr-muted);
+  font-weight: 450;
+}
+.pr-lift-line[data-status="Complete"] .pr-lift-status { color: var(--pr-full); }
+.pr-lift-board > p { padding: 14px var(--board-pad); }
+.pr-lift-back { margin: -8px 0 12px -8px; }
+.pr-lift-program-name { align-items: end; margin-top: 18px; }
+.pr-lift-program-name label { flex: 1; }
+.pr-lift-builder [data-lift-dirty] { display: block; margin: 6px 0; font-size: 12px; color: var(--pr-modified); }
+.pr-lift-loaded { font-weight: 610; margin-block: 8px; }
+.pr-lift-library {
+  background: var(--fs-bg-elevated, #fff);
+  color: var(--pr-text);
+  border: 1px solid var(--pr-rule);
+  border-radius: 16px;
+  width: min(92vw, 580px);
+  max-height: 87dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: clamp(16px, 3vw, 24px);
+  box-shadow: 0 22px 70px #0002;
+}
+.pr-lift-library::backdrop { background: rgb(10 22 37 / .32); }
+.pr-lift-library header { margin-bottom: 12px; }
+.pr-lift-library .pr-lift-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  background: var(--pr-surface);
+  border-radius: 10px;
+  margin: 0 0 14px;
+}
+#performanceWorkspace .pr-lift .pr-lift-tabs button { color: var(--pr-muted); }
+#performanceWorkspace .pr-lift-tabs button[aria-pressed=true] {
+  background: var(--pr-bg);
+  color: var(--pr-text);
+  box-shadow: 0 1px 5px #0002;
+}
+.pr-lift-history { margin-bottom: 12px; }
+.pr-lift-history button { white-space: nowrap; }
+.pr-lift-library :is([data-results], ol) {
+  max-height: 43dvh;
+  overflow: auto;
+  min-height: 55px;
+  padding: 0;
+  margin-top: 12px;
+}
+#performanceWorkspace .pr-lift-library [data-results] button,
+.pr-lift-library li {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--pr-rule);
+  border-radius: 0;
+  padding: 13px 6px;
+  text-align: left;
+  font-size: 15px;
+  color: var(--pr-text);
+}
+.pr-lift-library [data-results] svg { flex: none; color: var(--pr-blue); }
+.pr-lift-library li { display: grid; gap: 2px; }
+.pr-lift-library small { display: block; margin-top: 2px; }
+.pr-lift-library [data-results] button:focus-visible { outline-offset: -2px; }
+.pr-lift-library .pr-lift-include { margin-block: 12px; grid-template-columns: auto 1fr; }
+#performanceWorkspace .pr-lift-library .pr-lift-include input { width: 16px; min-height: 16px; }
+.pr-lift-assign { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.pr-lift-file { display: grid; gap: 12px; margin-block: 12px; }
+.pr-lift-file a { color: var(--pr-blue); }
+@container lift (max-width: 1040px) {
+  .pr-lift-tools > div { margin: 0; width: 100%; }
+  .pr-lift-tools > div button { flex: auto; }
+  .pr-lift-line, #performanceWorkspace .pr-lift button.pr-lift-line { grid-template-columns: 1.35fr 1.2fr .8fr 1fr 64px; }
+  .pr-lift-line > :nth-child(5) { display: none; }
+}
+@container lift (max-width: 760px) {
+  .pr-lift-board .pr-lift-columns { display: none; }
+  #performanceWorkspace .pr-lift button.pr-lift-line { grid-template-columns: 1fr auto; gap: 6px 12px; padding-block: 14px; }
+  .pr-lift-line > .pr-lift-link { grid-area: 1 / 2; }
+  .pr-lift-line .pr-lift-title { grid-column: 1; }
+  .pr-lift-line .pr-lift-title small { display: none; }
+  .pr-lift-line .pr-lift-status { text-align: right; }
+  .pr-lift-line[data-status="No program"] .pr-lift-progress { display: none; }
+  .pr-lift-tools label { flex-basis: 130px; }
+  .pr-lift-tools > div { gap: 6px; }
+  #performanceWorkspace .pr-lift-tools button:is(.pr-lift-primary,.pr-lift-secondary) { padding-inline: 8px; font-size: 13px; }
+}
+@container lift (max-width: 490px) {
+  .pr-lift-program-name, .pr-lift-assign { display: grid; grid-template-columns: minmax(0,1fr); }
+  #performanceWorkspace .pr-lift .pr-lift-tools select { width: 100%; }
+  .pr-lift-tools > div button { flex: 1 1 42%; }
+  .pr-lift-tools button.pr-lift-primary { flex-basis: 100%; }
+  .pr-lift-tools button svg { display: none; }
+}

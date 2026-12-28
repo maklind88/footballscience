@@ -407,3 +407,56 @@ test("Lift storage restricts signing, validates uploaded bytes and reads only a 
     process.env = before;
   }
 });
+
+test("Program library is staff-only, team bound and separate from player sessions", async () => {
+  const title = "Strength block";
+  const id = "11111111-2222-3333-4444-555555555555";
+  const save = { action: "save-program", title, exercises: [exercise] };
+  const url = staffUrl + "&program=list";
+  for (const opts of [{ role: "coach" }, { role: "medical" }, { tenant: false }]) {
+    const denied = fixture(opts);
+    expect((await denied.staff(undefined, { url })).status).toBe(403);
+    expect((await denied.staff(save)).status).toBe(403);
+    expect(denied.calls).toEqual([]);
+  }
+  const { staff, calls, player } = fixture({ result: { id, title, exercises: published.exercises } });
+  for (const bad of [{ playerId }, { day: today }, { note: "private" }, { exercises: published.exercises },
+    { title: "" }, { exercises: [] }, { exercises: [{ ...exercise, media: { id, teamId, kind: "video" } }] }]) {
+    expect((await staff({ ...save, ...bad })).status).toBe(400);
+  }
+  expect((await player(save)).status).toBe(400);
+  expect((await staff(undefined, { url: url + "&team=x" })).status).toBe(400);
+  expect(calls).toEqual([]);
+  expect((await staff(save)).body).toEqual({ ok: true, id, title });
+  expect(calls).toEqual([{ name: "performance_lift_library", fields: { p_actor: staffId, p_team: teamId,
+    p_request: { action: "save", title, exercises: [exercise] } } }]);
+  expect((await staff(undefined, { url: staffUrl + "&program=" + id })).body)
+    .toEqual({ ok: true, program: { id, title, exercises: [exercise] } });
+  const summary = { id, title, names: [exercise.name] };
+  const list = fixture({ result: { programs: [{ ...summary, secret: "hidden", exercises: [exercise] }] } });
+  expect((await list.staff(undefined, { url })).body).toEqual({ ok: true, programs: [summary] });
+  expect((await fixture({ result: { conflict: true } }).staff(save)).status).toBe(409);
+});
+
+test("Program demos are verified on save and previewed through the team program", async () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  const media = { kind: "video", id: "aabbccdd-1234-5678-90ab-111111111111" };
+  const file = { ...media, teamId };
+  const result = { id, title: "Lower body", exercises: [{ ...exercise, done: false, media: file }] };
+  const preview = { action: "program-media", programId: id, exerciseId: exercise.id };
+  const save = { action: "save-program", title: result.title, exercises: [{ ...exercise, media }] };
+  const signed = [];
+  const store = { verify: async f => f.teamId === teamId, sign: async f => { signed.push(f); return "signed"; },
+    upload: async team => ({ url: "upload", media: { ...media, id: team } }) };
+  const { staff, calls } = fixture({ store, result });
+  expect((await staff({ action: "program-upload", mime: "video/mp4", size: 128 })).body.media.id).toBe(teamId);
+  expect((await staff(save)).status).toBe(200);
+  expect(calls[0].fields.p_request.exercises[0].media).toEqual(file);
+  expect((await staff({ ...preview, id: media.id })).status).toBe(400);
+  expect((await staff({ ...preview, exerciseId: id })).status).toBe(403);
+  expect((await staff(preview)).body).toEqual({ ok: true, kind: "video", url: "signed" });
+  const foreign = { ...result, exercises: [{ ...exercise, done: false, media: { ...file, teamId: id } }] };
+  expect((await fixture({ store, result: foreign }).staff(preview)).status).toBe(503);
+  expect(signed).toEqual([file]);
+  expect((await fixture({ store: { verify: async () => false } }).staff(save)).status).toBe(422);
+});

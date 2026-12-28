@@ -75,3 +75,35 @@ test("Individual Technical Training lets staff edit a GK exercise and use the sa
   expect(records.map(item => item.id).sort()).toEqual(["unrelated", ...folder.exerciseIds].sort());
   expect(records.find(item => item.id === id)).toMatchObject({ title, tacticalFrames: saved.tacticalFrames });
 });
+
+test("Central reload replaces the empty folder list together with late exercise data", async ({ page }) => {
+  const { exercises, folder } = individualTrainingSeed();
+  await page.addInitScript(({ foldersKey, libraryKey, plannerKey }) => {
+    const date = "2026-12-11";
+    const block = { id: "kept", label: "Block 1", title: "Planned training" };
+    localStorage.setItem(foldersKey, "[]");
+    localStorage.setItem(libraryKey, "[]");
+    localStorage.setItem(plannerKey, JSON.stringify({ selectedDate: date, sessions: {
+      [date]: { id: "session", date, title: "Training", selectedBlockId: block.id, blocks: [block] },
+    } }));
+  }, { foldersKey, libraryKey, plannerKey });
+  await page.goto("/?workspace=session-planner");
+  await page.waitForFunction(() => document.body.dataset.appReady === "true");
+  await page.evaluate(() => document.querySelector("[data-dashboard-news-dismiss], [data-dashboard-modal-close]")?.click());
+  const open = page.locator("[data-session-open-library]").first();
+  await open.click();
+  const library = page.getByRole("dialog", { name: "Exercise Library", exact: true });
+  await expect(library.getByRole("button", { name: "Team 0", exact: true })).toBeVisible();
+  await library.getByRole("button", { name: "Close library" }).click();
+  await expect(library).toBeHidden();
+  await page.evaluate(({ foldersKey, libraryKey, exercises, folder }) => {
+    localStorage.setItem(libraryKey, JSON.stringify(exercises));
+    localStorage.setItem(foldersKey, JSON.stringify([folder]));
+    window.dispatchEvent(new CustomEvent("footballscience:central-state-ready"));
+  }, { foldersKey, libraryKey, exercises, folder });
+  await open.click();
+  await expect(library.getByRole("tab", { name: "Active 20" })).toBeVisible();
+  await expect(library.getByRole("button", { name: "Team 20", exact: true })).toBeVisible({ timeout: 2000 });
+  await library.locator('[data-session-library-folder="idp-individual-technical-training"]').click();
+  await expect(library.locator("[data-session-use-exercise]")).toHaveCount(20);
+});

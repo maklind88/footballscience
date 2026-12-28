@@ -140,6 +140,7 @@ export function createCentralAppStateReloadService(deps = {}) {
     call("setTransferRoomState", call("readTransferRoomState"));
     call("setSessionPlannerState", readSessionPlannerStatePreservingUiSelection(previousSessionPlannerSelection));
     call("setSessionPlannerExerciseLibrary", call("readSessionPlannerExerciseLibrary"));
+    call("setSessionPlannerExerciseLibraryFolders", call("readSessionPlannerExerciseLibraryFolders"));
     if (reloadBoard && previousWorkspaceId === "set-pieces-room") call("reloadSetPiecesRoomFromStorage");
     call("syncGameSimulatorSavedSequencesFromStorage");
     call("queueSessionPlannerSnapshotRecovery");

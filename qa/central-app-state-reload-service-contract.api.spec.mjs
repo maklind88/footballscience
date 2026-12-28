@@ -68,6 +68,7 @@ function createHarness(options = {}) {
     readScheduleState: () => ({ module: "schedule" }),
     readScoutingState: () => ({ module: "scouting" }),
     readSessionPlannerExerciseLibrary: () => ({ module: "exercise-library" }),
+    readSessionPlannerExerciseLibraryFolders: () => [{ id: "staff", exerciseIds: ["test"] }],
     readSessionPlannerState: () => ({
       selectedDate: "server-date",
       sessions: {
@@ -89,6 +90,7 @@ function createHarness(options = {}) {
     setScheduleState: (nextState) => { state.scheduleState = nextState; },
     setScoutingState: (nextState) => { state.scoutingState = nextState; },
     setSessionPlannerExerciseLibrary: (nextState) => { state.sessionPlannerExerciseLibrary = nextState; },
+    setSessionPlannerExerciseLibraryFolders: (nextState) => { state.sessionPlannerExerciseLibraryFolders = nextState; },
     setSessionPlannerState: (nextState) => { state.sessionPlannerState = nextState; },
     setTransferRoomState: (nextState) => { state.transferRoomState = nextState; },
     syncGameSimulatorSavedSequencesFromStorage: () => calls.push("simulator-sync"),
@@ -242,6 +244,7 @@ test("central app-state reload service preserves session selection while reloadi
   expect(state.scoutingState).toEqual({ module: "scouting" });
   expect(state.transferRoomState).toEqual({ module: "transfer-room" });
   expect(state.sessionPlannerExerciseLibrary).toEqual({ module: "exercise-library" });
+  expect(state.sessionPlannerExerciseLibraryFolders).toEqual([{ id: "staff", exerciseIds: ["test"] }]);
   expect(state.sessionPlannerState.selectedDate).toBe("2026-06-08");
   expect(state.sessionPlannerState.sessions["2026-06-08"].selectedBlockId).toBe("block-1");
 });

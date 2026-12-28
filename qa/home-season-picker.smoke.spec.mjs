@@ -75,11 +75,11 @@ async function installStaffFeed(page, actor, feed) {
     return route.fulfill({ json: {
       ...identity, role: actor.app_metadata.role, today, canReflect: Boolean(feed.canReflect),
       canReadCoaches: Boolean(feed.readers),
-      refreshMs: 120000, partial: Boolean(feed.partial), notices: feed.notices,
+      refreshMs: 120000, trainingRefreshMs: feed.trainingRefreshMs, partial: Boolean(feed.partial), notices: feed.notices,
     } });
   });
   if (!feed.canReflect && !feed.readers) return;
-  const days = ["2026-12-03", "2026-12-02"];
+  const days = feed.days || ["2026-12-03", "2026-12-02"];
   const entries = new Map();
   const mine = new Map();
   await page.route("**/api/session-reflections**", route => {
@@ -113,8 +113,8 @@ async function installStaffFeed(page, actor, feed) {
       else entries.set(date, [{ at: Date.parse(today), mine: true, worked, adjust, next }, ...saved]);
       feed.notices = feed.notices.filter(row => {
         if (row.kind !== "training-review" || row.date !== date) return true;
-        row.teamPending = !entries.has(date);
-        row.personalPending = !mine.has(date);
+        if (personal) row.personalPending = false;
+        else row.teamPending = false;
         return row.teamPending || row.personalPending;
       });
       return route.fulfill({ json: { ...identity, date, scope, saved: true } });
@@ -631,7 +631,7 @@ for (const from of ["bell", "Home card"]) {
       message: from === "bell" ? "My runs in behind" : "My runs\n".repeat(110).trim() };
     const feed = { canReflect: true, notices: [
       { kind: "reflections", date: today, count: 1, playerIds: [profile.playerId], revision: "d".repeat(64) },
-      { kind: "training-review", date: "2026-12-03", personalPending: true, revision: "e".repeat(64) },
+      { kind: "training-review", date: "2026-12-03", teamPending: true, personalPending: false, revision: "e".repeat(64) },
     ] };
     const writes = [];
     await openHome(page, baseURL, { role: "coach", feed, players });
@@ -692,6 +692,43 @@ for (const from of ["bell", "Home card"]) {
   });
 }
 
+test("My reflection arrives on an open Home, opens from the bell and clears only on a confirmed personal save", async ({ page, baseURL }, info) => {
+  const feed = { canReflect: true, days: [today], writes: [], notices: [], rejectFirst: true, trainingRefreshMs: 500 };
+  await openHome(page, baseURL, { role: "coach", feed });
+  const card = page.locator("[data-home-notifications]");
+  const bell = page.locator("#homeNotifications");
+  const task = card.locator('[data-notice-kind="training-review"]');
+  await expect(card.getByRole("status")).toContainText("up to date");
+  await expect(bell).not.toHaveAttribute("data-unread");
+  feed.trainingRefreshMs = undefined;
+  feed.notices.push({ kind: "training-review", date: today, start: "09:00", end: "10:00", time: "10:00",
+    personalPending: true, teamPending: false, revision: "b".repeat(64) });
+  await expect(task).toContainText("My reflection");
+  await expect(task).toContainText("Today’s training · 09:00–10:00");
+  await expect(card.locator("[data-todo-summary]")).toHaveText("1 task");
+  await expect(bell).toHaveAttribute("data-unread");
+  await card.screenshot({ path: info.outputPath("home-my-reflection.png") });
+  await bell.click();
+  const inbox = page.getByRole("dialog", { name: "Notifications" });
+  await inbox.locator('[data-notice-kind="training-review"][data-unread]').click();
+  const dialog = page.getByRole("dialog", { name: "Training reflections" });
+  await expect(dialog.getByRole("combobox", { name: "Training day" })).toHaveValue(today);
+  await expect(dialog.locator('[data-switch="personal"]')).toHaveAttribute("aria-pressed", "true");
+  await dialog.locator('[name="performance"]').fill("Clearer cues");
+  await dialog.locator('[name="next"]').fill("Give players time");
+  const save = dialog.getByRole("button", { name: "Save my reflection" });
+  await save.click();
+  await expect(dialog.locator("[data-message]")).toContainText("Save not confirmed");
+  await expect(task).toHaveCount(1);
+  await expect(bell).toHaveAttribute("data-unread");
+  await save.click();
+  await expect(dialog.locator(".reflection-success")).toBeVisible();
+  expect(feed.writes[1]).toMatchObject({ scope: "personal", date: today, teamId });
+  await dialog.locator("[data-close]").click();
+  await expect(task).toHaveCount(0);
+  await expect(bell).not.toHaveAttribute("data-unread");
+});
+
 test("Training feedback survives dismissal, reload and failed saves until the team and personal reflections are saved", async ({ page, baseURL }, info) => {
   const date = "2026-12-03";
   const feed = { canReflect: true, writes: [], rejectFirst: true, notices: [
@@ -705,18 +742,20 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   const reflection = page.locator(".home-reflections");
   const day = reflection.getByRole("combobox", { name: "Training day" });
   await expect(review).toBeVisible();
-  await expect(review.locator(".home-unread-dot")).toHaveCount(0);
+  await expect(review.locator(".home-unread-dot")).toHaveCount(1);
   await bell.click();
   await expect(notifications.locator("[data-ack]")).toBeHidden();
   await notifications.locator("[data-close]").click();
   await review.click();
   await expect(day).toHaveValue(date);
+  await expect(reflection.locator('[data-switch="personal"]')).toHaveAttribute("aria-pressed", "true");
   await reflection.screenshot({ path: info.outputPath("training-reflection.png") });
   await reflection.locator("[data-close]").click();
-  await expect(bell).not.toHaveAttribute("data-unread");
+  await expect(bell).toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
   await review.click();
+  await reflection.locator('[data-switch="team"]').click();
   await reflection.getByText(/Exercise notes/).click();
   await expect(reflection.getByText("Move the line earlier")).toBeVisible();
   const submit = reflection.locator('button[type="submit"]');
@@ -735,8 +774,8 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   expect(feed.writes[1]).toEqual({ ...answers, scope: "team", date, teamId, revision: 0 });
   await expect(reflection.locator('[data-switch="coaches"]')).toHaveCount(0);
   await reflection.locator("[data-close]").click();
-  await expect(review).toContainText("Your reflection due");
-  await expect(bell).not.toHaveAttribute("data-unread");
+  await expect(review).toContainText("My reflection");
+  await expect(bell).toHaveAttribute("data-unread");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForHome(page);
   await review.click();

@@ -83,7 +83,7 @@ function agendaSlots(agenda, day) {
       || /\b(cancelled|canceled|meeting|video|lift|idp|warm[- ]?up|review)\b/i.test(title)) continue;
     const range = projectTime({}, { dateTime: start }, { dateTime: end }, day);
     if (range && range.start && Date.parse(start) >= day.start) slots.push({
-      start: range.start, end: range.end, due: Date.parse(end) + 30 * minute,
+      start: range.start, end: range.end, due: Date.parse(end),
     });
   }
   return slots;
@@ -99,7 +99,7 @@ function reminderForDay(ctx, date, events, trainingSlot) {
       const range = trainingSlot(event.time);
       if (range) {
         const end = clock(range.end);
-        slots.push({ start: clock(range.start), end, due: localDateTime(date, end) + 30 * minute });
+        slots.push({ start: clock(range.start), end, due: localDateTime(date, end) });
       } else if (/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(event.time)) {
         const start = event.time.padStart(5, "0");
         // Same conservative two-hour window as the existing training RPE flow.
@@ -111,12 +111,21 @@ function reminderForDay(ctx, date, events, trainingSlot) {
     }
   }
   const latest = slots.sort((a, b) => b.due - a.due)[0];
-  const due = Math.max(localDateTime(date, "13:30"), latest.due);
-  // A coach may reflect as soon as training ends, before the lunch reminder.
-  const opens = ctx.history && latest.end ? latest.due - 30 * minute : due;
-  if (!Number.isFinite(due) || ctx.now < opens) return null;
-  const row = { kind: "training-review", date, time: bounds.clock.format(due) };
+  if (!Number.isFinite(latest.due)) return null;
+  if (ctx.now < latest.due) {
+    if (!ctx.history) ctx.onTrainingEnd?.(latest.due);
+    return null;
+  }
+  const row = { kind: "training-review", date, time: bounds.clock.format(latest.due) };
   if (latest.start && latest.end) Object.assign(row, { start: latest.start, end: latest.end });
+  if (!ctx.history) {
+    // One daily task. The personal part opens at the final whistle, while
+    // the shared team reminder retains its existing lunch / cooldown window.
+    const teamDue = Math.max(localDateTime(date, "13:30"), latest.due + (latest.end ? 30 * minute : 0));
+    row.personalPending = !ctx.personalDates?.has(date);
+    row.teamPending = ctx.now >= teamDue && !ctx.completedDates?.has(date);
+    if (!row.personalPending) row.time = bounds.clock.format(teamDue);
+  }
   return row;
 }
 
@@ -150,9 +159,7 @@ async function trainingNotices(ctx, deps = {}) {
   if (!auth) return [];
   // A tactical report does not answer either reflection. Only a cancelled
   // training day can retire both without the coaching staff submitting them.
-  const rows = (await dueDays(ctx, auth.read)).map(day => ({
-    ...day, teamPending: !ctx.completedDates?.has(day.date), personalPending: !ctx.personalDates?.has(day.date),
-  })).filter(day => day.teamPending || day.personalPending);
+  const rows = (await dueDays(ctx, auth.read)).filter(day => day.teamPending || day.personalPending);
   if (!rows.length || !await tacticalAccess(ctx, auth.access, deps)) return rows;
   const store = (await stateRecord(auth.read, planKey))?.[deliveryKey];
   if (!store) return rows;

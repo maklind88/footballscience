@@ -167,7 +167,7 @@ export function createHomeReflections({ doc, request, onSaved }) {
       }
       const draft = preserve ? Object.fromEntries(Array.from(view.querySelectorAll("textarea"), field => [field.name, field.value])) : undefined;
       day = data;
-      if (preferPending && data.entries?.length && !data.personal?.entries.length) mode = "personal";
+      if (preferPending && !data.personal?.entries.length) mode = "personal";
       render(draft, saved);
       if (preserve) message("This reflection changed. Check the latest version before saving yours.");
     } catch (err) {

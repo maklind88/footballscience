@@ -76,7 +76,7 @@ async function collect(ctx, {
     notices: results.flatMap(r => r.value || []) };
 }
 
-function createHandler({ readActor = getCurrentActor, context = staffContext, sources, readers = canReadCoaches } = {}) {
+function createHandler({ readActor = getCurrentActor, context = staffContext, sources, readers = canReadCoaches, now = Date.now } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
     res.setHeader("Cache-Control", "private, no-store");
@@ -90,10 +90,15 @@ function createHandler({ readActor = getCurrentActor, context = staffContext, so
       if (query.size !== 1 || !query.get("teamId")) return fail(400, "Choose one team.");
       const ctx = await context(actor, query.get("teamId"));
       if (!ctx) return fail(403, "Active staff required.");
+      let nextEnd = Infinity;
+      const onTrainingEnd = end => { nextEnd = Math.min(nextEnd, end); };
       const [feed, reviewAccess] = await Promise.all([
-        collect(ctx, sources), Promise.resolve().then(() => readers(ctx)).catch(() => false),
+        collect({ ...ctx, onTrainingEnd }, sources), Promise.resolve().then(() => readers(ctx)).catch(() => false),
       ]);
-      const ttl = ctx.agenda ? Math.max(0, Math.min(ctx.agenda.remainingMs - (Date.now() - ctx.now), 120000)) : 120000;
+      const sent = now();
+      const ttl = ctx.agenda ? Math.max(0, Math.min(ctx.agenda.remainingMs - (sent - ctx.now), 120000)) : 120000;
+      // Wake the existing feed once at the boundary, even if processing crossed it.
+      if (nextEnd - sent < 120000) feed.trainingRefreshMs = Math.max(250, nextEnd - sent);
       if (!ttl) {
         feed.notices = feed.notices.filter(item => item.kind !== "schedule-change");
         feed.partial = true;

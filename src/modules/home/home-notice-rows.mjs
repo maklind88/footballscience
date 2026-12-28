@@ -27,9 +27,9 @@ function copy(item, today) {
   const day = date === today ? "Today" : formatHomeDate(date);
   switch (kind) {
     case "training-review": {
-      const pending = !item.teamPending ? "Your reflection due" : !item.personalPending ? "Team reflection due" : "Team and personal reflections due";
-      return [date === today ? "Review today’s training" : "Review training · " + day,
-        item.start && item.end ? pending + " · " + item.start + "–" + item.end : pending];
+      const session = date === today ? "Today’s training" : "Training · " + day;
+      const range = item.start && item.end ? " · " + item.start + "–" + item.end : "";
+      return [item.personalPending ? "My reflection" : "Team reflection", session + range];
     }
     case "reflections": return [players + " shared feedback", "FS Player · Unread reflections"];
     case "idp-reviews": return [count + " IDP review" + plural + " due", "Player development"];
@@ -98,6 +98,11 @@ export function noticeRows(feed, api) {
     const [title, detail] = copy(item, feed.today);
     const row = { title, detail, workspace, icon, tone, action: summaryOnly ? "" : action, sticky, priority, kind: item.kind, time: item.time,
       type: sticky ? "notice" : "update", id: item.date, date: item.date, keywords: item.revision };
+    if (item.kind === "training-review") {
+      row.time = undefined;
+      row.personalPending = item.personalPending === true;
+      if (row.personalPending) row.priority = item.date === feed.today ? -1 : 0;
+    }
     if (item.kind === "schedule-change") row.changed = item.previous ? "New time" : "New location";
     if (item.kind === "reflections" && Array.isArray(item.playerIds) && allowed.has("player-profiles")) {
       attachSenders(row, item, api.getPlayers());

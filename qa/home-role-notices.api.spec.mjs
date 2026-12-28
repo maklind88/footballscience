@@ -156,6 +156,25 @@ async function request(options = {}, query = "teamId=" + teamId, method = "GET")
   return res;
 }
 
+test("A coach's open Home refreshes at training end, accounting for the time spent reading sources", async () => {
+  const end = Date.parse(date + "T12:30:00-05:00");
+  const poll = (started, sent) => request({
+    readActor: async () => actor("coach"), readers: async () => false, now: () => sent,
+    context: async () => {
+      const ctx = await context("coach", { now: () => started });
+      ctx.deps.checkCoach = async () => ({ ok: false, status: 403 });
+      return ctx;
+    },
+    sources: { schedule: () => [], coach: () => [], completed: () => new Set(), personal: () => new Set() },
+  });
+  const before = await poll(end - 3000, end - 1500);
+  expect(before.data).toMatchObject({ notices: [], canReflect: true, trainingRefreshMs: 1500, partial: false });
+  expect((await poll(end - 10, end + 100)).data.trainingRefreshMs).toBe(250);
+  const finished = await poll(end, end + 100);
+  expect(finished.data.notices).toMatchObject([{ kind: "training-review", date, personalPending: true, teamPending: false }]);
+  expect(finished.data.trainingRefreshMs).toBeUndefined();
+});
+
 test("Home notices require an authenticated staff GET scoped to exactly one team", async () => {
   expect((await request({ readActor: denied }, "", "POST")).statusCode).toBe(405);
   expect((await request({ readActor: async () => null })).statusCode).toBe(401);

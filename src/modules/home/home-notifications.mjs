@@ -38,13 +38,13 @@ export function renderFeedbackNotice(row, unread = false) {
 }
 
 export function isUnreadNotice(row) {
-  // Receipts filter ordinary updates. Only these two persistent sources explicitly report new messages.
-  return !row.sticky || row.kind === "reflections" || row.kind === "body-medical";
+  // A personal reflection stays highlighted until this coach's save is confirmed.
+  return !row.sticky || row.personalPending === true || row.kind === "reflections" || row.kind === "body-medical";
 }
 
 function todoSummary(rows) {
   if (!rows?.length) return "Tasks & updates";
-  const tasks = rows.filter(row => row.type === "task" || !isUnreadNotice(row)).length;
+  const tasks = rows.filter(row => row.type === "task" || row.personalPending || !isUnreadNotice(row)).length;
   const updates = rows.length - tasks;
   return [
     tasks && (tasks === 1 ? "1 task" : tasks + " tasks"),

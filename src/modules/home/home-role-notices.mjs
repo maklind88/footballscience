@@ -91,7 +91,10 @@ export function createRoleNotices({ api, scope, onChange }) {
       if (!write) reflections.reset();
       if (!read) reader.reset();
       state.partial = Boolean(data.partial);
-      delay = Math.min(delay, Number(data.refreshMs) || delay);
+      delay = Math.max(5000, Math.min(delay, Number(data.refreshMs) || delay));
+      if (state.canReflect && Number.isFinite(data.trainingRefreshMs)) {
+        delay = Math.min(delay, Math.max(250, data.trainingRefreshMs));
+      }
     } catch (error) {
       if (!isCurrent(state)) return;
       state.canReadCoaches = false;
@@ -109,8 +112,9 @@ export function createRoleNotices({ api, scope, onChange }) {
         if (state.version !== version) void refresh();
         else {
           state.timer = win.setTimeout(() => {
+            state.timer = null;
             if (!doc.hidden && isCurrent(state)) void refresh();
-          }, Math.max(5000, delay));
+          }, delay);
           onChange();
         }
       }
@@ -163,7 +167,7 @@ export function createRoleNotices({ api, scope, onChange }) {
   win.addEventListener("online", () => refresh());
   win.addEventListener("focus", () => refresh(10000));
   doc.addEventListener("visibilitychange", () => {
-    if (!doc.hidden) void refresh(2000);
+    if (!doc.hidden) void refresh(current?.timer ? 2000 : 0);
   });
   return {
     rows, checkOnOpen: () => refresh(15000),

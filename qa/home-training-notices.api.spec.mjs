@@ -41,16 +41,25 @@ function fixture(role = "coach") {
   return { ctx, deps, schedule, plan, session, member, hub, reads };
 }
 
-test("Home review opens after lunch or 30 minutes after the final team training in New York", async () => {
+test("My reflection opens at the final training end in New York, while the team keeps its own reminder time", async () => {
   const { ctx, deps, schedule } = fixture();
-  expect(await trainingNotices({ ...ctx, now: now("13:29") }, deps)).toEqual([]);
+  const at = time => trainingNotices({ ...ctx, now: now(time) }, deps);
+  expect(await trainingNotices({ ...ctx, now: now("12:30") - 1 }, deps)).toEqual([]);
+  expect(await at("12:30")).toEqual([
+    { kind: "training-review", date, time: "12:30", start: "11:00", end: "12:30", personalPending: true, teamPending: false },
+  ]);
+  ctx.personalDates = new Set([date]);
+  expect(await at("13:29")).toEqual([]);
+  expect(await at("13:30")).toMatchObject([{ teamPending: true, personalPending: false, time: "13:30" }]);
+  ctx.personalDates.clear();
   expect(await trainingNotices(ctx, deps)).toEqual([
-    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30", ...pending },
+    { kind: "training-review", date, time: "12:30", start: "11:00", end: "12:30", ...pending },
   ]);
   schedule.events.push({ ...training, time: "16:00-17:15" });
-  expect(await trainingNotices({ ...ctx, now: now("17:44") }, deps)).toEqual([]);
-  expect(await trainingNotices({ ...ctx, now: now("17:45") }, deps)).toEqual([
-    { kind: "training-review", date, time: "17:45", start: "16:00", end: "17:15", ...pending },
+  expect(await at("17:14")).toEqual([]);
+  expect(await at("17:15")).toMatchObject([{ personalPending: true, teamPending: false }]);
+  expect(await at("17:45")).toEqual([
+    { kind: "training-review", date, time: "17:15", start: "16:00", end: "17:15", ...pending },
   ]);
 });
 
@@ -62,11 +71,14 @@ test("Home uses approved NCC times without leaking agenda details or waiting for
     ...["Lift on field", "IDP on field", "Training review"].map(title => ({ ...approved, title, end: date + "T21:00:00.000Z" })),
   ] };
   expect(await trainingNotices(ctx, deps)).toEqual([
-    { kind: "training-review", date, time: "13:30", start: "11:00", end: "12:30", ...pending },
+    { kind: "training-review", date, time: "12:30", start: "11:00", end: "12:30", ...pending },
   ]);
   ctx.agenda.entries.push({ ...approved, start: date + "T20:00:00.000Z", end: date + "T21:30:00.000Z" });
   expect(await trainingNotices(ctx, deps)).toEqual([]);
-  expect(await trainingNotices({ ...ctx, now: now("17:00") }, deps)).toMatchObject([{ time: "17:00" }]);
+  expect(await trainingNotices({ ...ctx, now: now("16:30") - 1 }, deps)).toEqual([]);
+  expect(await trainingNotices({ ...ctx, now: now("16:30") }, deps)).toMatchObject([
+    { time: "16:30", teamPending: false, personalPending: true },
+  ]);
 });
 
 test("Both reviews persist across midnight and tactical changes. Only cancellation suppresses unfinished work", async () => {

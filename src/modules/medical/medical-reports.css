@@ -1,3 +1,5 @@
+@import url("./medical-checkins.css");
+
 #medicalTeamWorkspace .medical-operations-system:has(> :is(.medical-reports-v2, .medical-report-history)) {
   padding: 0;
   margin: 0;

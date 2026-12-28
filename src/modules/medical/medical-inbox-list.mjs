@@ -12,7 +12,7 @@ function node(doc, tag, className, text) {
   return el;
 }
 
-function playerAvatar(doc, name, player) {
+export function playerAvatar(doc, name, player) {
   const words = name.trim().split(/\s+/);
   const initials = (words[0][0] + (words.length > 1 ? words.at(-1)[0] : "")).toUpperCase();
   const avatar = node(doc, "span", "medical-inbox-avatar", initials);

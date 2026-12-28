@@ -136,7 +136,7 @@ function createMedicalWellnessInboxHandler({
 }
 
 module.exports = {
-  readMedicalWellnessPolicy, createMedicalWellnessPolicyHandler, createMedicalWellnessInboxHandler,
+  readMedicalTeam, readMedicalWellnessPolicy, createMedicalWellnessPolicyHandler, createMedicalWellnessInboxHandler,
   handleMedicalWellnessPolicy: createMedicalWellnessPolicyHandler(),
   handleMedicalWellnessInbox: createMedicalWellnessInboxHandler(),
 };

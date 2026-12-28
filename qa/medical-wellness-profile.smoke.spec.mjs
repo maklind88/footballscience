@@ -79,6 +79,88 @@ async function openProfile(page, entries = reports, startInRoster = false, role 
   return { host, writes };
 }
 
+for (const [role, width] of [["admin", 1470], ["medical", 820], ["admin", 390], ["medical", 320]]) {
+  test("Medical squad check-ins in Reports " + role + " at " + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 810 });
+    const host = page.locator('[data-medical-wellness-team="checkins"]');
+    let allowed = true;
+    let otherDays = [];
+    const calls = [];
+    const track = request => {
+      if (/wellness-body-(checkins|reports|reader|receipt|review)/.test(request.url())) calls.push(request.method());
+    };
+    page.on("request", track);
+    await page.route("**/api/medical?view=wellness-body-checkins*", route => {
+      expect(new URL(route.request().url()).searchParams.get("teamId")).toBe(teamId);
+      if (!allowed) return route.fulfill({ status: 403, json: { ok: false } });
+      const days = reports.map(({date, bodyReport}) => ({date, mode: bodyReport.mode,
+        symptoms: bodyReport.sensations.map(({region, intensity}) => ({region, intensity}))}));
+      return route.fulfill({ json: { ok: true, teamId, today: day, from: "2026-11-17", queue: [
+        { playerId, playerName: "Alex Morganfield", since: "2026-11-17", days },
+        { playerId: "other", playerName: "Demo Two", since: "2026-11-17", days: otherDays },
+        { playerId: "third", playerName: "Demo Three", since: "2026-11-17", days: [{ date: day, mode: "none", symptoms: [] }] },
+      ] } });
+    });
+    await page.route("**/api/medical?view=wellness-body-reader*", route => {
+      const query = new URL(route.request().url()).searchParams;
+      expect([role, query.get("player"), query.get("teamId")]).toEqual(["admin", playerId, teamId]);
+      return route.fulfill({ json: { ok: true, playerId, reports: reports.filter(item => item.date === query.get("date")) } });
+    });
+    const { writes } = await openProfile(page, reports, true, role);
+    await page.locator('[data-medical-ops-tab="season"]').click();
+    const row = host.locator(".ci-player").filter({ hasText: "Alex Morganfield" });
+    await expect(row).toContainText("Left knee +1");
+    await expect(host.locator(".ci-filters strong")).toHaveText(["2/3", "1", "1", "1"]);
+    await expect(host.locator(".ci-player")).toHaveCount(3);
+    await page.screenshot({ path: info.outputPath("checkins.png") });
+    const button = name => host.getByRole("button", { name, exact: true });
+    await button("Week").click();
+    await expect(host.locator(".ci-filters strong")).toHaveText(["3/9", "1", "2", "6"]);
+    await button("Month").click();
+    await expect(host.locator(".ci-filters strong")).toHaveText(["5/48", "3", "2", "43"]);
+    await button("Previous period").click();
+    await expect(host.locator(".ci-title")).toContainText("Nov");
+    await expect(button("Previous period")).toBeDisabled();
+    await button("Today").click();
+    await host.locator(".ci-filters .ci-reported").click();
+    await expect(host.locator(".ci-player")).toHaveCount(1);
+    await host.getByRole("searchbox").fill("Alex");
+    await row.click();
+    await expect(host.locator(".medical-wellness-note")).toContainText(knee.note);
+    await expect(host.locator(".medical-day-map")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("checkin-detail.png") });
+    expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (width === 1470) {
+      otherDays = [{date: day, mode: "none", symptoms: []}];
+      const side = button("Right side");
+      await side.click();
+      const updated = page.waitForResponse(response => response.url().includes("view=wellness-body-checkins"));
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", {
+        detail: { readKeys: ["football-medical-team-v1"] },
+      })));
+      await updated;
+      await expect(host.locator(".ci-submitted strong")).toHaveText("6/48");
+      await expect(side).toHaveAttribute("aria-pressed", "true");
+      await expect(side).toBeFocused();
+    }
+    await host.locator("select").selectOption("2026-12-15");
+    await expect(host.locator(".ci-reader")).toHaveText("No symptoms reported");
+    await host.locator("select").selectOption("2026-12-14");
+    await expect(host.locator(".ci-reader")).toHaveText("No medical report for this date.");
+    await button("Back to check-ins").click();
+    await expect(host.getByRole("searchbox")).toHaveValue("Alex");
+    await expect(button("Month")).toHaveAttribute("aria-pressed", "true");
+    await button("Clear filters").click();
+    expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    allowed = false;
+    await button("Refresh check-ins").click();
+    await expect(host).toBeHidden();
+    await expect(host).toBeEmpty();
+    expect(new Set(calls)).toEqual(new Set(["GET"]));
+    expect(writes).toEqual([]);
+  });
+}
+
 async function canvasCoverage(figure) {
   return figure.evaluate(canvas => {
     const { width, height } = canvas;

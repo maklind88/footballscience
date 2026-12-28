@@ -6,6 +6,16 @@ const states = ["new", "acknowledged", "follow-up", "reviewed"];
 const reportDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dateLabel = date => reportDateFormat.format(new Date(date + "T00:00:00Z"));
 
+export function resolveReaderTeam(identity, actorId, workspaceId) {
+  const user = identity?.actor;
+  const team = identity?.scope?.teams?.find(t => t.id === user?.profile?.primaryTeamId && t.status === "active");
+  const matches = team && (workspaceId === team.id || (workspaceId === "team-north-carolina-courage"
+    && ["north-carolina-courage", "north-carolina-courage-first-team"].includes(team.slug)));
+  if (!identity?.ok || user?.id !== actorId || user.role !== "admin" || user.status !== "active"
+    || !matches || !uuidPattern.test(team.id)) return null;
+  return team.id;
+}
+
 // Use a separate pane: these rows never dispatch the clinical editor's open action.
 export function mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request, onClose }) {
   const doc = host.ownerDocument;
@@ -238,13 +248,9 @@ export function mountInboxReader(host, { workspace, win, getCurrentUser, getWork
   list.refresh.addEventListener("click", () => load());
   async function resolveTeam(signal) {
     const identity = await request("/api/platform-identity", { signal });
-    const user = identity?.actor;
-    const team = identity?.scope?.teams?.find(t => t.id === user?.profile?.primaryTeamId && t.status === "active");
-    const matches = team && (workspaceId === team.id || (workspaceId === "team-north-carolina-courage"
-      && ["north-carolina-courage", "north-carolina-courage-first-team"].includes(team.slug)));
-    if (!current() || !identity?.ok || user?.id !== actorId || user.role !== "admin" || user.status !== "active"
-      || !matches || !uuidPattern.test(team.id)) throw Error();
-    return team.id;
+    const id = resolveReaderTeam(identity, actorId, workspaceId);
+    if (!current() || !id) throw Error();
+    return id;
   }
 
   async function revalidate() {

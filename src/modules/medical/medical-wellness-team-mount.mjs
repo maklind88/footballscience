@@ -3,6 +3,7 @@ import { createMedicalWellnessInbox } from "./medical-wellness-inbox.mjs";
 import { createMedicalWellnessHeatmap } from "./medical-wellness-heatmap.mjs";
 import { renderMedicalWellnessPolicy } from "./medical-wellness-policy-view.mjs";
 import { mountInboxReader } from "./medical-wellness-reader.mjs";
+import { mountCheckins } from "./medical-checkins.mjs";
 
 function summary(doc, label) {
   const element = doc.createElement("summary");
@@ -10,9 +11,9 @@ function summary(doc, label) {
   return element;
 }
 
-export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, getPlayer,
+export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTeamId, getAccessToken, getPlayer, getRoster,
   fetchImpl = fetch, projectInbox = data => data }) {
-  let dispose, reader;
+  let dispose, reader, checkins;
 
   async function request(path, { method = "GET", body, signal } = {}) {
     const token = await getAccessToken();
@@ -30,6 +31,10 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
   }
 
   return async (host, { sameScope, inboxFocus } = {}) => {
+    const showCheckins = host?.dataset.medicalWellnessTeam === "checkins";
+    if (showCheckins && sameScope && checkins?.resume(host, inboxFocus)) return;
+    checkins?.close();
+    checkins = undefined;
     if (sameScope && host?.dataset.medicalWellnessTeam === "inbox" && reader?.resume(host, inboxFocus)) return reader.list;
     reader?.close();
     dispose?.();
@@ -38,6 +43,10 @@ export function createMedicalWellnessTeamMount({ getCurrentUser, getWorkspaceTea
     const workspaceTeamId = getWorkspaceTeamId();
     const workspace = host.closest('[data-workspace-view="medical-team"]');
     const win = host.ownerDocument.defaultView;
+    if (showCheckins) {
+      checkins = mountCheckins(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getRoster, request });
+      return;
+    }
     if (currentUser?.role === "admin" && host.dataset.medicalWellnessTeam === "inbox") {
       reader = mountInboxReader(host, { workspace, win, getCurrentUser, getWorkspaceTeamId, getPlayer, request,
         onClose: () => { reader = undefined; },

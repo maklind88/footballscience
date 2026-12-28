@@ -33,6 +33,9 @@ module.exports = async (req, res) => {
 
   try {
     const params = new URL(req.url || "/api/medical", "https://footballscience.xyz").searchParams;
+    if (params.get("view") === "wellness-body-checkins") {
+      return await require("./_lib/medical-checkins.cjs").handleCheckins(req, res, actor, params);
+    }
     if (params.get("view") === "rehab-schedule") return await require("./_lib/medical-rehab.cjs").staff(req, res, actor, params);
     if (["wellness-body-reader", "wellness-body-receipt"].includes(params.get("view"))) {
       return await handleMedicalWellnessReader(req, res, actor, params);

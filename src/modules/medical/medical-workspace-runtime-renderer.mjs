@@ -102,7 +102,7 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
           return;
         }
       }
-      const inboxFocus = sameScope && operationsTab === "signals" ? workspace.ownerDocument?.activeElement : null;
+      const inboxFocus = sameScope && ["signals", "season"].includes(operationsTab) ? workspace.ownerDocument?.activeElement : null;
       const markup = `
 <div class="medical-shell">
 <header class="medical-hero workspace-top-card">
@@ -130,7 +130,7 @@ ${modal}
       // Keep live inputs, expanded sections and keyboard focus when another tab
       // or a background read delivers the exact same view.
       if (passive && !showPrograms && markup === renderedView.key) {
-        const compact = workspace.querySelector('[data-medical-wellness-team="compact"]');
+        const compact = workspace.querySelector('[data-medical-wellness-team="compact"], [data-medical-wellness-team="checkins"]');
         if (compact) void deps.mountWellnessTeam?.(compact, { sameScope });
         workspace.querySelector(".rx-reports")?.dispatchEvent(new win.Event("medical:refresh-schedule"));
         return;

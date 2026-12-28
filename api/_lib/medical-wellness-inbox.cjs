@@ -1,6 +1,29 @@
 const { fetchRows } = require("./leaderboard-database.js");
 const { isWellnessDay } = require("./wellness-body-report.cjs");
 
+// Both Reports and Inbox use the same authorized, active roster projection.
+async function readReportRoster(scope, read, onlyPlayer) {
+  const org = "eq." + scope.organizationId;
+  const team = "eq." + scope.teamId;
+  const source = "eq.football-player-profiles-v1";
+  const result = await read("squad_roster_memberships", {
+    organization_id: org, team_id: team, limit: "1000",
+    ...(onlyPlayer && { "metadata->>legacyId": "eq." + onlyPlayer }),
+    select: "player_id,joined_on,legacy:metadata->>legacyId,squad_players!inner(display_name,legacy:metadata->>legacyId),squad_seasons!inner(id)",
+    status: "eq.active", left_on: "is.null", deleted_at: "is.null", "metadata->>projectionSource": source,
+    "squad_players.organization_id": org, "squad_players.status": "eq.active", "squad_players.metadata->>projectionSource": source,
+    "squad_seasons.organization_id": org, "squad_seasons.team_id": team, "squad_seasons.status": "eq.active",
+  });
+  if (!result.ok || !Array.isArray(result.rows) || result.rows.length >= 1000) throw Error("Incomplete roster");
+  const roster = new Map();
+  for (const row of result.rows) {
+    if (!row.legacy || row.legacy !== row.squad_players?.legacy || !row.squad_players.display_name) continue;
+    if (roster.has(row.legacy) && roster.get(row.legacy)?.player_id !== row.player_id) roster.set(row.legacy, null);
+    else roster.set(row.legacy, row);
+  }
+  return roster;
+}
+
 // Callers must authorize the team before reading the index. Reader access is
 // separate from Medical's open task queue and never includes a due date.
 // Select identifiers and dates only: no player responses, notes or other tasks.
@@ -10,20 +33,13 @@ async function readReportQueue(scope, today, read = fetchRows, { history = false
   const from = first.toISOString().slice(0, 10);
   const org = "eq." + scope.organizationId;
   const team = "eq." + scope.teamId;
-  const source = "eq.football-player-profiles-v1";
   async function rows(table, params) {
     const result = await read(table, { organization_id: org, team_id: team, limit: "1000", ...params });
     if (!result.ok || !Array.isArray(result.rows) || result.rows.length >= 1000) throw Error("Incomplete inbox");
     return result.rows;
   }
-  const [members, days, tasks] = await Promise.all([
-    rows("squad_roster_memberships", {
-      ...(onlyPlayer && { "metadata->>legacyId": "eq." + onlyPlayer }),
-      select: "player_id,legacy:metadata->>legacyId,squad_players!inner(display_name,legacy:metadata->>legacyId),squad_seasons!inner(id)",
-      status: "eq.active", left_on: "is.null", deleted_at: "is.null", "metadata->>projectionSource": source,
-      "squad_players.organization_id": org, "squad_players.status": "eq.active", "squad_players.metadata->>projectionSource": source,
-      "squad_seasons.organization_id": org, "squad_seasons.team_id": team, "squad_seasons.status": "eq.active",
-    }),
+  const [roster, days, tasks] = await Promise.all([
+    readReportRoster(scope, read, onlyPlayer),
     rows("performance_player_daily_wellness", {
       ...(onlyPlayer && { player_id: "eq." + onlyPlayer }),
       select: "player_id,day", day: "gte." + from, "body_report->>mode": "eq.reported", order: "day.desc,player_id.asc",
@@ -34,12 +50,6 @@ async function readReportQueue(scope, today, read = fetchRows, { history = false
       "metadata->>schema": "eq.wellness-body-review-v1", "metadata->>reportDate": "gte." + from,
     }),
   ]);
-  const roster = new Map();
-  for (const row of members) {
-    if (!row.legacy || row.legacy !== row.squad_players?.legacy || !row.squad_players.display_name) continue;
-    if (roster.has(row.legacy) && roster.get(row.legacy)?.player_id !== row.player_id) roster.set(row.legacy, null);
-    else roster.set(row.legacy, row);
-  }
   const reviews = new Map(tasks.map(row => [row.player_id + ":" + row.day, row]));
   const queue = [];
   for (const { player_id: playerId, day: date } of days) {
@@ -57,4 +67,4 @@ async function readReportQueue(scope, today, read = fetchRows, { history = false
   return queue;
 }
 
-module.exports = { readReportQueue };
+module.exports = { readReportQueue, readReportRoster };

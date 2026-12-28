@@ -125,6 +125,7 @@ export function createMedicalReportsRenderer({
     const reportDate = selectedDate || clinicalDate;
     return `
 <div class="medical-reports-workspace medical-reports-v2" data-medical-reports-workspace>
+  <section class="medical-checkins" data-medical-wellness-team="checkins" aria-label="Player check-ins" hidden></section>
   <div class="medical-report-squad">
     ${renderAvailability(reportDate)}
     ${renderParticipation(clinicalDate, reportDate)}

@@ -91,7 +91,7 @@ function exerciseMatchesSearch(item = {}, query = "") {
 }
 
 function renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare = false, draft = false, index = 0 } = {}) {
-  const id = draft ? IDP_PLAYER_BOARD_NEW_EXERCISE_ID : item.id;
+  const id = item.id;
   const selected = draft
     ? uiState.idpPlayerBoardSelectedInterventionId === id
     : block.interventionId === id;
@@ -148,7 +148,9 @@ function renderExerciseBank(interventions, block, canEdit, uiState, detail, canS
   const filteredInterventions = savedInterventions.filter((item) => exerciseMatchesSearch(item, searchQuery));
   const visibleInterventions = filteredInterventions.slice(0, visibleCount);
   const hiddenCount = Math.max(0, filteredInterventions.length - visibleInterventions.length);
-  const hasDraftSelected = uiState.idpPlayerBoardSelectedInterventionId === IDP_PLAYER_BOARD_NEW_EXERCISE_ID;
+  const draft = uiState.idpPlayerBoardSelectedInterventionId === IDP_PLAYER_BOARD_NEW_EXERCISE_ID
+    ? { id: IDP_PLAYER_BOARD_NEW_EXERCISE_ID }
+    : interventions.find(item => item.id === "draft-idp-player-board");
   return `
     <section class="idp-player-board-exercise-bank" aria-label="Individual exercise bank">
       <div class="idp-player-board-bank-head">
@@ -163,7 +165,7 @@ function renderExerciseBank(interventions, block, canEdit, uiState, detail, canS
             <span class="idp-search-icon" aria-hidden="true"></span>
           </button>
         </div>
-        <button type="button" data-idp-board-new ${canEdit ? "" : "disabled"}>New exercise</button>
+        <button type="button" data-idp-board-new aria-haspopup="dialog" ${canEdit ? "" : "disabled"}>New exercise</button>
       </div>
       <div id="idp-player-board-bank-search" class="idp-player-board-bank-search" ${searchOpen ? "" : "hidden"}>
         ${searchOpen ? `
@@ -177,10 +179,10 @@ function renderExerciseBank(interventions, block, canEdit, uiState, detail, canS
         ` : ""}
       </div>
       <div class="idp-player-board-bank-list">
-        ${hasDraftSelected ? renderExerciseEntry({}, block, canEdit, uiState, detail, { draft: true }) : ""}
+        ${draft ? renderExerciseEntry(draft, block, canEdit, uiState, detail, { draft: true }) : ""}
         ${filteredInterventions.length ? visibleInterventions.map((item, index) =>
           renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare, index })
-        ).join("") : hasDraftSelected ? "" : `
+        ).join("") : draft ? "" : `
           <div class="idp-player-board-bank-empty">
             <span>${searchQuery ? "No exercises match your search." : "No saved exercises yet."}</span>
           </div>

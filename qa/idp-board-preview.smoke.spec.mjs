@@ -215,6 +215,7 @@ test("Staff shares each exercise and sees its own publication receipt", async ({
   await expect(page.locator('[aria-label="Board actions"]').getByRole("button", shareName)).toHaveCount(0);
   await expect(draftRow.getByRole("button", shareName)).toHaveCount(0);
   await page.locator("[data-idp-board-new]").click();
+  await page.getByRole("button", { name: "Start from scratch", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
   await expect(editor).toBeVisible();
   const unsavedRow = entries.filter({ hasText: "Draft exercise" });

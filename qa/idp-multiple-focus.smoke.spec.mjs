@@ -400,6 +400,7 @@ for (const width of [1450, 390]) {
 
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
     await page.locator("[data-idp-board-new]").click();
+    await page.getByRole("button", { name: "Start from scratch", exact: true }).click();
     await expect(page.locator(".idp-player-board-editor-save")).toBeEnabled();
     const editorName = page.locator(".idp-player-board-editor-name input");
     await expect(editorName).toBeVisible();
@@ -466,6 +467,7 @@ for (const width of [1450, 390]) {
     await expect.poll(() => interventions[0].focusId).toBe("");
     expect(interventions[0].boardState).toEqual(drawing);
     await page.locator("[data-idp-board-new]").click();
+    await page.getByRole("button", { name: "Start from scratch", exact: true }).click();
     await page.locator(".idp-player-board-editor-save").click();
     await expect(page.locator('[data-idp-board-select="exercise-2"]')).toBeVisible();
     await page.locator('[data-idp-board-edit-details="exercise-1"]').click();

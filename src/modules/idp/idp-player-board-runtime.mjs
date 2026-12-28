@@ -24,12 +24,12 @@ import {
 } from "./idp-board-session.mjs";
 import {
   listIdpPlayerBoardInterventions,
-  IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
   buildIdpPlayerBoardBlock,
   blockToInterventionPatch,
   idpPlayerBoardHelpers,
 } from "./idp-player-board-helpers.mjs";
 import { setIdpBoardToolGroup, syncIdpBoardToolbox, mountIdpBoardToolbox } from "./idp-board-toolbox.mjs";
+import { chooseExerciseStart } from "./idp-exercise-start.mjs";
 
 export { getIdpPlayerBoardRuntimeUi, resetIdpPlayerBoardRuntimeDraft } from "./idp-board-session.mjs";
 
@@ -79,23 +79,24 @@ export function openIdpPlayerBoardExercise(activeRuntime, interventionId, naviga
   return getRoot(activeRuntime).querySelector('[data-idp-board-select][aria-pressed="true"]');
 }
 
-function startNewExercise(activeRuntime = {}) {
+function startNewExercise(activeRuntime, suggestion) {
+  const { playerDetail } = activeRuntime.store.getState();
+  const block = buildIdpPlayerBoardBlock(playerDetail, { intervention: suggestion, forceDraft: !suggestion });
   activeRuntime.idpBoardHistory = null;
-  const storeDetail = activeRuntime.store?.getState?.()?.playerDetail || {};
+  if (activeRuntime.training) activeRuntime.training.showBank = true;
   closeTransientTacticalState(activeRuntime);
-  setLocalSelectedInterventionId(activeRuntime, IDP_PLAYER_BOARD_NEW_EXERCISE_ID);
-  activeRuntime.idpPlayerBoardActiveBlock = buildIdpPlayerBoardBlock(storeDetail, {
-    selectedInterventionId: IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
-  });
-  activeRuntime.idpPlayerBoardActivePlayerId = `${storeDetail.profile?.playerId || ""}:${IDP_PLAYER_BOARD_NEW_EXERCISE_ID}`;
-  activeRuntime.store?.setState?.({
+  setLocalSelectedInterventionId(activeRuntime, block.id);
+  persistBlockToDetail(activeRuntime, block);
+  activeRuntime.store.setState({
     ui: {
       linkedFocusId: "",
-      idpPlayerBoardSelectedInterventionId: IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
+      idpPlayerBoardEditingInterventionId: "",
+      idpPlayerBoardSelectedInterventionId: block.id,
       idpPlayerBoardPreviewOpen: false,
       idpPlayerBoardOpen: true,
     },
   });
+  getRoot(activeRuntime)?.querySelector(".session-tacticalboard-modal [data-idp-board-title]")?.focus({ preventScroll: true });
 }
 
 export function persistIdpPlayerBoardDraft(activeRuntime = {}) {
@@ -289,7 +290,8 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
   }
   if (callIfClosest("[data-idp-board-preview], [data-session-preview-visual]", () => setPreviewOpen(activeRuntime, true))) return true;
   if (callIfClosest("[data-session-close-visual-preview]", () => setPreviewOpen(activeRuntime, false))) return true;
-  if (callIfClosest("[data-idp-board-new]", () => startNewExercise(activeRuntime))) return true;
+  if (callIfClosest("[data-idp-board-new]", (button) =>
+    chooseExerciseStart(activeRuntime, button, (draft) => startNewExercise(activeRuntime, draft)))) return true;
   if (callIfClosest("[data-idp-board-exercise-search-toggle]", (button) => {
     setExerciseBankSearchOpen(activeRuntime, button.getAttribute("aria-expanded") !== "true");
   })) return true;

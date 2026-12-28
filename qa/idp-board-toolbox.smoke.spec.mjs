@@ -61,6 +61,7 @@ for (const { width, height } of [
     await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
     await expectPitchGoals(page.locator(".idp-player-board-pitch-preview .session-pitch-diagram"), "full", ["top", "bottom"]);
     await page.locator("[data-idp-board-new]").click();
+    await page.getByRole("button", { name: "Start from scratch", exact: true }).click();
     const modal = page.getByRole("dialog", { name: "IDP Player Board", exact: true });
     const canvas = modal.locator("[data-session-tactical-canvas]");
     await expect(modal).toBeVisible();

@@ -21,6 +21,7 @@
 @import url("./idp-profile-stage.css");
 @import url("./idp-profile-actions.css");
 @import url("./idp-training.css");
+@import url("./idp-exercise-start.css");
 
 .idp-profile-player-board-page {
   display: grid;

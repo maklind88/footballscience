@@ -88,6 +88,7 @@ for (const width of [1450, 390]) {
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
     await testInfo.attach(`bank-dark-${width}.png`, { body: await page.locator(".idp-player-board-sidebar").screenshot(), contentType: "image/png" });
     await bank.locator("[data-idp-board-new]").click();
+    await page.getByRole("button", { name: "Start from scratch", exact: true }).click();
     await expect(page.locator(".session-tacticalboard-modal")).toBeVisible();
     await expect(page.locator(".session-library-modal-head h2")).toHaveText("Ryan Williams");
     await expect(page.locator(".session-tacticalboard-status-strip")).toBeHidden();

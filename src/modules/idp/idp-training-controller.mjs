@@ -104,7 +104,7 @@ export function handleTrainingClick(event, runtime) {
   const state = runtime?.training;
   if (!state || !state.playerId) return false;
   const target = event.target;
-  if (target.closest?.("[data-idp-board-select],[data-idp-board-edit-details],[data-idp-board-new]")) state.showBank = true;
+  if (target.closest?.("[data-idp-board-select],[data-idp-board-edit-details]")) state.showBank = true;
   const trigger = target.closest?.("[data-idp-training]");
   if (!trigger) return false;
   event.preventDefault();

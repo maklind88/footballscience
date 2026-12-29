@@ -8,6 +8,12 @@ Academy opens from the main menu beside Squad Room. Week is the default. Session
 
 The Squad record stores Academy membership and availability by guest ID and ISO date. Add existing training guests in Academy and create new profiles in Squad Room. Schedule is the only source of training dates and times. Academy uses the same team training criteria as Sessions. A cancelled training day retains the availability history and no longer places guests in the session plan.
 
+### PBR hours
+
+Open Academy → PBR hours to review the selected month. Each scheduled first-team training day contributes a single interval from the start of breakfast to the end of lunch in the team calendar. The report includes breaks and excludes later meetings. Future and ongoing intervals remain in Planned until departure. Year to date starts on January 1 and ends at the earlier of now or the selected month end. The same totals appear in the player's Squad Room profile for the current month.
+
+Expand a player to adjust arrival and departure, record an absence or restore Schedule. A shared correction can fill other missing entries on that date in one save. Changing a booking away from Scheduled clears the exception. Missing and ambiguous times stay flagged and contribute no minutes. The CSV contains per-player minute totals, decimal hours, planned time and review counts. Staff review this schedule-based report before copying totals to the league template.
+
 ## Platform Shell
 
 Top navigation is icon-based. Desired order:

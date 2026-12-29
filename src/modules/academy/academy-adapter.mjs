@@ -1,13 +1,18 @@
 import { academyEntry, isGuest, readAcademy, validDate } from "./academy-state.mjs";
+import { academyHours, hoursLabel, isTimeRange, mealTimes } from "./academy-hours.mjs";
 
 const failure = message => ({ ok: false, message });
 const success = (message = "") => ({ ok: true, message });
 
 export function createAcademyAdapter(deps) {
   const { getState, getEvents, getToday, canEdit, canOpenSession, write, recordPlayerProfileChange } = deps;
-  const read = () => readAcademy({
-    state: getState(), events: getEvents(), today: getToday(), canEdit: canEdit(), canOpenSession: canOpenSession(),
-  });
+  const read = () => {
+    const state = getState(), events = getEvents();
+    const model = readAcademy({ state, events, today: getToday(), canEdit: canEdit(), canOpenSession: canOpenSession() });
+    model.meals = mealTimes({ state, events, now: deps.now?.() }).windows;
+    return model;
+  };
+  const reportHours = month => academyHours({ state: getState(), events: getEvents(), month, now: deps.now?.() });
   function guarded(action) {
     if (!canEdit()) return failure("Editing is unavailable. Check your team access and connection.");
     try {
@@ -29,7 +34,7 @@ export function createAcademyAdapter(deps) {
       const members = state.academy?.members || [];
       if (!player || members.some(m => m.playerId === playerId)) return failure("Choose a current training guest.");
       const member = { playerId, from: getToday(), days: {} };
-      const next = { ...state, academy: { members: [...members, member] } };
+      const next = { ...state, academy: { ...state.academy, members: [...members, member] } };
       recordPlayerProfileChange("academy-schedule", player, [], { state: next, summary: "Added to Academy" });
       return commit(state, next, "Added to Academy.");
     });
@@ -46,7 +51,7 @@ export function createAcademyAdapter(deps) {
       if (previous?.status === entry.status && previous.reason === entry.reason) return success();
       const updated = { ...member, from: date < member.from ? date : member.from, days: { ...member.days, [date]: entry } };
       const members = state.academy.members.map(m => m === member ? updated : m);
-      const next = { ...state, academy: { members } };
+      const next = { ...state, academy: { ...state.academy, members } };
       recordPlayerProfileChange("academy-schedule", guest, [
         { field: "Academy " + date, from: previous?.status || "unknown", to: status },
       ], { state: next, summary: "Training on " + date + " · " + status });
@@ -54,7 +59,42 @@ export function createAcademyAdapter(deps) {
     });
   }
 
-  return { read, update, addGuest, openSession(date) {
+  function setHours({ playerId, date, value, previous, include = [] }) {
+    return guarded(state => {
+      if (!validDate(date) || !read().days[date]?.training || state.academyRestricted) return failure("Check the training date.");
+      if (value !== null && !value?.absent && !isTimeRange(value)) {
+        return failure("Enter arrival and departure on the same day. Departure must be later.");
+      }
+      const hours = value === null ? null : value.absent ? { absent: true } : { start: value.start, end: value.end };
+      const active = new Map(state.players.filter(isGuest).map(p => [p.id, p]));
+      const targets = new Set([playerId, ...include]);
+      if (include.length && !isTimeRange(hours)) return failure("Only attendance times can be applied to other players.");
+      const report = reportHours(date.slice(0, 7));
+      for (const id of targets) {
+        const day = report.rows.find(p => p.id === id)?.days.find(d => d.date === date);
+        if (!active.has(id) || !day || (id !== playerId && (!day.missing || day.manual)) ||
+            (id === playerId && hoursLabel(day.manual) !== hoursLabel(previous))) {
+          return failure("Attendance changed. Reopen this day to review the latest times.");
+        }
+      }
+      const members = state.academy.members.map(member => {
+        if (!targets.has(member.playerId)) return member;
+        const entry = { ...member.days[date] };
+        if (hours) entry.hours = hours;
+        else delete entry.hours;
+        return { ...member, days: { ...member.days, [date]: entry } };
+      });
+      const next = { ...state, academy: { ...state.academy, members } };
+      for (const id of targets) {
+        recordPlayerProfileChange("academy-schedule", active.get(id), [
+          { field: "PBR " + date, from: hoursLabel(id === playerId ? previous : null), to: hoursLabel(hours) },
+        ], { state: next, summary: "PBR hours · " + date });
+      }
+      return commit(state, next, "PBR hours updated.");
+    });
+  }
+
+  return { read, update, addGuest, setHours, reportHours, openSession(date) {
     if (canOpenSession() && validDate(date) && read().days[date]?.training) deps.openSession(date);
   } };
 }

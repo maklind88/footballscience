@@ -34,7 +34,7 @@ async function context(actor, config, resolve = staffContext) {
   return ctx?.team?.id && ctx.team.organizationId && ctx.actor?.id === actor.id ? ctx : null;
 }
 
-async function allowed(actor, edit, config, resolve) {
+async function allowedContext(actor, edit, config, resolve) {
   if (!verified(actor) || !config || !hasModulePermission(actor, "player-profiles", edit ? "write" : "read")) return false;
   const { view, edit: editors, users } = normalizeAcademyAccess(config.academy);
   const level = Object.hasOwn(users, actor.id) ? users[actor.id] :
@@ -44,7 +44,11 @@ async function allowed(actor, edit, config, resolve) {
     if (!["player-profiles", "schedule"].every(id => accessAllowed(actor, id, config[id]))) return false;
     if (edit && !config["player-profiles"].edit?.includes(actor.role)) return false;
   }
-  return Boolean(await context(actor, config, resolve));
+  return context(actor, config, resolve);
+}
+
+async function allowed(...args) {
+  return Boolean(await allowedContext(...args));
 }
 
 // Existing hub saves and older admin pages may omit the versioned section.
@@ -85,4 +89,4 @@ async function project(actor, config) {
   return { ...config, academy: { ...entry, users } };
 }
 
-module.exports = { allowed, normalizeAcademyAccess, project, protect };
+module.exports = { allowed, allowedContext, normalizeAcademyAccess, project, protect };

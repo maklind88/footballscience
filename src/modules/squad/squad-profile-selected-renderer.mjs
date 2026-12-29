@@ -206,6 +206,7 @@ export function createSquadProfileSelectedRenderer({
       </article>
       ${renderPlayerProfileTabs()}
       <div class="squad-profile-content">
+      ${activeTab === "overview" && !archived && !player.deletedAt ? '<div data-squad-academy-hours hidden></div>' : ""}
       ${activeTab === "performance" ? `
         ${canOpenPlan ? `
           <section class="squad-profile-section squad-performance-plan-card">

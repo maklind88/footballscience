@@ -1309,7 +1309,10 @@ async function getActiveAccessToken() {
     }
     const visible = state => !state.academyRestricted && Array.isArray(state.academy?.members);
     const restricted = state => state.academyRestricted === true && !state.academy;
-    return (visible(local) && restricted(server)) || (restricted(local) && visible(server));
+    return (visible(local) && restricted(server)) || (restricted(local) && visible(server)) ||
+      (visible(local) && visible(server) && !centralJsonEquals(
+        JSON.stringify(local.academyMeals ?? null), JSON.stringify(server.academyMeals ?? null)
+      ));
   }
   function shouldApplyCentralStateEntry(key, pendingEntry = {}, metadataEntry = {}, centralValue = "", options = {}) {
     if (pendingEntry.localWritePrepared) return false;

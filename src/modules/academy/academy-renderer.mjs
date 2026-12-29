@@ -1,8 +1,12 @@
 import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs";
 import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
+import { hoursDialog, renderHours } from "./academy-hours-renderer.mjs";
+import { duration, formatHours, hoursLabel } from "./academy-hours.mjs";
 
 const paths = {
+  hours: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 6v6l4 2",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
   previous: "m15 6-6 6 6 6", next: "m9 6 6 6-6 6", expand: "m6 9 6 6 6-6", close: "m6 6 12 12M6 18 18 6",
   available: "m5 12 4.5 4.5L19 7", unknown: "M6 12h12",
   unavailable: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0ZM6 6l12 12",
@@ -70,19 +74,24 @@ export function playerMenuButton(model) {
 }
 
 function toolbar(days, selected, view) {
-  const range = rangeFormat.formatRange(parseScheduleDateValue(days[0].date), parseScheduleDateValue(days[6].date));
+  const monthly = view === "hours";
+  const range = monthly ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(parseScheduleDateValue(selected))
+    : rangeFormat.formatRange(parseScheduleDateValue(days[0].date), parseScheduleDateValue(days[6].date));
+  const step = monthly ? "month" : "week";
   return `<div class="academy-toolbar">
     <div class="academy-date">
-      ${control("previous", icon("previous"), 'aria-label="Previous week"')}
+      ${control("previous", icon("previous"), 'aria-label="Previous ' + step + '"')}
       <label>${icon("calendar")}${range}
-        <input type="date" aria-label="Choose week" value="${escape(selected)}" min="1000-01-08" max="9999-12-24" data-academy-date>
+        <input type="${monthly ? "month" : "date"}" aria-label="Choose ${step}" value="${monthly ? selected.slice(0, 7) : escape(selected)}"
+          min="${monthly ? "1000-02" : "1000-01-08"}" max="${monthly ? "9999-12" : "9999-12-24"}" data-academy-date>
       </label>
-      ${control("next", icon("next"), 'aria-label="Next week"')}
+      ${control("next", icon("next"), 'aria-label="Next ' + step + '"')}
       ${control("today", "Today")}
     </div>
     <div class="academy-switch" role="group" aria-label="Academy view">
       ${control("week", icon("calendar") + "Week", `aria-pressed="${view === "week"}"`)}
       ${control("sessions", icon("session") + "Sessions", `aria-pressed="${view === "sessions"}"`)}
+      ${control("hours", icon("hours") + "PBR hours", `aria-pressed="${monthly}"`)}
     </div>
   </div>`;
 }
@@ -141,6 +150,13 @@ function sessionPlayer(player, day, canEdit) {
   </tr>`;
 }
 
+function mealSummary(span) {
+  if (span?.absent) return "<small>PBR · Absent</small>";
+  const minutes = duration(span);
+  return minutes ? `<small>PBR · ${hoursLabel(span)} · ${formatHours(minutes)}</small>`
+    : "<small>PBR · Waiting for meal times</small>";
+}
+
 function sessions(model, days, selected) {
   const options = days.filter(day => day.training);
   if (!options.length) return '<div class="academy-card academy-empty">No training sessions this week.</div>';
@@ -154,7 +170,9 @@ function sessions(model, days, selected) {
     <div class="academy-days" role="group" aria-label="Training days">${nav}</div>
     <div class="academy-card">
       <div class="academy-summary">
-        <div><h2>${dayFormat.format(parseScheduleDateValue(current.date))}</h2><small>${timeOf(current)} · ${current.scheduled} of ${current.available} scheduled</small></div>
+        <div><h2>${dayFormat.format(parseScheduleDateValue(current.date))}</h2>
+          <small>${timeOf(current)} · ${current.scheduled} of ${current.available} scheduled</small>
+          ${mealSummary(model.meals?.[current.date])}</div>
         ${model.canOpenSession ? control("open", "Open in Sessions" + icon("next"), `data-date="${current.date}"`) : ""}
       </div>
       <table class="academy-list" aria-label="Session players"><thead><tr>
@@ -166,12 +184,18 @@ function sessions(model, days, selected) {
 
 const guestHint = "<small>To add a new player, create a training guest in Squad Room first.</small>";
 
-export function renderAcademy(model, selected, view) {
+export function renderAcademy(model, selected, view, report, expanded) {
   const days = weekDays(model, selected);
-  if (!model.players.length) return `<div class="academy-card academy-empty"><h2>No academy players yet</h2>
+  if (view === "hours") return toolbar(days, selected, view) +
+    renderHours(report, expanded, model.canEdit, { playerName, control, icon });
+  if (!model.players.length) return toolbar(days, selected, view) + `<div class="academy-card academy-empty"><h2>No academy players yet</h2>
     ${model.canEdit && model.guests.length ? control("players", "Add from Training guests") : ""}
     ${model.canEdit ? guestHint : ""}</div>`;
   return toolbar(days, selected, view) + (view === "sessions" ? sessions(model, days, selected) : week(model, days));
+}
+
+export function editHours(report, playerId, date) {
+  return hoursDialog(report, playerId, date, { dialog, control });
 }
 
 function dialog(title, subtitle, content) {
@@ -194,7 +218,7 @@ export function playerDialog(model) {
 
 const reasons = ["ECNL Showcase", "U16 NT camp", "GD -1", "Game", "School", "Travel"];
 
-export function editDialog(player, date, event) {
+export function editDialog(player, date, event, meals) {
   const { status, reason } = entry(player, date);
   const otherReason = reason && !reasons.includes(reason);
   const choices = Object.entries(labels).map(([key, label]) => {
@@ -205,6 +229,7 @@ export function editDialog(player, date, event) {
   const note = event?.training ? event.time || event.label : "No first-team training in Schedule";
   return dialog(player.name, [dayFormat.format(parseScheduleDateValue(date)), note].filter(Boolean).join(" · "), `
     <div class="academy-choices">${choices}</div>
+    ${event?.training ? mealSummary(player.days[date]?.hours || meals) : ""}
     <div class="academy-fields" data-academy-reasons ${status === "unavailable" ? "" : "hidden"}>
       <label>Reason<select data-academy-reason>
         <option value="">No reason</option>

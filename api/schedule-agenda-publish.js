@@ -7,6 +7,11 @@ const { agendaConfig } = require("./_lib/schedule-agenda.js");
 const { currentStaffTeam } = require("./_lib/schedule-agenda-staff.js");
 const { validSnapshot, snapshotRequest } = require("./_lib/schedule-agenda-snapshot.js");
 const { recordScheduleChanges } = require("./_lib/home-schedule-notices.js");
+const { recordAcademyMeals } = require("./_lib/academy-meals.js");
+
+const notifyConsumers = (source, body) => Promise.allSettled([
+  recordScheduleChanges(source, body), recordAcademyMeals(source, body),
+]);
 
 const google = new OAuth2Client();
 const access = { route: "/api/schedule-agenda-publish", moduleId: "schedule", action: "write" };
@@ -28,7 +33,7 @@ async function identifyPublisher(header, sources, verifier = google) {
 
 function createAgendaPublisher({
   config = agendaConfig, identify = identifyPublisher, readScope = resolvePlatformActorScope,
-  save = snapshotRequest, now = Date.now, onSaved = save === snapshotRequest ? recordScheduleChanges : null,
+  save = snapshotRequest, now = Date.now, onSaved = save === snapshotRequest ? notifyConsumers : null,
 } = {}) {
   return async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -52,7 +57,7 @@ function createAgendaPublisher({
       if (!enforceApiPermission(req, res, { ...access, actor: { id, role: staff.role } }).ok) return;
       const row = await save(source, body);
       if (row?.captured_ms !== body.capturedMs) return fail(409);
-      // Home is a best-effort consumer. Never turn a successful sync into a
+      // Home and Academy are best-effort consumers. Never turn a successful sync into a
       // failed delivery or wait for a full database timeout on its behalf.
       if (onSaved) {
         let timer;

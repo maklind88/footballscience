@@ -264,6 +264,8 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
       removedPlayerIds,
       rosterVersion: source.rosterVersion || options.playerProfilesDefaultRosterVersion,
       ...(source.academy && Array.isArray(source.academy.members) ? { academy: source.academy } : {}),
+      ...(!source.academyRestricted && Array.isArray(source.academy?.members) && source.academyMeals
+        ? { academyMeals: source.academyMeals } : {}),
       ...(source.academyRestricted === true ? { academyRestricted: true } : {}),
       changeLog: options.normalizePlayerProfileChangeLog(source.changeLog || source.history || []),
       schemaVersion: options.playerProfilesSchemaVersion,

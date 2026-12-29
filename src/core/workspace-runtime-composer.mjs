@@ -58,7 +58,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
   // recovery while keeping revoked Academy invitations out of planning.
   function planningProfiles(state) {
     if (!state?.academy || deps.getWorkspaceById?.("academy")) return state;
-    const { academy, ...visible } = state;
+    const { academy, academyMeals, ...visible } = state;
     return { ...visible, academyRestricted: true };
   }
   const sessionPlannerRuntimeServiceComposition = createSessionPlannerRuntimeServiceComposition({
@@ -249,6 +249,9 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     buildSquadSessionPlannerContracts: deps.buildSquadSessionPlannerContracts,
     canCurrentUserEditWorkspace: deps.canCurrentUserEditWorkspace,
     canViewIdp: deps.canViewIdp,
+    canViewAcademy: () => Boolean(deps.getWorkspaceById?.("academy") &&
+      deps.getSafeWorkspaceId?.("academy", deps.readWorkspaceHubState?.()) === "academy"),
+    readScheduleState: deps.readScheduleState,
     canViewPrivateMedicalDetails: deps.canViewPrivateMedicalDetails,
     cloneMedicalState: deps.cloneMedicalState,
     commitMedicalClinicalState: deps.commitMedicalClinicalState,

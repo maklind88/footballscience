@@ -6,6 +6,7 @@ import { createSquadMedicalStatusService } from "./squad-medical-status-service.
 import { createSquadRosterRuntimeController } from "./squad-roster-runtime-controller.mjs";
 import { createPlayerProfileEditor } from "./player-profile-editor.mjs";
 import { createPlayerProfileFeeds } from "./player-profile-feeds.mjs";
+import { createSquadAcademyHours } from "./squad-profile-academy-hours.mjs";
 import { createSquadArchiveSeasons } from "./squad-archive-seasons.mjs";
 import { getArchivedPlayerSeasonRange, selectArchivedPlayersForSeason } from "./squad-archive-season-membership.mjs";
 
@@ -40,6 +41,9 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     return JSON.stringify([user?.id, team?.clubId || user?.clubId, team?.id || user?.teamId]);
   }
 
+  const mountAcademyHours = createSquadAcademyHours({
+    win, getScope: getEditScope, canView: deps.canViewAcademy, readPlayerProfilesState, readScheduleState: deps.readScheduleState,
+  });
   const archiveSeasons = createSquadArchiveSeasons({
     getScope: () => {
       const user = deps.getCurrentPlatformUser?.();
@@ -346,6 +350,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
       ? ui.playerProfilesWorkspace.querySelector("[data-squad-archived-account-access]")
       : null;
     deps.mountArchivedPlayerAccountAccess?.(accountAccess, selectedPlayer?.id, selectedPlayer?.name);
+    mountAcademyHours(ui.playerProfilesWorkspace.querySelector("[data-squad-academy-hours]"), selectedPlayer?.id, getProfilesState());
     const historyPanel = ui.playerProfilesWorkspace.querySelector(".squad-profile-history");
     wireActivityHistoryControls(historyPanel);
     historyFeed.open(historyPanel ? selectedPlayer?.id : "", !selectedPlayer || deps.playerProfileCountsInSquad?.(selectedPlayer) !== false,

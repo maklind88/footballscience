@@ -28,8 +28,12 @@ test("the deployed state handler loads without require(ESM) and agrees with Acad
 
 // Use the real auth, role, team, membership, storage and projection paths.
 // Only the request boundary is synthetic. Never contact a live service.
-async function exercise(run, empty = false) {
+async function exercise(run, empty = false, agenda = null) {
   const env = { APP_STATE_DATABASE_MODE: "database", PLATFORM_PREVIEW_OWNER_USER_ID: owner,
+    ...(agenda ? { VERCEL_ENV: "production", SCHEDULE_TEAM_AGENDAS: JSON.stringify([{
+      type: "approved", teamId: team, organizationId: org, publisherId: owner, timeZone: "UTC",
+      clientId: "test.apps.googleusercontent.com", publisherHash: "a".repeat(64), calendarHash: "b".repeat(64),
+    }]) } : {}),
     SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "synthetic", SUPABASE_SECRET_KEY: "synthetic" };
   const previous = Object.fromEntries(Object.keys(env).map(name => [name, process.env[name]]));
   const originalFetch = global.fetch;
@@ -43,7 +47,8 @@ async function exercise(run, empty = false) {
   }));
   const tables = {
     platform_memberships: members,
-    platform_user_profiles: members.map(({ user_id }, i) => ({ user_id, display_name: "Staff " + i, status: "active" })),
+    platform_user_profiles: members.map(({ user_id }, i) => ({ user_id, display_name: "Staff " + i, status: "active",
+      ...(agenda ? { primary_team_id: team, primary_organization_id: org, primary_club_id: club } : {}) })),
     performance_player_accounts: [{ user_id: player }],
     platform_organizations: [{ id: org, status: "active" }],
     platform_clubs: [{ id: club, organization_id: org, status: "active" }],
@@ -55,6 +60,11 @@ async function exercise(run, empty = false) {
   global.fetch = async (input, options = {}) => {
     const { origin, pathname, searchParams } = new URL(input);
     expect(origin).toBe(env.SUPABASE_URL);
+    if (agenda && pathname === "/rest/v1/schedule_approved_agendas") {
+      expect(searchParams.get("organization_id")).toBe("eq." + org);
+      expect(searchParams.get("team_id")).toBe("eq." + team);
+      return Response.json([agenda]);
+    }
     if (pathname.startsWith("/auth/v1/")) {
       const user = pathname.endsWith("/user") ? new Headers(options.headers).get("authorization").slice(7) : pathname.split("/").at(-1);
       const member = members.find(m => m.user_id === user);
@@ -120,6 +130,31 @@ async function exercise(run, empty = false) {
 
 
 const update = (roster, baseRevision) => ({ key, baseRevision, value: JSON.stringify(roster) });
+
+test("approved Schedule hours are server projections and only corrected times are stored in Squad", async () => {
+  const date = new Date().toISOString().slice(0, 10);
+  const event = (title, from, to) => ({ audience: "STAFF", title, start: date + "T" + from + ":00.000Z", end: date + "T" + to + ":00.000Z" });
+  const agenda = { captured_ms: Date.now(), entries: [
+    event("Breakfast", "08:00", "09:00"), event("Lunch", "12:00", "13:00"), event("IDP", "14:00", "15:00"),
+  ] };
+  const original = { start: "08:00", end: "13:00" }, correction = { start: "08:20", end: "12:45" };
+  await exercise(async ({ call, store, saved }) => {
+    const days = { [date]: { status: "scheduled", reason: "", hours: correction } };
+    const academy = { members: [{ playerId: "player", from: date, days }] };
+    const response = await call(editor, "", update({ ...await store(editor), academy,
+      academyMeals: { windows: { [date]: correction } } }, 7));
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.data.value).academyMeals?.windows?.[date]).toEqual(original);
+    expect(response.data.metadata.hash).toBe(sha(response.data.value));
+    expect(saved().academyMeals).toBeUndefined();
+    expect(saved().academy).toEqual(academy);
+    expect((await store(other)).academyMeals).toBeUndefined();
+    expect((await store(owner)).academyMeals).toBeUndefined();
+    agenda.entries[1] = event("Lunch", "12:00", "13:30");
+    expect((await store(editor)).academyMeals.windows[date].end).toBe("13:30");
+    expect((await store(editor)).academy).toEqual(academy);
+  }, false, agenda);
+});
 
 test("the real Squad API persists Academy, protects membership and preserves the calendar on older client writes", async () => {
   await exercise(async ({ db, call, store, saved }) => {

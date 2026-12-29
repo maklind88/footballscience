@@ -17,6 +17,30 @@ function projection(store, level) {
   } });
 }
 
+test("Academy waits for late Schedule dates without moving a manually selected week", async ({ page }) => {
+  const key = "football-schedule-v1";
+  const store = { [key]: JSON.stringify({ selectedDate: date, events: [] }) };
+  projection(store, "edit");
+  const server = await useSessionsCentralFixture(page, {}, store);
+  await page.clock.setFixedTime(new Date("2026-12-29T16:00:00Z"));
+  await page.goto("/?workspace=academy", { waitUntil: "domcontentloaded" });
+  const workspace = page.locator("#academyWorkspace");
+  const dateChoice = workspace.locator("[data-academy-date]");
+  await expect(dateChoice).toHaveValue("2026-12-29", { timeout: 20000 });
+  const refresh = async time => {
+    server.updateSupportingEntry(key, JSON.stringify({ selectedDate: date, events: [
+      { id: "day", date, time, type: "training", title: "Training" },
+    ] }));
+    expect(await page.evaluate(key => window.footballScienceCentralState.hydrate({ fresh: true, keys: [key] }), key)).toBe(true);
+  };
+  await refresh("10:00");
+  await expect(dateChoice).toHaveValue(date);
+  await workspace.locator('[data-academy="previous"]').click();
+  await expect(dateChoice).toHaveValue("2026-12-31");
+  await refresh("11:00");
+  await expect(dateChoice).toHaveValue("2026-12-31");
+});
+
 test("Academy permission changes update a signed-in tab even if central revisions stay the same", async ({ page }) => {
   const store = { "football-schedule-v1": JSON.stringify({
     selectedDate: date, events: [{ id: "day", date, type: "training", title: "Training" }],

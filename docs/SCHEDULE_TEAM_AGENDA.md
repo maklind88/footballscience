@@ -39,6 +39,10 @@ By default, the publisher shares titles and times with the Staff label. Attendee
 
 Run `resumeApprovals_` in the owner editor to stop automatic sharing and republish only still-valid manually approved items. Verify receipt and the selected date in Week. Never change another calendar's pairing, expose the private editor, or import these entries into Month.
 
+### Academy PBR hours
+
+After an approved snapshot succeeds, Academy keeps elapsed breakfast-to-lunch intervals by team and date in the private server record `fs-academy-meals-v1:<teamId>`. This provides monthly reporting beyond the rolling feed. The current and previous day follow published changes or withdrawals. Older dates retain the last completed interval. Dates that left the feed before capture began require staff review. Current intervals expire with the approved snapshot. Staff can correct times in Academy without editing the published agenda.
+
 ### Optional locations in Home
 
 The paired Google owner can enable locations separately for a calendar already using automatic sharing. First confirm the club allows authorized team staff to see locations for standard events marked default or public, including invitations. Check that these events use suitable venue labels. Private, confidential and private-copy events keep their locations hidden. Manual approvals and the dedicated Google group connector keep their existing fields.

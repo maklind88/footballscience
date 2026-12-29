@@ -121,6 +121,40 @@
   padding: 1rem;
 }
 
+.squad-edit-player-modal .squad-academy-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1.75rem;
+  padding: .8rem 1rem;
+}
+
+.squad-edit-player-modal .squad-academy-hours h3 {
+  margin: 0;
+  color: var(--fs-text-strong);
+  font-size: .94rem;
+}
+
+.squad-edit-player-modal .squad-academy-hours dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem 1.75rem;
+  margin: 0;
+}
+
+.squad-edit-player-modal .squad-academy-hours :is(dt, small) {
+  color: var(--fs-text-muted);
+  font-size: .78rem;
+  font-weight: 550;
+}
+
+.squad-edit-player-modal .squad-academy-hours dd {
+  margin: .12rem 0 0;
+  color: var(--fs-text-strong);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
 .squad-edit-player-modal :is(.squad-profile-panel-title, .squad-performance-plan-card h3) {
   margin: 0;
   color: var(--fs-text-strong);

@@ -4339,7 +4339,10 @@ module.exports = async (req, res) => {
       ...(libraryChange ? { libraryChange: { id: libraryChange.id } } : {}),
       ...(dateReceipt ? { sessionChange: encodedReceipt } : {}),
       ...(setPieceReceipt ? { setPieceChange: setPieceReceipt } : {}),
-      metadata: getStateEntryMetadata(await projectWriteEntry(actor, persistedEntry, accessFor)),
+      // Hash the same approved Schedule snapshot that was encoded for the Squad receipt.
+      metadata: getStateEntryMetadata(key === PLAYER_PROFILES_KEY
+        ? { ...persistedEntry, value: visibleEntry.value, hash: visibleEntry.hash }
+        : await projectWriteEntry(actor, persistedEntry, accessFor)),
       merged: Boolean(authorization.merged),
     });
   } catch (error) {

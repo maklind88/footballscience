@@ -1,6 +1,7 @@
 import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
 import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
 import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
+import { academyAccessLevel, normalizeAcademyAccess } from "../modules/academy/academy-access.mjs";
 
 const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
 // A personal workspace has no shared settings, hub record or role override.
@@ -44,6 +45,7 @@ new Set(["admin", ...sourceRoles.filter((role) => knownRoles.has(role))])
 );
 }
 function normalizeWorkspaceAccessEntry(workspaceId, entry) {
+if (workspaceId === "academy") return normalizeAcademyAccess(entry);
 const defaultView = defaultWorkspaceAccess[workspaceId] ?? platformDefaultRoles;
 const defaultEdit = defaultWorkspaceEditAccess[workspaceId] ?? ["admin"];
 const requiredView = requiredWorkspaceAccess[workspaceId]?.view ?? [];
@@ -94,9 +96,12 @@ function getWorkspaceByIdFromPool(workspaceId, sourceState = getHubState()) { re
 // Academy reads Schedule and writes through Squad. Saved menu overrides may
 // restrict it further, but cannot grant access beyond either source.
 function hasAcademySourceAccess(user, accessConfig, edit = false) {
+  if (options.isAcademyRestricted?.()) return false;
   if (!user?.id || !user.teamId || user.status !== "active" || user.playerOnly || user.staffIdentityUnknown || !isPlatformStaffUser(user)) return false;
   const role = normalizePlatformRole(user.role, "");
   if (!(edit ? squadEditRoles : squadViewRoles).includes(role)) return false;
+const level = academyAccessLevel({ id: user.id, role }, accessConfig.academy);
+if (level === "none" || (edit && level !== "edit")) return false;
   return ["player-profiles", "schedule"].every(id => canUserAccessWorkspace(getWorkspaceByIdFromPool(id), user, accessConfig))
     && (!edit || canUserEditWorkspace("player-profiles", user, accessConfig));
 }
@@ -108,7 +113,7 @@ accessConfig = getWorkspaceAccessConfig()
 if (!workspace) {
 return false;
 }
-if (workspace.id === "academy" && !hasAcademySourceAccess(user, accessConfig)) return false;
+if (workspace.id === "academy") return hasAcademySourceAccess(user, accessConfig);
 if (workspace.id === liftWorkspace.id) {
 return Boolean(user?.id && user.status === "active" && !user.playerOnly && !win.platformAuthStore?.isDevMode?.() &&
   liftRoles.has(normalizePlatformRole(user.role, "")));
@@ -144,7 +149,7 @@ accessConfig = getWorkspaceAccessConfig()
 if (workspaceId === "performance-room" || workspaceId === "player-brief" || workspaceId === liftWorkspace.id) {
 return false;
 }
-if (workspaceId === "academy" && !hasAcademySourceAccess(user, accessConfig, true)) return false;
+if (workspaceId === "academy") return hasAcademySourceAccess(user, accessConfig, true);
 if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview, user, accessConfig);
 if (ownerPreviewWorkspaces.has(workspaceId)) {
 return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
@@ -314,12 +319,14 @@ return cloneHubState(defaultHubState);
 function writeWorkspaceHubState() {
 const hubState = getHubState();
 if (!hubState) {
-return;
+return false;
 }
 try {
 win.localStorage.setItem(workspaceHubStorageKey, JSON.stringify(clonePersistableWorkspaceHubState(hubState)));
+return true;
 } catch {
 logEvent("Workspace hub settings could not be written to local storage.");
+return false;
 }
 }
 function isPlayerBriefLink() {

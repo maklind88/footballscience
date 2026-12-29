@@ -54,6 +54,13 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
   });
   const { sessionPlannerPeriodizationBridge } = periodizationRuntimeBindings;
 
+  // A pending Squad draft may outlive a permissions refresh. Retain it for
+  // recovery while keeping revoked Academy invitations out of planning.
+  function planningProfiles(state) {
+    if (!state?.academy || deps.getWorkspaceById?.("academy")) return state;
+    const { academy, ...visible } = state;
+    return { ...visible, academyRestricted: true };
+  }
   const sessionPlannerRuntimeServiceComposition = createSessionPlannerRuntimeServiceComposition({
     sessionPlannerBlockDeletionTombstoneKey: deps.sessionPlannerBlockDeletionTombstoneKey,
     sessionPlannerBlockFieldUpdatedAtKey: deps.sessionPlannerBlockFieldUpdatedAtKey,
@@ -68,8 +75,8 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     createSessionPlannerPlayerProfileContract: deps.createSessionPlannerPlayerProfileContract,
     dataSafetySnapshotStoreName: deps.dataSafetySnapshotStoreName,
     ensurePeriodizationState: deps.ensurePeriodizationState,
-    ensurePlayerProfilesState: deps.ensurePlayerProfilesState,
-    getPlayerProfilesState: deps.getPlayerProfilesState,
+    ensurePlayerProfilesState: () => planningProfiles(deps.ensurePlayerProfilesState?.()),
+    getPlayerProfilesState: () => planningProfiles(deps.getPlayerProfilesState?.()),
     getMedicalSelectedDate: () => deps.getMedicalState?.()?.selectedDate,
     escapeHtml: deps.escapeHtml,
     exerciseLibraryReviewHelpers: deps.exerciseLibraryReviewHelpers,

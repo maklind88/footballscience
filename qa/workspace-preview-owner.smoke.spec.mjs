@@ -122,6 +122,10 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
 
   for (const workspaceId of platformSidebarPrimaryOrder) {
     const item = nav.locator(`[data-open-workspace="${workspaceId}"]`);
+    if (workspaceId === "academy") {
+      await expect(item).toHaveCount(0);
+      continue;
+    }
     await expect.poll(() => hasReadableLabel(item)).toBe(true);
   }
   await expect.poll(() => hasReadableLabel(moreTrigger)).toBe(true);

@@ -10,6 +10,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
   const renderAdminAuditLog = typeof options.renderAdminAuditLog === "function" ? options.renderAdminAuditLog : () => "";
   const renderAdminGroupedUsers = typeof options.renderAdminGroupedUsers === "function" ? options.renderAdminGroupedUsers : () => "";
   const renderAdminRoleAccessForm = typeof options.renderAdminRoleAccessForm === "function" ? options.renderAdminRoleAccessForm : () => "";
+  const renderAdminAcademyAccessPanel = typeof options.renderAdminAcademyAccessPanel === "function" ? options.renderAdminAcademyAccessPanel : () => "";
   const renderAdminRoleOptions = typeof options.renderAdminRoleOptions === "function" ? options.renderAdminRoleOptions : () => "";
   const renderAdminStructurePanel = typeof options.renderAdminStructurePanel === "function" ? options.renderAdminStructurePanel : () => "";
   const renderAdminTeamOptions = typeof options.renderAdminTeamOptions === "function" ? options.renderAdminTeamOptions : () => "";
@@ -235,6 +236,10 @@ export function createAdminWorkspaceRenderer(options = {}) {
             <details class="admin-card admin-settings-disclosure" data-admin-permission-panel="transfer-room"${adminPermissionsOpen.includes("transfer-room") ? " open" : ""}>
               <summary>Transfer Room access</summary>
               ${renderAdminTransferRoomAccessPanel(users, structure)}
+            </details>
+            <details class="admin-card admin-settings-disclosure" data-admin-permission-panel="academy"${adminPermissionsOpen.includes("academy") ? " open" : ""}>
+              <summary>Academy access</summary>
+              ${renderAdminAcademyAccessPanel(users, currentUser)}
             </details>
             ${renderAuditPanel(context)}
           `) : ""}

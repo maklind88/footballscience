@@ -1295,6 +1295,22 @@ async function getActiveAccessToken() {
       )
     );
   }
+  // Access changes can project a different view of the same saved Squad or Hub revision.
+  function academyProjectionChanged(key, localValue, centralValue) {
+    if (key !== PLAYER_PROFILES_STATE_KEY && key !== WORKSPACE_HUB_STATE_KEY) return false;
+    const local = parseCentralObjectStateValue(localValue);
+    const server = parseCentralObjectStateValue(centralValue);
+    if (!local || !server) return false;
+    if (key === WORKSPACE_HUB_STATE_KEY) {
+      const access = server.workspaceAccess?.academy;
+      return access?.version === 1 && !centralJsonEquals(
+        JSON.stringify(local.workspaceAccess?.academy ?? null), JSON.stringify(access)
+      );
+    }
+    const visible = state => !state.academyRestricted && Array.isArray(state.academy?.members);
+    const restricted = state => state.academyRestricted === true && !state.academy;
+    return (visible(local) && restricted(server)) || (restricted(local) && visible(server));
+  }
   function shouldApplyCentralStateEntry(key, pendingEntry = {}, metadataEntry = {}, centralValue = "", options = {}) {
     if (pendingEntry.localWritePrepared) return false;
     // A present server value is never a receipt for a pending deletion, even on forced recovery.
@@ -1320,7 +1336,9 @@ async function getActiveAccessToken() {
       localValue !== centralValue &&
       !allowsAuthoritativeRevisionRecovery
     ) {
-      return false;
+      if (appliedRevision !== incomingRevision || pendingEntry.pendingCentralSync ||
+          Number(pendingEntry.serverRevision) > incomingRevision ||
+          !academyProjectionChanged(key, localValue, centralValue)) return false;
     }
     const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY ||
       key === PLAYER_PROFILES_STATE_KEY || key === SCOUTING_STATE_KEY ||
@@ -2024,6 +2042,10 @@ async function getActiveAccessToken() {
         if (pendingEntry?.pendingCentralSync) {
           resolvedPendingKeys.push([key, metadataEntry]);
         }
+        // The visible projection hash drives background Squad and Sessions rerenders.
+        if ((key === PLAYER_PROFILES_STATE_KEY || key === WORKSPACE_HUB_STATE_KEY) &&
+            metadataEntry.revision === nextMetadata[key]?.revision && metadataEntry.hash &&
+            !pendingEntry.pendingCentralSync) nextMetadata[key] = metadataEntry;
         let valueToApply = value;
         if (key === WORKSPACE_HUB_STATE_KEY) {
           valueToApply = sanitizeWorkspaceHubStateValue(value);

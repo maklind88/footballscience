@@ -372,6 +372,7 @@ export function createAdminRuntimeService(deps = {}) {
       setAdminCreateUserTeamId: (teamId) => { state.adminCreateUserTeamId = teamId; },
       getHubState: deps.getHubState,
       setHubState: deps.setHubState,
+      flushCentralStateWrites: deps.flushCentralStateWrites,
     };
   }
 

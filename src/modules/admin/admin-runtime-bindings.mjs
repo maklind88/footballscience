@@ -1,6 +1,7 @@
 import { filterAdminUsers, showAdminSection } from "./admin-workspace-view.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { refreshAcademyForm, submitAcademyAccess } from "./admin-academy-access.mjs";
 
 function getStateValue(state = {}, key, fallback = undefined) {
   const getter = state[`get${key}`];
@@ -335,11 +336,19 @@ export function bindAdminRuntimeBindings(deps = {}) {
       submitTransferRoomAccessForm(event, transferRoomAccessForm);
       return;
     }
+    const academyForm = event.target.closest("#adminAcademyAccessForm");
+    if (academyForm) {
+      event.preventDefault();
+      await submitAcademyAccess(academyForm, actions, state, win);
+      return;
+    }
     const accessForm = event.target.closest("#adminAccessForm");
     if (accessForm) submitAccessForm(event, accessForm);
   };
 
   const onDraftInput = (event) => {
+    const academyForm = event.target.closest?.("#adminAcademyAccessForm");
+    if (academyForm) return refreshAcademyForm(academyForm);
     if (event.target.matches?.("[data-admin-user-search-input]")) {
       filterAdminUsers(workspaceElement, event.target.value);
       return;
@@ -440,6 +449,7 @@ export function bindAdminRuntimeBindings(deps = {}) {
     const controls = Array.from(accessForm.querySelectorAll("[data-admin-access-workspace][data-admin-access-role]"));
     const nextAccess = { ...actions.getWorkspaceAccessConfig?.() };
     actions.getAdminManagedWorkspaces?.().forEach((workspace) => {
+      if (workspace.id === "academy") return;
       if (workspace.requiresAdmin) {
         nextAccess[workspace.id] = { view: ["admin"], edit: ["admin"] };
         return;

@@ -1,4 +1,4 @@
-import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
+import { academyDefaultRoles, squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
 
 export const sessionPlannerBlockMergeFields = Object.freeze([
   "label",
@@ -58,7 +58,7 @@ export const defaultWorkspaceAccess = {
   idp: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   sdp: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   "player-profiles": squadViewRoles,
-  academy: squadViewRoles,
+  academy: academyDefaultRoles,
   scouting: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
   "transfer-room": ["admin", "team-admin"],
   "analysis-room": ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
@@ -79,7 +79,7 @@ export const defaultWorkspaceEditAccess = {
   idp: ["admin", "club-admin", "team-admin", "coach", "analyst", "performance"],
   sdp: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   "player-profiles": squadEditRoles,
-  academy: squadEditRoles,
+  academy: academyDefaultRoles,
   scouting: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
   "transfer-room": ["admin", "team-admin"],
   "analysis-room": ["admin", "club-admin", "team-admin", "coach", "analyst"],

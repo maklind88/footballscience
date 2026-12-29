@@ -1,0 +1,131 @@
+.admin-settings-disclosure .admin-academy {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .65rem;
+}
+
+.admin-academy h3 {
+  margin: 0;
+  font-size: .95rem;
+  color: var(--fs-text-strong);
+}
+
+.admin-academy p,
+.admin-academy [role="status"],
+.admin-academy small {
+  color: var(--fs-text-muted);
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.45;
+  font-weight: 450;
+}
+
+.admin-academy h3 + p {
+  margin-top: .25rem;
+}
+
+.admin-academy-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: .4rem .7rem;
+  background: var(--fs-surface-soft);
+  padding: .7rem;
+  border-radius: .65rem;
+}
+
+.admin-academy :is(label, .admin-academy-heading) {
+  display: flex;
+  justify-content: space-between;
+  gap: .65rem;
+  align-items: center;
+}
+
+.admin-academy label {
+  min-width: 0;
+  font-size: .825rem;
+  font-weight: 550;
+  color: var(--fs-text);
+}
+
+.admin-academy label {
+  position: relative;
+}
+
+.admin-academy label:has(select)::after {
+  content: "";
+  position: absolute;
+  right: .9rem;
+  top: calc(50% - .3rem);
+  width: .375rem;
+  height: .375rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.admin-academy label select {
+  min-height: 2.2rem;
+  font: inherit;
+  border: 1px solid var(--fs-border);
+  padding: .35rem 1.9rem .35rem .6rem;
+  background: var(--fs-control-bg);
+  appearance: none;
+  cursor: pointer;
+  color: var(--fs-text);
+  border-radius: .5rem;
+  width: 6rem;
+  flex-shrink: 0;
+}
+
+.admin-academy select:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 1px;
+}
+
+.admin-academy-heading {
+  margin-top: .5rem;
+  flex-wrap: wrap;
+}
+
+.admin-academy-list {
+  max-height: 20rem;
+  overflow-y: auto;
+  padding-inline: .25rem;
+}
+
+.admin-academy-list label {
+  padding: .55rem 0;
+  border-bottom: 1px solid var(--fs-border);
+}
+
+.admin-academy-list :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.admin-academy-list label select {
+  width: 10.5rem;
+}
+
+.admin-academy [hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .admin-academy-list label {
+    align-items: stretch;
+    flex-direction: column;
+    gap: .25rem;
+  }
+
+  .admin-academy-list label:has(select)::after {
+    top: auto;
+    bottom: 1.55rem;
+  }
+
+  .admin-academy-list label select {
+    width: 100%;
+    font-size: 1rem;
+  }
+}

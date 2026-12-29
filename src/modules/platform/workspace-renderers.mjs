@@ -162,6 +162,7 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     renderAdminAuditLog: () => adminUserRenderer.renderAuditLog(),
     renderAdminGroupedUsers: (users, currentUser, structure) => adminUserRenderer.renderGroupedUsers(users, currentUser, structure),
     renderAdminRoleAccessForm: (roles) => adminAccessRenderer.renderRoleAccessForm(roles),
+    renderAdminAcademyAccessPanel: (users, currentUser) => adminAccessRenderer.renderAcademyAccessPanel(users, currentUser),
     renderAdminRoleOptions,
     renderAdminStructurePanel: (currentUser, structure, visibleUsers, options) => adminStructureRenderer.renderStructurePanel(currentUser, structure, visibleUsers, options),
     renderAdminTeamOptions,

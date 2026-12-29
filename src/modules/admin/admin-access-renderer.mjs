@@ -1,4 +1,5 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
+import { renderAcademyAccess } from "./admin-academy-access.mjs";
 
 export function createAdminAccessRenderer({
   escapeHtml = defaultEscapeHtml,
@@ -49,9 +50,13 @@ export function createAdminAccessRenderer({
 
   return {
     renderTransferRoomAccessPanel,
+    renderAcademyAccessPanel: (users, currentUser) => renderAcademyAccess({
+      users, currentUser, access: getWorkspaceAccessConfig(), getRoleLabel,
+    }),
     renderRoleAccessForm: (roles = []) => {
       const accessConfig = getWorkspaceAccessConfig();
       const accessRows = getManagedWorkspaces()
+        .filter((workspace) => workspace.id !== "academy")
         .map((workspace) => {
           const permission = normalizeWorkspaceAccessEntry(workspace.id, accessConfig[workspace.id]);
           const viewRoles = new Set(workspace.requiresAdmin ? ["admin"] : permission.view);
@@ -93,7 +98,7 @@ export function createAdminAccessRenderer({
 <form id="adminAccessForm" class="admin-access-card" aria-label="Workspace access">
 <div class="admin-access-list">${accessRows}</div>
 <div class="profile-form-footer admin-access-footer">
-<span>Platform admin always keeps full access.</span>
+<span>Platform admins have full access to the workspaces listed here.</span>
 <button type="submit">Save access</button>
 </div>
 </form>

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 const key = "football-player-profiles-v1";
+const hub = "football-workspace-hub-v3";
 const id = n => "98dd332e-8053-4d60-a5e5-" + String(n).padStart(12, "0");
 const [owner, viewer, admin, player, other, former, editor] = [1, 2, 3, 4, 5, 6, 7].map(id);
 const guest = id(8), roleOnlyAdmin = id(9);
@@ -50,17 +51,18 @@ async function exercise(run, empty = false) {
     }
     if (pathname === "/rest/v1/platform_app_state_records") {
       const filter = searchParams.get("state_key");
-      return Response.json(db.row && (!filter || filter.includes(key)) ? [db.row] : []);
+      return Response.json([db.row, db.hub].filter(row => row && (!filter || filter.includes(row.state_key))));
     }
     if (pathname === "/rest/v1/rpc/write_platform_app_state_record") {
       const b = JSON.parse(options.body);
-      expect(b.p_state_key).toBe(key);
+      expect([key, hub]).toContain(b.p_state_key);
       expect(b.p_organization_id).toBe("global");
-      if (db.race || (db.row?.revision || 0) !== b.p_expected_revision) return Response.json([{ ...db.row, applied: false }]);
+      const target = b.p_state_key === key ? "row" : "hub";
+      if (db.race || (db[target]?.revision || 0) !== b.p_expected_revision) return Response.json([{ ...db[target], applied: false }]);
       db.writes++;
-      db.row = { state_key: key, organization_id: "global", module_id: "player-profiles", revision: b.p_next_revision, removed: b.p_removed,
+      db[target] = { state_key: b.p_state_key, organization_id: "global", module_id: b.p_module_id, revision: b.p_next_revision, removed: b.p_removed,
         value: b.p_value, value_hash: b.p_value_hash, updated_by: b.p_updated_by, updated_at: stamp, merge_policy: b.p_merge_policy };
-      return Response.json([{ ...db.row, applied: true }]);
+      return Response.json([{ ...db[target], applied: true }]);
     }
     if (pathname.startsWith("/storage/v1/bucket/")) return Response.json({});
     if (pathname.startsWith("/storage/v1/object/"))
@@ -114,13 +116,15 @@ test("the real Squad API persists Academy, protects membership and preserves the
     const academy = { members: [{ playerId: "player", from: "2027-01-09", days }] };
     expect((await call(owner, "", update({ ...old, academy: { ...academy, calendar } }, 7))).status).toBe(400);
     const request = update({ ...old, academy }, 7);
-    for (const user of [other, former, roleOnlyAdmin]) {
+    for (const user of [owner, admin, other, former, roleOnlyAdmin]) {
       expect((await call(user, "", request)).status).toBe(403);
     }
     expect(db.writes).toBe(0);
-    expect(await call(owner, "", request)).toMatchObject({ status: 200 });
+    expect(await call(editor, "", request)).toMatchObject({ status: 200 });
     expect(saved().academy).toEqual(academy);
     expect((await store(viewer)).academy).toEqual(academy);
+    expect((await store(owner)).academy).toBeUndefined();
+    expect((await store(admin)).academy).toBeUndefined();
     expect((await store(other)).academy).toBeUndefined();
     expect((await store(former)).academy).toBeUndefined();
     expect((await store(roleOnlyAdmin)).academy).toBeUndefined();
@@ -130,5 +134,41 @@ test("the real Squad API persists Academy, protects membership and preserves the
     expect((await call(owner, "", update({ ...old, academy }, 8))).status).toBe(409);
     expect((await call(viewer, "", update({ ...old, academy }, 9))).status).toBe(200);
     expect(saved().academy).toEqual(academy);
+  });
+});
+
+test("Academy access is managed by verified team admins, scoped by account and preserved by older hubs", async () => {
+  await exercise(async ({ db, call, store }) => {
+    const saveAccess = (user, academy) => call(user, "", {
+      key: hub, baseRevision: db.hub?.revision || 0, value: JSON.stringify({ workspaceAccess: { academy } }),
+    });
+    const savedAccess = () => JSON.parse(db.hub.value).workspaceAccess.academy;
+    const readAccess = async user => JSON.parse((await call(user, "keys=" + hub)).data.entries[hub]).workspaceAccess.academy;
+    const role = { version: 1, view: ["coach", "scout"], edit: ["coach", "scout"] };
+    const access = { ...role, users: { [owner]: "edit", [viewer]: "view", [editor]: "none" } };
+    expect((await saveAccess(roleOnlyAdmin, access)).status).toBe(403);
+    for (const account of [other, player, former, guest]) {
+      expect((await saveAccess(owner, { ...role, users: { [account]: "edit" } })).status).toBe(400);
+    }
+    const result = await saveAccess(owner, access);
+    expect(result.status, JSON.stringify(result.data).slice(0,200)).toBe(200);
+    expect(savedAccess()).toEqual(access);
+    expect(await readAccess(owner)).toEqual(access);
+    expect((await readAccess(editor)).users).toEqual({ [editor]: "none" });
+    expect((await readAccess(viewer)).users).toEqual({ [viewer]: "view" });
+    const days = { "2027-01-09": { status: "scheduled", reason: "" } };
+    const roster = { ...await store(owner), academy: { members: [{ playerId: "player", from: "2027-01-09", days }] } };
+    for (const user of [viewer, editor, admin]) expect((await call(user, "", update(roster, 7))).status).toBe(403);
+    expect((await call(owner, "", update(roster, 7))).status).toBe(200);
+    expect((await store(viewer)).academy).toEqual(roster.academy);
+    expect((await store(editor)).academy).toBeUndefined();
+    expect((await store(admin)).academy).toBeUndefined();
+    await saveAccess(viewer, { ...role, users: { [viewer]:"edit" } });
+    expect(savedAccess()).toEqual(access);
+    expect((await saveAccess(owner, { view: ["admin"], edit: ["admin"] })).status).toBe(200);
+    expect(savedAccess()).toEqual(access);
+    expect((await saveAccess(owner, { ...role, users: {} })).status).toBe(200);
+    expect((await store(owner)).academy).toBeUndefined();
+    expect((await store(editor)).academy).toEqual(roster.academy);
   });
 });

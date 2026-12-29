@@ -178,6 +178,7 @@ export function createPlatformRuntimeServices(deps = {}) {
 
   const workspaceAccessRuntimeService = createWorkspaceAccessRuntimeService({
     window: win,
+    isAcademyRestricted: () => deps.getPlayerProfilesState?.()?.academyRestricted === true,
     defaultHubState,
     defaultWorkspaceAccess,
     defaultWorkspaceEditAccess,

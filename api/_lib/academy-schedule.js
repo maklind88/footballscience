@@ -1,5 +1,4 @@
-const { staffContext } = require("./home-staff-context.js");
-const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
+const { allowed } = require("./academy-access.js");
 const { isDeepStrictEqual: equal } = require("node:util");
 
 const map = value => value && typeof value === "object" && !Array.isArray(value);
@@ -30,19 +29,6 @@ function validSchedule(next, previous, players) {
     ids.add(m.playerId);
   }
   return [...known.keys()].every(id => ids.has(id));
-}
-
-// The legacy Squad record has a single owner. A client-supplied team ID is
-// never sufficient authority for Academy availability or planning.
-async function allowed(actor, edit, config, resolve = staffContext) {
-  if (actor?.status !== "active" || actor.playerOnly || !actor.role || actor.appMetadataRole !== actor.role ||
-      !hasModulePermission(actor, "player-profiles", edit ? "write" : "read")) return false;
-  const roleAllowed = id => actor.role === "admin" || config[id]?.view?.includes(actor.role);
-  if (!["player-profiles", "schedule", "academy"].every(roleAllowed)) return false;
-  if (edit && actor.role !== "admin" &&
-      !["player-profiles", "academy"].every(id => config[id]?.edit?.includes(actor.role))) return false;
-  const ctx = await resolve(actor, "team-ncc-first", { config: () => [], getAccess: async () => config });
-  return Boolean(ctx?.team?.id && ctx.team.organizationId && ctx.actor?.id === actor.id);
 }
 
 async function authorize({ existing, incoming, actor, stale, config, resolve }) {

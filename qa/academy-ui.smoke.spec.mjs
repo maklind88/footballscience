@@ -7,6 +7,9 @@ async function openAcademy(page) {
   await page.clock.setFixedTime(new Date("2027-01-05T16:00:00Z"));
   await page.addInitScript(() => {
     if (localStorage.getItem("football-player-profiles-v1")) return;
+    localStorage.setItem("football-workspace-hub-v3", JSON.stringify({ workspaceAccess: {
+      academy: { version: 1, view: ["coach", "scout"], edit: ["coach", "scout"], users: { "dev-user-mak": "edit" } },
+    } }));
     const players = Array.from({ length: 7 }, (_, index) => ({
       id: "test-guest-" + index,
       name: ["A Player", "Test Guest", "Third Player", "Fourth Player", "Test Long-Name", "Day Player", "Another Guest"][index],

@@ -13,6 +13,8 @@ Football Science treats live data as tenant-owned production data. UI state can 
 
 Academy is a protected section of the existing Squad record. The API checks the verified staff membership of the record's owning team, the authenticated role and workspace access before exposing availability or accepting a revision-matched change. Restricted reads omit Academy history and dates. Older clients that omit the section preserve it on save.
 
+Academy uses versioned role defaults and per-account overrides in the existing workspace hub. Coach and Scout are the only initial roles. Platform administrators manage the settings independently of their own access to Academy. A personal Hidden, View or Edit choice takes precedence over the role within the source permissions. The API checks new exceptions against the owning team's active staff directory. Other staff receive only their own exception. Legacy broad role lists and editable job titles grant no extra access.
+
 Every tenant-owned table must include `organization_id`. Team-scoped records must also include `team_id` unless the table itself is a root tenant/team table. RLS policies must prove one organization cannot read another organization through direct authenticated database access.
 
 Canonical tenant identity starts in `public.platform_organizations`, `public.platform_clubs`, `public.platform_teams`, `public.platform_user_profiles`, `public.platform_memberships`, and `public.platform_tenant_links`. Existing `squad_*`, `chat_*`, and app-state paths remain active until linked and migrated one module at a time.

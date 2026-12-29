@@ -79,6 +79,39 @@ const applySource = source.slice(source.indexOf("  async function applyCentralSt
   .replace('await import("./src/modules/session-planner/session-save-local-ui.mjs")', "localUi")
   .replace('await import("./src/core/central-read-policy.mjs")', "readPolicy");
 
+test("same-revision Academy projections never replace drafts, stale revisions or unrelated roster changes", () => {
+  const squad = "football-player-profiles-v1";
+  const hub = "football-workspace-hub-v3";
+  const local = { [squad]: { players: [], academy: { members: [] } },
+    [hub]: { workspaceAccess: { academy: { version: 1, users: { coach: "edit" } } } } };
+  const sections = [
+    ["shouldRecoverMedicalCentralState", "scoutingSharedContent"],
+    ["parseCentralObjectStateValue", "SCHEDULE_LOCAL_UI_FIELDS"],
+    ["centralJsonEquals", "normalizePeriodizationCentralMultiValue"],
+  ].map(([from, to]) => source.slice(source.indexOf("  function " + from + "("),
+    source.indexOf(to === "SCHEDULE_LOCAL_UI_FIELDS" ? "  const " + to : "  function " + to + "(")));
+  const shouldApply = runInNewContext(sections.join("\n") + "\nshouldApplyCentralStateEntry", {
+    window: { localStorage: { getItem: key => JSON.stringify(local[key]) } },
+    centralState: { metadata: { [squad]: { revision: 10 }, [hub]: { revision: 10 } } },
+    PLAYER_PROFILES_STATE_KEY: squad, WORKSPACE_HUB_STATE_KEY: hub, MEDICAL_TEAM_STATE_KEY: medical,
+    SESSION_PLANNER_STATE_KEY: sessions, HOME_TASKS_STATE_KEY: "tasks", GAMEPLAN_STATE_KEY: "gameplan",
+    SCOUTING_STATE_KEY: "scouting", PERIODIZATION_STATE_KEY: "periodization", SCHEDULE_STATE_KEY: "schedule",
+  });
+  for (const [key, next] of [
+    [squad, { players: [], academyRestricted: true }],
+    [hub, { workspaceAccess: { academy: { version: 1, users: { coach: "none" } } } }],
+  ]) {
+    const apply = (draft, revision, value = next) =>
+      shouldApply(key, draft, { revision }, JSON.stringify(value), { fresh: true, forceApply: true });
+    expect(apply({}, 10)).toBe(true);
+    expect(apply({}, 9)).toBe(false);
+    expect(apply({ serverRevision: 11 }, 10)).toBe(false);
+    expect(apply({ pendingCentralSync: true }, 10)).toBe(false);
+    expect(apply({ localWritePrepared: true }, 10)).toBe(false);
+    expect(apply({}, 10, { ...local[key], unrelated: "changed" })).toBe(false);
+  }
+});
+
 for (const present of [true, false]) {
   test(`partial Medical hydration preserves failed Sessions cache, metadata and journal (${present})`, async () => {
     const storage = new Map([[medical, "old medical"], [sessions, "unsent training"], ["other", "other data"]]);

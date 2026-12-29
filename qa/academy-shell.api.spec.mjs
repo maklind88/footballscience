@@ -49,18 +49,21 @@ test("Academy opens in existing hubs and hydrates Schedule and Squad without Med
   expect(workspace.getVisibleWorkspacePool().some(item => item.id === "academy")).toBe(false);
 });
 
-test("Academy follows Squad permissions and uses no separate storage grant", () => {
+test("Only coaches and scouts see Academy by default even on saved broad Squad settings", () => {
   const academy = platformModuleRegistry.require("academy");
   const squad = platformModuleRegistry.require("player-profiles");
   expect(academy).toMatchObject({ storageKeys: [], permissionModuleId: squad.id });
+  expect(academy.viewRoles).toEqual(["coach", "scout"]);
+  expect(academy.editRoles).toEqual(["coach", "scout"]);
   const readiness = createPlatformModuleReadinessMap().find(item => item.id === "academy");
   expect(readiness).toMatchObject({ scope: "team", status: "pass" });
   expect(readiness.permissions.read).toEqual(squad.viewRoles);
   expect(readiness.permissions.write).toEqual(squad.editRoles);
   for (const role of platformRoles) {
-    const { workspace } = fixture({ role });
-    expect(Boolean(workspace.getSafeWorkspaceId("academy")), role).toBe(squad.viewRoles.includes(role));
-    expect(workspace.canCurrentUserEditWorkspace("academy"), role).toBe(squad.editRoles.includes(role));
+    const { workspace } = fixture({ role }, { academy: { view: squad.viewRoles, edit: squad.editRoles } });
+    const allowed = ["coach", "scout"].includes(role);
+    expect(Boolean(workspace.getSafeWorkspaceId("academy")), role).toBe(allowed);
+    expect(workspace.canCurrentUserEditWorkspace("academy"), role).toBe(allowed);
   }
 });
 
@@ -76,7 +79,25 @@ test("Saved overrides cannot bypass account, team, Schedule or Squad boundaries"
   const restricted = fixture({}, { academy: all, schedule: { view: [], edit: [] } });
   expect(restricted.workspace.getSafeWorkspaceId("academy")).toBeNull();
   expect(restricted.workspace.canCurrentUserEditWorkspace("academy")).toBe(false);
-  const medical = fixture({ role: "medical" }, { academy: all, "player-profiles": all });
+  const medical = fixture({ role: "medical" }, { academy: { ...all, version: 1, users: {staff:"edit"} }, "player-profiles": all });
   expect(medical.workspace.getSafeWorkspaceId("academy")).toBe("academy");
   expect(medical.workspace.canCurrentUserEditWorkspace("academy")).toBe(false);
+});
+
+test("Role settings can be disabled, assigned or overridden per active team account", () => {
+  for (const [role, selected, canRead, canEdit] of [
+    ["admin", "edit", true, true], ["admin", "none", false, false], ["coach", "none", false, false],
+    ["scout", "view", true, false], ["medical", "view", true, false], ["analyst", "edit", false, false],
+    ["team-admin", "edit", true, true], ["performance", "edit", true, false], ["guest", "view", false, false],
+  ]) {
+    const access = { version: 1, view: ["coach","scout"], edit: ["coach","scout"], users: {staff:selected} };
+    const { workspace } = fixture({role}, {academy: access});
+    expect(Boolean(workspace.getSafeWorkspaceId("academy")), role).toBe(canRead);
+    expect(workspace.canCurrentUserEditWorkspace("academy"), role).toBe(canEdit);
+    expect(Boolean(fixture({role, status:"paused"}, {academy:access}).workspace.getWorkspaceById("academy"))).toBe(false);
+  }
+  const none = { version: 1, view: [], edit: [], users: {} };
+  expect(fixture({}, {academy:none}).workspace.getWorkspaceById("academy")).toBeNull();
+  const reactivated = { ...none, view:["performance"] };
+  expect(fixture({role:"performance"}, {academy:reactivated}).workspace.getWorkspaceById("academy")).toBeTruthy();
 });

@@ -13,7 +13,7 @@ async function setup(page, access = "edit") {
     [start]: booked, [missing]: i < 2 ? booked : { status: "available", reason: "" }, [future]: booked,
   } }));
   const windows = { [start]: { start: "08:00", end: "13:00" }, [future]: { start: "08:30", end: "12:45" } };
-  const state = { players, schemaVersion: 3, rosterVersion: "qa-pbr", academy: { members }, academyMeals: { rule: "technical-staff-meeting", windows } };
+  const state = { players, schemaVersion: 3, rosterVersion: "qa-hours", academy: { members }, academyMeals: { rule: "training-offsets", windows } };
   const store = {
     [squad]: JSON.stringify(state),
     "football-workspace-hub-v3": JSON.stringify({ workspaceAccess: {
@@ -40,19 +40,23 @@ async function setup(page, access = "edit") {
   const action = name => root.locator('[data-academy="' + name + '"]');
   await expect(action("week")).toHaveAttribute("aria-pressed", "true", { timeout: 25000 });
   await action("hours").click();
-  await expect(root.getByText(/Technical Staff Meeting start to lunch end/)).toBeVisible();
-  const table = root.getByRole("table", { name: "Monthly PBR hours" });
+  await expect(action("hours")).toHaveAccessibleName("Hours");
+  await expect(root.getByRole("heading", { name: "Hours", exact: true })).toBeVisible();
+  await expect(root.getByText(/2h 30m before training starts to 1h after it ends/)).toBeVisible();
+  const table = root.getByRole("table", { name: "Monthly hours" });
   const total = table.locator("tfoot");
   await expect(total).toContainText("30h");
-  const changeLunch = async () => {
-    windows[start].end = "13:15";
-    store[squad] = JSON.stringify(state);
+  const changeTrainingEnd = async (departure = "13:15") => {
+    // A new projection at the same revision must preserve the latest saved Squad edits.
+    const current = JSON.parse(store[squad]);
+    current.academyMeals.windows[start].end = departure;
+    store[squad] = JSON.stringify(current);
     expect(await page.evaluate(key => window.footballScienceCentralState.hydrate({ fresh: true, keys: [key] }), squad)).toBe(true);
   };
-  return { root, table, total, requests, action, changeLunch };
+  return { root, table, total, requests, action, changeTrainingEnd };
 }
 
-test("the PBR report drills into an exception, saves one team correction, and exports verified minutes", async ({ page }, info) => {
+test("the Hours report drills into an exception, saves one team correction, and exports verified minutes", async ({ page }, info) => {
   const { root, table, total, requests, action } = await setup(page);
   await expect(total).toContainText("25h 30m");
   await expect(root.getByText(/2 entries need times/)).toBeVisible();
@@ -61,7 +65,7 @@ test("the PBR report drills into an exception, saves one team correction, and ex
   for (const width of [1360, 804, 390, 320]) {
     await page.setViewportSize({ width, height: 950 });
     await expect.poll(() => root.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    if ([1360, 390].includes(width)) await root.screenshot({ path: info.outputPath("pbr-" + width + ".png") });
+    if ([1360, 390].includes(width)) await root.screenshot({ path: info.outputPath("hours-" + width + ".png") });
   }
   await page.setViewportSize({ width: 1280, height: 930 });
   await action("time").nth(1).click();
@@ -83,7 +87,7 @@ test("the PBR report drills into an exception, saves one team correction, and ex
   const downloaded = page.waitForEvent("download");
   await action("csv").click();
   const file = await downloaded;
-  expect(file.suggestedFilename()).toBe("Academy-PBR-2027-01.csv");
+  expect(file.suggestedFilename()).toBe("Academy-Hours-2027-01.csv");
   const csv = await readFile(await file.path(), "utf8");
   expect(csv.trim().split("\r\n")).toHaveLength(7);
   expect(csv).toContain('"Alex Nelson","2","570","9.50","570","9.50","0","0","0","4.25"');
@@ -101,11 +105,37 @@ test("the PBR report drills into an exception, saves one team correction, and ex
   await expect(total).toContainText("39h");
 });
 
+test("a player can keep a manual correction and return to the updated Schedule hours", async ({ page }) => {
+  const { root, action, changeTrainingEnd, total, requests } = await setup(page);
+  await action("breakdown").first().click();
+  await action("time").first().click();
+  const modal = root.getByRole("dialog");
+  await expect(modal.getByLabel("Arrival")).toHaveValue("08:00");
+  await expect(modal.getByLabel("Departure")).toHaveValue("13:00");
+  await modal.getByLabel("Arrival").fill("08:45");
+  await action("save-time").click();
+  const first = root.locator(".ac-hours-days li").first();
+  await expect(first).toContainText("08:45–13:00");
+  await expect(first).toContainText("Adjusted");
+  await expect.poll(() => requests.length).toBe(1);
+  await changeTrainingEnd();
+  await expect(total).toContainText("30h 30m");
+  await expect(first).toContainText("08:45–13:00");
+  await action("time").first().click();
+  await expect(modal).toContainText("Schedule · 08:00–13:15");
+  await action("auto-time").click();
+  await expect(first).toContainText("08:00–13:15");
+  await expect.poll(() => requests.length).toBe(2);
+  expect(JSON.parse(requests[1].value).academy.members[0].days[start].hours).toBeUndefined();
+  await changeTrainingEnd("13:30");
+  await expect(first).toContainText("08:00–13:30");
+});
+
 test("a Schedule change at the same Squad revision updates a read-only report", async ({ page }) => {
-  const { total, action, requests, changeLunch } = await setup(page, "view");
+  const { total, action, requests, changeTrainingEnd } = await setup(page, "view");
   await action("breakdown").first().click();
   await expect(action("time")).toHaveCount(0);
-  await changeLunch();
+  await changeTrainingEnd();
   await expect(total).toContainText("31h 30m");
   await expect(action("time")).toHaveCount(0);
   expect(requests).toHaveLength(0);

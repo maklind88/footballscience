@@ -1,5 +1,5 @@
 import { academyEntry, isGuest, readAcademy, validDate } from "./academy-state.mjs";
-import { academyHours, hoursLabel, isTimeRange, mealTimes } from "./academy-hours.mjs";
+import { academyHours, hoursLabel, isTimeRange, scheduleHours } from "./academy-hours.mjs";
 
 const failure = message => ({ ok: false, message });
 const success = (message = "") => ({ ok: true, message });
@@ -9,7 +9,7 @@ export function createAcademyAdapter(deps) {
   const read = () => {
     const state = getState(), events = getEvents();
     const model = readAcademy({ state, events, today: getToday(), canEdit: canEdit(), canOpenSession: canOpenSession() });
-    model.meals = mealTimes({ state, events, now: deps.now?.() }).windows;
+    model.scheduledHours = scheduleHours({ state, events, now: deps.now?.() }).windows;
     return model;
   };
   const reportHours = month => academyHours({ state: getState(), events: getEvents(), month, now: deps.now?.() });
@@ -87,10 +87,10 @@ export function createAcademyAdapter(deps) {
       const next = { ...state, academy: { ...state.academy, members } };
       for (const id of targets) {
         recordPlayerProfileChange("academy-schedule", active.get(id), [
-          { field: "PBR " + date, from: hoursLabel(id === playerId ? previous : null), to: hoursLabel(hours) },
-        ], { state: next, summary: "PBR hours · " + date });
+          { field: "Hours " + date, from: hoursLabel(id === playerId ? previous : null), to: hoursLabel(hours) },
+        ], { state: next, summary: "Hours · " + date });
       }
-      return commit(state, next, "PBR hours updated.");
+      return commit(state, next, "Hours updated.");
     });
   }
 

@@ -89,7 +89,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     const player = model.players.find(p => p.id === playerId);
     if (!player || !validDay(date)) return;
     editing = { playerId, date };
-    show(editDialog(player, date, model.days[date], model.meals?.[date]), target);
+    show(editDialog(player, date, model.days[date], model.scheduledHours?.[date]), target);
   }
 
   function choose(status, commit) {
@@ -130,7 +130,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     const file = new Blob(["\ufeff", hoursCsv(report)], { type: "text/csv;charset=utf-8" });
     const link = doc.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = "Academy-PBR-" + report.month + ".csv";
+    link.download = "Academy-Hours-" + report.month + ".csv";
     link.click();
     doc.defaultView.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }

@@ -135,7 +135,8 @@ test("approved Schedule hours are server projections and only corrected times ar
   const date = new Date().toISOString().slice(0, 10);
   const event = (title, from, to) => ({ audience: "STAFF", title, start: date + "T" + from + ":00.000Z", end: date + "T" + to + ":00.000Z" });
   const agenda = { captured_ms: Date.now(), entries: [
-    event("Technical staff meeting", "08:00", "08:30"), event("Lunch", "12:00", "13:00"),
+    event("NCC Training", "10:30", "12:00"),
+    event("Technical staff meeting", "07:30", "08:00"), event("Lunch", "12:15", "13:15"),
     event("Breakfast", "07:15", "08:00"), event("IDP", "14:00", "15:00"),
   ] };
   const original = { start: "08:00", end: "13:00" }, correction = { start: "08:20", end: "12:45" };
@@ -145,15 +146,17 @@ test("approved Schedule hours are server projections and only corrected times ar
     const response = await call(editor, "", update({ ...await store(editor), academy,
       academyMeals: { windows: { [date]: correction } } }, 7));
     expect(response.status).toBe(200);
-    expect(JSON.parse(response.data.value).academyMeals?.windows?.[date]).toEqual(original);
+    expect(JSON.parse(response.data.value).academyMeals).toMatchObject({
+      rule: "training-offsets", windows: { [date]: original },
+    });
     expect(response.data.metadata.hash).toBe(sha(response.data.value));
     expect(saved().academyMeals).toBeUndefined();
     expect(saved().academy).toEqual(academy);
     expect((await store(other)).academyMeals).toBeUndefined();
     expect((await store(owner)).academyMeals).toBeUndefined();
-    agenda.entries[1] = event("Lunch", "12:00", "13:30");
+    agenda.entries[0] = event("NCC Training", "10:30", "12:30");
     expect((await store(editor)).academyMeals.windows[date].end).toBe("13:30");
-    agenda.entries[0] = event("Technical Staff Meeting", "08:15", "08:45");
+    agenda.entries[0] = event("NCC Training", "10:45", "12:30");
     expect((await store(editor)).academyMeals.windows[date]).toEqual({ start: "08:15", end: "13:30" });
     agenda.entries.shift();
     expect((await store(editor)).academyMeals.windows[date]).toBeUndefined();

@@ -8,47 +8,33 @@ const { readApprovedWindow, snapshotRequest, validSnapshot } = require("./schedu
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const isDay = date => typeof date === "string" && /^20\d\d-\d\d-\d\d$/.test(date) &&
   Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
-// The old archive holds breakfast times with no event identifiers to recalculate them.
-const keyFor = source => "fs-academy-meals-v2:" + source.teamId;
+// Older archives contain meal/meeting times without the original training slots.
+// Keep them separate and preserve the existing Squad projection field on the wire.
+const hoursPolicy = () => import("../../src/modules/academy/academy-training-hours.mjs");
+const keyFor = source => "fs-academy-meals-v3:" + source.teamId;
 const validSource = s => s?.type === "approved" && [s.organizationId, s.teamId, s.publisherId].every(isUuid)
   && /^[a-f0-9]{64}$/.test(s.calendarHash) && IANAZone.isValidZone(s.timeZone);
 
-// Automatic sharing labels every approved activity STAFF. Identify the
-// specific start meeting before applying the exclusions for player lunch.
-function pbrBoundary(title) {
-  if (/\b(cancelled|canceled|optional|idp|unit)\b/i.test(title) ||
-      /\b(before|after|pre|post|no)[\s-]+(technical|lunch)\b/i.test(title)) return "";
-  if (/\btechnical[\s-]+staff[\s-]+meeting\b/i.test(title) && !/\blunch\b/i.test(title)) return "meeting";
-  if (!/\blunch\b/i.test(title) || /\b(meetings?|briefing|review|möte)\b/i.test(title)) return "";
-  if (/\b(staff|coach(?:es)?|coaching|ledare)\b/i.test(title) && !/\b(players?|spelare)\b/i.test(title)) return "";
-  return "lunch";
-}
-
-function mealWindows(entries, zone, first, last, elapsedBy = Infinity) {
-  const days = new Map();
+function agendaWindows(policy, entries, zone, first, last, elapsedBy = Infinity) {
+  const slots = [];
   for (const row of entries) {
-    const kind = pbrBoundary(row.title);
-    if (!kind || row.start.length === 10) continue;
+    if (row.start.length === 10 || !policy.isTrainingTitle(row.title)) continue;
     const start = DateTime.fromISO(row.start, { zone });
     const end = DateTime.fromISO(row.end, { zone });
     const date = start.toISODate();
-    if (!date || date < first || date > last || date !== end.toISODate()) continue;
-    if (!days.has(date)) days.set(date, {});
-    const day = days.get(date);
-    const previous = day[kind];
-    // Identical copies are harmless. Two distinct slots need a staff decision.
-    if (previous && (+previous.start !== +start || +previous.end !== +end)) day.ambiguous = true;
-    day[kind] = { start, end };
+    if (!date || date < first || date > last) continue;
+    const arrival = start.minus({ minutes: policy.beforeTraining });
+    const departure = end.plus({ minutes: policy.afterTraining });
+    // The report represents one local day with minute precision. Suppress
+    // incomplete or ambiguous days, including a second slot still in progress.
+    if (date !== end.toISODate() || departure > elapsedBy || arrival.offset !== departure.offset ||
+        +start % 60000 || +end % 60000) {
+      slots.push({ date });
+      continue;
+    }
+    slots.push({ date, start: start.hour * 60 + start.minute, end: end.hour * 60 + end.minute });
   }
-  const windows = {};
-  for (const [date, { meeting, lunch, ambiguous }] of days) {
-    if (!meeting || !lunch || ambiguous || meeting.end > lunch.start || lunch.end > elapsedBy) continue;
-    const { start } = meeting, { end } = lunch;
-    // An offset transition cannot be represented by a single pair of wall times.
-    if (start.offset !== end.offset || +start % 60000 || +end % 60000) continue;
-    windows[date] = { start: start.toFormat("HH:mm"), end: end.toFormat("HH:mm") };
-  }
-  return windows;
+  return policy.trainingWindows(slots);
 }
 
 async function history(source, read) {
@@ -77,13 +63,13 @@ async function recordAcademyMeals(source, body, {
   const { capturedMs } = body;
   const today = DateTime.fromMillis(capturedMs, { zone: source.timeZone });
   const days = [today.minus({ days: 1 }).toISODate(), today.toISODate()];
-  const meals = mealWindows(body.entries, source.timeZone, ...days, capturedMs);
+  const elapsed = agendaWindows(await hoursPolicy(), body.entries, source.timeZone, ...days, capturedMs);
   for (let attempt = 0; attempt < 3; attempt++) {
     const previous = await history(source, readRecord);
     if (previous.capturedMs >= capturedMs) return;
     const windows = { ...previous.windows };
     for (const date of days) {
-      if (meals[date]) windows[date] = meals[date];
+      if (elapsed[date]) windows[date] = elapsed[date];
       else delete windows[date];
     }
     if (JSON.stringify(windows) === JSON.stringify(previous.windows)) return;
@@ -92,7 +78,7 @@ async function recordAcademyMeals(source, body, {
     if ((await loadSnapshot(source))?.captured_ms !== capturedMs) return;
     const result = await writeRecord({
       key: keyFor(source), organizationId: source.organizationId, updatedBy: source.publisherId,
-      moduleId: "player-profiles", mergePolicy: "academy-meals-v2", revision: previous.revision + 1,
+      moduleId: "player-profiles", mergePolicy: "academy-meals-v3", revision: previous.revision + 1,
       value: JSON.stringify({ capturedMs, windows }),
     }, previous.revision);
     if (result.ok || result.status !== 409) return;
@@ -115,7 +101,8 @@ async function readAcademyMeals(ctx, dates, {
   const today = DateTime.fromMillis(stamp, { zone: timeZone });
   const fromDate = today.minus({ days: 1 }).toISODate();
   const scheduled = [...new Set(dates)].filter(date => date < fromDate && isDay(date)).sort();
-  const result = { rule: "technical-staff-meeting", timeZone, fromDate, validUntil: 0, windows: {} };
+  const policy = await hoursPolicy();
+  const result = { rule: policy.hoursRule, timeZone, fromDate, validUntil: 0, windows: {} };
   // Independent reads keep a feed outage from wiping a previous month's report.
   const [live, archive] = await Promise.allSettled([
     loadAgenda(source, { now: () => stamp }),
@@ -131,7 +118,7 @@ async function readAcademyMeals(ctx, dates, {
       stamp + agenda.remainingMs > now() && Array.isArray(agenda.entries)) {
     result.validUntil = stamp + agenda.remainingMs;
     const end = today.plus({ days: 34 }).toISODate();
-    Object.assign(result.windows, mealWindows(agenda.entries, timeZone, fromDate, end));
+    Object.assign(result.windows, agendaWindows(policy, agenda.entries, timeZone, fromDate, end));
   } else result.unavailable = true;
   return result;
 }

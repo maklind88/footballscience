@@ -15,12 +15,12 @@ function options() {
   const academy = { members: players.map(p => ({ playerId: p.id, from: dates[0],
     days: Object.fromEntries(dates.map(date => [date, booked])) })) };
   const windows = Object.fromEntries(dates.map(date => [date, five]));
-  const state = { players, academy, academyMeals: { rule: "technical-staff-meeting", timeZone: "America/New_York", windows } };
+  const state = { players, academy, academyMeals: { rule: "training-offsets", timeZone: "America/New_York", windows } };
   const events = dates.map(date => ({ date, type: "training", title: "Training", time: "10:30" }));
   return { now, events, state, playerId: "One" };
 }
 
-test("PBR counts each scheduled player once from Technical Staff Meeting through lunch in team time", () => {
+test("Hours counts each scheduled player once for the adjusted training window in team time", () => {
   const input = options();
   input.events.push(...input.events, { date: day, title: "IDP", type: "training", time: "15:15" });
   const { members } = input.state.academy;
@@ -42,11 +42,13 @@ test("PBR counts each scheduled player once from Technical Staff Meeting through
   expect(academyHours(input).rows).toHaveLength(0);
 });
 
-test("a cached breakfast projection cannot count as a meeting or override a correction", () => {
+test("old meal and meeting projections cannot count as training or override a correction", () => {
   const input = options();
   delete input.state.academyMeals.rule;
   input.state.academyMeals.validUntil = +now + 86400000;
   input.state.academy.members[0].days[day] = entry({ start: "08:30", end: "12:30" });
+  expect(playerHours(input)).toMatchObject({ minutes: 240, plannedMinutes: 0, missing: 4 });
+  input.state.academyMeals.rule = "technical-staff-meeting";
   expect(playerHours(input)).toMatchObject({ minutes: 240, plannedMinutes: 0, missing: 4 });
 });
 
@@ -66,9 +68,31 @@ test("missing, stale, corrected and absent days are explicitly distinguished", (
   input.events.at(-2).time = "12:00–13:00";
   expect(playerHours(input).minutes).toBe(208);
   input.events.push({ title: "TECHNICAL STAFF MEETING", time: "08:15–08:45", date: "2027-01-05" });
+  expect(playerHours(input).minutes).toBe(208);
+  input.events.find(e => e.date === "2027-01-05").time = "10:45–12:00";
   expect(playerHours(input).minutes).toBe(493);
   input.state.players[0].name = '=FORMULA("subject")';
   expect(hoursCsv(academyHours(input))).toContain('"\u0027=FORMULA(""subject"")","2","493","8.22"');
+});
+
+test("Jan 9 scheduled players have 5 hours each, adjusted independently and counted only at departure", () => {
+  const input = options();
+  const date = "2027-01-09";
+  delete input.state.academyMeals;
+  for (const member of input.state.academy.members) member.days = { [date]: booked };
+  const session = { date, type: "training", title: "NCC Training", time: "11:00", endTime: "12:30" };
+  input.events = [session, { ...session }, { ...session, title: "Preactivation", time: "10:15", endTime: "11:00" }];
+  expect(academyHours(input).total).toMatchObject({ plannedMinutes: 900, minutes: 0, visits: 0, missing: 0 });
+  expect(playerHours(input).days[0]).toMatchObject({ start: "08:30", end: "13:30", minutes: 300 });
+  input.now = new Date("2027-01-09T18:29:59Z");
+  expect(academyHours(input).total.plannedMinutes).toBe(900);
+  input.now = new Date("2027-01-09T18:30:00Z");
+  expect(academyHours(input).total).toMatchObject({ plannedMinutes: 0, minutes: 900, visits: 3 });
+  input.state.academy.members[0].days[date] = entry({ start: "09:00", end: "13:00" });
+  input.state.academy.members[1].days[date] = entry({ absent: true });
+  expect(academyHours(input).total).toMatchObject({ minutes: 540, visits: 2, absent: 1 });
+  input.events.push({ ...session, time: "11:15" });
+  expect(academyHours(input).total).toMatchObject({ minutes: 240, visits: 1, absent: 1, missing: 1 });
 });
 
 test("one atomic adjustment fills only missing attendance, preserves other players and can revert to automatic", () => {
@@ -99,7 +123,7 @@ test("one atomic adjustment fills only missing attendance, preserves other playe
   expect(writes).toBe(2);
 });
 
-test("server protects calculated meal data and validates every attendance exception", async () => {
+test("server protects calculated hours and validates every attendance exception", async () => {
   const { state } = options();
   for (const [hours, ok] of [[five, true], [{ absent: true }, true], [false, false], [{ start: "09:00", end: "09:00" }, false],
     [{ start: "07:00", end: "24:00" }, false], [{ absent: true, ...five }, false], [{ ...five, minutes: 250 }, false]]) {

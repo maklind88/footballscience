@@ -9,8 +9,8 @@ function renderSummary({ month, minutes, yearMinutes, plannedMinutes, yearMissin
   const metric = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(formatHours(value))}</dd></div>`;
   const count = yearMissing + days.filter(day => day.planned && day.missing).length;
   const review = count ? `<small>Review ${count} ${count === 1 ? "day" : "days"} with missing times in Academy.</small>` : "";
-  return `<section class="squad-profile-section squad-academy-hours" aria-label="PBR hours">
-    <h3>PBR hours</h3>
+  return `<section class="squad-profile-section squad-academy-hours" aria-label="Hours">
+    <h3>Hours</h3>
     <dl>${metric(period, minutes)}${metric("Year to date", yearMinutes)}
       ${plannedMinutes ? metric("Planned this month", plannedMinutes) : ""}</dl>
     ${review}

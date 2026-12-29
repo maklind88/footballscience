@@ -12,12 +12,12 @@ const days = {
   "2027-02-03": booked,
   "2027-02-08": booked,
 };
-const guest = { id: "pbr-guest", name: "First Guest", rosterType: "guest", countsInSquad: false };
+const guest = { id: "hours-guest", name: "First Guest", rosterType: "guest", countsInSquad: false };
 const profiles = {
-  schemaVersion: 3, rosterVersion: "qa-pbr", selectedPlayerId: guest.id,
+  schemaVersion: 3, rosterVersion: "qa-hours", selectedPlayerId: guest.id,
   players: [guest, { ...guest, id: "other", name: "Second Guest" }],
   academy: { members: [{ playerId: guest.id, from: "2027-01-05", days }] },
-  academyMeals: { rule: "technical-staff-meeting", timeZone: "America/New_York", windows: {
+  academyMeals: { rule: "training-offsets", timeZone: "America/New_York", windows: {
     "2027-02-02": { start: "08:00", end: "13:00" },
     "2027-02-08": { start: "08:30", end: "13:00" },
   } },
@@ -40,10 +40,10 @@ async function openGuest(page, level = "view") {
   const toggle = page.locator("[data-squad-temporary-toggle]");
   await expect(toggle).toBeVisible({ timeout: 25_000 });
   if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
-  await page.locator('[data-player-profile-select="pbr-guest"]').click();
+  await page.locator('[data-player-profile-select="hours-guest"]').click();
   await expect(page.locator("#playerProfileEditForm")).toBeVisible();
   return {
-    summary: page.getByRole("region", { name: "PBR hours" }),
+    summary: page.getByRole("region", { name: "Hours" }),
     refresh: async (key, raw) => {
       server.updateSupportingEntry(key, raw);
       expect(await page.evaluate(key => window.footballScienceCentralState.hydrate({ keys: [key], fresh: true }), key)).toBe(true);
@@ -61,7 +61,7 @@ test("Academy profile shows separate completed and scheduled hours and refreshes
   for (const width of [1200, 390]) {
     await page.setViewportSize({ width, height: 860 });
     await expect.poll(() => summary.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-    await summary.screenshot({ path: testInfo.outputPath(`pbr-profile-${width}.png`) });
+    await summary.screenshot({ path: testInfo.outputPath(`hours-profile-${width}.png`) });
   }
   await page.setViewportSize({ width: 1200, height: 860 });
   const input = page.locator('#playerProfileEditForm [name="name"]');
@@ -75,7 +75,7 @@ test("Academy profile shows separate completed and scheduled hours and refreshes
   await expect(input).toBeFocused();
 });
 
-test("a hidden role cannot see PBR hours even with an unfiltered copy of the roster", async ({ page }) => {
+test("a hidden role cannot see Hours even with an unfiltered copy of the roster", async ({ page }) => {
   const { summary } = await openGuest(page, "none");
   await expect(summary).toHaveCount(0);
   await expect(page.locator("[data-squad-academy-hours]")).toBeEmpty();
@@ -89,7 +89,7 @@ test("other training guests and restricted Academy records never expose profile 
   await expect(page.locator("#playerProfileEditForm")).toBeVisible();
   await expect(summary).toHaveCount(0);
   await page.locator("[data-player-profile-modal-close]").click();
-  await page.locator('[data-player-profile-select="pbr-guest"]').click();
+  await page.locator('[data-player-profile-select="hours-guest"]').click();
   await expect(summary).toBeVisible();
   await refresh(squad, JSON.stringify({ ...profiles, academyRestricted: true }));
   await expect(summary).toHaveCount(0);

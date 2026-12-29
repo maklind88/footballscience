@@ -24,9 +24,7 @@ const local = (day, time) => DateTime.fromISO(day + "T" + time, { zone });
 const event = (title, day, from, to, audience = "STAFF") => ({
   title, audience, start: local(day, from).toUTC().toISO(), end: local(day, to).toUTC().toISO(),
 });
-const meals = (date, start = "08:00", end = "13:00") => [
-  event("Technical Staff Meeting", date, start, "09:00"), event("LUNCH", date, "12:00", end),
-];
+const training = (date, start = "10:30", end = "12:00") => event("NCC Training", date, start, end);
 const five = { start: "08:00", end: "13:00" };
 
 function fixture() {
@@ -34,14 +32,14 @@ function fixture() {
   let at = +local(day, "14:00");
   const now = () => at;
   const readRecord = async (key, org) => {
-    expect(key).toBe("fs-academy-meals-v2:" + teamId);
+    expect(key).toBe("fs-academy-meals-v3:" + teamId);
     expect(org).toBe(organizationId);
     return { ok: true, entry: stored };
   };
   const writeRecord = async (row, revision) => {
     expect(revision).toBe(stored?.revision || 0);
     expect(row.revision).toBe(revision + 1);
-    expect(row.key).toBe("fs-academy-meals-v2:" + teamId);
+    expect(row.key).toBe("fs-academy-meals-v3:" + teamId);
     expect(row.organizationId).toBe(organizationId);
     expect(row.updatedBy).toBe(publisherId);
     expect(row.value).not.toMatch(/TEAM|STAFF|ORG|Lunch|Breakfast|Field|Training|Meeting|title|player|audience|location/i);
@@ -64,62 +62,74 @@ function fixture() {
   };
 }
 
-test("Schedule provides the entire team-local span before booking, independent of training and later meetings", async () => {
+test("Schedule adds 150 minutes before training and 60 minutes after it in team time, ignoring meetings and meals", async () => {
   const app = fixture();
-  const [start, end] = meals(day);
+  const session = training(day);
   const entries = [
-    { ...start, location: "Field 1" }, end, start,
+    { ...session, location: "Field 1" }, session,
     event("Breakfast", day, "07:00", "08:00"), event("Team Meeting", day, "09:15", "09:45"),
-    event("Lunch meeting", day, "13:00", "14:00"),
+    event("Technical Staff Meeting", day, "07:45", "08:15"), event("Lunch", day, "12:15", "13:15"),
     event("IDP", day, "14:00", "14:20"), event("Unit meeting", day, "15:00", "16:00"),
-    event("NCC Training", day, "10:30", "12:00"),
-    event("Technical   staff meeting", tomorrow, "08:15", "09:00", "TEAM"),
-    event("Players' lunch", tomorrow, "12:15", "13:45", "ORG"),
+    event("NCC TRAINING", tomorrow, "10:45", "12:45", "TEAM"),
   ];
   expect(await app.read(entries)).toEqual({
     windows: { [day]: five, [tomorrow]: { start: "08:15", end: "13:45" } },
-    rule: "technical-staff-meeting", fromDate: yesterday, timeZone: zone, validUntil: app.now() + 899000,
+    rule: "training-offsets", fromDate: yesterday, timeZone: zone, validUntil: app.now() + 899000,
   });
   await app.save(entries);
   expect(app.value()).toEqual({ capturedMs: app.now(), windows: { [day]: five } });
 });
 
-test("Missing, overlapping, ambiguous and unrelated events never invent an arrival or a lunch end", async () => {
+test("January 9 uses NCC Training alone even when preactivation is the first activity", async () => {
   const app = fixture();
-  const [meeting, lunch] = meals(day);
-  for (const entries of [
-    [event("Breakfast", day, "07:00", "08:00"), lunch],
-    [event("Staff Meeting", day, "08:00", "09:00"), lunch],
-    [event("Technical Staff Meeting cancelled", day, "08:00", "09:00"), lunch],
-    [event("Pre-Technical Staff Meeting", day, "08:00", "09:00"), lunch],
-    [lunch], [meeting], [meeting, ...meals(tomorrow)],
-    [meeting, { ...lunch, title: "Coach Lunch" }],
-    [meeting, { ...lunch, title: "Post-lunch" }],
-    [meeting, { ...lunch, title: "Lunch cancelled" }],
-    [meeting, { ...lunch, end: local(tomorrow, "01:00").toUTC().toISO() }],
-    [meeting, { ...lunch, start: day, end: tomorrow }],
-    [meeting, event("Lunch", day, "08:15", "09:00")],
-    [...meals(day), event("Technical staff meeting", day, "08:15", "09:00")],
-    [...meals(day), event("Lunch", day, "13:00", "14:30")],
-  ]) expect((await app.read(entries)).windows[day]).toBeUndefined();
+  const saturday = "2027-01-09";
+  const entries = [
+    event("Preactivation", saturday, "10:15", "11:00"),
+    training(saturday, "11:00", "12:30"),
+  ];
+  expect((await app.read(entries)).windows).toEqual({ [saturday]: { start: "08:30", end: "13:30" } });
 });
 
-test("Archive only elapsed PBR intervals, amend in-window changes, honor withdrawals, retain older dates on rollover", async () => {
+test("Missing, ambiguous, cancelled or midnight-crossing sessions require manual review", async () => {
+  const app = fixture();
+  const session = training(day);
+  for (const entries of [
+    [],
+    [event("Technical Staff Meeting", day, "08:00", "08:30"), event("Lunch", day, "12:00", "13:00")],
+    [event("Preactivation", day, "09:00", "09:30"), training(tomorrow)],
+    [{ ...session, title: "NCC Training cancelled" }],
+    [{ ...session, title: "Optional Training" }],
+    [{ ...session, title: "Pre-Training" }],
+    [{ ...session, title: "Training meeting" }],
+    [{ ...session, start: day, end: tomorrow }],
+    [{ ...session, end: local(tomorrow, "01:00").toUTC().toISO() }],
+    [training(day, "02:29", "04:00")],
+    [training(day, "21:30", "23:00")],
+    [session, training(day, "10:45", "12:00")],
+    [session, training(day, "14:00", "15:15")],
+  ]) {
+    const view = await app.read(entries);
+    expect(view.unavailable).not.toBe(true);
+    expect(view.windows[day], JSON.stringify(entries)).toBeUndefined();
+  }
+});
+
+test("Archive only elapsed intervals, amend in-window changes, honor withdrawals, retain older dates on rollover", async () => {
   const app = fixture();
   app.time(day, "12:59");
-  await app.save(meals(day));
+  await app.save([training(day)]);
   expect(app.stored()).toBeNull();
   app.time(day, "13:00");
-  await app.save(meals(day));
+  await app.save([training(day)]);
   expect(app.value().windows).toEqual({ [day]: five });
   app.time(day, "13:01");
-  await app.save(meals(day));
+  await app.save([training(day)]);
   expect(app.stored().revision).toBe(1);
   app.time(day, "13:02");
-  await app.save(meals(day, "08:00", "13:30"));
+  await app.save([training(day, "10:30", "12:30")]);
   expect(app.value().windows).toEqual({});
   app.time(tomorrow, "14:00");
-  const both = [...meals(day, "08:00", "13:30"), ...meals(tomorrow)];
+  const both = [training(day, "10:30", "12:30"), training(tomorrow)];
   await app.save(both);
   const amended = { ...five, end: "13:30" };
   expect(app.value().windows).toEqual({ [day]: amended, [tomorrow]: five });
@@ -130,13 +140,13 @@ test("Archive only elapsed PBR intervals, amend in-window changes, honor withdra
   expect((await app.read([], [tomorrow])).windows).toEqual({});
   expect((await app.read([], [day, tomorrow])).windows).toEqual({ [day]: amended });
   expect(await app.read([], [day], { loadAgenda: async () => { throw Error("Agenda expired"); } }))
-    .toEqual({ rule: "technical-staff-meeting", timeZone: zone, windows: { [day]: amended }, fromDate: tomorrow, validUntil: 0, unavailable: true });
+    .toEqual({ rule: "training-offsets", timeZone: zone, windows: { [day]: amended }, fromDate: tomorrow, validUntil: 0, unavailable: true });
 });
 
 test("Stale or unpaired callbacks, write conflicts, and invalid archives cannot remove confirmed hours", async () => {
   const app = fixture();
   let attempts = 0;
-  await app.save(meals(day), { writeRecord: (...args) =>
+  await app.save([training(day)], { writeRecord: (...args) =>
     ++attempts === 1 ? { ok: false, status: 409 } : app.writeRecord(...args) });
   expect(attempts).toBe(2);
   await app.save([], {}, { capturedMs: app.now() - 1000 });
@@ -148,7 +158,7 @@ test("Stale or unpaired callbacks, write conflicts, and invalid archives cannot 
   await expect(app.save([], corrupted)).rejects.toThrow("Invalid Academy record.");
   expect(app.stored().revision).toBe(1);
   app.time(leftWindow, "15:00");
-  const view = await app.read(meals(leftWindow), [day], corrupted);
+  const view = await app.read([training(leftWindow)], [day], corrupted);
   expect(view.windows).toEqual({ [leftWindow]: five });
   expect(view.unavailable).toBe(true);
 });
@@ -172,7 +182,7 @@ test("Use team-local dates through UTC midnight and summer offsets", async () =>
   const app = fixture();
   const summer = "2027-07-01";
   app.time(summer, "23:30");
-  expect((await app.read(meals(summer))).windows).toEqual({ [summer]: five });
-  await app.save(meals(summer));
+  expect((await app.read([training(summer)])).windows).toEqual({ [summer]: five });
+  await app.save([training(summer)]);
   expect(app.value().windows).toEqual({ [summer]: five });
 });

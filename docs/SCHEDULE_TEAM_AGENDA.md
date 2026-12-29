@@ -39,9 +39,9 @@ By default, the publisher shares titles and times with the Staff label. Attendee
 
 Run `resumeApprovals_` in the owner editor to stop automatic sharing and republish only still-valid manually approved items. Verify receipt and the selected date in Week. Never change another calendar's pairing, expose the private editor, or import these entries into Month.
 
-### Academy PBR hours
+### Academy Hours
 
-After an approved snapshot succeeds, Academy keeps elapsed intervals from the start of Technical Staff Meeting to the end of lunch by team and date in the private server record `fs-academy-meals-v2:<teamId>`. The previous breakfast archive remains separate. Staff corrections continue to apply. The current and previous day follow published changes or withdrawals. Older dates retain the last completed interval. Dates that left the feed before capture began require staff review. Current intervals expire with the approved snapshot. Staff can correct times in Academy without editing the published agenda.
+Academy uses the approved team training start minus 150 minutes and end plus 60 minutes in team local time. Missing, conflicting or midnight-crossing times require staff review. The publisher keeps elapsed intervals by team and date in the private server record `fs-academy-meals-v3:<teamId>`. The Squad projection retains the `academyMeals` field for compatibility and identifies the rule as `training-offsets`. Previous meal and meeting archives remain separate. Staff corrections and absences take precedence. The current and previous day follow published changes or withdrawals. Older dates retain the last completed interval. Dates that left the feed before capture began require staff review. Current intervals expire with the approved snapshot. Staff can correct times in Academy without editing the published agenda.
 
 ### Optional locations in Home
 

@@ -91,7 +91,7 @@ function toolbar(days, selected, view) {
     <div class="academy-switch" role="group" aria-label="Academy view">
       ${control("week", icon("calendar") + "Week", `aria-pressed="${view === "week"}"`)}
       ${control("sessions", icon("session") + "Sessions", `aria-pressed="${view === "sessions"}"`)}
-      ${control("hours", icon("hours") + "PBR hours", `aria-pressed="${monthly}"`)}
+      ${control("hours", icon("hours") + "Hours", `aria-pressed="${monthly}"`)}
     </div>
   </div>`;
 }
@@ -150,11 +150,11 @@ function sessionPlayer(player, day, canEdit) {
   </tr>`;
 }
 
-function mealSummary(span) {
-  if (span?.absent) return "<small>PBR · Absent</small>";
+function hoursSummary(span) {
+  if (span?.absent) return "<small>Hours · Absent</small>";
   const minutes = duration(span);
-  return minutes ? `<small>PBR · ${hoursLabel(span)} · ${formatHours(minutes)}</small>`
-    : "<small>PBR · Waiting for Technical Staff Meeting and lunch times</small>";
+  return minutes ? `<small>Hours · ${hoursLabel(span)} · ${formatHours(minutes)}</small>`
+    : "<small>Hours · Waiting for training times</small>";
 }
 
 function sessions(model, days, selected) {
@@ -172,7 +172,7 @@ function sessions(model, days, selected) {
       <div class="academy-summary">
         <div><h2>${dayFormat.format(parseScheduleDateValue(current.date))}</h2>
           <small>${timeOf(current)} · ${current.scheduled} of ${current.available} scheduled</small>
-          ${mealSummary(model.meals?.[current.date])}</div>
+          ${hoursSummary(model.scheduledHours?.[current.date])}</div>
         ${model.canOpenSession ? control("open", "Open in Sessions" + icon("next"), `data-date="${current.date}"`) : ""}
       </div>
       <table class="academy-list" aria-label="Session players"><thead><tr>
@@ -218,7 +218,7 @@ export function playerDialog(model) {
 
 const reasons = ["ECNL Showcase", "U16 NT camp", "GD -1", "Game", "School", "Travel"];
 
-export function editDialog(player, date, event, meals) {
+export function editDialog(player, date, event, scheduledHours) {
   const { status, reason } = entry(player, date);
   const otherReason = reason && !reasons.includes(reason);
   const choices = Object.entries(labels).map(([key, label]) => {
@@ -229,7 +229,7 @@ export function editDialog(player, date, event, meals) {
   const note = event?.training ? event.time || event.label : "No first-team training in Schedule";
   return dialog(player.name, [dayFormat.format(parseScheduleDateValue(date)), note].filter(Boolean).join(" · "), `
     <div class="academy-choices">${choices}</div>
-    ${event?.training ? mealSummary(player.days[date]?.hours || meals) : ""}
+    ${event?.training ? hoursSummary(player.days[date]?.hours || scheduledHours) : ""}
     <div class="academy-fields" data-academy-reasons ${status === "unavailable" ? "" : "hidden"}>
       <label>Reason<select data-academy-reason>
         <option value="">No reason</option>

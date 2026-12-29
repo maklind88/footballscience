@@ -1,4 +1,7 @@
 import { academyDays, isGuest, validDate } from "./academy-state.mjs";
+import { plannerTraining } from "../session-planner/session-planner-training.mjs";
+import { trainingSlot } from "../periodization/periodization-plan-check.mjs";
+import { hoursRule, isTrainingTitle, trainingWindows } from "./academy-training-hours.mjs";
 import { homeClock } from "../home/home-day.mjs";
 
 const clockPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -9,27 +12,19 @@ export const duration = range => isTimeRange(range) ? minute(range.end) - minute
 export const formatHours = minutes => Math.floor(minutes / 60) + "h" + (minutes % 60 ? " " + minutes % 60 + "m" : "");
 export const hoursLabel = hours => hours?.absent ? "Absent" : isTimeRange(hours) ? hours.start + "–" + hours.end : "Schedule";
 
-// Standalone Schedule has a start, but usually no end. Never infer lunch's
-// finish from its start or from the next appointment.
-function standaloneMeals(events) {
-  const slots = new Map();
+// Without a published team agenda, use only explicit Schedule ranges.
+// A start-only marker cannot establish a departure time.
+function standaloneWindows(events) {
+  const slots = [];
   for (const event of events) {
-    const title = event?.title?.trim() || "";
-    if (!validDate(event?.date) || /\b(cancelled|canceled|optional|idp|unit)\b/i.test(title) ||
-        /\b(before|after|pre|post|no)[\s-]+(technical|lunch)\b/i.test(title)) continue;
-    const meeting = /\btechnical[\s-]+staff[\s-]+meeting\b/i.test(title) && !/\blunch\b/i.test(title);
-    if (!meeting && (!/\blunch\b/i.test(title) || /\b(meetings?|briefing|review|möte)\b/i.test(title) ||
-        (/\b(staff|coach(?:es)?|coaching|ledare)\b/i.test(title) && !/\b(players?|spelare)\b/i.test(title)))) continue;
-    const [start, end] = String(event.time || "").split(/\s*[-–—]\s*/);
-    const slot = slots.get(event.date) || { starts: new Set(), ends: new Set() };
-    if (meeting) slot.starts.add(start);
-    else slot.ends.add(/\b(lunch (end|ends|finish)|end of lunch)\b/i.test(title)
-      ? start : event.endTime || end || "");
-    slots.set(event.date, slot);
+    if (!validDate(event?.date)) continue;
+    const session = plannerTraining(event);
+    if (!session || (session.title && !isTrainingTitle(session.title))) continue;
+    const range = trainingSlot(session.time) ||
+      (session.endTime && trainingSlot(session.time + "–" + session.endTime));
+    if (range) slots.push({ date: session.date, ...range });
   }
-  return Object.fromEntries([...slots].map(([date, { starts, ends }]) => [date, {
-    start: starts.size === 1 ? [...starts][0] : "", end: ends.size === 1 ? [...ends][0] : "",
-  }]));
+  return trainingWindows(slots);
 }
 
 function teamTime(now, zone) {
@@ -37,26 +32,26 @@ function teamTime(now, zone) {
   catch { return homeClock(now, "America/New_York"); }
 }
 
-export function mealTimes({ state, events = [], now = new Date() }) {
-  const meals = state.academyMeals;
+export function scheduleHours({ state, events = [], now = new Date() }) {
+  const projection = state.academyMeals;
   if (state.academyRestricted) return { windows: {}, unavailable: true };
-  if (!meals) return { windows: standaloneMeals(events), unavailable: false };
+  if (!projection) return { windows: standaloneWindows(events), unavailable: false };
   // A pending Squad edit can keep an older server projection in this browser.
-  if (meals.rule !== "technical-staff-meeting") return { windows: {}, unavailable: true };
-  const expired = meals.validUntil != null && meals.validUntil <= now.getTime();
+  if (projection.rule !== hoursRule) return { windows: {}, unavailable: true };
+  const expired = projection.validUntil != null && projection.validUntil <= now.getTime();
   const windows = expired
-    ? Object.fromEntries(Object.entries(meals.windows || {}).filter(([date]) => date < (meals.fromDate || "")))
-    : meals.windows || {};
-  return { windows, unavailable: expired || !!meals.unavailable };
+    ? Object.fromEntries(Object.entries(projection.windows || {}).filter(([date]) => date < (projection.fromDate || "")))
+    : projection.windows || {};
+  return { windows, unavailable: expired || !!projection.unavailable };
 }
 
 function context({ state, events = [], month, now = new Date() }) {
-  const meals = state.academyMeals;
-  const clock = teamTime(now, meals?.timeZone);
+  const projection = state.academyMeals;
+  const clock = teamTime(now, projection?.timeZone);
   const period = validDate(month + "-01") ? month : clock.date.slice(0, 7);
   return {
     clock, month: period, training: academyDays(events),
-    ...mealTimes({ state, events, now }),
+    ...scheduleHours({ state, events, now }),
   };
 }
 

@@ -49,13 +49,13 @@ export function renderHours(report, expanded, canEdit, { playerName, control, ic
     total.missing ? `${total.missing} ${total.missing === 1 ? "entry needs" : "entries need"} times in ${name}.${canEdit ? " Select a player to add times." : ""}` : "",
     total.yearMissing > total.missing ? `Year to date excludes ${total.yearMissing} incomplete ${total.yearMissing === 1 ? "entry" : "entries"}.` : "",
   ].filter(Boolean);
-  return `<section class="academy-card ac-hours" aria-label="PBR hours">
+  return `<section class="academy-card ac-hours" aria-label="Hours">
     <div class="academy-summary">
-      <div><h2>PBR hours</h2><small>Technical Staff Meeting start to lunch end · Team local time</small></div>
+      <div><h2>Hours</h2><small>2h 30m before training starts to 1h after it ends · Team local time</small></div>
       ${control("csv", icon("download") + "Export CSV", rows.length ? "" : "disabled")}
     </div>
     ${warnings.length ? `<div class="ac-hours-alert" role="status">${warnings.join(" ")}</div>` : ""}
-    <table aria-label="Monthly PBR hours"><thead><tr>
+    <table aria-label="Monthly hours"><thead><tr>
       <th scope="col">Player</th><th scope="col">${name}</th><th scope="col">Planned</th><th scope="col">Year to date</th>
     </tr></thead><tbody>${people}</tbody>
     <tfoot><tr><th scope="row">All players</th>${totals(total)}</tr></tfoot></table>
@@ -69,10 +69,10 @@ export function hoursDialog(report, playerId, date, { dialog, control }) {
   if (!day) return null;
   const others = report.rows.filter(p => p.id !== playerId && p.active &&
     p.days.some(d => d.date === date && d.missing && !d.manual));
-  const schedule = isTimeRange(day.schedule) ? "Schedule · " + hoursLabel(day.schedule) : "Check the Technical Staff Meeting start and lunch end in Schedule.";
+  const schedule = isTimeRange(day.schedule) ? "Schedule · " + hoursLabel(day.schedule) : "Check the training start and end times in Schedule.";
   const range = day.start ? day : day.schedule || {};
   const all = day.missing && others.length ? others.map(p => p.id) : [];
-  const html = dialog(player.name, dateLabel(date) + " " + date.slice(0, 4) + " · PBR hours", `
+  const html = dialog(player.name, dateLabel(date) + " " + date.slice(0, 4) + " · Hours", `
     <div class="academy-fields ac-hours-fields">
       <small>${schedule}</small>
       <div class="ac-hours-inputs">

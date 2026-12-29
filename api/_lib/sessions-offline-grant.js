@@ -49,8 +49,12 @@ async function issueSessionsOfflineGrant({ authorization, owner, date }, {
   const member = identity.scope?.memberships?.find(m => m.status === "active" && m.acceptedAt &&
     m.organizationId === organizationId && m.clubId === clubId && m.teamId === teamId && m.role === role &&
     [m.organization, m.club, m.team].every(entity => entity?.status === "active"));
-  if (!verifiedRoles.has(role) || !member ||
-      !await canRead({ ...actor, role, clubId, teamId, organizationId, status: "active" })) {
+  // Check the current assignment from the same server-owned identity lookup
+  // as membership. Never infer a department from the owner or local profile.
+  const current = { id: actorId, role, clubId, teamId, organizationId, status: "active",
+    appMetadataRole: identity.actor.bootstrapRole || "",
+    ...(identity.actor.staffDepartment !== undefined && { staffDepartment: identity.actor.staffDepartment }) };
+  if (!verifiedRoles.has(role) || !member || !await canRead(current)) {
     return denied(403, "Current Sessions access is required for this team.");
   }
 

@@ -1,22 +1,72 @@
 import {
-  adjustableWorkspaces, isPermissionTarget, ruleWorkspaces, supportedLevels,
+  adjustableWorkspaces, departmentKey, isPermissionTarget, ruleWorkspaces, supportedLevels, validDepartmentKey,
   workspaceLevel, workspacePersonalLevel, workspaceRoleLevel,
 } from "../../core/workspace-person-access.mjs";
+import { validDepartmentMap } from "../../core/department-access.mjs";
 import { platformRoles } from "../../core/platform-contracts.mjs";
 import { platformDefaultTeamId } from "../../core/app-runtime-constants.mjs";
 import { academyAccessLevel, normalizeAcademyAccess } from "../academy/academy-access.mjs";
 
 const fullName = person => [person.firstName, person.lastName].filter(Boolean).join(" ") || person.username || person.email || "Staff";
 const department = person => String(person.department || "").trim().replace(/\s+/g, " ");
-const groupKey = person => JSON.stringify([person.organizationId, person.clubId || person.club_id, person.teamId || person.team_id, department(person).toLowerCase()]);
-const keyFor = (id, recipient) => id + "::" + (recipient.id || recipient.role);
+const keyFor = (id, recipient) => id + "::" + (recipient.departmentKey || recipient.id || recipient.role);
 const team = user => user?.teamId === "team-ncc-first" ? platformDefaultTeamId : user?.teamId;
-const signature = entry => JSON.stringify([entry?.view, entry?.edit, entry?.people ?? {}, entry?.rules, entry?.users, entry?.version]);
-const sameAccount = (a, b) => isPermissionTarget(b) && a.id === b.id && a.role === b.role && groupKey(a) === groupKey(b);
+const signature = entry => JSON.stringify([entry?.view, entry?.edit, entry?.people ?? {}, entry?.rules, entry?.users, entry?.version, entry?.departments]);
+const sameAccount = (a, b) => isPermissionTarget(b) && a.id === b.id && a.role === b.role && departmentKey(a) === departmentKey(b)
+  && a.staffDepartment === b.staffDepartment && a.teamId === (b.teamId || b.team_id)
+  && a.clubId === (b.clubId || b.club_id) && a.organizationId === (b.organizationId || b.organization_id);
+const roster = members => JSON.stringify(members.map(user => [user.id, user.role, user.staffDepartment === undefined]).sort());
+const memberIds = members => members.filter(user => user.staffDepartment === undefined).map(user => user.id).sort();
+const sameMembers = (actual, ids) => Array.isArray(actual) && actual.length === ids.length
+  && [...actual].sort().every((value, index) => value === ids[index]);
+
+// A free-text profile edit cannot move an account that was already confirmed.
+// A later trusted assignment (including an explicit removal) always wins.
+function directoryScope(config) {
+  const confirmed = new Map();
+  for (const entry of Object.values(config)) {
+    for (const [key, rule] of Object.entries(entry?.departments ?? {})) {
+      for (const id of rule.members) {
+        confirmed.set(id, confirmed.has(id) && confirmed.get(id) !== key ? "" : key);
+      }
+    }
+  }
+  return person => person.staffDepartment === undefined && confirmed.has(person.id)
+    ? confirmed.get(person.id) : departmentKey(person);
+}
+
+// Use the trusted scope, even if a profile has a different free-text label.
+// Include saved scopes after the last staff member has moved away.
+function departmentGroups(staff, config, scope) {
+  const groups = new Map();
+  function include(key, person) {
+    if (!validDepartmentKey(key)) return;
+    if (!groups.has(key)) {
+      const [organizationId, clubId, teamId, slug] = JSON.parse(key);
+      const name = person?.department.toLowerCase() === slug ? person.department : slug[0].toUpperCase() + slug.slice(1);
+      groups.set(key, { key, name, organizationId, clubId, teamId, team: person?.team || teamId, members: [] });
+    }
+    if (person) groups.get(key).members.push(person);
+  }
+  staff.forEach(person => include(scope(person), person));
+  for (const entry of Object.values(config)) {
+    for (const key of Object.keys(entry?.departments ?? {})) include(key);
+  }
+  for (const group of groups.values()) {
+    const peers = [...groups.values()].filter(other => other.name.toLowerCase() === group.name.toLowerCase());
+    const sameTeam = peers.some(other => other !== group && other.team === group.team);
+    const scope = sameTeam ? [group.organizationId, group.clubId, group.teamId].filter(Boolean).join(" / ") : group.team;
+    group.label = peers.length > 1 ? group.name + " · " + scope : group.name;
+    group.recipient = { departmentKey: group.key, name: group.label, organizationId: group.organizationId,
+      clubId: group.clubId, teamId: group.teamId, roster: roster(group.members), members: memberIds(group.members) };
+  }
+  return groups;
+}
 
 // Keep the policy choice distinct from the level it currently grants.
 // A default can change, an explicit selection remains until it is removed.
 export function permissionSetting(id, entry, recipient) {
+  if (recipient.departmentKey) return entry?.departments?.[recipient.departmentKey]?.level ?? "inherit";
   if (id === "academy") {
     return recipient.id ? entry?.users?.[recipient.id] ?? "inherit" : academyAccessLevel(recipient, entry);
   }
@@ -33,8 +83,15 @@ export function patchRole(entry, role, level) {
 export function applyPermissionChanges(config, changes) {
   const result = { ...config };
   for (const { recipient, workspace, level } of changes) {
-    const { id, role } = recipient;
+    const { id, role, departmentKey: key } = recipient;
     const entry = result[workspace];
+    if (key) {
+      const departments = { ...entry?.departments };
+      if (level === "inherit") delete departments[key];
+      else departments[key] = { level, members: [...recipient.members] };
+      result[workspace] = { ...entry, departments };
+      continue;
+    }
     if (ruleWorkspaces.includes(workspace)) {
       const roles = { ...entry?.rules?.roles };
       const people = { ...entry?.rules?.people };
@@ -70,6 +127,13 @@ export function matchesAccessReceipt(value, changes) {
   return changes.length > 0 && changes.every(({ workspace, recipient, level }) => {
     const entry = access?.[workspace];
     if (!entry) return false;
+    if (recipient.departmentKey) {
+      const rules = entry.departments;
+      if (!validDepartmentMap(rules)) return false;
+      if (level === "inherit") return !Object.hasOwn(rules, recipient.departmentKey);
+      const rule = rules[recipient.departmentKey];
+      return rule?.level === level && sameMembers(rule.members, recipient.members);
+    }
     if (ruleWorkspaces.includes(workspace)) {
       if (!entry.rules?.roles || !entry.rules.people) return false;
       if (level === "inherit") return !Object.hasOwn(entry.rules.people, recipient.id);
@@ -88,26 +152,18 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
   const staff = users.filter(user => isPermissionTarget(user) && user.id !== ownerId)
     .map(user => ({ id: user.id, role: user.role, name: fullName(user), department: department(user), status: user.status,
       email: user.email || user.username || "", clubId: user.clubId || user.club_id, teamId: user.teamId || user.team_id,
-      team: user.teamName || "", organizationId: user.organizationId }))
+      team: user.teamName || "", organizationId: user.organizationId || user.organization_id, staffDepartment: user.staffDepartment }))
     .sort((a,b) => a.name.localeCompare(b.name));
   const byId = new Map(staff.map(person => [person.id, person]));
-  const groups = new Map();
-  for (const person of staff) {
-    if (!person.department) continue;
-    const key = groupKey(person);
-    if (!groups.has(key)) groups.set(key, { name: person.department, members: [], team: person.team || person.teamId });
-    groups.get(key).members.push(person);
-  }
+  const scope = directoryScope(config);
+  const groups = departmentGroups(staff, config, scope);
   const choices = {
     role: roles.filter(role => platformRoles.includes(role)).map(role => [role, label(role)]),
-    department: [...groups].map(([key, group]) => {
-      const duplicate = [...groups.values()].some(g => g !== group && g.name.toLowerCase() === group.name.toLowerCase());
-      return [key, duplicate && group.team ? group.name + " · " + group.team : group.name];
-    }).sort((a,b) => a[1].localeCompare(b[1])),
+    department: [...groups].map(([key, group]) => [key, group.label]).sort((a,b) => a[1].localeCompare(b[1])),
     person: staff.map(user => [user.id, [user.name, user.email].filter(Boolean).join(" · ")]),
   };
   const draft = previous?.ownerId === ownerId && previous ? previous : {
-    ownerId, mode: "role", selected: { role: "coach" }, excluded: new Set(), changes: new Map(),
+    ownerId, mode: "role", selected: { role: "coach" }, changes: new Map(),
   };
   for (const [mode, options] of Object.entries(choices)) {
     if (!options.some(([key]) => key === draft.selected[mode])) draft.selected[mode] = options[0]?.[0];
@@ -117,14 +173,14 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
     if (!selected) return [];
     if (draft.mode === "role") return [{ role: selected, name: label(selected) }];
     if (draft.mode === "person") return [byId.get(selected)];
-    return groups.get(selected).members.filter(person => !draft.excluded.has(person.id));
+    return [groups.get(selected).recipient];
   }
 
   const preview = () => applyPermissionChanges(config, draft.changes.values());
 
   function inAcademyTeam(user) {
     if (!team(actor)) return false;
-    if (!user.id) return true;
+    if (!user.id && !user.departmentKey) return true;
     return team(actor) === team(user) && (!actor.organizationId || !user.organizationId || actor.organizationId === user.organizationId);
   }
 
@@ -136,6 +192,10 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
   }
 
   function effective(id, user, access) {
+    if (user.departmentKey) {
+      const levels = new Set(groups.get(user.departmentKey)?.members.map(person => effective(id, person, access)));
+      return levels.size > 1 ? "mixed" : levels.values().next().value ?? "empty";
+    }
     const limit = sourceLimit(id, user, access);
     if (limit === "none") return "none";
     const level = workspaceLevel(id, access[id], user);
@@ -144,9 +204,11 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
 
   function choicesFor(id, user, access) {
     if (!adjustableWorkspaces.includes(id) || !workspaces.some(item => item.id === id)) return [];
+    if (id === "academy" && !inAcademyTeam(user)) return [];
+    // The ceiling is enforced separately for each member, including future joiners.
+    if (user.departmentKey) return ["inherit", "none", "view", "edit"];
     let levels = supportedLevels(id, user.role);
     if (!levels.length) return [];
-    if (id === "academy" && !inAcademyTeam(user)) return [];
     const limit = sourceLimit(id, user, access);
     if (limit === "none") levels = ["none"];
     else if (limit === "view") levels = levels.filter(level => level !== "edit");
@@ -154,36 +216,42 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
     return ruleWorkspaces.includes(id) ? ["default", ...levels] : levels;
   }
 
-  function record(workspace, level) {
+  function needsConfirmation(workspace, recipient, access) {
+    const saved = access[workspace]?.departments?.[recipient.departmentKey];
+    return Boolean(saved && !sameMembers(saved.members, recipient.members));
+  }
+
+  function record(workspace, level, confirmMembers = false) {
     const access = preview();
     const recipients = audience().filter(target => choicesFor(workspace, target, access).length);
     if (!recipients.length || !recipients.every(target => choicesFor(workspace, target, access).includes(level))) return;
     for (const recipient of recipients) {
       const key = keyFor(workspace, recipient);
       const original = permissionSetting(workspace, config[workspace], recipient);
-      if (original === level) draft.changes.delete(key);
+      if (original === level && !(confirmMembers && needsConfirmation(workspace, recipient, config))) draft.changes.delete(key);
       else draft.changes.set(key, { workspace, recipient, original, level, mode: draft.mode,
         base: signature(config[workspace]) });
     }
   }
 
-  function toggleMember(id, include) {
-    if (include) draft.excluded.delete(id);
-    else {
-      draft.excluded.add(id);
-      for (const [key, change] of draft.changes) {
-        if (change.mode === "department" && change.recipient.id === id) draft.changes.delete(key);
-      }
-    }
-  }
-
   function validate(current = config, directory = staff) {
+    const currentScope = current === config ? scope : directoryScope(current);
     const accounts = new Map(directory.map(user => [user.id, user]));
     const access = applyPermissionChanges(current, draft.changes.values());
     for (const change of draft.changes.values()) {
       const { workspace, recipient, level, base } = change;
       if (base !== signature(current[workspace])) return "Permissions changed while you were editing. Discard your draft and review the latest settings.";
       if (recipient.id && !sameAccount(recipient, accounts.get(recipient.id))) return "A selected account changed. Discard your draft and review the recipients.";
+      if (recipient.departmentKey) {
+        const members = directory.filter(person => isPermissionTarget(person) && person.id !== ownerId
+          && currentScope(person) === recipient.departmentKey);
+        if (recipient.roster !== roster(members) || !sameMembers(memberIds(members), recipient.members)) {
+          return "Department membership changed. Discard your draft and review the current members.";
+        }
+        if (!validDepartmentMap(access[workspace].departments)) {
+          return "Check the staff department assignments before saving.";
+        }
+      }
       if (!choicesFor(workspace, recipient, access).includes(level)) {
         if (workspace === "academy") return "Check Schedule and Squad Room access before saving Academy changes.";
         if (workspace === "exercise-library") return "Check Sessions access before saving Exercise Library changes.";
@@ -192,6 +260,7 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
     }
     return "";
   }
-  return { draft, choices, staff, groups, workspaces, label, audience, validate, record, toggleMember, renderIcon,
+  const previousMembers = (id, recipient) => config[id]?.departments?.[recipient.departmentKey]?.members ?? [];
+  return { draft, choices, staff, groups, scope, workspaces, label, audience, validate, record, needsConfirmation, previousMembers, renderIcon,
     preview, choicesFor, effective, before: (id, user) => effective(id, user, config) };
 }

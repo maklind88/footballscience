@@ -39,7 +39,7 @@ function permits(actor, workspace, access, write) {
   const decision = ruleAllowed(actor, workspace, entry, write);
   if (decision !== undefined) return decision;
   // These legacy surfaces use explicit role arrays instead of sparse rules.
-  if (workspace === "schedule" || workspace === "analysis-room") {
+  if (workspace === "schedule" || workspace === "analysis-room" || workspace === "periodization") {
     const readers = Array.isArray(entry) ? entry : entry.view;
     if (readers !== undefined && !(Array.isArray(readers) && readers.includes(actor.role))) return false;
     if (write && entry.edit !== undefined && !(Array.isArray(entry.edit) && entry.edit.includes(actor.role))) return false;

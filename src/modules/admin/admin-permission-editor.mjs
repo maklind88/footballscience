@@ -1,5 +1,6 @@
 import { defaultEscapeHtml as esc } from "../../core/default-escape-html.mjs";
-import { supportedLevels } from "../../core/workspace-person-access.mjs";
+import { departmentKey, departmentLevel, supportedLevels } from "../../core/workspace-person-access.mjs";
+import { departmentMatch } from "../../core/department-access.mjs";
 import { platformSidebarMoreOrder, platformSidebarPrimaryOrder } from "../../core/workspace-defaults.mjs";
 import { createPermissionModel, permissionSetting } from "./admin-permission-model.mjs";
 
@@ -7,7 +8,8 @@ const mounted = new WeakMap();
 export const permissionModelFor = form => mounted.get(form);
 
 const modes = { role: "Roles", department: "Departments", person: "People" };
-const levels = { none: "Hidden", view: "View", edit: "Edit", mixed: "Mixed", inherit: "Use role", default: "Default" };
+const levels = { none: "Hidden", view: "View", edit: "Edit", mixed: "Mixed", inherit: "Inherit", default: "Default", empty: "No staff" };
+const choiceLabel = (level, target) => level === "inherit" && target.departmentKey ? "Use role" : levels[level];
 const titleFor = ({ id, title }) => ({ "analysis-room": "Analysis", "player-profiles": "Squad Room",
   periodization: "Period", "medical-team": "Medical", "set-pieces-room": "Set Pieces", staff: "Team",
   "session-planner": "Sessions", home: "Home", chat: "Staff Chat" })[id] || title;
@@ -20,12 +22,11 @@ const toolIcons = {
 const iconFor = (model, id) => toolIcons[id] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${toolIcons[id]}</svg>` : model.renderIcon(id);
 const option = (value, text, selected, disabled = false) =>
   `<option value="${esc(value)}"${selected === value ? " selected" : ""}${disabled ? " disabled" : ""}>${esc(text)}</option>`;
-const unique = values => new Set(values).size === 1 ? values[0] : "mixed";
 const lock = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="8.5" width="12" height="9" rx="2"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 const count = (n, singular, plural = singular + "s") => n + " " + (n === 1 ? singular : plural);
 
 function audiencePicker(model) {
-  const { draft: { mode, selected, excluded }, choices, staff, groups, label } = model;
+  const { draft: { mode, selected }, choices, staff, groups, label } = model;
   const value = selected[mode];
   const tabs = Object.entries(modes).map(([id, title]) =>
     `<button type="button" data-permission-mode="${id}" aria-pressed="${mode === id}">${title}</button>`).join("");
@@ -35,21 +36,23 @@ function audiencePicker(model) {
   if (mode === "department") {
     const group = groups.get(value);
     if (group) {
-      const rows = group.members.map(user => `<label>
-        <input type="checkbox" data-permission-member="${esc(user.id)}" ${excluded.has(user.id) ? "" : "checked"}>
-        <span>${esc(user.name)}<small>${esc(label(user.role))} · ${esc(user.email)}</small></span>
-      </label>`).join("");
-      members = `<div class="permission-members" role="group" aria-label="Department members">${rows}</div>`;
-      description = `${model.audience().length} of ${group.members.length} selected. Changes apply to these accounts only. Future members keep their role settings.`;
+      const rows = group.members.map(user => `<button type="button" data-permission-member="${esc(user.id)}">
+        <span>${esc(user.name)}<small>${esc([label(user.role), user.email].filter(Boolean).join(" · "))}</small>
+          ${model.scope(user) !== departmentKey(user) ? "<small>Profile differs. Update in Staff accounts.</small>" : ""}</span>
+        <small>${user.staffDepartment === undefined ? "Confirm on save" : "Automatic"}</small>
+      </button>`).join("");
+      if (rows) members = `<div class="permission-members" role="group" aria-label="Department members">${rows}</div>`;
+      description = count(group.members.length, "active member") + " · New verified members join automatically. Personal settings take priority."
+        + (group.recipient.members.length ? " Saving a rule also confirms the accounts marked below for that module." : "");
     } else description = "No active staff accounts with a department.";
   } else if (mode === "person") {
     const user = staff.find(u => u.id === value);
-    description = user ? [label(user.role), user.department, user.team, "Personal settings override the role"].filter(Boolean).join(" · ")
+    description = user ? [label(user.role), groups.get(model.scope(user))?.name, user.team, "Inherit follows department, then role"].filter(Boolean).join(" · ")
       : "No active staff accounts to manage.";
   } else {
     const matching = staff.filter(user => user.role === value);
     description = value === "admin" ? "Platform admin access is protected. Academy and owner-only workspaces have separate rules."
-      : count(matching.length, "active staff account") + " · Applies across teams. Personal settings take priority.";
+      : count(matching.length, "active staff account") + " · Applies across teams. Department and personal settings take priority.";
   }
   return `<div class="permission-toolbar">
       <div class="permission-modes" role="group" aria-label="Choose who to manage">${tabs}</div>
@@ -61,7 +64,7 @@ function audiencePicker(model) {
 function restriction(id, targets) {
   if (id === "admin") return "Only the owner can manage platform permissions";
   if (id === "season-review") return "Private to the owner";
-  if (targets.every(user => user.role === "admin")) return "Platform admin access is protected";
+  if (targets.length && targets.every(user => user.role === "admin")) return "Platform admin access is protected";
   if (id === "staff") return "Requires club or team administration";
   if (id === "transfer-room") return "Requires team administration and room access";
   if (id === "lift") return "Requires Performance or team administration";
@@ -69,17 +72,29 @@ function restriction(id, targets) {
   return "Outside the selected role’s permissions";
 }
 
-function describe(model, workspace, config, targets, eligible, current, options) {
+function sourceLabel(model, id, entry, user) {
+  if (permissionSetting(id, entry, user) !== "inherit") return "Personal setting";
+  const group = model.groups.get(departmentMatch(entry, user)?.[0]);
+  if (group) return "Department · " + group.label;
+  return model.label(user.role);
+}
+
+function describe(model, workspace, config, targets, options) {
   const { id, meta } = workspace;
   const { mode, selected } = model.draft;
-  if (!eligible.length) return restriction(id, targets);
+  if (!options.length) return restriction(id, targets);
+  if (!targets.length) return "Applies to future members within their role limits";
+  const eligible = targets.map(user => ({ user, levels: model.choicesFor(id, user, config) })).filter(set => set.levels.length);
   const hints = [];
-  if (mode === "person") hints.push(current === "inherit" ? model.label(targets[0].role) : "Personal setting");
-  else if (mode === "department") hints.push(eligible.length === targets.length
-    ? count(targets.length, "account") : eligible.length + " of " + targets.length + " eligible");
+  if (mode === "person") hints.push(sourceLabel(model, id, config[id], targets[0]));
   else {
-    const exceptions = model.staff.filter(user => user.role === selected.role && permissionSetting(id, config[id], user) !== "inherit");
+    const people = mode === "department" ? targets : model.staff.filter(user => user.role === selected.role);
+    const exceptions = people.filter(user => permissionSetting(id, config[id], user) !== "inherit");
     if (exceptions.length) hints.push(count(exceptions.length, "exception"));
+    if (mode === "role") {
+      const overrides = people.filter(user => !exceptions.includes(user) && departmentLevel(id, config[id], user) !== undefined);
+      if (overrides.length) hints.push(overrides.length + " by department");
+    } else if (eligible.length !== targets.length) hints.push(eligible.length + " of " + targets.length + " eligible");
   }
   if (id === "academy") {
     if (targets.every(user => model.effective("schedule", user, config) === "none")) hints.push("Requires Schedule access");
@@ -92,30 +107,31 @@ function describe(model, workspace, config, targets, eligible, current, options)
   else if (id === "medical-team") hints.push("Private records stay restricted");
   const warmUp = ["session-planner", "exercise-library"].includes(id) && eligible.some(({ user }) =>
     user.role === "performance" && ![id, "session-planner"].some(key =>
-      config[key]?.rules?.roles?.[user.role] || config[key]?.rules?.people?.[user.id]?.role === user.role));
+      config[key]?.rules?.roles?.[user.role] || config[key]?.rules?.people?.[user.id]?.role === user.role ||
+      departmentLevel(key, config[key], user) !== undefined));
   if (warmUp) hints.push("Performance warm-up follows its own grant");
-  if (!warmUp && !options.includes("edit") && options.includes("view")) {
-    const readers = eligible.filter(set => !set.levels.includes("edit")).length;
+  const readers = eligible.filter(set => !set.levels.includes("edit") && set.levels.includes("view")).length;
+  if (readers && (!warmUp || mode === "department")) {
     hints.push(mode === "department" ? readers + " limited to View" : "View only");
   }
   return hints.join(" · ") || meta || "";
 }
 
-function controls(model, workspace, config, targets) {
+function controls(model, workspace, config, target) {
   const { id } = workspace;
   const { mode, selected } = model.draft;
-  const sets = targets.map(user => ({ user, levels: model.choicesFor(id, user, config) })).filter(set => set.levels.length);
-  const actual = unique(targets.map(user => model.effective(id, user, config)));
-  const options = sets.length ? sets[0].levels.filter(value => sets.every(set => set.levels.includes(value))) : [];
-  const current = unique(sets.map(({ user }) => permissionSetting(id, config[id], user)));
-  const source = describe(model, workspace, config, targets, sets, current, options);
+  const targets = target.departmentKey ? model.groups.get(target.departmentKey).members : [target];
+  const actual = model.effective(id, target, config);
+  const options = model.choicesFor(id, target, config);
+  const current = permissionSetting(id, config[id], target);
+  const source = describe(model, workspace, config, targets, options);
   const ownerOnly = id === "admin" || id === "season-review";
   let input = `<span class="permission-locked">${lock} ${ownerOnly ? "Owner only" : selected.role === "admin" && mode === "role" ? "Protected" : "Role limit"}</span>`;
-  if (sets.length) {
+  if (options.length) {
     const values = options.includes(current) ? options : [current, ...options];
     const attrs = mode === "role" ? `name="${esc(id)}::${esc(selected.role)}" data-admin-access-role="${esc(selected.role)}"` : "";
     input = `<select aria-label="${esc(titleFor(workspace))} access" data-permission-level="${esc(id)}" data-admin-access-workspace="${esc(id)}" ${attrs}>
-      ${values.map(level => option(level, levels[level], current, !options.includes(level))).join("")}
+      ${values.map(level => option(level, choiceLabel(level, target), current, !options.includes(level))).join("")}
     </select>`;
   }
   const members = mode === "role" ? model.staff.filter(person => person.role === selected.role) : targets;
@@ -125,7 +141,7 @@ function controls(model, workspace, config, targets) {
     const access = model.effective(id, person, config);
     const available = model.choicesFor(id, person, config);
     const origin = !available.length ? (ownerOnly ? "Owner only" : "Role limit")
-      : (permissionSetting(id, config[id], person) !== "inherit" ? "Personal" : model.label(person.role))
+      : sourceLabel(model, id, config[id], person)
       + (!available.includes("view") ? " · Hidden" : available.includes("edit") ? "" : " · View only");
     return `<li><button type="button" data-permission-person="${esc(person.id)}">${esc(person.name)}
       <small>${esc(person.email)}</small></button>
@@ -133,8 +149,10 @@ function controls(model, workspace, config, targets) {
   }).join("") : "";
   const effectiveLabel = `<span class="permission-effective" data-level="${actual}">${levels[actual]}</span>`;
   const academy = id === "academy" ? '<button type="button" data-permission-academy>Team settings ›</button>' : "";
+  const refresh = target.departmentKey && options.length && model.needsConfirmation(id, target, config)
+    ? `<button type="button" data-permission-confirm="${esc(id)}">Update member list</button>` : "";
   return `<div class="permission-row" data-permission-row="${esc(id)}">
-    <div class="permission-subject">${iconFor(model, id)}<span>${esc(titleFor(workspace))}<small>${esc(source)}</small>${academy}</span></div>
+    <div class="permission-subject">${iconFor(model, id)}<span>${esc(titleFor(workspace))}<small>${esc(source)}</small>${refresh}${academy}</span></div>
     ${canInspect ? `<button type="button" data-permission-inspect="${esc(id)}" aria-expanded="${expanded}" aria-label="${esc(titleFor(workspace))} · ${levels[actual]} · Show staff">${effectiveLabel}<span aria-hidden="true">›</span></button>` : effectiveLabel}
     ${input}
   </div>${detail ? `<ul class="permission-breakdown">${detail}</ul>` : ""}`;
@@ -155,27 +173,34 @@ function visibleGroups(model) {
 }
 
 function rows(model) {
-  const targets = model.audience();
-  if (!targets.length) return model.groups.get(model.draft.selected.department) && model.draft.mode === "department"
-    ? '<p class="permission-note">Select a member to manage access.</p>' : "";
+  const [target] = model.audience();
+  if (!target) return "";
   const config = model.preview();
   const groups = visibleGroups(model).filter(group => group.items.length);
   if (!groups.length) return '<p class="permission-note" role="status">No matching modules.</p>';
   return groups.map(({ title, items }) => `<section class="permission-group" aria-label="${title}">
     <div class="permission-columns"><strong>${title}</strong><span>Access</span><span>Setting</span></div>
-    ${items.map(item => controls(model, item, config, targets)).join("")}</section>`).join("");
+    ${items.map(item => controls(model, item, config, target)).join("")}</section>`).join("");
 }
 
 function review(model) {
   const changes = model.draft.changes;
   const error = model.validate();
   const preview = model.preview();
-  const description = (choice, actual) => !actual || actual === choice ? levels[choice] : levels[choice] + " (" + levels[actual] + ")";
   const list = Array.from(changes, ([key, change]) => {
     const workspace = model.workspaces.find(w => w.id === change.workspace);
     const title = workspace ? titleFor(workspace) : change.workspace;
     const recipient = change.recipient;
-    return `<li><span>${esc(recipient.name)}${recipient.id && recipient.email ? " · " + esc(recipient.email) : ""} · ${esc(title)}</span>
+    const description = (choice, actual) => choiceLabel(choice, recipient) + (!actual || actual === choice ? "" : " (" + levels[actual] + ")");
+    const group = model.groups.get(recipient.departmentKey);
+    const names = group?.members.filter(member => recipient.members.includes(member.id)).map(member => member.name);
+    const previous = model.previousMembers(change.workspace, recipient);
+    const removed = previous.filter(id => !recipient.members.includes(id));
+    const released = removed.map(id => model.staff.find(user => user.id === id)?.name || "Inactive account");
+    const note = group && change.level !== "inherit"
+      ? (names.length ? `<small>Confirm on save · ${esc(names.join(", "))}</small>` : "")
+        + (removed.length ? `<small>Remove from list · ${esc(released.join(", "))}</small>` : "") : "";
+    return `<li><span>${group ? "Department · " : ""}${esc(recipient.name)}${recipient.id && recipient.email ? " · " + esc(recipient.email) : ""} · ${esc(title)}${note}</span>
       <span>${description(change.original, model.before(change.workspace, recipient))} → ${description(change.level, model.effective(change.workspace, recipient, preview))}</span>
       <button type="button" data-permission-undo="${esc(key)}" aria-label="Undo ${esc(title)} for ${esc(recipient.name)}">Undo</button></li>`;
   }).join("");
@@ -217,7 +242,7 @@ function mount(form, model) {
     const scroll = form.querySelector(".permission-members")?.scrollTop;
     form.innerHTML = contents(model);
     const members = form.querySelector(".permission-members");
-    if (members && scroll && focusKey?.name === "data-permission-member") members.scrollTop = scroll;
+    if (members && scroll && focusKey?.name !== "data-permission-audience") members.scrollTop = scroll;
     const focus = focusKey && Array.from(form.querySelectorAll("[" + focusKey.name + "]"))
       .find(item => item.getAttribute(focusKey.name) === focusKey.value);
     (focus || form.querySelector("[data-permission-audience]"))?.focus({ preventScroll: true });
@@ -239,8 +264,12 @@ function mount(form, model) {
       draft.expanded = "";
     } else if (button.dataset.permissionInspect) {
       draft.expanded = draft.expanded === button.dataset.permissionInspect ? "" : button.dataset.permissionInspect;
-    } else if (button.dataset.permissionPerson) {
-      draft.selected.person = button.dataset.permissionPerson;
+    } else if (button.dataset.permissionConfirm) {
+      const id = button.dataset.permissionConfirm;
+      const [recipient] = model.audience();
+      model.record(id, permissionSetting(id, model.preview()[id], recipient), true);
+    } else if (button.dataset.permissionPerson || button.dataset.permissionMember) {
+      draft.selected.person = button.dataset.permissionPerson || button.dataset.permissionMember;
       draft.mode = "person";
       draft.expanded = "";
     } else if (button.hasAttribute("data-permission-review")) draft.review = !draft.review;
@@ -249,11 +278,10 @@ function mount(form, model) {
     else return;
     if (!draft.changes.size) draft.review = false;
     repaint(button);
-    if (button.dataset.permissionPerson) form.querySelector("[data-permission-audience]").scrollIntoView({ block: "nearest" });
+    if (button.dataset.permissionPerson || button.dataset.permissionMember) form.querySelector("[data-permission-audience]").scrollIntoView({ block: "nearest" });
   });
   form.addEventListener("change", ({ target }) => {
     if (target.hasAttribute("data-permission-audience")) draft.selected[draft.mode] = target.value;
-    else if (target.dataset.permissionMember) model.toggleMember(target.dataset.permissionMember, target.checked);
     else if (target.dataset.permissionLevel) model.record(target.dataset.permissionLevel, target.value);
     else return;
     repaint(target);

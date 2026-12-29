@@ -36,6 +36,9 @@ async function open(page, serverData) {
     serverData.posts.push(body);
     if (serverData.denied) return route.fulfill({ status: 403, json: { ok: false, reason: "Access denied" } });
     serverData.revision++;
+    if (serverData.mismatchedReceipt) {
+      return route.fulfill({ json: { ok: true, key: hubKey, value: JSON.stringify(serverData.hub), metadata: metadata() } });
+    }
     serverData.hub = JSON.parse(body.value);
     return route.fulfill({ json: { ok: true, key: hubKey, value: body.value, metadata: metadata() } });
   });
@@ -94,6 +97,7 @@ test("Platform admins manage role defaults and individual permissions independen
   await expect(page.locator('[data-admin-access-workspace="academy"]')).toHaveValue("view");
   await expect(page.locator("#adminAccessForm").getByRole("button", { name: "Save access" })).toBeDisabled();
   await page.locator('#adminAccessForm [data-permission-level="periodization"]').selectOption("view");
+  await expect(page.getByText("Academy access saved.", { exact: true })).toHaveCount(0);
   await page.locator("#adminAccessForm").getByRole("button", { name: "Save access" }).click();
   await expect.poll(() => db.posts.length).toBe(2);
   expect(db.hub.workspaceAccess.academy).toEqual(approved);
@@ -107,6 +111,16 @@ test("Platform admins manage role defaults and individual permissions independen
     await restored.getByRole("button", { name: "Save Academy access" }).click();
     await expect.poll(() => db.hub.workspaceAccess.academy.users).toEqual({ "set-pieces-coach": "edit", med: "view" });
   } finally { await fresh.close(); }
+});
+
+test("an unrelated newer revision cannot confirm an Academy permission change", async ({ page }) => {
+  const db = { hub: { workspaceAccess: {} }, revision: 4, posts: [], mismatchedReceipt: true };
+  const panel = await open(page, db);
+  await panel.locator('[data-academy-access-user="med"]').selectOption("view");
+  await panel.getByRole("button", { name: "Save Academy access" }).click();
+  await expect.poll(() => db.posts.length).toBe(1);
+  await expect(panel.getByText(/Save not confirmed/)).toBeVisible();
+  await expect(page.getByText("Academy access saved.", { exact: true })).toHaveCount(0);
 });
 
 test("a denied Academy save never announces success or shows a new menu entry", async ({ page }) => {

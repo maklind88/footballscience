@@ -130,7 +130,7 @@
   margin-top: 1.35rem;
 }
 
-.permission-editor [data-permission-academy] {
+.permission-editor :is([data-permission-academy], [data-permission-confirm]) {
   display: block;
   padding: .15rem .1rem .15rem 0;
   border: 0;
@@ -138,23 +138,25 @@
   font-size: .78rem;
 }
 
-.permission-editor .permission-members label {
+.permission-editor [data-permission-member] {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  text-align: left;
   gap: .6rem;
   min-width: 0;
   min-height: 2.8rem;
-  cursor: pointer;
-  font-weight: 550;
+  border-color: var(--fs-border);
+  padding: .45rem .65rem;
 }
 
-.permission-editor .permission-members input {
-  width: 1.05rem;
-  height: 1.05rem;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--fs-accent);
-  flex: none;
+.permission-editor [data-permission-member] > small {
+  max-width: 44%;
+  text-align: right;
+}
+
+.permission-editor [data-permission-member]:hover {
+  background: var(--fs-surface-soft);
 }
 
 .permission-editor :is(.permission-row, .permission-columns) {
@@ -192,7 +194,8 @@
   color: var(--fs-text-strong);
 }
 
-.permission-editor :is(.permission-subject, .permission-members) span {
+.permission-editor :is(.permission-subject, .permission-members) span,
+.permission-editor .permission-breakdown small {
   overflow-wrap: anywhere;
 }
 
@@ -339,7 +342,7 @@
 @container (max-width: 36rem) {
   .permission-editor .permission-tools input { max-width: 100%; font-size: 1rem; }
   .permission-editor .permission-tools span { flex-basis: 100%; }
-  .permission-editor [data-permission-academy] { min-height: 2.25rem; }
+  .permission-editor :is([data-permission-academy], [data-permission-confirm]) { min-height: 2.25rem; }
   .permission-editor .permission-modes { width: 100%; }
   .permission-editor .permission-modes button { padding-inline: .25rem; font-size: .81rem; }
   .permission-editor [data-permission-audience] { max-width: 100%; }

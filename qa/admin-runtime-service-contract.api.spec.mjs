@@ -94,6 +94,7 @@ function createHarness(overrides = {}) {
     topIconMenuOrder: ["home", "admin", "hidden"],
     ui,
     win: {
+      footballScienceCentralState: overrides.bridge,
       location: { href: "" },
       navigator: {
         clipboard: {
@@ -131,6 +132,34 @@ test("Admin runtime service owns admin bodies outside app-runtime", () => {
   expect(serviceSource).toContain("async function loadPlatformReadinessReport(options = {})");
   expect(serviceSource).toContain("function createAdminTeamFromForm(form)");
   expect(indexSource).toContain('export * from "./admin-runtime-service.mjs";');
+});
+
+test("permission receipts survive a redraw only for the same admin, session and confirmed revision", () => {
+  let revision = 4;
+  let scope = "first";
+  const bridge = { getReadScope: () => scope,
+    getStatus: () => ({ metadata: { "football-workspace-hub-v3": { revision } } }) };
+  const { contextLog, service, ui, currentUser } = createHarness({ bridge });
+  ui.adminWorkspace.querySelector = selector => selector.startsWith("[data-admin-section]")
+    ? { dataset: { adminSection: "permissions" } } : null;
+  const show = message => {
+    service.renderAdminWorkspace(message);
+    return contextLog.at(-1).message;
+  };
+  for (const message of ["Access saved centrally.", "Academy access saved."]) {
+    show(message);
+    expect(show()).toBe(message);
+    revision++;
+    expect(show()).toBe("");
+    show(message);
+    scope += "-new";
+    expect(show()).toBe("");
+    show(message);
+    currentUser.id += "-other";
+    expect(show()).toBe("");
+  }
+  show("User saved.");
+  expect(show()).toBe("");
 });
 
 test("Admin runtime service preserves render context and selected user state", () => {

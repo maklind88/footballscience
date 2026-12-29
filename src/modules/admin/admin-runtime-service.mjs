@@ -278,11 +278,37 @@ export function createAdminRuntimeService(deps = {}) {
     return true;
   }
 
+  // A background redraw can immediately follow a confirmed permission save.
+  // Retain only the two non-sensitive receipts, within the original toast window.
+  let receipt;
+  function permissionNotice(message, user, section) {
+    const bridge = win?.footballScienceCentralState;
+    const scope = bridge?.getReadScope?.();
+    const revision = bridge?.getStatus?.()?.metadata?.["football-workspace-hub-v3"]?.revision;
+    if (!user?.id || section !== "permissions" || !scope || !revision) {
+      receipt = null;
+      return message;
+    }
+    if (message) {
+      receipt = ["Access saved centrally.", "Academy access saved."].includes(message)
+        ? { message, userId: user.id, scope, revision, until: Date.now() + 3200 } : null;
+    }
+    if (receipt && (Date.now() >= receipt.until || user.id !== receipt.userId ||
+        scope !== receipt.scope || revision !== receipt.revision)) receipt = null;
+    return message || receipt?.message || "";
+  }
+  ui.adminWorkspace?.addEventListener?.("input", () => {
+    if (!receipt) return;
+    receipt = null;
+    ui.adminWorkspace.querySelector(".staff-message.platform-inline-toast")?.remove();
+  });
+
   function renderAdminWorkspace(message = "") {
     if (!ui.adminWorkspace) {
       return;
     }
     if (!call("isCurrentPlatformUserAdmin")) {
+      receipt = null;
       ui.adminWorkspace.innerHTML = adminWorkspaceRenderer.renderNotAdmin();
       call("mountTeamSeasons", null);
       mountReflectionReaders(null);
@@ -325,7 +351,7 @@ export function createAdminRuntimeService(deps = {}) {
       title: "Scout",
       password: "",
       passwordConfirm: "",
-      department: "Scouting",
+      department: "",
       teamId: createUserTeamId,
       ...(state.adminCreateUserDraft && typeof state.adminCreateUserDraft === "object" ? state.adminCreateUserDraft : {}),
     };
@@ -336,6 +362,7 @@ export function createAdminRuntimeService(deps = {}) {
     const search = workspace.querySelector?.("[data-admin-user-search-input]");
     const adminSearchQuery = search?.value ?? "";
     const searchHadFocus = search?.matches(":focus");
+    const adminSection = workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection;
     const permissionBinding = {
       ownerId: currentUser?.id,
       previous: permissionModelFor(workspace.querySelector?.("#adminAccessForm"))?.draft,
@@ -343,7 +370,7 @@ export function createAdminRuntimeService(deps = {}) {
     workspace.innerHTML = adminWorkspaceRenderer.renderWorkspace({
       permissionBinding,
       adminAuditLoadedAt: state.adminAuditLoadedAt,
-      adminSection: workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection,
+      adminSection,
       adminStructureSetupOpen: Boolean(workspace.querySelector?.("[data-admin-structure-setup][open]")),
       adminSearchQuery,
       adminPermissionsOpen: Array.from(workspace.querySelectorAll?.("[data-admin-permission-panel][open]") ?? [], (panel) => panel.dataset.adminPermissionPanel),
@@ -360,7 +387,7 @@ export function createAdminRuntimeService(deps = {}) {
       createUserTeamId: effectiveCreateUserTeamId,
       currentUser,
       currentUserIsPlatformAdmin,
-      message,
+      message: permissionNotice(message, currentUserIsPlatformAdmin && currentUser, adminSection),
       roles,
       selectedUser,
       selectedUserFieldDisabled,

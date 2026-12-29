@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { finishApiRequest } = require("./platform-security.js");
 const { isUuid } = require("./leaderboard-contract.js");
+const { staffDepartmentFields } = require("./staff-department.js");
 
 const DEFAULT_ROLES = ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical", "guest"];
 const ROLE_LOOKUP = new Set(DEFAULT_ROLES);
@@ -119,6 +120,25 @@ function writeCurrentActorCache(token, actor, nowMs = Date.now()) {
   });
 }
 
+function invalidateActor(id) {
+  for (const [key, { actor }] of currentActorCache) {
+    if (actor?.id === id) currentActorCache.delete(key);
+  }
+}
+
+function trustedRole(value) {
+  const role = typeof value === "string" ? value.trim().toLowerCase() : "";
+  const normalized = ROLE_ALIAS_MAP[role] || role;
+  return ROLE_LOOKUP.has(normalized) ? normalized : "";
+}
+
+// Keep ordinary legacy profile labels compatible. An editable profile must
+// never make a staff member an account administrator.
+function legacyManagementLabel(value) {
+  const role = normalizeRole(value);
+  return ["admin", "club-admin", "team-admin"].includes(role);
+}
+
 function normalizeRole(value) {
   if (Array.isArray(value)) {
     return normalizeRole(value.find((entry) => typeof entry === "string" && entry.trim()) || "coach");
@@ -224,6 +244,14 @@ function normalizePlatformUser(user) {
   const metadata = user?.user_metadata ?? {};
   const appMetadata = user?.app_metadata ?? {};
   const isPlayerPortal = appMetadata.role === "player-portal";
+  const role = trustedRole(appMetadata.role);
+  const legacyRole = normalizeRole(metadata.role || user?.role);
+  const unverifiedManager = !role && !isPlayerPortal && legacyManagementLabel(legacyRole);
+  const display = {
+    department: normalizeProfileValue(metadata?.department || "Football", MAX_METADATA_FIELD_LENGTH),
+    clubId: normalizeProfileValue(metadata?.clubId || metadata?.club_id || DEFAULT_CLUB_ID, MAX_METADATA_FIELD_LENGTH),
+    teamId: normalizeProfileValue(metadata?.teamId || metadata?.team_id || DEFAULT_TEAM_ID, MAX_METADATA_FIELD_LENGTH),
+  };
 
   return {
     id: String(user?.id || ""),
@@ -231,17 +259,17 @@ function normalizePlatformUser(user) {
     username: normalizeUsername(metadata?.username || metadata?.user_name || emailHandle(user?.email || ""), "user"),
     firstName: normalizeProfileValue(metadata?.firstName || metadata?.first_name || "New", MAX_NAME_LENGTH),
     lastName: normalizeProfileValue(metadata?.lastName || metadata?.last_name || "User", MAX_NAME_LENGTH),
-    role: isPlayerPortal ? "guest" : normalizeRole(appMetadata?.role || metadata?.role || user?.role || "coach"),
+    role: isPlayerPortal || unverifiedManager ? "guest" : role || legacyRole,
+    ...(unverifiedManager && { staffIdentityUnknown: true }),
     ...(isPlayerPortal && {
       playerOnly: true,
       playerRegistration: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(appMetadata.player_request_id || ""),
       ...(appMetadata.player_invitation === true && { playerInvitation: true }),
     }),
     title: normalizeProfileValue(metadata?.title || "Coach", MAX_METADATA_FIELD_LENGTH),
-    department: normalizeProfileValue(metadata?.department || "Football", MAX_METADATA_FIELD_LENGTH),
-    clubId: normalizeProfileValue(metadata?.clubId || metadata?.club_id || DEFAULT_CLUB_ID, MAX_METADATA_FIELD_LENGTH),
+    ...display,
+    ...(role && staffDepartmentFields(appMetadata, display)),
     clubName: normalizeProfileValue(metadata?.clubName || metadata?.club_name || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),
-    teamId: normalizeProfileValue(metadata?.teamId || metadata?.team_id || DEFAULT_TEAM_ID, MAX_METADATA_FIELD_LENGTH),
     teamName: normalizeProfileValue(metadata?.teamName || metadata?.team_name || metadata?.team || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),
     team: normalizeProfileValue(metadata?.team || metadata?.teamName || metadata?.team_name || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),
     status: normalizeStatus(appMetadata?.status),
@@ -557,10 +585,9 @@ async function migrateLegacyProfileImageForRawUser(rawUser) {
 
   const result = await callSupabase(`/admin/users/${encodeURIComponent(rawUser.id)}`, "PUT", {
     user_metadata: nextMetadata,
-    app_metadata: rawUser.app_metadata || {},
   });
 
-  return result.ok ? result.data?.user || result.data || rawUser : rawUser;
+  return result.ok ? { ...rawUser, user_metadata: nextMetadata } : rawUser;
 }
 
 async function readPlayerAccountLinks(params) {
@@ -578,6 +605,7 @@ async function readPlayerAccountLinks(params) {
 }
 
 async function scopeGuestActor(actor) {
+  if (actor.staffIdentityUnknown) return actor;
   if (actor.playerOnly || actor.role !== "guest") return actor;
   const params = new URLSearchParams({ select: "user_id", user_id: `eq.${actor.id}`, limit: "1" });
   const links = await readPlayerAccountLinks(params);
@@ -665,13 +693,12 @@ async function getCurrentActor(authHeader) {
   const needsLegacyImageMigration = Boolean(findLegacyProfileImageDataUrl(user.user_metadata));
   const migratedUser = needsLegacyImageMigration ? await migrateLegacyProfileImageForRawUser(user) : null;
   const actor = normalizePlatformUser(migratedUser || user);
-  const appRole = typeof user.app_metadata?.role === "string" ? user.app_metadata.role.trim().toLowerCase() : "";
-  actor.appMetadataRole = ROLE_LOOKUP.has(ROLE_ALIAS_MAP[appRole] || appRole) ? normalizeRole(appRole) : "";
+  actor.appMetadataRole = trustedRole(user.app_metadata?.role);
   const previewOwnerId = getEnvValue("PLATFORM_PREVIEW_OWNER_USER_ID").toLowerCase();
   actor.canPreviewWorkspaces =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(previewOwnerId) &&
     actor.id === previewOwnerId &&
-    normalizeRole(user.app_metadata?.role) === "admin" &&
+    actor.appMetadataRole === "admin" &&
     actor.status === "active";
   writeCurrentActorCache(token, actor);
   return scopeGuestActor(actor);
@@ -765,7 +792,7 @@ function randomPassword(length = 14) {
     .join("");
 }
 
-async function createAuthUser(values = {}) {
+async function createAuthUser(values = {}, departmentAssignment) {
   const metadata = normalizeProfilePayload(values);
   const email = normalizeProfileValue(values.email).toLowerCase();
   const providedPassword = normalizeProfileValue(values.password);
@@ -791,6 +818,7 @@ async function createAuthUser(values = {}) {
     app_metadata: {
       role: metadata.role,
       status: metadata.status,
+      ...(departmentAssignment !== undefined && { fs_staff_department: departmentAssignment }),
     },
   });
 
@@ -815,11 +843,13 @@ async function updateFsPlayerLibrary(id, assignment) {
   const raw = result.data?.user || result.data;
   if (!result.ok || raw?.id !== id || !raw.app_metadata?.role) return null;
   if ((raw.app_metadata.fs_player_library ?? "default") !== assignment) return null;
+  invalidateActor(id);
   return normalizePlatformUser(raw);
 }
 
-async function updateAuthUser(id, values = {}, libraryAssignment) {
+async function updateAuthUser(id, values = {}, libraryAssignment, { departmentAssignment, assignRole, assignStatus } = {}) {
   const rawCurrentUser = await getRawAuthUserById(id);
+  if (!rawCurrentUser || rawCurrentUser.id !== id) return { ok: false, status: 404, reason: "User not found." };
   const currentUser = rawCurrentUser ? normalizePlatformUser(rawCurrentUser) : null;
   const metadataSource = currentUser && typeof currentUser === "object"
     ? {
@@ -853,6 +883,8 @@ async function updateAuthUser(id, values = {}, libraryAssignment) {
 
   const metadata = normalizeProfilePayload(nextValues);
   const isPlayerPortal = appMetadataSource.role === "player-portal";
+  if (!assignRole) metadata.role = currentUser.role;
+  if (!assignStatus) metadata.status = currentUser.status;
   if (libraryAssignment === "ncc-first" && (isPlayerPortal || !["coach", "analyst"].includes(appMetadataSource.role)
     || !["coach", "analyst"].includes(metadata.role) || metadata.clubId !== "club-north-carolina-courage"
     || metadata.teamId !== "team-north-carolina-courage")) {
@@ -861,9 +893,13 @@ async function updateAuthUser(id, values = {}, libraryAssignment) {
   const payload = {
     user_metadata: metadata,
     app_metadata: {
-      ...appMetadataSource,
-      role: isPlayerPortal ? "player-portal" : metadata.role,
+      // Never convert the legacy display-only role into a grant on profile save.
+      ...(isPlayerPortal || assignRole || trustedRole(appMetadataSource.role)
+        ? { role: isPlayerPortal ? "player-portal" : metadata.role } : {}),
       status: metadata.status,
+      // Auth merges app metadata patches. Do not replay a stale assignment
+      // during a concurrent password, avatar or unrelated profile update.
+      ...(!isPlayerPortal && departmentAssignment !== undefined && { fs_staff_department: departmentAssignment }),
     },
   };
 
@@ -917,6 +953,7 @@ async function updateAuthUser(id, values = {}, libraryAssignment) {
   }
 
   const user = result.data?.user || result.data;
+  invalidateActor(id);
   return {
     ok: true,
     user: normalizePlatformUser(user),
@@ -930,6 +967,7 @@ async function removeAuthUser(id) {
     return { ok: false, status: result.status, reason: result.error?.message || "User could not be removed." };
   }
 
+  invalidateActor(id);
   return { ok: true };
 }
 

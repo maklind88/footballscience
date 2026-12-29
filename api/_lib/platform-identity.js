@@ -1,4 +1,5 @@
 const { readConfig, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
+const { validDepartmentKey } = require("../../src/core/staff-workspace-policy.cjs");
 
 const PLATFORM_IDENTITY_SCOPE_SCHEMA = "footballscience-platform-identity-scope-v1";
 const PLATFORM_ROLES = new Set(["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical", "guest"]);
@@ -249,6 +250,9 @@ function actorFromServerOwnedAuth(actor = {}, rawUser = {}) {
     id: normalizeString(rawUser?.id || actor.id, 120),
     email: normalizeString(rawUser?.email || actor.email, 254).toLowerCase(),
     bootstrapRole,
+    ...(Object.hasOwn(appMetadata, "fs_staff_department")
+      ? { staffDepartment: validDepartmentKey(appMetadata.fs_staff_department) ? appMetadata.fs_staff_department : "" }
+      : {}),
     status: normalizeStatus(appMetadata.status),
   };
 }
@@ -407,6 +411,7 @@ function createPlatformActorScopePayload(actor, rawUser, rows) {
       email: authActor.email,
       role: effectiveRole,
       bootstrapRole: authActor.bootstrapRole || null,
+      ...(authActor.staffDepartment !== undefined && { staffDepartment: authActor.staffDepartment }),
       status: authActor.status,
       profile: profilePayload(rows.profile),
     },

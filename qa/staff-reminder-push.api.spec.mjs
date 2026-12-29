@@ -142,6 +142,10 @@ test("Reminder context fails closed without a current matching Staff role", asyn
   const read = async () => ({ ok: true, actor: { ...actor, bootstrapRole: actor.role } });
   const invoke = scope => projection.reminderContext(actor.id, team.id, scope, context);
   expect(await invoke(read)).toMatchObject({ user: actor, teamId: team.id });
+  const department = JSON.stringify(["", "club-ncc", "team-ncc-first", "football"]);
+  const moved = async () => ({ ok: true, actor: { ...actor, bootstrapRole: actor.role, staffDepartment: department } });
+  expect((await invoke(moved)).user.staffDepartment).toBe(department);
+  expect(await projection.reminderContext(actor.id, team.id, moved, async () => ({ homeHidden: true }))).toBeNull();
   const foreign = { ok: true, actor: { ...actor, bootstrapRole: "admin" },
     scope: { teams: [{ ...team, status: "active" }], organizations: [{ id: team.organizationId, status: "active" }],
       memberships: [{ status: "active", teamId: team.id, role: actor.role, scope: "team", relationship: "staff", organizationId: team.organizationId }] } };

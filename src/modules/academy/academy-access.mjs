@@ -1,3 +1,4 @@
+import { departmentSelection, normalizeDepartments } from "../../core/department-access.mjs";
 import { academyDefaultRoles, squadEditRoles, squadViewRoles } from "../../core/platform-contracts.mjs";
 
 const levels = new Set(["none", "view", "edit"]);
@@ -8,7 +9,7 @@ const validId = id => /^[a-zA-Z0-9_-]{1,128}$/.test(id) && !Object.hasOwn(Object
 // including a forced admin grant. They do not represent an Academy decision.
 export function normalizeAcademyAccess(entry) {
   if (entry?.version === undefined) {
-    return { version: 1, view: [...academyDefaultRoles], edit: [...academyDefaultRoles], users: {} };
+    return { version: 1, view: [...academyDefaultRoles], edit: [...academyDefaultRoles], users: {}, ...normalizeDepartments(entry) };
   }
   if (entry.version !== 1) return { version: 1, view: [], edit: [], users: {} };
   const view = list(entry.view, squadViewRoles);
@@ -16,7 +17,7 @@ export function normalizeAcademyAccess(entry) {
   const users = Object.fromEntries(Object.entries(entry.users || {})
     .filter(([id, level]) => validId(id) && levels.has(level))
     .sort(([a], [b]) => a.localeCompare(b)));
-  return { version: 1, view, edit, users };
+  return { version: 1, view, edit, users, ...normalizeDepartments(entry) };
 }
 
 export function academyAccessLevel(user, entry) {
@@ -24,6 +25,6 @@ export function academyAccessLevel(user, entry) {
   if (!squadViewRoles.includes(role)) return "none";
   const access = normalizeAcademyAccess(entry);
   const override = user.id && Object.hasOwn(access.users, user.id) ? access.users[user.id] : "";
-  const requested = override || (access.edit.includes(role) ? "edit" : access.view.includes(role) ? "view" : "none");
+  const requested = override || departmentSelection(access, user) || (access.edit.includes(role) ? "edit" : access.view.includes(role) ? "view" : "none");
   return requested === "edit" && !squadEditRoles.includes(role) ? "view" : requested;
 }

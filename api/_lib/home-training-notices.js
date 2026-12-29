@@ -1,6 +1,6 @@
 const { DateTime } = require("luxon");
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
-const { accessAllowed } = require("./workspace-people.js");
+const { accessAllowed, validDepartments } = require("./workspace-people.js");
 const { membershipCoversTeam } = require("./leaderboard-scope.js");
 const { isUuid } = require("./leaderboard-contract.js");
 const { readAppStateRecord } = require("./app-state-records-database.js");
@@ -30,6 +30,13 @@ async function stateRecord(read, key) {
 async function workspaceAccess(read = readAppStateRecord) {
   const hub = await stateRecord(read, "football-workspace-hub-v3");
   if (!hub) throw new Error("Access unavailable.");
+  // Reject malformed grants before the browser normalizer can omit them
+  // and accidentally expose a role-based fallback to a Home reader.
+  for (const [id, entry] of Object.entries(hub.workspaceAccess || {})) {
+    if (entry && Object.hasOwn(entry, "departments") && !validDepartments(id, entry.departments)) {
+      throw new Error("Access unavailable.");
+    }
+  }
   const [{ createWorkspaceAccessRuntimeService }, defaults] = await Promise.all([
     import("../../src/core/workspace-access-runtime-service.mjs"),
     import("../../src/core/app-runtime-constants.mjs"),

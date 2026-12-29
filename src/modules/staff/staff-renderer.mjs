@@ -37,6 +37,7 @@ export function createStaffWorkspaceRenderer({
 
   const renderCreateUserEditor = ({
     createUserDraft = {},
+    departments = [],
     currentUser,
     structure,
     roleOptions = "",
@@ -91,14 +92,15 @@ export function createStaffWorkspaceRenderer({
             </label>
             <label>
               <span>Department</span>
-              <input name="department" value="${escapeHtml(getDraftValue("department", "Football"))}" />
+              <input name="department" list="staffDepartmentSuggestions" placeholder="No department" value="${escapeHtml(getDraftValue("department"))}" />
+              <datalist id="staffDepartmentSuggestions">${departments.map(value => `<option value="${escapeHtml(value)}"></option>`).join("")}</datalist>
             </label>
             <label class="profile-wide">
               <span>Team scope</span>
               <select name="teamId">${teamOptions}</select>
             </label>
             <div class="profile-form-footer">
-              <span>Creates a central Supabase account in this team scope.</span>
+              <span>${currentUser?.role === "admin" ? "New staff inherit access from the selected team and department." : "Department access requires platform admin approval."}</span>
               <button type="submit">Add user</button>
             </div>
           </form>
@@ -161,6 +163,7 @@ export function createStaffWorkspaceRenderer({
     const userRows = users.map((staffUser) => renderUserRow({ staffUser, selectedUserId })).join("");
     const staffCreateUserEditor = renderCreateUserEditor({
       createUserDraft,
+      departments: [...new Set(users.map(user => user.department).filter(Boolean))],
       currentUser,
       structure,
       roleOptions,

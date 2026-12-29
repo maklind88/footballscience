@@ -1,5 +1,6 @@
 const { isDeepStrictEqual: equal } = require("node:util");
 const { hasModulePermission, getModulePermissionContract } = require("../../src/core/permission-matrix.cjs");
+const { validDepartments, departmentLevel } = require("../../src/core/staff-workspace-policy.cjs");
 const { staffContext } = require("./home-staff-context.js");
 const { accessAllowed } = require("./workspace-people.js");
 const { directory } = require("./reflection-readers.js");
@@ -14,8 +15,13 @@ const forbidden = { ok: false, status: 403, reason: "Academy permissions require
 // browser's role and exception normalization against the server matrix.
 const squad = getModulePermissionContract("player-profiles").permissions;
 function normalizeAcademyAccess(entry) {
+  const groups = {};
+  if (entry && Object.hasOwn(entry, "departments")) {
+    if (!validDepartments("academy", entry.departments)) throw new Error("Invalid Academy departments.");
+    groups.departments = entry.departments;
+  }
   if (entry?.version === undefined) {
-    return { version: 1, view: ["coach", "scout"], edit: ["coach", "scout"], users: {} };
+    return { version: 1, view: ["coach", "scout"], edit: ["coach", "scout"], users: {}, ...groups };
   }
   if (entry.version !== 1) return { version: 1, view: [], edit: [], users: {} };
   const view = squad.read.filter(role => Array.isArray(entry.view) && entry.view.includes(role));
@@ -24,7 +30,7 @@ function normalizeAcademyAccess(entry) {
     .filter(([key, level]) => /^[a-zA-Z0-9_-]{1,128}$/.test(key) && !Object.hasOwn(Object.prototype, key) &&
       ["none", "view", "edit"].includes(level))
     .sort(([a], [b]) => a.localeCompare(b)));
-  return { version: 1, view, edit, users };
+  return { version: 1, view, edit, users, ...groups };
 }
 
 // The legacy Squad record belongs to one team. Only verified membership in that
@@ -36,9 +42,11 @@ async function context(actor, config, resolve = staffContext) {
 
 async function allowedContext(actor, edit, config, resolve) {
   if (!verified(actor) || !config || !hasModulePermission(actor, "player-profiles", edit ? "write" : "read")) return false;
-  const { view, edit: editors, users } = normalizeAcademyAccess(config.academy);
+  const access = normalizeAcademyAccess(config.academy);
+  const { view, edit: editors, users } = access;
   const level = Object.hasOwn(users, actor.id) ? users[actor.id] :
-    editors.includes(actor.role) ? "edit" : view.includes(actor.role) ? "view" : "none";
+    departmentLevel("academy", access, actor) ??
+      (editors.includes(actor.role) ? "edit" : view.includes(actor.role) ? "view" : "none");
   if (level === "none" || (edit && level !== "edit")) return false;
   if (actor.role !== "admin") {
     if (!["player-profiles", "schedule"].every(id => accessAllowed(actor, id, config[id]))) return false;
@@ -51,11 +59,31 @@ async function allowed(...args) {
   return Boolean(await allowedContext(...args));
 }
 
-// Existing hub saves and older admin pages may omit the versioned section.
-// In that case retain the current policy, including individual denials.
+// This legacy Squad source has a single verified team. A grouped edit must
+// satisfy the same team and staff checks as individual Academy assignments.
+function changedGroupMembers(ctx, current, next) {
+  const members = new Set();
+  for (const [key, rule] of Object.entries(next.departments || {})) {
+    if (equal(rule, current.departments?.[key])) continue;
+    const [org, club, team] = JSON.parse(key);
+    if (org && org !== ctx.team.organizationId) return null;
+    if (club && club !== "club-ncc" && club !== ctx.team.clubId) return null;
+    if (team !== "team-ncc-first" && team !== ctx.team.id) return null;
+    for (const id of rule.members) members.add(id);
+  }
+  return members.size <= 500 ? members : null;
+}
+
+// Old admin panels know version 1 but omit departments. A standalone group
+// save also must not overwrite the versioned role and user policy.
 async function protect(actor, previous, incoming, config) {
   const current = normalizeAcademyAccess(previous);
-  if (!incoming?.version || actor.role !== "admin") return { value: current };
+  if (!incoming || actor.role !== "admin") return { value: current };
+  const grouped = Object.hasOwn(incoming, "departments");
+  if (!incoming.version && !grouped) return { value: current };
+  if (grouped && !validDepartments("academy", incoming.departments)) return invalid;
+  if (incoming.version === undefined) incoming = { ...current, departments: incoming.departments };
+  else if (!grouped && current.departments) incoming = { ...incoming, departments: current.departments };
   const next = normalizeAcademyAccess(incoming);
   if (equal(current, next)) return { value: current };
   if (!manager(actor)) return forbidden;
@@ -65,14 +93,16 @@ async function protect(actor, previous, incoming, config) {
       !equal(incoming.users, next.users) || Object.keys(next.users).length > 500) return invalid;
   const ctx = await context(actor, config);
   if (!ctx) return forbidden;
-  const changed = Object.keys(next.users).filter(id => current.users[id] !== next.users[id]);
+  const groups = changedGroupMembers(ctx, current, next);
+  if (!groups) return invalid;
+  const changed = [...new Set([...groups, ...Object.keys(next.users).filter(id => current.users[id] !== next.users[id])])];
   if (changed.some(id => !isUuid(id))) return invalid;
   for (let i = 0; i < changed.length; i += 40) {
     const ids = changed.slice(i, i + 40);
     const team = await directory(ctx, ids);
     for (const id of ids) {
       const person = team.get(id);
-      if (!person || (next.users[id] !== "none" &&
+      if (!person || (next.users[id] && next.users[id] !== "none" &&
           !hasModulePermission(person, "player-profiles", next.users[id] === "edit" ? "write" : "read"))) return invalid;
     }
   }
@@ -83,10 +113,14 @@ async function protect(actor, previous, incoming, config) {
 // the full user list exclusive to the administrator managing this team.
 async function project(actor, config) {
   const entry = config.academy;
-  if (!entry?.users || !Object.keys(entry.users).length) return config;
+  if (!entry?.users || (!Object.keys(entry.users).length && !entry.departments)) return config;
   if (manager(actor) && await context(actor, config).catch(() => null)) return config;
   const users = verified(actor) && Object.hasOwn(entry.users, actor.id) ? { [actor.id]: entry.users[actor.id] } : {};
-  return { ...config, academy: { ...entry, users } };
+  // Other staff receive just their group in the common hub projection.
+  // An admin outside the team is not allowed to inspect its membership.
+  const academy = { ...entry, users };
+  if (manager(actor)) delete academy.departments;
+  return { ...config, academy };
 }
 
 module.exports = { allowed, allowedContext, normalizeAcademyAccess, project, protect };

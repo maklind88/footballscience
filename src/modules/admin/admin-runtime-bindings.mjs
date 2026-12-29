@@ -384,6 +384,14 @@ export function bindAdminRuntimeBindings(deps = {}) {
       return;
     }
     const submissionValues = actions.normalizeAdminUserSubmissionValues?.(actions.stripPasswordConfirmation?.(values), currentAdminUser, selectedUser, structure);
+    const field = userForm.elements?.namedItem?.("department");
+    const teamField = userForm.elements?.namedItem?.("teamId");
+    const teamChanged = teamField && !teamField.disabled && teamField.selectedOptions[0]?.defaultSelected === false &&
+      Array.from(teamField.options).some(option => option.defaultSelected);
+    if (submissionValues && field && !field.disabled && currentAdminUser?.role === "admin" && selectedUser.id !== currentAdminUser.id &&
+        (field.value.trim() !== field.defaultValue.trim() || teamChanged || userForm.querySelector("[data-approve-department]")?.checked)) {
+      submissionValues.assignStaffDepartment = true;
+    }
     try {
       const authStore = actions.getPlatformAuthStore?.();
       if (!authStore?.updateUser) {

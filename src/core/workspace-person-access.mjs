@@ -3,6 +3,9 @@ import { platformRoles, squadEditRoles, squadViewRoles } from "./platform-contra
 import { isStaffPlatformAccount } from "./staff-platform-account.mjs";
 import { academyAccessLevel } from "../modules/academy/academy-access.mjs";
 
+import { departmentSelection } from "./department-access.mjs";
+export { departmentKey, validDepartmentKey } from "./department-access.mjs";
+
 const direct = ["schedule", "periodization", "analysis-room"];
 export const moreWorkspaces = ["game-model", "gameplan", "scouting", "sdp", "transfer-room", "performance-room", "staff"];
 export const ruleWorkspaces = [...moreWorkspaces, "player-profiles", "session-planner", "medical-team",
@@ -72,9 +75,16 @@ export function workspacePersonalLevel(id, entry, user) {
   return personalLevel(ruleWorkspaces.includes(id) ? entry?.rules : entry, user);
 }
 
+export function departmentLevel(id, entry, user) {
+  const choice = departmentSelection(entry, user);
+  if (choice === undefined || choice === "none") return choice;
+  const allowed = supportedLevels(id, user.role);
+  return allowed.includes(choice) ? choice : allowed.includes("view") ? "view" : "none";
+}
+
 export function explicitWorkspaceLevel(id, entry, user) {
-  if (!ruleWorkspaces.includes(id) || user?.role === "admin") return undefined;
-  const level = workspacePersonalLevel(id, entry, user) ?? entry?.rules?.roles?.[user?.role];
+  if (!adjustableWorkspaces.includes(id) || id === "academy" || user?.role === "admin") return undefined;
+  const level = workspacePersonalLevel(id, entry, user) ?? departmentLevel(id, entry, user) ?? entry?.rules?.roles?.[user?.role];
   if (level === undefined) return undefined;
   if (!isStaffPlatformAccount(user) || user.status !== "active" ||
       !supportedLevels(id, user.role).includes(level)) return "none";
@@ -98,5 +108,5 @@ export function workspaceRoleLevel(id, entry, role) {
 
 export function workspaceLevel(id, entry, user) {
   if (id === "academy") return academyAccessLevel(user, entry);
-  return workspacePersonalLevel(id, entry, user) ?? workspaceRoleLevel(id, entry, user?.role);
+  return workspacePersonalLevel(id, entry, user) ?? departmentLevel(id, entry, user) ?? workspaceRoleLevel(id, entry, user?.role);
 }

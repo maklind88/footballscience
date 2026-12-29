@@ -46,6 +46,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
     const userId = escapeHtml(selectedUser.id);
     const userName = escapeHtml(formatUserName(selectedUser));
     const accessDisabled = selectedUserIsSelf || !canManageSelectedUser ? "disabled" : "";
+    const canAssignDepartment = !accessDisabled && currentUser?.role === "admin" && !selectedUser.playerOnly && !selectedUser.staffIdentityUnknown;
     const canLinkLibrary = !accessDisabled && currentUser?.role === "admin" && !selectedUser.playerOnly
       && ["coach", "analyst"].includes(selectedUser.role) && selectedUser.clubId === "club-north-carolina-courage"
       && selectedUser.teamId === "team-north-carolina-courage";
@@ -72,7 +73,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
                   <label><span>Email</span><input name="email" type="email" value="${escapeHtml(selectedUser.email)}" ${selectedUserFieldDisabled} required /></label>
                   <label><span>Username</span><input name="username" value="${escapeHtml(selectedUser.username)}" ${selectedUserFieldDisabled} required /></label>
                   <label><span>Title</span><input name="title" list="adminTitleSuggestions" value="${escapeHtml(selectedUser.title)}" ${selectedUserFieldDisabled} /></label>
-                  <label><span>Department</span><input name="department" list="adminDepartmentSuggestions" value="${escapeHtml(selectedUser.department)}" ${selectedUserFieldDisabled} /></label>
+                  <label><span>Department</span><input name="department" list="adminDepartmentSuggestions" value="${escapeHtml(selectedUser.staffDepartment === "" ? "" : selectedUser.department)}" ${canAssignDepartment ? "" : "disabled"} /></label>
                 </div>
               </section>
               <section class="admin-edit-section" aria-labelledby="adminEditAccess">
@@ -86,6 +87,10 @@ export function createAdminWorkspaceRenderer(options = {}) {
                     <option value="ncc-first" ${selectedUser.fsPlayerLibrary === "ncc-first" ? "selected" : ""}>First team · shared timeline</option>
                   </select></label>` : ""}
                 </div>
+                ${canAssignDepartment && selectedUser.staffDepartment === undefined
+                  ? '<label class="admin-edit-note admin-approve-department"><input type="checkbox" data-approve-department> Confirm this team and department for automatic access</label>'
+                  : ""}
+                ${canAssignDepartment ? '<p class="admin-edit-note">Changing the team or department updates inherited access. Personal exceptions still apply.</p>' : ""}
                 ${selectedUserIsSelf ? '<p class="admin-edit-note">Your own role, status and team scope are protected.</p>' : ""}
               </section>
               <section class="admin-edit-section" aria-labelledby="adminEditPassword">
@@ -155,19 +160,20 @@ export function createAdminWorkspaceRenderer(options = {}) {
             <label><span>Title</span><input name="title" list="adminTitleSuggestions" value="${escapeHtml(getDraftValue("title", "Scout"))}" /></label>
             <label><span>Password</span>${renderPasswordRevealInput("password", "Optional; leave empty for temporary", "new-password", getDraftValue("password"))}</label>
             <label><span>Confirm password</span>${renderPasswordRevealInput("passwordConfirm", "Repeat password", "new-password", getDraftValue("passwordConfirm"))}</label>
-            <label><span>Department</span><input name="department" list="adminDepartmentSuggestions" value="${escapeHtml(getDraftValue("department", "Scouting"))}" /></label>
+            <label><span>Department</span><input name="department" list="adminDepartmentSuggestions" placeholder="No department" value="${escapeHtml(getDraftValue("department"))}" /></label>
             <label class="profile-wide"><span>Team scope</span><select name="teamId">${renderAdminTeamOptions(currentUser, structure, getDraftValue("teamId", createUserTeamId))}</select></label>
-            <div class="profile-form-footer"><span>Creates the account directly in this team's admin scope.</span><button type="button" data-admin-create-user-submit>Create user</button></div>
+            <div class="profile-form-footer"><span>${currentUser?.role === "admin" ? "New staff inherit access from the selected team and department." : "Creates the account directly in this team's admin scope."}</span><button type="button" data-admin-create-user-submit>Create user</button></div>
           </form>
         </article>
       </div>
     `;
   }
 
-  function renderSuggestionDatalists() {
+  function renderSuggestionDatalists(users) {
+    const departments = [...new Set([...departmentSuggestions, ...users.map(user => user.department).filter(Boolean)])];
     return `
       <datalist id="adminTitleSuggestions">${titleSuggestions.map((title) => `<option value="${escapeHtml(title)}"></option>`).join("")}</datalist>
-      <datalist id="adminDepartmentSuggestions">${departmentSuggestions.map((department) => `<option value="${escapeHtml(department)}"></option>`).join("")}</datalist>
+      <datalist id="adminDepartmentSuggestions">${departments.map((department) => `<option value="${escapeHtml(department)}"></option>`).join("")}</datalist>
     `;
   }
 
@@ -247,7 +253,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
       </div>
       ${renderSelectedUserEditor(context)}
       ${renderCreateUserEditor(context)}
-      ${renderSuggestionDatalists()}
+      ${renderSuggestionDatalists(users)}
     </section>
   `;
   }

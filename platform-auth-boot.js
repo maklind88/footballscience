@@ -395,6 +395,7 @@
   function normalizeAuthUser(user = {}) {
     const meta = user.user_metadata || {};
     const appMeta = user.app_metadata || {};
+    const staffDepartment = Object.hasOwn(appMeta, "fs_staff_department") ? appMeta.fs_staff_department : user.staffDepartment;
     const role = appMeta.role === "player-portal" ? "guest" : normalizeRoleForAuth(
       appMeta.role || meta.role || user.role || appMeta.roleHierarchy || meta.roleHierarchy || user.roleHierarchy,
       "coach"
@@ -417,7 +418,9 @@
       staffIdentityUnknown: role === "guest" && appMeta.role !== "player-portal" &&
         user.playerOnly !== true && (user.staffIdentityUnknown === true || user.playerOnly !== false),
       title: String(meta.title || user.title || "Coach").trim(),
-      department: String(meta.department || user.department || "Football").trim(),
+      // Include undefined so merging a refreshed profile cannot retain an earlier account's assignment.
+      staffDepartment,
+      department: staffDepartment === "" ? "" : String(meta.department || user.department || "Football").trim(),
       clubId: String(meta.clubId || meta.club_id || user.clubId || user.club_id || DEFAULT_CLUB_ID).trim(),
       clubName: String(meta.clubName || meta.club_name || user.clubName || user.club_name || "North Carolina Courage").trim(),
       teamId: String(meta.teamId || meta.team_id || user.teamId || user.team_id || DEFAULT_TEAM_ID).trim(),

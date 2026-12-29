@@ -206,6 +206,22 @@ body.is-dark-mode .admin-edit-user-modal {
   line-height: 1.4;
 }
 
+.admin-edit-user-modal .admin-approve-department {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  color: var(--fs-text);
+}
+
+.admin-edit-user-modal .admin-approve-department input[type="checkbox"] {
+  accent-color: var(--fs-accent);
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  flex: none;
+}
+
 .admin-edit-password-actions {
   display: flex;
   flex-wrap: wrap;

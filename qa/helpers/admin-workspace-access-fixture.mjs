@@ -10,6 +10,7 @@ const id = n => "79f132ab-3994-4025-9117-" + String(n).padStart(12,"0");
 const [admin, first, second, third, paused, forged, player, team, org] = Array.from({length: 9}, (_, n) => id(n + 1));
 export const moduleAdmin = id(10);
 export const scout = id(11);
+export const departmentAdmin = id(12);
 
 // The regular HTTP handler, auth, access, CAS and audit implementation run in
 // process. All requests end at this fixture, including storage compatibility I/O.
@@ -17,7 +18,7 @@ async function fixture(run, legacy = false, academyPolicy, extraRows = []) {
   const env = process.env, fetch = global.fetch;
   process.env = { ...env, SUPABASE_URL: "https://example.supabase.co", APP_STATE_DATABASE_MODE: "database",
     SUPABASE_ANON_KEY: "synthetic", SUPABASE_SERVICE_ROLE_KEY: "synthetic" };
-  const db = { writes: 0, audits: [], race: false };
+  const db = { writes: 0, audits: [], race: false, identities: new Map() };
   const rows = [
     [hub, "platform-shell", { workspaces: [{ id: "schedule" }], workspaceAccess: { academy: academyPolicy, schedule: {
       view: ["admin", "coach", ...(legacy ? ["scout"] : [])], edit: ["admin", "coach", ...(legacy ? ["scout"] : [])],
@@ -32,11 +33,13 @@ async function fixture(run, legacy = false, academyPolicy, extraRows = []) {
     const { origin, pathname, searchParams } = new URL(url);
     expect(origin).toBe("https://example.supabase.co");
     if (pathname === "/auth/v1/user") {
-      const user = new Headers(options.headers).get("authorization").slice(7);
-      return Response.json({ id: user, user_metadata: { role: "admin", department: "Football" },
+      const token = new Headers(options.headers).get("authorization").slice(7);
+      const identity = db.identities.get(token) || {};
+      const user = identity.id || token;
+      return Response.json({ id: user, user_metadata: { role: "admin", department: "Football", ...identity.profile },
         app_metadata: { role: user === forged ? undefined : user === player ? "player-portal"
-          : [admin, moduleAdmin, paused].includes(user) ? "admin" : user === scout ? "scout" : "coach",
-          status: user === paused ? "paused" : "active" } });
+          : [admin, moduleAdmin, departmentAdmin, paused].includes(user) ? "admin" : user === scout ? "scout" : "coach",
+          status: user === paused ? "paused" : "active", ...identity.app } });
     }
     if (pathname === "/rest/v1/platform_app_state_records") {
       const keys = searchParams.get("state_key");

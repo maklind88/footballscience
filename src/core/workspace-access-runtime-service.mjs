@@ -1,3 +1,4 @@
+import { normalizeDepartments } from "./department-access.mjs";
 import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
 import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
 import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
@@ -59,6 +60,7 @@ view.includes(role)
 return {
 view,
 edit: normalizeWorkspaceRoleList(edit, ["admin"]),
+...normalizeDepartments(entry),
 ...normalizePeople(workspaceId, entry?.people),
 ...normalizeRules(workspaceId, entry?.rules),
 };
@@ -90,7 +92,7 @@ const workspaceIds = new Set([
 ...Object.keys(configuredAccess),
 ]);
 // The independent Lift endpoint never derives rights from persisted legacy role arrays.
-if (!configuredAccess[liftWorkspace.id]?.rules) workspaceIds.delete(liftWorkspace.id);
+if (!configuredAccess[liftWorkspace.id]?.rules && !configuredAccess[liftWorkspace.id]?.departments) workspaceIds.delete(liftWorkspace.id);
 return Array.from(workspaceIds).reduce((config, workspaceId) => {
 config[workspaceId] = normalizeWorkspaceAccessEntry(workspaceId, configuredAccess[workspaceId]);
 return config;
@@ -104,7 +106,7 @@ function hasAcademySourceAccess(user, accessConfig, edit = false) {
   if (!user?.id || !user.teamId || user.status !== "active" || user.playerOnly || user.staffIdentityUnknown || !isPlatformStaffUser(user)) return false;
   const role = normalizePlatformRole(user.role, "");
   if (!(edit ? squadEditRoles : squadViewRoles).includes(role)) return false;
-const level = academyAccessLevel({ id: user.id, role }, accessConfig.academy);
+const level = academyAccessLevel({ ...user, role }, accessConfig.academy);
 if (level === "none" || (edit && level !== "edit")) return false;
   return ["player-profiles", "schedule"].every(id => canUserAccessWorkspace(getWorkspaceByIdFromPool(id), user, accessConfig))
     && (!edit || canUserEditWorkspace("player-profiles", user, accessConfig));

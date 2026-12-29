@@ -193,6 +193,44 @@ test("the real Squad API persists Academy, protects membership and preserves the
   });
 });
 
+test("Academy departments respect team scope, user denials and saves from the original panel", async () => {
+  await exercise(async ({ db, call, store }) => {
+    const save = (user, academy) => call(user, "", {
+      key: hub, baseRevision: db.hub?.revision || 0, value: JSON.stringify({ workspaceAccess: { academy } }),
+    });
+    const read = async user => JSON.parse((await call(user, "keys=" + hub)).data.entries[hub]).workspaceAccess.academy;
+    const group = JSON.stringify(["", "club-ncc", "team-ncc-first", "analysis"]);
+    const role = { version: 1, view: ["coach", "scout"], edit: ["coach", "scout"] };
+    const groupRule = { level: "edit", members: [viewer, editor] };
+    const departments = { [group]: groupRule };
+    const policy = { ...role, users: { [owner]: "edit", [viewer]: "none" }, departments };
+    expect((await save(roleOnlyAdmin, policy)).status).toBe(403);
+    for (const user of [player, other, former]) {
+      const invalid = { [group]: { ...groupRule, members: [user] } };
+      expect((await save(owner, { ...policy, departments: invalid })).status).toBe(400);
+    }
+    const foreign = JSON.stringify([org, club, id(99), "analysis"]);
+    expect((await save(owner, { departments: { [foreign]: groupRule } })).status).toBe(400);
+    expect(db.writes).toBe(0);
+    expect((await save(owner, policy)).status).toBe(200);
+    expect(await read(owner)).toEqual(policy);
+    expect((await read(roleOnlyAdmin)).departments).toBeUndefined();
+    expect((await read(editor)).departments).toEqual({ [group]: { ...groupRule, members: [editor] } });
+    const academy = { members: [{ playerId: "player", from: "2027-01-10", days: {} }] };
+    expect((await call(editor, "", update({ ...await store(editor), academy }, 7))).status).toBe(200);
+    expect((await store(viewer)).academy).toBeUndefined();
+    const oldPanel = { ...role, users: { [owner]: "edit", [viewer]: "view" } };
+    expect((await save(owner, oldPanel)).status).toBe(200);
+    expect((await read(owner)).departments).toEqual(departments);
+    expect((await save(owner, { departments: { [group]: { ...groupRule, level: "none" } } })).status).toBe(200);
+    expect((await store(viewer)).academy).toEqual(academy);
+    expect((await store(editor)).academy).toBeUndefined();
+    expect((await save(owner, { departments: {} })).status).toBe(200);
+    expect(await read(owner)).toEqual({ ...oldPanel, departments: {} });
+    expect((await store(editor)).academy).toEqual(academy);
+  });
+});
+
 test("Academy access is managed by verified team admins, scoped by account and preserved by older hubs", async () => {
   await exercise(async ({ db, call, store }) => {
     const saveAccess = (user, academy) => call(user, "", {

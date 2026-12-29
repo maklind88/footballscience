@@ -1,7 +1,7 @@
 import { squadEditRoles, squadViewRoles } from "../../core/platform-contracts.mjs";
 import { platformDefaultTeamId } from "../../core/app-runtime-constants.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
-import { workspaceLevel } from "../../core/workspace-person-access.mjs";
+import { workspaceLevel, departmentLevel } from "../../core/workspace-person-access.mjs";
 import { defaultEscapeHtml as esc } from "../../core/default-escape-html.mjs";
 import { normalizeAcademyAccess, academyAccessLevel } from "../academy/academy-access.mjs";
 
@@ -33,14 +33,18 @@ function teamStaff(users, currentUser) {
 
 function control(role, name, selected, access, user, inherited = "") {
   const userId = user?.id;
+  const group = userId && departmentLevel("academy", access.academy, user);
   const allowed = levels(role, access, user);
   if (userId && allowed.length === 1) return "<small>Requires Schedule and Squad Room</small>";
   const options = userId ? ["inherit", ...allowed] : allowed;
+  const inheritedLabel = group
+    ? "Use department · " + label[allowed.includes(group) ? group : "view"]
+    : "Use role · " + label[inherited];
   const value = options.includes(selected) ? selected : "none";
-  return `<select aria-label="${esc(name)}" data-academy-access-role="${esc(role)}"
+  return `<select aria-label="${esc(name)}" data-academy-access-role="${esc(role)}" ${group ? 'data-from-department="true"' : ""}
     ${userId ? `data-academy-access-user="${esc(userId)}"` : ""} data-initial="${value}"
     ${allowed.length === 1 && !userId ? "disabled" : ""}>
-      ${options.map(key => `<option value="${key}"${value === key ? " selected" : ""}>${key === "inherit" ? "Use role · " + label[inherited] : label[key]}</option>`).join("")}
+      ${options.map(key => `<option value="${key}"${value === key ? " selected" : ""}>${key === "inherit" ? inheritedLabel : label[key]}</option>`).join("")}
     </select>`;
 }
 
@@ -77,7 +81,7 @@ export function renderAcademyAccess({ users = [], currentUser, access, getRoleLa
       <h3>Staff access <span class="admin-directory-count" data-academy-access-count>${list.length}</span></h3>
       <input type="search" aria-label="Search Academy staff" placeholder="Search name or role" data-academy-access-search>
     </div>
-    <p>Individual choices override the role default. Select Use role to follow it again.</p>
+    <p>Individual choices override department and role settings. Choose the inherited option to remove an exception.</p>
     <div class="admin-academy-list">${rows.join("")}
       <p data-academy-access-empty hidden>No staff match your search.</p></div>
     <div class="profile-form-footer admin-access-footer">
@@ -102,7 +106,7 @@ export function refreshAcademyForm(form) {
     if (input) {
       const role = input.dataset.academyAccessRole;
       const root = controls.find(item => !item.dataset.academyAccessUser && item.dataset.academyAccessRole === role);
-      if (!root?.disabled) input.querySelector('[value="inherit"]').textContent = "Use role · " + label[defaults[role]];
+      if (!input.dataset.fromDepartment && !root?.disabled) input.querySelector('[value="inherit"]').textContent = "Use role · " + label[defaults[role]];
     }
     const name = searchText(row.querySelector("span").textContent);
     row.hidden = !terms.every(word => name.includes(word));
@@ -137,7 +141,7 @@ function updateEntry(form, users, access) {
       else edit.delete(role);
     }
   }
-  return normalizeAcademyAccess({ version: 1, users: overrides, view: [...view], edit: [...edit] });
+  return normalizeAcademyAccess({ ...previous, version: 1, users: overrides, view: [...view], edit: [...edit] });
 }
 
 export async function submitAcademyAccess(form, actions, state, win) {
@@ -173,7 +177,11 @@ export async function submitAcademyAccess(form, actions, state, win) {
     try {
       await state.flushCentralStateWrites();
       if (scope !== bridge.getReadScope()) return;
-      if (revision() <= before) return unconfirmed();
+      const saved = state.getAccessSaveEntry?.();
+      const stored = JSON.parse(bridge.getCachedValue(hubKey))?.workspaceAccess?.academy;
+      if (revision() <= before || Number(saved?.serverRevision) !== revision() ||
+          saved.pendingCentralSync !== false || saved.localWritePrepared || stored?.version !== 1 ||
+          JSON.stringify(normalizeAcademyAccess(stored)) !== JSON.stringify(academy)) return unconfirmed();
     } catch {
       return unconfirmed();
     } finally {

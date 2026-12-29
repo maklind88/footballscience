@@ -53,5 +53,8 @@ test("Staff workspace renderer owns people list, selected profile, and create-us
   expect(markup).toContain('value="jess@example.com"');
   expect(markup).toContain('value="secret123"');
   expect(markup).toContain("Assistant Coach");
-  expect(markup).toContain("Creates a central Supabase account");
+  expect(markup).toContain("New staff inherit access from the selected team and department.");
+  expect(markup).toContain('placeholder="No department" value="Football"'); // preserve a draft
+  const fresh = renderer.renderWorkspace({ currentUser: users[0], users, isAdmin: true, createUserEditorOpen: true });
+  expect(fresh).toContain('placeholder="No department" value=""');
 });

@@ -1,4 +1,5 @@
 const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
+const { departmentChange, delegatedScope } = require("./_lib/staff-department.js");
 const {
   DEFAULT_ROLES,
   readConfig,
@@ -53,7 +54,8 @@ function sameTeam(firstUser, secondUser) {
 }
 
 function canManageUsers(actor) {
-  return MANAGEMENT_ROLES.has(normalizeRole(actor?.role));
+  return actor?.status === "active" && !actor.playerOnly && !actor.staffIdentityUnknown &&
+    actor.appMetadataRole === actor.role && MANAGEMENT_ROLES.has(actor.role);
 }
 
 function canViewUser(actor, target) {
@@ -83,35 +85,30 @@ function canUpdateTarget(actor, target) {
     return true;
   }
   if (actorRole === "club-admin") {
-    return sameClub(actor, target) && targetRole !== "admin" && targetRole !== "club-admin";
+    return (delegatedScope(actor, target) ?? sameClub(actor, target)) && targetRole !== "admin" && targetRole !== "club-admin";
   }
   if (actorRole === "team-admin") {
-    return sameTeam(actor, target) && !MANAGEMENT_ROLES.has(targetRole);
+    return (delegatedScope(actor, target) ?? sameTeam(actor, target)) && !MANAGEMENT_ROLES.has(targetRole);
   }
   return false;
 }
 
 function canRemoveTarget(actor, target) {
-  if (!actor || !target || actor.id === target.id) {
-    return false;
-  }
-  const actorRole = normalizeRole(actor.role);
-  const targetRole = normalizeRole(target.role);
-  if (actorRole === "admin") {
-    return true;
-  }
-  if (actorRole === "club-admin") {
-    return sameClub(actor, target) && targetRole !== "admin" && targetRole !== "club-admin";
-  }
-  if (actorRole === "team-admin") {
-    return sameTeam(actor, target) && !MANAGEMENT_ROLES.has(targetRole);
-  }
-  return false;
+  return actor?.id !== target?.id && canUpdateTarget(actor, target);
 }
 
 function sanitizeUserPayloadForActor(actor, values = {}, target = null) {
   const actorRole = normalizeRole(actor?.role);
   const nextValues = { ...values };
+  if (target && actor.id === target.id) {
+    // Profile edits cannot transfer an account, including via alternate API field names.
+    for (const field of ["clubId", "club_id", "clubName", "club_name", "teamId", "team_id", "teamName", "team_name", "team"]) {
+      delete nextValues[field];
+    }
+    nextValues.role = target.role;
+    nextValues.status = target.status;
+    return nextValues;
+  }
   if (actorRole === "admin") {
     return nextValues;
   }
@@ -124,11 +121,11 @@ function sanitizeUserPayloadForActor(actor, values = {}, target = null) {
       ? target.role
       : "coach";
 
-  if (actor?.id && target?.id && actor.id === target.id) {
-    nextValues.role = target.role;
-    nextValues.status = target.status;
+  if (target && target.staffDepartment !== undefined) {
+    // A delegated manager can edit a staff account within its scope, not move it.
+    for (const field of ["clubId", "clubName", "teamId", "teamName", "team"]) nextValues[field] = target[field];
+    return nextValues;
   }
-
   nextValues.clubId = actor.clubId || target?.clubId || "club-ncc";
   nextValues.clubName = actor.clubName || target?.clubName || "North Carolina Courage";
 
@@ -170,7 +167,7 @@ function userAuditName(user = {}) {
 }
 
 function getChangedUserFields(before = {}, after = {}) {
-  const fields = ["firstName", "lastName", "email", "username", "role", "status", "title", "department", "clubId", "clubName", "teamId", "teamName", "team", "fsPlayerLibrary"];
+  const fields = ["firstName", "lastName", "email", "username", "role", "status", "title", "department", "staffDepartment", "clubId", "clubName", "teamId", "teamName", "team", "fsPlayerLibrary"];
   return fields
     .filter((field) => String(before?.[field] || "") !== String(after?.[field] || ""))
     .map((field) => ({
@@ -268,8 +265,10 @@ module.exports = async (req, res) => {
 
       if (!await guardStaffWorkspace(req, res, actor, "staff")) return;
       const body = await parseJsonBody(req);
+      const change = departmentChange(actor, body);
+      if (change.status) return sendJson(res, change.status, { ok: false, reason: change.reason });
       const nextPayload = sanitizeUserPayloadForActor(actor, body);
-      const result = await createAuthUser(nextPayload);
+      const result = await createAuthUser(nextPayload, change.assignment);
       if (!result.ok) {
         return sendJson(res, result.status || 400, {
           ok: false,
@@ -292,18 +291,21 @@ module.exports = async (req, res) => {
 
     const body = await parseJsonBody(req);
     const targetId = getTargetId(query, body);
-    if (!targetId) {
+    if (!targetId || typeof targetId !== "string") {
       return sendJson(res, 400, { ok: false, reason: "Missing user id." });
     }
 
-    if (targetId !== actor.id && canManageUsers(actor) && !await guardStaffWorkspace(req, res, actor, "staff")) return;
+    if (targetId !== actor.id) {
+      if (!canManageUsers(actor)) return sendJson(res, 403, { ok: false, reason: "Admin access required." });
+      if (!await guardStaffWorkspace(req, res, actor, "staff")) return;
+    }
     if (method === "DELETE") {
       if (targetId === actor.id) {
         return sendJson(res, 400, { ok: false, reason: "You cannot remove your own account." });
       }
 
       const target = await getAuthUserById(targetId);
-      if (!canRemoveTarget(actor, target)) {
+      if (target?.id !== targetId || !canRemoveTarget(actor, target)) {
         return sendJson(res, 403, { ok: false, reason: "This user is outside your admin scope." });
       }
       const restriction = await getStaffDirectoryRestriction(target);
@@ -329,7 +331,7 @@ module.exports = async (req, res) => {
     if (!target) {
       return sendJson(res, 404, { ok: false, reason: "User not found." });
     }
-    if (!canUpdateTarget(actor, target)) {
+    if (target.id !== targetId || !canUpdateTarget(actor, target)) {
       return sendJson(res, 403, { ok: false, reason: "This user is outside your admin scope." });
     }
     if (targetId !== actor.id) {
@@ -337,6 +339,8 @@ module.exports = async (req, res) => {
       if (restriction) return sendJson(res, restriction.status, { ok: false, reason: restriction.reason });
     }
 
+    const change = departmentChange(actor, body, target);
+    if (change.status) return sendJson(res, change.status, { ok: false, reason: change.reason });
     const nextPayload = actor.playerOnly && targetId === actor.id
       ? Object.fromEntries(["firstName", "lastName", "password"].filter((key) =>
         typeof body[key] === "string").map((key) => [key, body[key]]))
@@ -361,7 +365,11 @@ module.exports = async (req, res) => {
 
     const library = await staffLibraryChange(actor, target, nextPayload);
     if (!library.ok) return sendJson(res, library.status, { ok: false, reason: library.reason });
-    const result = await updateAuthUser(targetId, nextPayload, library.assignment);
+    const result = await updateAuthUser(targetId, nextPayload, library.assignment, {
+      departmentAssignment: change.assignment,
+      assignRole: targetId !== actor.id && Object.hasOwn(body, "role") && Boolean(nextRole),
+      assignStatus: targetId !== actor.id && Object.hasOwn(body, "status") && Boolean(nextStatus),
+    });
     if (!result.ok) {
       return sendJson(res, 400, { ok: false, reason: result.reason || "User could not be updated." });
     }

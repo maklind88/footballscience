@@ -4,11 +4,11 @@ import { platformSidebarMoreOrder, platformSidebarPrimaryOrder } from "../src/co
 const rememberedWorkspaceKey = "football-workspace-last-active-local-v1";
 const profileTitle = "Workspace preview QA profile";
 
-async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememberedWorkspace, directory = [] }) {
+async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememberedWorkspace, directory = [], staffDepartment }) {
   const user = {
     id,
     email: `${id}@footballscience.test`,
-    app_metadata: { role, status: "active" },
+    app_metadata: { role, status: "active", fs_staff_department: staffDepartment },
     user_metadata: { firstName: "Workspace", lastName: "Preview" },
   };
   const profile = { ...user, user_metadata: { ...user.user_metadata, title: profileTitle } };
@@ -46,10 +46,10 @@ async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememb
   });
 }
 
-async function withStaffRules(page, workspaceAccess) {
+async function withStaffRules(page, workspaceAccess, staffDepartment) {
   const id = "20380000-0000-4000-8000-000000000001";
   const key = "football-workspace-hub-v3";
-  await installAuthFixture(page, { id, role: "coach", canPreviewWorkspaces: false });
+  await installAuthFixture(page, { id, role: "coach", canPreviewWorkspaces: false, staffDepartment });
   await page.route("**/api/app-state**", route => {
     const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",") || [];
     if (!keys.includes(key)) return route.fallback();
@@ -58,6 +58,18 @@ async function withStaffRules(page, workspaceAccess) {
   });
   return id;
 }
+
+test("a new verified member inherits More and a personal exception keeps working", async ({ page }) => {
+  const key = JSON.stringify(["", "club-ncc", "team-ncc-first", "performance"]);
+  const policy = { departments: { [key]: { level: "view", members: [] } } };
+  const choices = { scouting: { ...policy, rules: { roles: { coach: "none" }, people: {} } } };
+  const id = await withStaffRules(page, choices, key);
+  choices["session-planner"] = { ...policy, rules: { roles: {}, people: { [id]: { role: "coach", level: "none" } } } };
+  await openAsFixture(page, "/?workspace=scouting", id);
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "scouting");
+  await expect(page.locator('#workspaceList [data-open-workspace="session-planner"]')).toHaveCount(0);
+  await expect(page.locator('#workspaceList [data-open-workspace="gameplan"]')).toHaveCount(0);
+});
 
 test("personal More access opens just the named room while role denials cover deep links and Chat", async ({ page }) => {
   const deny = { rules: { roles: { coach: "none" }, people: {} } };
@@ -298,6 +310,47 @@ test("Team opens the canonical login editor for the selected staff account", asy
   const selfEditor = admin.getByRole("dialog", { name: "Edit Workspace Preview" });
   for (const field of ["role", "status", "teamId"]) {
     await expect(selfEditor.locator(`select[name="${field}"]`)).toBeDisabled();
+  }
+});
+
+test("No staff department is preselected in Admin or Team when creating an account", async ({ page }) => {
+  const id = "qa-add-staff-admin";
+  await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true });
+  for (const [workspace, add, form] of [
+    ["admin", '[data-admin-panel="users"] [data-admin-open-create-user]', "#adminCreateUserForm"],
+    ["staff", "[data-staff-open-create-user]", "#staffUserForm"],
+  ]) {
+    await openAsFixture(page, "/?workspace=" + workspace, id);
+    await page.locator(add).first().click();
+    await expect(page.locator(form + ' input[name="department"]')).toHaveValue("");
+    await expect(page.locator(form)).toContainText("New staff inherit access");
+  }
+});
+
+test("Admin can confirm an existing department or move staff without treating a profile-only edit as approval", async ({ page }) => {
+  const id = "qa-scope-admin";
+  const staff = { id: "31000000-1000-4000-8000-000000000002", role: "coach", status: "active",
+    firstName: "Sample", lastName: "Staff", email: "sample@footballscience.test", username: "sample.staff",
+    clubId: "club-ncc", teamId: "team-ncc-first", department: "Football" };
+  await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true, directory: [staff] });
+  const updates = [];
+  await page.route("**/api/admin-users**", route => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    const { assignStaffDepartment, department } = route.request().postDataJSON();
+    updates.push({ assignStaffDepartment, department });
+    return route.fulfill({ json: { ok: true, user: staff } });
+  });
+  for (const action of ["title", "approve", "move"]) {
+    await openAsFixture(page, "/?workspace=admin", id);
+    await page.locator('.admin-user-main[data-admin-select-user="' + staff.id + '"]').click();
+    const editor = page.getByRole("dialog", { name: "Edit Sample Staff" });
+    if (action === "title") await editor.locator('input[name="title"]').fill("Test coach");
+    if (action === "approve") await editor.getByRole("checkbox", { name: /Confirm this team/ }).check();
+    if (action === "move") await editor.locator('input[name="department"]').fill("Analysis");
+    const count = updates.length;
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => updates.length).toBe(count + 1);
+    expect(updates.at(-1)).toEqual({ assignStaffDepartment: action === "title" ? undefined : true, department: action === "move" ? "Analysis" : "Football" });
   }
 });
 

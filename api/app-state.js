@@ -438,7 +438,8 @@ function normalizeRoleList(roles = [], fallback = []) {
 }
 
 function normalizeWorkspaceAccessEntry(workspaceId, entry) {
-  if (entry && Object.hasOwn(entry, "rules") && !workspacePeople.validRules(workspaceId, entry.rules)) {
+  if (entry && ((Object.hasOwn(entry, "rules") && !workspacePeople.validRules(workspaceId, entry.rules)) ||
+      (Object.hasOwn(entry, "departments") && !workspacePeople.validDepartments(workspaceId, entry.departments)))) {
     throw new Error("Invalid stored workspace permissions.");
   }
   if (workspaceId === "academy") return academyAccess.normalizeAcademyAccess(entry);
@@ -456,6 +457,7 @@ function normalizeWorkspaceAccessEntry(workspaceId, entry) {
       edit: normalizeRoleList(edit, ["admin"]),
       ...(workspacePeople.validPeople(workspaceId, entry?.people) ? { people: entry.people } : {}),
       ...(entry?.rules ? { rules: entry.rules } : {}),
+      ...(entry?.departments ? { departments: entry.departments } : {}),
     };
   };
 
@@ -488,7 +490,7 @@ function normalizeWorkspaceAccessConfig(config = {}) {
     ...Object.keys(config || {}),
   ]);
 
-  if (!config?.lift?.rules) workspaceIds.delete("lift");
+  if (!config?.lift?.rules && !config?.lift?.departments) workspaceIds.delete("lift");
   return Object.fromEntries(Array.from(workspaceIds, workspaceId =>
     [workspaceId, normalizeWorkspaceAccessEntry(workspaceId, config?.[workspaceId])]));
 }
@@ -2208,7 +2210,11 @@ async function readWorkspaceAccessConfig() {
 
 function getWorkspaceAccessConfigFromHubValue(rawValue) {
   const hubState = rawValue ? JSON.parse(rawValue) : {};
-  if (!hubState || typeof hubState !== "object" || Array.isArray(hubState)) throw new Error("Invalid workspace hub.");
+  if (!hubState || typeof hubState !== "object" || Array.isArray(hubState) ||
+      (Object.hasOwn(hubState, "workspaceAccess") && (!hubState.workspaceAccess ||
+        typeof hubState.workspaceAccess !== "object" || Array.isArray(hubState.workspaceAccess)))) {
+    throw new Error("Invalid workspace hub.");
+  }
   return normalizeWorkspaceAccessConfig(hubState?.workspaceAccess || {});
 }
 
@@ -2229,15 +2235,17 @@ function summarizeWorkspaceAccessChanges(previousRawValue, nextRawValue) {
       JSON.stringify(previousPermission.users) !== JSON.stringify(nextPermission.users);
     const peopleChanged = workspacePeople.changedPeople(previousPermission.people, nextPermission.people) +
       workspacePeople.changedPeople(previousPermission.rules?.people, nextPermission.rules?.people);
+    const departmentsChanged = workspacePeople.changedDepartments(previousPermission.departments, nextPermission.departments);
     const oldRoles = previousPermission.rules?.roles || {};
     const newRoles = nextPermission.rules?.roles || {};
     const changedRoles = DEFAULT_ROLES.filter(role => oldRoles[role] !== newRoles[role]);
-    if (previousView !== nextView || previousEdit !== nextEdit || changedUsers || peopleChanged || changedRoles.length) {
+    if (previousView !== nextView || previousEdit !== nextEdit || changedUsers || peopleChanged || departmentsChanged || changedRoles.length) {
       changes.push({
         workspaceId,
         from: { view: previousPermission.view, edit: previousPermission.edit },
         to: { view: nextPermission.view, edit: nextPermission.edit },
         ...(peopleChanged ? { peopleChanged } : {}),
+        ...(departmentsChanged ? { departmentsChanged } : {}),
         // Audit fields deeper than three levels are redacted. Keep role
         // changes readable without recording individual account IDs.
         ...(changedRoles.length ? { changedRoles: changedRoles.map(role =>
@@ -3073,7 +3081,7 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
     // an entire source record, even on routes without their own delete guard.
     const { moduleId } = dataSafetyRegistry.requireByKey(key);
     const permission = accessConfig[moduleId];
-    if (permission?.rules && workspacePeople.ruleAllowed(actor, moduleId, permission, true) === true &&
+    if ((permission?.rules || permission?.departments) && workspacePeople.ruleAllowed(actor, moduleId, permission, true) === true &&
         !hasModulePermission(actor, moduleId, "delete")) {
       return { ok: false, status: 403, reason: `You do not have delete access for ${moduleId}.` };
     }

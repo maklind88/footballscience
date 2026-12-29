@@ -21,9 +21,11 @@ async function reminderContext(userId, teamId, readScope = resolvePlatformActorS
   // The primary team's role can differ. staffContext must find an active
   // membership with this exact server role covering the requested team.
   const actor = { id: userId, role: identity.bootstrapRole, appMetadataRole: identity.bootstrapRole, status: "active",
+    ...(identity.staffDepartment !== undefined && { staffDepartment: identity.staffDepartment }),
     canPreviewWorkspaces: identity.bootstrapRole === "admin" &&
       userId === process.env.PLATFORM_PREVIEW_OWNER_USER_ID?.trim().toLowerCase() };
-  return context(actor, teamId, { readScope: async () => platform });
+  const ctx = await context(actor, teamId, { readScope: async () => platform });
+  return ctx?.homeHidden ? null : ctx;
 }
 
 async function read(ctx, key, org = "global") {

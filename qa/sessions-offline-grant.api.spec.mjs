@@ -34,7 +34,7 @@ test("Sessions offline app-state preparation authenticates current membership an
   const originalFetch = globalThis.fetch;
   const calls = [];
   let policyPresent = true;
-  let rules;
+  let rules, departments, staffDepartment;
   let teamStatus = "active";
   let unexpectedRequest = false;
   const tokenClaims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 1200 })).toString("base64url");
@@ -56,7 +56,8 @@ test("Sessions offline app-state preparation authenticates current membership an
       }
       let payload;
       if (url.pathname.startsWith("/auth/v1/")) {
-        payload = { id: user, app_metadata: { role: "coach", status: "active" },
+        payload = { id: user, app_metadata: { role: "coach", status: "active",
+          fs_staff_department: url.pathname === "/auth/v1/user" ? undefined : staffDepartment },
           user_metadata: { role: "admin", profileImageUrl: "data:image/png;base64,AAAA" } };
       } else if (url.pathname.endsWith("/platform_memberships")) {
         payload = [{ id: "55555555-5555-4555-8555-555555555555", user_id: user,
@@ -75,7 +76,7 @@ test("Sessions offline app-state preparation authenticates current membership an
         payload = [{ id: team, organization_id: org, club_id: club, status: teamStatus }];
       } else if (url.pathname.endsWith("/platform_app_state_records") &&
           url.searchParams.get("state_key") === "eq.football-workspace-hub-v3") {
-        const access = { view: ["coach", "admin"], edit: ["admin"], rules };
+        const access = { view: ["coach", "admin"], edit: ["admin"], rules, departments };
         payload = policyPresent ? [{ state_key: "football-workspace-hub-v3", organization_id: "global", revision: 1,
           value: JSON.stringify({ workspaceAccess: { "session-planner": access } }) }] : [];
       } else {
@@ -102,6 +103,19 @@ test("Sessions offline app-state preparation authenticates current membership an
       expect(JSON.parse(revoked.body)).not.toHaveProperty("grant");
     }
     rules = undefined;
+    staffDepartment = JSON.stringify([org, club, team, "analysis"]);
+    departments = { [staffDepartment]: { level: "none", members: [] } };
+    const restricted = response();
+    await handler(request(), restricted);
+    expect(restricted.statusCode).toBe(403);
+    expect(JSON.parse(restricted.body)).not.toHaveProperty("grant");
+    departments[staffDepartment].level = "view";
+    const readable = response();
+    await handler(request(), readable);
+    expect(readable.statusCode).toBe(200);
+    expect(JSON.parse(readable.body)).toHaveProperty("grant");
+    departments = undefined;
+    staffDepartment = undefined;
 
     const spoofedRole = response();
     await handler(request(actorOwner.replace("coach", "admin")), spoofedRole);

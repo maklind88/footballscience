@@ -1,8 +1,9 @@
 const { hasModulePermission, platformRoles } = require("../../src/core/permission-matrix.cjs");
-const { ruleLevel, validRules, supportedLevels, ruleWorkspaces } = require("../../src/core/staff-workspace-policy.cjs");
+const {
+  ruleLevel, validRules, supportedLevels, ruleWorkspaces, validDepartments, departmentLevel, departmentMatch,
+} = require("../../src/core/staff-workspace-policy.cjs");
 
-// Department is editable profile text. Permissions apply only to the individual
-// accounts the administrator reviewed, and only while their trusted role matches.
+// The older three modules place person exceptions directly beside role arrays.
 const ceilings = new Map([
   ["schedule", "schedule"], ["periodization", "periodization"],
   ["analysis-room", "video-analysis"],
@@ -54,22 +55,20 @@ function validRoleChanges(previous, next, legacyWorkspaces = {}) {
 // its own team, membership and resource checks even for a positive result.
 function ruleAllowed(actor, workspace, permission, edit = false) {
   const role = actor?.role || "guest";
-  if (permission && Object.hasOwn(permission, "rules")) {
-    if (!validRules(workspace, permission.rules)) return false;
-    if (actor?.appMetadataRole !== undefined && actor.appMetadataRole !== role) return false;
-    const level = ruleLevel(permission, actor);
-    if (level === undefined) return undefined;
-    return level === "edit" || (!edit && level === "view");
-  }
-  const rule = permission?.people?.[actor?.id];
-  if (rule && rule.role === role && validRule(workspace, actor.id, rule)) {
-    // The coaching directory supplies trusted active appointments. Auth actors
-    // also carry appMetadataRole, empty when their role is only profile text.
-    if (actor.status !== "active" || actor.playerOnly ||
-        (actor.appMetadataRole !== undefined && actor.appMetadataRole !== role)) return false;
-    return rule.level === "edit" || (!edit && rule.level === "view");
-  }
-  return undefined;
+  if (!permission) return undefined;
+  const scoped = Object.hasOwn(permission, "departments");
+  const sparse = Object.hasOwn(permission, "rules");
+  if ((scoped && !validDepartments(workspace, permission.departments)) ||
+      (sparse && !validRules(workspace, permission.rules))) return false;
+  const rule = (sparse ? permission.rules.people : permission.people)?.[actor?.id];
+  const person = rule?.role === role && (sparse || validRule(workspace, actor.id, rule));
+  if ((scoped || sparse || person) && actor?.appMetadataRole !== undefined && actor.appMetadataRole !== role) return false;
+  // A role change expires that person's exception. The current department
+  // can still apply, with the person's new service ceiling.
+  const level = person ? rule.level : departmentLevel(workspace, permission, actor) ?? ruleLevel(permission, actor);
+  if (level === undefined) return undefined;
+  if (actor?.playerOnly || actor?.staffIdentityUnknown || ((person || actor?.status) && actor.status !== "active")) return false;
+  return level === "edit" || (!edit && level === "view");
 }
 
 function accessAllowed(actor, workspace, permission, edit = false) {
@@ -81,7 +80,12 @@ function accessAllowed(actor, workspace, permission, edit = false) {
 
 function projectPeople(actor, access) {
   if (accessAdmin(actor)) return access;
-  return Object.fromEntries(Object.entries(access).map(([workspace, { people, rules, ...permissions }]) => {
+  return Object.fromEntries(Object.entries(access).map(([workspace, { people, rules, departments, ...permissions }]) => {
+    if (departments) {
+      const group = actor?.status === "active" && !actor.playerOnly && !actor.staffIdentityUnknown &&
+        actor.appMetadataRole === actor.role && accountId.test(actor.id) && departmentMatch({ departments }, actor);
+      permissions.departments = group ? { [group[0]]: { level: group[1].level, members: [actor.id] } } : {};
+    }
     if (rules) {
       const person = rules.people[actor?.id];
       const matches = person && person.role === actor.role && actor.appMetadataRole === actor.role &&
@@ -115,6 +119,7 @@ function mergeAccess(previous = {}, incoming = {}) {
   for (const [workspace, entry] of Object.entries(merged)) {
     if (entry && Object.hasOwn(entry, "people") && !validPeople(workspace, entry.people)) return null;
     if (entry && Object.hasOwn(entry, "rules") && !validRules(workspace, entry.rules)) return null;
+    if (entry && Object.hasOwn(entry, "departments") && !validDepartments(workspace, entry.departments)) return null;
   }
   return merged;
 }
@@ -127,4 +132,16 @@ function changedPeople(before = {}, after = {}) {
   return count;
 }
 
-module.exports = { accessAdmin, accessAllowed, ruleAllowed, projectPeople, mergeAccess, changedPeople, validPeople, validRoleChanges, validRules };
+function changedDepartments(before = {}, after = {}) {
+  let count = 0;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const previous = before[key], next = after[key];
+    const members = new Set(next?.members);
+    if (!previous || !next || previous.level !== next.level || previous.members.length !== members.size ||
+        previous.members.some(id => !members.has(id))) count++;
+  }
+  return count;
+}
+
+module.exports = { accessAdmin, accessAllowed, ruleAllowed, projectPeople, mergeAccess, changedPeople, changedDepartments,
+  validPeople, validRoleChanges, validRules, validDepartments };

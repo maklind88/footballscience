@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { normalizeAcademyAccess } from "../src/modules/academy/academy-access.mjs";
 const require = createRequire(import.meta.url);
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
 const key = "football-player-profiles-v1";
@@ -12,6 +14,17 @@ const team = id(10), org = id(11), club = id(12);
 const scoped = "keys=" + key;
 const stamp = "2026-12-28T12:00:00.000Z";
 const sha = value => createHash("sha256").update(value).digest("hex");
+
+test("the deployed state handler loads without require(ESM) and agrees with Academy controls", () => {
+  execFileSync(process.execPath, ["--no-experimental-require-module", "-e", "require('./api/app-state.js')"]);
+  const api = require("../api/_lib/academy-access.js");
+  const roles = require("../src/core/permission-matrix.cjs").platformRoles;
+  for (const entry of [undefined, { view: roles }, { version: 2 },
+    { version: 1, view: roles, edit: roles, users: { [admin]: "edit", [viewer]: "view", [other]: "none", constructor: "edit" } },
+    { version: 1, view: ["coach", "unknown"], edit: ["scout"], users: { [admin]: "bad" } }]) {
+    expect(api.normalizeAcademyAccess(entry)).toEqual(normalizeAcademyAccess(entry));
+  }
+});
 
 // Use the real auth, role, team, membership, storage and projection paths.
 // Only the request boundary is synthetic. Never contact a live service.

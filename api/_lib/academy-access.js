@@ -1,6 +1,5 @@
 const { isDeepStrictEqual: equal } = require("node:util");
-const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
-const { academyAccessLevel, normalizeAcademyAccess } = require("../../src/modules/academy/academy-access.mjs");
+const { hasModulePermission, getModulePermissionContract } = require("../../src/core/permission-matrix.cjs");
 const { staffContext } = require("./home-staff-context.js");
 const { directory } = require("./reflection-readers.js");
 const { isUuid } = require("./leaderboard-contract.js");
@@ -9,6 +8,23 @@ const verified = actor => actor?.status === "active" && !actor.playerOnly && act
 const manager = actor => verified(actor) && actor.role === "admin";
 const invalid = { ok: false, status: 400, reason: "Check Academy roles and active team staff." };
 const forbidden = { ok: false, status: 403, reason: "Academy permissions require a verified team administrator." };
+
+// Keep the serverless entry point CommonJS-only. Contract tests check the
+// browser's role and exception normalization against the server matrix.
+const squad = getModulePermissionContract("player-profiles").permissions;
+function normalizeAcademyAccess(entry) {
+  if (entry?.version === undefined) {
+    return { version: 1, view: ["coach", "scout"], edit: ["coach", "scout"], users: {} };
+  }
+  if (entry.version !== 1) return { version: 1, view: [], edit: [], users: {} };
+  const view = squad.read.filter(role => Array.isArray(entry.view) && entry.view.includes(role));
+  const edit = squad.write.filter(role => view.includes(role) && Array.isArray(entry.edit) && entry.edit.includes(role));
+  const users = Object.fromEntries(Object.entries(entry.users || {})
+    .filter(([key, level]) => /^[a-zA-Z0-9_-]{1,128}$/.test(key) && !Object.hasOwn(Object.prototype, key) &&
+      ["none", "view", "edit"].includes(level))
+    .sort(([a], [b]) => a.localeCompare(b)));
+  return { version: 1, view, edit, users };
+}
 
 // The legacy Squad record belongs to one team. Only verified membership in that
 // team can grant access, regardless of client-side settings or job title.
@@ -19,7 +35,9 @@ async function context(actor, config, resolve = staffContext) {
 
 async function allowed(actor, edit, config, resolve) {
   if (!verified(actor) || !config || !hasModulePermission(actor, "player-profiles", edit ? "write" : "read")) return false;
-  const level = academyAccessLevel(actor, config.academy);
+  const { view, edit: editors, users } = normalizeAcademyAccess(config.academy);
+  const level = Object.hasOwn(users, actor.id) ? users[actor.id] :
+    editors.includes(actor.role) ? "edit" : view.includes(actor.role) ? "view" : "none";
   if (level === "none" || (edit && level !== "edit")) return false;
   if (actor.role !== "admin") {
     if (!["player-profiles", "schedule"].every(id => config[id]?.view?.includes(actor.role))) return false;

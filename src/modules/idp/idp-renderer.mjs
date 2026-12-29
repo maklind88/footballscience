@@ -5,6 +5,7 @@ import { developmentView, reflectionView, renderModeSwitch } from "./idp-focus-m
 import { escapeHtml, activeFocus, isInactiveIdpProfile, defaultUiState, profileWorkflowPreviewLimit } from "./idp-view-helpers.mjs";
 import { renderProfileGoalsPage, renderProfileGoalPanel } from "./idp-profile-goals.mjs";
 import { renderIdpPlayerBoardPage } from "./idp-player-board-renderer.mjs";
+import { renderTrainingBoard } from "./idp-training-view.mjs";
 import { buildFocusAreaSummary, renderWorkspaceHeader, renderOverviewBoard } from "./idp-dashboard-view.mjs";
 import {
   renderProfileSignalStream,
@@ -75,7 +76,7 @@ function renderLinkedPage(detail, ui, canEdit, canShare, options) {
   }
   if (links && tab === "player-board") {
     const selected = links.exercise.some((item) => item.id === ui.idpPlayerBoardSelectedInterventionId);
-    if (selected) return filter + renderIdpPlayerBoardPage({ ...detail, interventions: links.exercise }, canEdit, ui, { canShare });
+    if (selected) return filter + renderIdpPlayerBoardPage({ ...detail, interventions: links.exercise }, canEdit, ui, { canShare, renderTrainingBoard });
     if (links.exercise.length) return filter + `<button class="idp-linked-reopen" type="button" data-idp-profile-linked="exercise" data-focus-id="${escapeHtml(focus.id)}">Open linked exercises (${links.exercise.length})</button>`;
   }
   return filter + `<div class="idp-empty-signal">No ${label} linked to this focus.</div>`;
@@ -130,7 +131,7 @@ function renderPlayerProfile(state, canEdit, options, view) {
         : profileView === "clip-bank"
         ? renderProfileClipBankPage(detail, canEdit && !idpInactive, state.ui || {}, canShare)
         : profileView === "player-board"
-          ? renderIdpPlayerBoardPage(detail, canEdit && !idpInactive, state.ui || {}, { canShare })
+          ? renderIdpPlayerBoardPage(detail, canEdit && !idpInactive, state.ui || {}, { canShare, renderTrainingBoard })
         : profileView === "goals"
           ? renderProfileGoalsPage(detail, canEdit && !idpInactive, options)
         : profileView === "history"

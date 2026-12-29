@@ -1,4 +1,3 @@
-import { renderTrainingBoard } from "./idp-training-view.mjs";
 import { escapeHtml } from "./idp-view-helpers.mjs";
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
 import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
@@ -253,14 +252,15 @@ function renderIdpTacticalboardOverlay(renderer, block = {}, canEdit = false, pl
   return withActions;
 }
 
-export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, { canShare = false } = {}) {
+export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, { canShare = false, renderTrainingBoard } = {}) {
   const uiState = getIdpPlayerBoardUiState(ui);
   const interventions = listIdpPlayerBoardInterventions(detail);
   const block = buildIdpPlayerBoardBlock(detail, {
     selectedInterventionId: uiState.idpPlayerBoardSelectedInterventionId,
   });
   const renderer = createIdpPlayerBoardVisualRenderer(block, ui);
-  const training = renderTrainingBoard(detail, ui, canEdit);
+  // The shell also uses the shared pitch renderer before IDP is open.
+  const training = renderTrainingBoard?.(detail, ui, canEdit) ?? { html: "", diagram: "" };
   const hasBoardContent = Boolean(block.visualImage || block.tacticalFrames.some((frame) => frame.elements.length));
   return `
     <section class="idp-profile-subpage idp-profile-player-board-page">

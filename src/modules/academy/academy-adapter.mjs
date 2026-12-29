@@ -1,5 +1,5 @@
 import { academyEntry, isGuest, readAcademy, validDate } from "./academy-state.mjs";
-import { academyHours, hoursLabel, isTimeRange, scheduleHours } from "./academy-hours.mjs";
+import { academyHours, academyYearHours, hoursLabel, isTimeRange, scheduleHours } from "./academy-hours.mjs";
 
 const failure = message => ({ ok: false, message });
 const success = (message = "") => ({ ok: true, message });
@@ -13,6 +13,7 @@ export function createAcademyAdapter(deps) {
     return model;
   };
   const reportHours = month => academyHours({ state: getState(), events: getEvents(), month, now: deps.now?.() });
+  const reportYear = year => academyYearHours({ state: getState(), events: getEvents(), year, now: deps.now?.() });
   function guarded(action) {
     if (!canEdit()) return failure("Editing is unavailable. Check your team access and connection.");
     try {
@@ -94,7 +95,7 @@ export function createAcademyAdapter(deps) {
     });
   }
 
-  return { read, update, addGuest, setHours, reportHours, openSession(date) {
+  return { read, update, addGuest, setHours, reportHours, reportYear, openSession(date) {
     if (canOpenSession() && validDate(date) && read().days[date]?.training) deps.openSession(date);
   } };
 }

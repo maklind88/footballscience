@@ -14,6 +14,8 @@ Open Academy → Hours to review the selected month. Each scheduled first-team t
 
 Expand a player to adjust arrival and departure, record an absence or restore Schedule. A shared correction can fill other missing entries on that date in one save. Changing a booking away from Scheduled clears the exception. Missing and ambiguous times stay flagged and contribute no minutes. The CSV contains per-player minute totals, decimal hours, planned time and review counts. Staff review this schedule-based report before copying totals to the league template.
 
+Select Year in Hours to compare January through December and the full calendar year for each player. All players shows the combined totals. Select a monthly value to review that player's daily entries in Month. Year totals sum completed minutes before rounding, with planned time shown separately. Export CSV follows the selected view and year.
+
 ## Platform Shell
 
 Top navigation is icon-based. Desired order:

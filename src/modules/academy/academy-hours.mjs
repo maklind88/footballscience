@@ -69,28 +69,41 @@ function occurrence(date, entry, ctx) {
   };
 }
 
+const emptyCounts = () => ({ minutes: 0, visits: 0, plannedMinutes: 0, missing: 0, absent: 0 });
+
+function countDay(summary, day) {
+  if (day.absent) summary.absent++;
+  else if (day.missing) summary.missing++;
+  else if (day.planned) summary.plannedMinutes += day.minutes;
+  else {
+    summary.visits++;
+    summary.minutes += day.minutes;
+  }
+}
+
+// The monthly report, year grid and player profile share the same eligibility
+// and departure cutoff. Each scheduled player/date contributes at most once.
+function* scheduledDays(member, ctx) {
+  const year = ctx.month.slice(0, 4) + "-";
+  for (const [date, entry] of Object.entries(member.days || {})) {
+    if (date.startsWith(year) && date.slice(0, 7) <= ctx.month &&
+        entry?.status === "scheduled" && ctx.training[date]?.training) yield occurrence(date, entry, ctx);
+  }
+}
+
 function summarize(member, ctx) {
   const { month } = ctx;
-  const summary = { month, days: [], minutes: 0, visits: 0, plannedMinutes: 0, missing: 0,
-    yearMinutes: 0, yearMissing: 0, absent: 0 };
-  for (const [date, entry] of Object.entries(member.days || {}).sort(([a], [b]) => a.localeCompare(b))) {
-    if (!date.startsWith(month.slice(0, 4) + "-") || date.slice(0, 7) > month ||
-        entry?.status !== "scheduled" || !ctx.training[date]?.training) continue;
-    const day = occurrence(date, entry, ctx);
+  const summary = { month, days: [], ...emptyCounts(), yearMinutes: 0, yearMissing: 0 };
+  for (const day of scheduledDays(member, ctx)) {
     if (!day.planned) {
       summary.yearMinutes += day.minutes;
       if (day.missing) summary.yearMissing++;
     }
-    if (!date.startsWith(month + "-")) continue;
+    if (!day.date.startsWith(month + "-")) continue;
     summary.days.push(day);
-    if (day.absent) summary.absent++;
-    else if (day.missing) summary.missing++;
-    else if (day.planned) summary.plannedMinutes += day.minutes;
-    else {
-      summary.visits++;
-      summary.minutes += day.minutes;
-    }
+    countDay(summary, day);
   }
+  summary.days.sort((a, b) => a.date.localeCompare(b.date));
   return summary;
 }
 
@@ -101,25 +114,51 @@ export function playerHours(options) {
   return member ? summarize(member, context(options)) : null;
 }
 
+function* reportPlayers(state) {
+  if (state.academyRestricted) return;
+  const people = new Map([...(state.archivedPlayers || []), ...state.players].map(p => [p.id, p]));
+  for (const member of state.academy?.members || []) {
+    const p = people.get(member.playerId);
+    if (!p) continue;
+    const { id, name, position, photoUrl } = p;
+    yield { member, player: { id, name, position, photoUrl, active: isGuest(p) } };
+  }
+}
+
 export function academyHours(options) {
-  const { state } = options;
   const ctx = context(options);
   const rows = [];
-  const total = { minutes: 0, visits: 0, plannedMinutes: 0, missing: 0, yearMinutes: 0, yearMissing: 0, absent: 0 };
-  if (!state.academyRestricted) {
-    const people = new Map([...(state.archivedPlayers || []), ...state.players].map(p => [p.id, p]));
-    for (const member of state.academy?.members || []) {
-      const p = people.get(member.playerId);
-      if (!p) continue;
-      const report = summarize(member, ctx);
-      const active = isGuest(p);
-      if (!active && !report.days.length && !report.yearMinutes && !report.yearMissing) continue;
-      const { id, name, position, photoUrl } = p;
-      rows.push({ id, name, position, photoUrl, active, ...report });
-      for (const key of Object.keys(total)) total[key] += report[key];
-    }
+  const total = { ...emptyCounts(), yearMinutes: 0, yearMissing: 0 };
+  for (const { member, player } of reportPlayers(options.state)) {
+    const report = summarize(member, ctx);
+    if (!player.active && !report.days.length && !report.yearMinutes && !report.yearMissing) continue;
+    rows.push({ ...player, ...report });
+    for (const key of Object.keys(total)) total[key] += report[key];
   }
   return { rows, total, month: ctx.month, today: ctx.clock.date, unavailable: ctx.unavailable };
+}
+
+const emptyYear = () => ({ ...emptyCounts(), months: Array.from({ length: 12 }, emptyCounts) });
+
+export function academyYearHours(options) {
+  const ctx = context({ ...options, month: options.year + "-12" });
+  const year = ctx.month.slice(0, 4);
+  ctx.month = year + "-12";
+  const rows = [], total = emptyYear();
+  for (const { member, player } of reportPlayers(options.state)) {
+    const row = { ...player, ...emptyYear() };
+    let hasDays = false;
+    for (const day of scheduledDays(member, ctx)) {
+      hasDays = true;
+      const i = Number(day.date.slice(5, 7)) - 1;
+      countDay(row.months[i], day);
+      countDay(row, day);
+      countDay(total.months[i], day);
+      countDay(total, day);
+    }
+    if (row.active || hasDays) rows.push(row);
+  }
+  return { rows, total, year, today: ctx.clock.date, unavailable: ctx.unavailable };
 }
 
 function cell(value) {
@@ -128,12 +167,23 @@ function cell(value) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
+const hours = minutes => (minutes / 60).toFixed(2);
+
 export function hoursCsv({ rows, month }) {
-  const hours = minutes => (minutes / 60).toFixed(2);
   return [
     ["Month", "Player", "Days counted", "Month minutes", "Month hours", "Year to date minutes", "Year to date hours",
       "Month missing times", "Year to date missing times", "Absences", "Planned hours (excluded)"],
     ...rows.map(p => [month, p.name, p.visits, p.minutes, hours(p.minutes), p.yearMinutes, hours(p.yearMinutes),
       p.missing, p.yearMissing, p.absent, hours(p.plannedMinutes)]),
+  ].map(record => record.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+export const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function yearHoursCsv({ year, rows }) {
+  return [
+    ["Year", "Player", ...monthNames, "Year hours", "Year minutes", "Days counted", "Missing times", "Absences", "Planned hours (excluded)"],
+    ...rows.map(p => [year, p.name, ...p.months.map(month => hours(month.minutes)), hours(p.minutes),
+      p.minutes, p.visits, p.missing, p.absent, hours(p.plannedMinutes)]),
   ].map(record => record.map(cell).join(",")).join("\r\n") + "\r\n";
 }

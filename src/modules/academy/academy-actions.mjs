@@ -1,7 +1,7 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { editDialog, editHours, moveDate, playerDialog, playerMenuButton, renderAcademy } from "./academy-renderer.mjs";
-import { duration, formatHours, hoursCsv } from "./academy-hours.mjs";
+import { duration, formatHours, hoursCsv, yearHoursCsv } from "./academy-hours.mjs";
 
 function validDay(date) {
   return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
@@ -14,7 +14,7 @@ function reference(target) {
   return node ? [node.dataset.academy || node.type, node.dataset.player, node.dataset.date].join("|") : "";
 }
 
-export function mountAcademyUI({ root, read, update, addGuest, openSession, reportHours, setHours }) {
+export function mountAcademyUI({ root, read, update, addGuest, openSession, reportHours, reportYear, setHours }) {
   const doc = root.ownerDocument;
   const controller = new doc.defaultView.AbortController();
   const { signal } = controller;
@@ -35,11 +35,12 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
   let selected;
   let hasChosenDate = false;
   let view = "week";
+  let annual = false;
   let editing;
   let restore;
   let expanded;
   let refreshTimer;
-  const currentReport = () => reportHours(selected.slice(0, 7));
+  const currentReport = () => annual ? reportYear(selected.slice(0, 4)) : reportHours(selected.slice(0, 7));
 
   function render(message = "", focus = reference(doc.activeElement)) {
     if (signal.aborted) return;
@@ -111,14 +112,25 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
   function navigate(action, target) {
     hasChosenDate = true;
     if (action === "open") return openSession?.(target.dataset.date);
+    if (action === "year" || action === "month") annual = action === "year";
+    if (action === "month-detail" && validDay(target.dataset.date)) {
+      annual = false;
+      selected = target.dataset.date;
+      expanded = target.dataset.player;
+      render("", expanded ? "breakdown|" + expanded + "|" : "month||");
+      const detail = body.querySelector(".ac-hours-days") || body.querySelector(".ac-hours");
+      detail?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (action === "day") selected = target.dataset.date;
     if (action === "sessions" || action === "day") view = "sessions";
     if (action === "week" || action === "hours") view = action;
     if (action === "today") selected = view === "hours" ? currentReport().today : read().today;
     if (action === "next" || action === "previous") {
       const direction = action === "next" ? 1 : -1;
+      const step = annual ? 12 : 1;
       const date = view === "hours"
-        ? formatScheduleDateValue(new Date(Number(selected.slice(0, 4)), Number(selected.slice(5, 7)) - 1 + direction, 1))
+        ? formatScheduleDateValue(new Date(Number(selected.slice(0, 4)), Number(selected.slice(5, 7)) - 1 + step * direction, 1))
         : moveDate(selected, direction * 7);
       if (validDay(date)) selected = date;
     }
@@ -127,10 +139,10 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
 
   function download() {
     const report = currentReport();
-    const file = new Blob(["\ufeff", hoursCsv(report)], { type: "text/csv;charset=utf-8" });
+    const file = new Blob(["\ufeff", annual ? yearHoursCsv(report) : hoursCsv(report)], { type: "text/csv;charset=utf-8" });
     const link = doc.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = "Academy-Hours-" + report.month + ".csv";
+    link.download = "Academy-Hours-" + (report.year || report.month) + ".csv";
     link.click();
     doc.defaultView.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -158,7 +170,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     if (!target || target.disabled) return;
     const { academy: action, player, date, choice } = target.dataset;
     if (action === "close") return close();
-    if (["previous", "next", "week", "sessions", "hours", "today", "day", "open"].includes(action)) return navigate(action, target);
+    if (["previous", "next", "week", "sessions", "hours", "today", "day", "open", "month", "year", "month-detail"].includes(action)) return navigate(action, target);
     if (action === "csv" && view === "hours") return download();
     if (action === "breakdown") {
       expanded = expanded === player ? "" : player;
@@ -184,7 +196,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
 
   function onChange({ target }) {
     if (target.matches("[data-academy-date]")) {
-      const date = view === "hours" ? target.value + "-01" : target.value;
+      const date = view === "hours" ? target.value + (annual ? selected.slice(4, 7) + "-01" : "-01") : target.value;
       if (validDay(date)) {
         hasChosenDate = true;
         selected = date;

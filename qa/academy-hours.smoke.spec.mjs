@@ -7,19 +7,29 @@ const squad = "football-player-profiles-v1";
 const start = "2027-01-04", missing = "2027-01-05", future = "2027-01-08";
 const booked = { status: "scheduled", reason: "" };
 const people = ["Alex Nelson", "Casey Cole", "Taylor West", "Morgan Rich", "Lou Rivera", "Blair Williams"];
-async function setup(page, access = "edit") {
+async function setup(page, access = "edit", history = false) {
   const players = people.map((name, i) => ({ id: "guest-" + i, name, countsInSquad: false, rosterType: "academy", position: "Midfielder" }));
   const members = players.map(({ id }, i) => ({ playerId: id, from: start, days: {
     [start]: booked, [missing]: i < 2 ? booked : { status: "available", reason: "" }, [future]: booked,
   } }));
   const windows = { [start]: { start: "08:00", end: "13:00" }, [future]: { start: "08:30", end: "12:45" } };
+  if (history) {
+    for (let i = 0; i < 12; i++) {
+      const date = "2026-" + String(i + 1).padStart(2, "0") + "-09";
+      windows[date] = { start: "08:00", end: i % 2 ? "12:30" : "13:00" };
+      members.forEach((member, n) => {
+        member.from = "2026-01-01";
+        if (n <= i) member.days[date] = booked;
+      });
+    }
+  }
   const state = { players, schemaVersion: 3, rosterVersion: "qa-hours", academy: { members }, academyMeals: { rule: "training-offsets", windows } };
   const store = {
     [squad]: JSON.stringify(state),
     "football-workspace-hub-v3": JSON.stringify({ workspaceAccess: {
       academy: { version: 1, view: ["coach"], edit: ["coach"], users: { [qaCoach.id]: access } },
     } }),
-    "football-schedule-v1": JSON.stringify({ selectedDate: start, events: [start, missing, future].map(date =>
+    "football-schedule-v1": JSON.stringify({ selectedDate: start, events: [...Object.keys(windows), missing].map(date =>
       ({ id: date, date, time: "10:15", title: "Training", type: "training" })) }),
   };
   const server = await useSessionsCentralFixture(page, {}, store);
@@ -129,6 +139,71 @@ test("a player can keep a manual correction and return to the updated Schedule h
   expect(JSON.parse(requests[1].value).academy.members[0].days[start].hours).toBeUndefined();
   await changeTrainingEnd("13:30");
   await expect(first).toContainText("08:00–13:30");
+});
+
+test("Year shows twelve months and annual totals, exports the selected year and opens a player month", async ({ page }, info) => {
+  const { root, action, requests, table } = await setup(page, "view", true);
+  await expect(action("month")).toHaveAttribute("aria-pressed", "true");
+  await action("year").click();
+  const year = root.getByRole("table", { name: "Yearly hours" });
+  const first = year.locator("tbody tr").first();
+  await expect(year.locator("thead th")).toHaveCount(14);
+  await expect(first.locator("td").first()).toContainText("4h 15m planned");
+  await expect(first.locator("td").first()).toContainText("1 missing");
+  await expect(first.locator(".ac-year-total strong")).toHaveText("5h");
+  await expect(year.locator("tfoot .ac-year-total strong")).toHaveText("30h");
+  await expect(year.locator("tfoot .ac-year-total")).toContainText("25h 30m planned");
+  await root.screenshot({ path: info.outputPath("year-planned.png") });
+  await root.getByRole("button", { name: "Previous year" }).click();
+  await expect(root.getByLabel("Choose year")).toHaveValue("2026");
+  await expect(first.locator(".ac-year-total strong")).toHaveText("57h");
+  await expect(year.locator("tfoot td").first()).toContainText("5h");
+  await expect(year.locator("tfoot td").nth(11)).toContainText("27h");
+  for (const width of [1360, 1024, 804, 390, 320]) {
+    await page.setViewportSize({ width, height: 960 });
+    await expect.poll(() => root.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(first.locator("td")).toHaveCount(13);
+    await expect(first.locator("td").nth(11)).toBeVisible();
+    if ([1360, 390].includes(width)) await root.screenshot({ path: info.outputPath("year-" + width + ".png") });
+  }
+  const downloaded = page.waitForEvent("download");
+  await action("csv").click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe("Academy-Hours-2026.csv");
+  expect(await readFile(await file.path(), "utf8")).toContain('"57.00","3420","12"');
+  await first.locator('[data-date="2026-02-01"]').click();
+  await expect(table.locator("thead")).toContainText("February");
+  await expect(table.locator(".ac-hours-days")).toContainText("4h 30m");
+  await expect(action("time")).toHaveCount(0);
+  await action("year").click();
+  await root.getByRole("button", { name: "Next year" }).click();
+  await expect(first.locator(".ac-year-total strong")).toHaveText("5h");
+  await root.getByLabel("Choose year").selectOption("2028");
+  await expect(year.locator("tfoot .ac-year-total strong")).toHaveText("0h");
+  await action("today").click();
+  await expect(root.getByLabel("Choose year")).toHaveValue("2027");
+  await action("month").click();
+  await expect(table.locator("thead")).toContainText("January");
+  expect(requests).toHaveLength(0);
+});
+
+test("Year follows Schedule changes and manual corrections made through a monthly cell", async ({ page }) => {
+  const { root, action, changeTrainingEnd, requests } = await setup(page);
+  await action("year").click();
+  const year = root.getByRole("table", { name: "Yearly hours" });
+  await changeTrainingEnd();
+  await expect(year.locator("tfoot .ac-year-total strong")).toHaveText("31h 30m");
+  await year.getByRole("button", { name: /Open January 2027 for Alex Nelson/ }).click();
+  await action("time").first().click();
+  await root.getByRole("dialog").getByLabel("Arrival").fill("09:00");
+  await action("save-time").click();
+  await expect.poll(() => requests.length).toBe(1);
+  await action("year").click();
+  await expect(year.locator("tbody .ac-year-total strong").first()).toHaveText("4h 15m");
+  await expect(year.locator("tfoot .ac-year-total strong")).toHaveText("30h 30m");
+  await expect(year.locator("tfoot td").first()).toContainText("2 missing");
+  await year.getByRole("button", { name: /Open January 2027 for all players/ }).click();
+  await expect(root.locator(".ac-hours-days")).toHaveCount(0);
 });
 
 test("a Schedule change at the same Squad revision updates a read-only report", async ({ page }) => {

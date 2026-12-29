@@ -73,25 +73,32 @@ export function playerMenuButton(model) {
   return control("players", icon("players") + label + icon("expand"), 'aria-haspopup="dialog"');
 }
 
-function toolbar(days, selected, view) {
-  const monthly = view === "hours";
-  const range = monthly ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(parseScheduleDateValue(selected))
-    : rangeFormat.formatRange(parseScheduleDateValue(days[0].date), parseScheduleDateValue(days[6].date));
-  const step = monthly ? "month" : "week";
+function chooseYear(year) {
+  const options = Array.from({ length: 11 }, (_, i) => Number(year) + i - 5)
+    .filter(value => value >= 1000 && value <= 9999)
+    .map(value => `<option ${value === Number(year) ? "selected" : ""}>${value}</option>`);
+  return `<select aria-label="Choose year" data-academy-date>${options.join("")}</select>`;
+}
+
+function toolbar(days, selected, view, year) {
+  const hours = view === "hours";
+  const range = year || (hours ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(parseScheduleDateValue(selected))
+    : rangeFormat.formatRange(parseScheduleDateValue(days[0].date), parseScheduleDateValue(days[6].date)));
+  const step = year ? "year" : hours ? "month" : "week";
+  const picker = year ? chooseYear(year) : `<input type="${hours ? "month" : "date"}" aria-label="Choose ${step}"
+    value="${hours ? selected.slice(0, 7) : escape(selected)}" min="${hours ? "1000-02" : "1000-01-08"}"
+    max="${hours ? "9999-12" : "9999-12-24"}" data-academy-date>`;
   return `<div class="academy-toolbar">
     <div class="academy-date">
       ${control("previous", icon("previous"), 'aria-label="Previous ' + step + '"')}
-      <label>${icon("calendar")}${range}
-        <input type="${monthly ? "month" : "date"}" aria-label="Choose ${step}" value="${monthly ? selected.slice(0, 7) : escape(selected)}"
-          min="${monthly ? "1000-02" : "1000-01-08"}" max="${monthly ? "9999-12" : "9999-12-24"}" data-academy-date>
-      </label>
+      <label>${icon("calendar")}${range}${year ? icon("expand") : ""}${picker}</label>
       ${control("next", icon("next"), 'aria-label="Next ' + step + '"')}
-      ${control("today", "Today")}
+      ${control("today", year ? "This year" : "Today")}
     </div>
     <div class="academy-switch" role="group" aria-label="Academy view">
       ${control("week", icon("calendar") + "Week", `aria-pressed="${view === "week"}"`)}
       ${control("sessions", icon("session") + "Sessions", `aria-pressed="${view === "sessions"}"`)}
-      ${control("hours", icon("hours") + "Hours", `aria-pressed="${monthly}"`)}
+      ${control("hours", icon("hours") + "Hours", `aria-pressed="${hours}"`)}
     </div>
   </div>`;
 }
@@ -186,7 +193,7 @@ const guestHint = "<small>To add a new player, create a training guest in Squad 
 
 export function renderAcademy(model, selected, view, report, expanded) {
   const days = weekDays(model, selected);
-  if (view === "hours") return toolbar(days, selected, view) +
+  if (view === "hours") return toolbar(days, selected, view, report.year) +
     renderHours(report, expanded, model.canEdit, { playerName, control, icon });
   if (!model.players.length) return toolbar(days, selected, view) + `<div class="academy-card academy-empty"><h2>No academy players yet</h2>
     ${model.canEdit && model.guests.length ? control("players", "Add from Training guests") : ""}

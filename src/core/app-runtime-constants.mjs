@@ -1,3 +1,5 @@
+import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
+
 export const sessionPlannerBlockMergeFields = Object.freeze([
   "label",
   "title",
@@ -55,7 +57,8 @@ export const defaultWorkspaceAccess = {
   "session-planner": ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   idp: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   sdp: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
-  "player-profiles": ["admin", "club-admin", "team-admin", "coach", "scout", "performance", "medical"],
+  "player-profiles": squadViewRoles,
+  academy: squadViewRoles,
   scouting: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
   "transfer-room": ["admin", "team-admin"],
   "analysis-room": ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
@@ -75,7 +78,8 @@ export const defaultWorkspaceEditAccess = {
   "session-planner": ["admin", "club-admin", "team-admin", "coach"],
   idp: ["admin", "club-admin", "team-admin", "coach", "analyst", "performance"],
   sdp: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
-  "player-profiles": ["admin", "club-admin", "team-admin", "coach", "scout"],
+  "player-profiles": squadEditRoles,
+  academy: squadEditRoles,
   scouting: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
   "transfer-room": ["admin", "team-admin"],
   "analysis-room": ["admin", "club-admin", "team-admin", "coach", "analyst"],
@@ -92,8 +96,8 @@ export const requiredWorkspaceAccess = {
     edit: ["admin", "club-admin", "team-admin", "coach"],
   },
   "player-profiles": {
-    view: ["admin", "club-admin", "team-admin", "coach", "scout", "performance", "medical"],
-    edit: ["admin", "club-admin", "team-admin", "coach", "scout"],
+    view: squadViewRoles,
+    edit: squadEditRoles,
   },
   idp: {
     view: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],

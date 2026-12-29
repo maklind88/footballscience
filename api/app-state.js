@@ -24,6 +24,7 @@ const presentation = require("./_lib/presentation-access.js");
 const { protectGameplanStateWrite } = require("./_lib/gameplan-state-authorization.js");
 const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authorization.js");
 const { hasSquadArchiveHistory, reconcileSquadArchive } = require("./_lib/squad-roster-archive.js");
+const academySchedule = require("./_lib/academy-schedule.js");
 const warmUpAccess = require("./_lib/session-warm-up-access.js");
 const {
   isAppStateDatabaseEnabled,
@@ -130,6 +131,7 @@ const DEFAULT_WORKSPACE_ACCESS = {
   periodization: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   "session-planner": ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical"],
   "player-profiles": ["admin", "club-admin", "team-admin", "coach", "scout", "performance", "medical"],
+  academy: ["admin", "club-admin", "team-admin", "coach", "scout", "performance", "medical"],
   scouting: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
   "transfer-room": ["admin", "team-admin"],
   "analysis-room": ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
@@ -147,6 +149,7 @@ const DEFAULT_WORKSPACE_EDIT_ACCESS = {
   periodization: ["admin", "club-admin", "team-admin", "coach", "performance"],
   "session-planner": ["admin", "club-admin", "team-admin", "coach"],
   "player-profiles": ["admin", "club-admin", "team-admin", "coach", "scout"],
+  academy: ["admin", "club-admin", "team-admin", "coach", "scout"],
   scouting: ["admin", "club-admin", "team-admin", "coach", "scout", "analyst"],
   "transfer-room": ["admin", "team-admin"],
   "analysis-room": ["admin", "club-admin", "team-admin", "coach", "analyst"],
@@ -2019,6 +2022,11 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
   const incomingLooksOlderThanExisting =
     existingStateTimestamp > 0 &&
     (!incomingStateTimestamp || incomingStateTimestamp < existingStateTimestamp);
+  const denial = await academySchedule.authorize({
+    existing: existingState, incoming: incomingState, actor: context.actor,
+    stale: previousRevision > 0 && previousRevision !== incomingBaseRevision, config: () => context.accessConfig,
+  });
+  if (denial) return denial;
   const archive = reconcileSquadArchive(existingState, incomingState, {
     actor: context.actor,
     removedIds: new Set([
@@ -2132,7 +2140,8 @@ async function protectPlayerProfilesStateValue(rawValue, context = {}) {
       return;
     }
 
-    if (archive.events.length || archive.keepExistingActive.has(id) || getPlayerProfileTimestamp(existingPlayer) > incomingStateTimestamp) {
+    if (archive.events.length || archive.keepExistingActive.has(id) || getPlayerProfileTimestamp(existingPlayer) > incomingStateTimestamp ||
+        existingState.academy?.members?.some(member => member.playerId === id)) {
       mergedPlayers.push(existingPlayer);
     }
   });
@@ -3050,9 +3059,11 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
     rawValue = gameplanAuthorization.value;
   }
 
-  if (key === PLAYER_PROFILES_KEY && removed &&
-      hasSquadArchiveHistory(parsePlayerProfilesStateValue(context.previousEntry?.value))) {
-    return { ok: false, status: 403, reason: "Squad data with archive history cannot be removed." };
+  if (key === PLAYER_PROFILES_KEY && removed) {
+    const previous = parsePlayerProfilesStateValue(context.previousEntry?.value);
+    if (previous?.academy || hasSquadArchiveHistory(previous)) {
+      return { ok: false, status: 403, reason: "Squad data with archive or Academy history cannot be removed." };
+    }
   }
 
   if (actor?.role === "admin") {
@@ -3155,7 +3166,7 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
   }
 
   if (key === PLAYER_PROFILES_KEY && !removed) {
-    return protectPlayerProfilesStateValue(rawValue, { ...context, actor });
+    return protectPlayerProfilesStateValue(rawValue, { ...context, actor, accessConfig });
   }
 
   if (key === MEDICAL_TEAM_KEY && !removed) {
@@ -3173,6 +3184,11 @@ async function checkWarmUpAccess(actor, accessConfig) {
 
 async function filterStateEntriesForActor(actor, entries = {}) {
   const accessConfig = getWorkspaceAccessConfigFromHubValue(entries[WORKSPACE_HUB_KEY]);
+  if (entries[PLAYER_PROFILES_KEY] && canActorViewWorkspace(actor, "player-profiles", accessConfig)) {
+    const value = await academySchedule.project(entries[PLAYER_PROFILES_KEY], actor,
+      entries[WORKSPACE_HUB_KEY] ? () => accessConfig : readWorkspaceAccessConfig);
+    entries = { ...entries, [PLAYER_PROFILES_KEY]: value };
+  }
   const presentationEntry = Object.hasOwn(entries, presentation.key)
     ? await presentation.project(actor, { key: presentation.key, value: entries[presentation.key] }).catch(() => null)
     : null;
@@ -3231,7 +3247,11 @@ async function filterStateEntriesForActor(actor, entries = {}) {
   }, {});
 }
 
-function projectWriteEntry(actor, entry, accessFor) {
+async function projectWriteEntry(actor, entry, accessFor) {
+  if (entry.key === PLAYER_PROFILES_KEY && !entry.removed) {
+    const value = await academySchedule.project(entry.value, actor, readWorkspaceAccessConfig);
+    return value === entry.value ? entry : { ...entry, value, hash: hashStateValue(value) };
+  }
   if (entry.key === presentation.key) return presentation.project(actor, entry, accessFor);
   if (entry.key !== PERIODIZATION_KEY) return projectHomeTaskEntry(actor, entry);
   const value = weekTemplates.sharedPlan(entry.value);
@@ -3931,6 +3951,7 @@ module.exports = async (req, res) => {
         CENTRAL_STATE_KEYS.has(key) && (!requestedKeys || requestedKeys.includes(key)) && !Object.hasOwn(stateObjects.entries, key));
       const probeEntries = { ...stateObjects.entries };
       delete probeEntries[presentation.key];
+      delete probeEntries[PLAYER_PROFILES_KEY];
       const readableMissing = await filterStateEntriesForActor(actor, {
         ...probeEntries, ...Object.fromEntries(missingKeys.map((key) => [key, "{}"])),
       });

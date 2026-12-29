@@ -24,6 +24,7 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
   expect(topIconMenuOrder).not.toContain("game-simulator");
   expect(platformSidebarPrimaryOrder).toEqual([
     "player-profiles",
+    "academy",
     "schedule",
     "periodization",
     "medical-team",

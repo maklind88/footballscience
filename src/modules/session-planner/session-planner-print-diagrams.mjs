@@ -32,7 +32,7 @@ export function createSessionPlannerPrintDiagrams({
         ...getPlayerBoardPosition(block, item, index, boardPlayers),
         label: labels.get(player.id) ?? getPlayerInitials(player),
         role: role || "",
-        title: `${player.name} ${item.participation}%`,
+        title: `${player.name} ${item.planningLabel || item.participation + "%"}`,
         color: getSessionPlannerPrintPlayerColor(item, block),
         team: getPlayerBoardCustomColor(block, player.id),
         custom: player.playerBoardCustom,

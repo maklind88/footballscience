@@ -74,7 +74,10 @@ test("presentation portraits, recommendations, training groups and saved squads 
   const original = structuredClone(deck);
   const getPlayerProfilesState = () => state;
   const models = createPresentationPlayerModels({ getPlayerProfilesState, getAvailabilityItems: () => items });
-  const model = createPresentationSlideModel({ ...models, getPlayerProfilesState, state: { meetingType: "technical" } });
+  const model = createPresentationSlideModel({
+    ...models, getPlayerProfilesState, state: { meetingType: "technical" },
+    getScheduleEventsForDate: () => [], getPeriodizationDay: () => ({}),
+  });
   const objects = createPresentationObjectsRenderer({ escapeHtml: String, renderResizeHandles: () => "" });
   const slides = () => model.buildSlides(deck, { blocks: [{ id: "exercise" }] }, date);
   const snapshot = () => {

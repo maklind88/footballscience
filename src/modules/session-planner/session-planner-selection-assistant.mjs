@@ -160,7 +160,7 @@ export function createSessionPlannerSelectionAssistant(options = {}) {
       reasons.push("Secondary role fit");
     }
     if (item?.participation !== null && item?.participation !== undefined) {
-      reasons.push(`${item.participation}% available`);
+      reasons.push(item.planningLabel || `${item.participation}% available`);
     }
     const squadStatus = normalizeSquadStatusKey(player.squadStatus);
     if (squadStatus) {

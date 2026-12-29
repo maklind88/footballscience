@@ -283,6 +283,8 @@ export function createPlayerProfileHelpers(options = {}) {
       hasRosterTypeValue ? "squad" : rosterTypeFallback
     );
     const countsInSquad = playerProfileRosterTypeCountsInSquad(rosterType);
+    // An imported guest name carries no evidence of a playing position.
+    const unassigned = rosterType === "academy" && player.primaryRole === "" && !player.position;
     const careerPhase = playerProfileCareerPhaseOptions.some((option) => option.key === player.careerPhase) ? player.careerPhase : getDefaultPlayerProfileCareerPhase(player);
     const rosterOrder = Number(player.rosterOrder);
     const attributeRatings = normalizePlayerProfileAttributeRatings({ ...getDefaultPlayerProfileAttributeRatings({ ...player, primaryRole }), ...(player.attributeRatings || {}) });
@@ -305,10 +307,10 @@ export function createPlayerProfileHelpers(options = {}) {
       temporaryFrom: normalizePlayerProfileTemporaryDate(player.temporaryFrom || player.startDate),
       temporaryTo: normalizePlayerProfileTemporaryDate(player.temporaryTo || player.endDate),
       careerPhase,
-      primaryRole,
+      primaryRole: unassigned ? "" : primaryRole,
       secondaryRoles: normalizePlayerProfileRoleList(player.secondaryRoles).filter((role) => role !== primaryRole),
       preferredSide,
-      roleGroup,
+      roleGroup: unassigned ? "" : roleGroup,
       attributeRatings,
       idp: normalizePlayerProfileIdp({ ...getDefaultPlayerProfileIdp({ ...player, primaryRole }), ...(player.idp || {}) }),
       medicalSummary: normalizePlayerProfileMedicalSummary(player.medicalSummary),

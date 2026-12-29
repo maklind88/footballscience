@@ -10,6 +10,7 @@ const topIconLabels = Object.freeze({
   idp: "IDP",
   sdp: "SDP",
   "player-profiles": "Squad Room",
+  academy: "Academy",
   scouting: "Scouting",
   "transfer-room": "Transfers",
   "analysis-room": "Analysis",

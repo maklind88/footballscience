@@ -56,6 +56,53 @@ async function openAsFixture(page, path, id) {
   await page.evaluate(() => document.querySelector("#dashboardModalRoot button[data-dashboard-modal-close]")?.click());
 }
 
+test("Academy deep links hydrate Squad and Schedule for coaches without a preview grant", async ({ page }) => {
+  const id = "qa-academy-coach";
+  await installAuthFixture(page, { id, role: "coach", canPreviewWorkspaces: false });
+  const date = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+  const player = { id: "qa-training-guest", name: "QA Training Guest", rosterType: "academy", countsInSquad: false };
+  const member = { playerId: player.id, from: date, days: { [date]: { status: "available", reason: "" } } };
+  const records = {
+    "football-player-profiles-v1": { players: [player], academy: { members: [member], calendar: {} } },
+    "football-schedule-v1": { events: [{ id: "qa-training", date, title: "Training", type: "training", time: "08:17" }] },
+  };
+  await page.route("**/api/app-state**", route => {
+    const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",") || [];
+    const found = keys.filter(key => records[key]);
+    if (!found.length) return route.fallback();
+    return route.fulfill({ json: {
+      ok: true,
+      entries: Object.fromEntries(found.map(key => [key, JSON.stringify(records[key])])),
+      metadata: Object.fromEntries(found.map(key => [key, { revision: 1 }])),
+      absentKeys: keys.filter(key => !records[key]),
+    } });
+  });
+  await openAsFixture(page, "/?workspace=academy", id);
+  const academy = page.locator("#academyWorkspace");
+  const link = page.locator('#workspaceList > [data-open-workspace="academy"]');
+  await expect(link).toHaveAttribute("aria-current", "page");
+  await expect(academy.locator('[data-academy="week"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(academy).toContainText(player.name);
+  await expect(academy.locator("thead")).toContainText("08:17");
+  await expect(academy.locator('[data-academy="edit"]').first()).toBeEnabled();
+  await page.locator('#workspaceList > [data-open-workspace="schedule"]').click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+  await expect(academy).toBeEmpty();
+  await link.click();
+  await expect(academy).toContainText(player.name);
+  await page.goBack();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "schedule");
+});
+
+test("a role without Squad access cannot open or restore Academy", async ({ page }) => {
+  const id = "qa-academy-analyst";
+  await installAuthFixture(page, { id, role: "analyst", canPreviewWorkspaces: false, rememberedWorkspace: "academy" });
+  await openAsFixture(page, "/?workspace=academy", id);
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  await expect(page.locator('#workspaceList [data-open-workspace="academy"]')).toHaveCount(0);
+  await expect(page.locator("#academyWorkspace")).toBeEmpty();
+});
+
 test("platform navigation keeps desktop labels and mobile workspace menus usable", async ({ page }) => {
   const id = "qa-preview-owner";
   await page.setViewportSize({ width: 1165, height: 764 });

@@ -1,0 +1,133 @@
+import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
+const key = "football-player-profiles-v1";
+const id = n => "98dd332e-8053-4d60-a5e5-" + String(n).padStart(12, "0");
+const [owner, viewer, admin, player, other, former, editor] = [1, 2, 3, 4, 5, 6, 7].map(id);
+const guest = id(8), roleOnlyAdmin = id(9);
+const team = id(10), org = id(11), club = id(12);
+const scoped = "keys=" + key;
+const stamp = "2026-12-28T12:00:00.000Z";
+const sha = value => createHash("sha256").update(value).digest("hex");
+
+// Use the real auth, role, team, membership, storage and projection paths.
+// Only the request boundary is synthetic. Never contact a live service.
+async function exercise(run, empty = false) {
+  const env = { APP_STATE_DATABASE_MODE: "database", PLATFORM_PREVIEW_OWNER_USER_ID: owner,
+    SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "synthetic", SUPABASE_SECRET_KEY: "synthetic" };
+  const previous = Object.fromEntries(Object.keys(env).map(name => [name, process.env[name]]));
+  const originalFetch = global.fetch;
+  const value = JSON.stringify({ players: [{ id: "player", name: "Test Guest", rosterType: "academy", countsInSquad: false }] });
+  const db = { row: empty ? null : { state_key: key, organization_id: "global", module_id: "player-profiles", removed: false,
+    revision: 7, value, value_hash: sha(value), updated_at: stamp, updated_by: owner }, writes: 0 };
+  const members = [owner, viewer, admin, player, other, former, editor, guest].map((user_id, i) => ({
+    id: id(i + 100), user_id, role: user_id === guest ? "guest" : [owner, admin].includes(user_id) ? "admin" : "coach",
+    scope: "team", status: user_id === former ? "paused" : "active", relationship: "staff", updated_at: stamp,
+    organization_id: org, club_id: club, team_id: user_id === other ? id(99) : team,
+  }));
+  const tables = {
+    platform_memberships: members,
+    platform_user_profiles: members.map(({ user_id }, i) => ({ user_id, display_name: "Staff " + i, status: "active" })),
+    performance_player_accounts: [{ user_id: player }],
+    platform_organizations: [{ id: org, status: "active" }],
+    platform_clubs: [{ id: club, organization_id: org, status: "active" }],
+    platform_teams: [{ id: team, club_id: club, organization_id: org, legacy_team_id: "team-north-carolina-courage", status: "active" }],
+    platform_module_migration_checkpoints: [],
+  };
+  Object.assign(process.env, env);
+  rateLimitBuckets.clear();
+  global.fetch = async (input, options = {}) => {
+    const { origin, pathname, searchParams } = new URL(input);
+    expect(origin).toBe(env.SUPABASE_URL);
+    if (pathname.startsWith("/auth/v1/")) {
+      const user = pathname.endsWith("/user") ? new Headers(options.headers).get("authorization").slice(7) : pathname.split("/").at(-1);
+      const member = members.find(m => m.user_id === user);
+      const role = user === roleOnlyAdmin ? "admin" : member?.authRole || member?.role;
+      if (!role) return Response.json({}, { status: 401 });
+      return Response.json({ id: user, user_metadata: { role: "admin" }, app_metadata: { status: "active", role } });
+    }
+    if (pathname === "/rest/v1/platform_app_state_records") {
+      const filter = searchParams.get("state_key");
+      return Response.json(db.row && (!filter || filter.includes(key)) ? [db.row] : []);
+    }
+    if (pathname === "/rest/v1/rpc/write_platform_app_state_record") {
+      const b = JSON.parse(options.body);
+      expect(b.p_state_key).toBe(key);
+      expect(b.p_organization_id).toBe("global");
+      if (db.race || (db.row?.revision || 0) !== b.p_expected_revision) return Response.json([{ ...db.row, applied: false }]);
+      db.writes++;
+      db.row = { state_key: key, organization_id: "global", module_id: "player-profiles", revision: b.p_next_revision, removed: b.p_removed,
+        value: b.p_value, value_hash: b.p_value_hash, updated_by: b.p_updated_by, updated_at: stamp, merge_policy: b.p_merge_policy };
+      return Response.json([{ ...db.row, applied: true }]);
+    }
+    if (pathname.startsWith("/storage/v1/bucket/")) return Response.json({});
+    if (pathname.startsWith("/storage/v1/object/"))
+      return Response.json({}, { status: options.method === "GET" ? 404 : 200 });
+    const table = pathname.split("/").at(-1);
+    if (tables[table]) {
+      if (table === "platform_teams" && searchParams.has("metadata->>legacyTeamId") && db.wrongTeam)
+        return Response.json([]);
+      if (table === "performance_player_accounts" && db.failedDirectory) return Response.json({}, { status: 503 });
+      const who = searchParams.get("user_id");
+      return Response.json(tables[table].filter(row => (!who || who.includes(row.user_id)) &&
+        (!searchParams.has("status") || row.status === "active")));
+    }
+    throw new Error("Unexpected synthetic request " + pathname);
+  };
+  const path = require.resolve("../api/app-state.js");
+  const previousModule = require.cache[path];
+  delete require.cache[path];
+  try {
+    const handler = require(path);
+    const call = async (user, query, body, method = body ? "POST" : "GET") => {
+      const req = { method, url: "/api/app-state?" + query,
+        headers: { authorization: "Bearer " + user, "content-type": "application/json" },
+        async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(JSON.stringify(body)); } };
+      const res = { headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(str) { this.data = JSON.parse(str); } };
+      await handler(req, res);
+      expect(res.headers["cache-control"]).toContain("no-store");
+      return { status: res.statusCode, data: res.data };
+    };
+    const store = async user => JSON.parse((await call(user, scoped)).data.entries[key]);
+    const saved = () => JSON.parse(db.row.value);
+    await run({ db, members, call, store, saved });
+  } finally {
+    global.fetch = originalFetch;
+    delete require.cache[path];
+    if (previousModule) require.cache[path] = previousModule;
+    for (const [k, v] of Object.entries(previous)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+}
+
+
+const update = (roster, baseRevision) => ({ key, baseRevision, value: JSON.stringify(roster) });
+
+test("the real Squad API persists Academy, protects membership and preserves the calendar on older client writes", async () => {
+  await exercise(async ({ db, call, store, saved }) => {
+    const old = await store(owner);
+    const calendar = { "2027-01-09": { time: "11:00", label: "Training" } };
+    const days = { "2027-01-09": { status: "scheduled", reason: "" } };
+    const academy = { calendar, members: [{ playerId: "player", from: "2027-01-09", days }] };
+    const request = update({ ...old, academy }, 7);
+    for (const user of [other, former, roleOnlyAdmin]) {
+      expect((await call(user, "", request)).status).toBe(403);
+    }
+    expect(db.writes).toBe(0);
+    expect(await call(owner, "", request)).toMatchObject({ status: 200 });
+    expect(saved().academy).toEqual(academy);
+    expect((await store(viewer)).academy).toEqual(academy);
+    expect((await store(other)).academy).toBeUndefined();
+    expect((await store(former)).academy).toBeUndefined();
+    expect((await store(roleOnlyAdmin)).academy).toBeUndefined();
+    expect((await call(viewer, "", update(old, 8))).status).toBe(200);
+    expect(saved().academy).toEqual(academy);
+    days["2027-01-09"].status = "available";
+    expect((await call(owner, "", update({ ...old, academy }, 8))).status).toBe(409);
+    expect((await call(viewer, "", update({ ...old, academy }, 9))).status).toBe(200);
+    expect(saved().academy).toEqual(academy);
+  });
+});

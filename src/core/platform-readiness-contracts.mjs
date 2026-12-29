@@ -68,6 +68,7 @@ export const platformModuleImplementationStages = Object.freeze({
   periodization: "partial-extraction",
   "medical-team": "hybrid-secured-module",
   "player-profiles": "hybrid-adapter",
+  academy: "modular-renderer",
   leaderboard: "database-primary",
   sdp: "database-primary",
   "football-science-db": "server-first-foundation",
@@ -603,7 +604,8 @@ export function createPlatformModuleReadinessMap(options = {}) {
 
   return Object.freeze(
     modules.map((module) => {
-      const permission = permissions.get(module.id) || null;
+      // UI workspaces without their own API use the source module's permission contract.
+      const permission = permissions.get(module.permissionModuleId || module.id) || null;
       const dataContractKeys = contractKeysForModule(module.id, contracts);
       const requiredKeys = Array.isArray(module.storageKeys) ? module.storageKeys : [];
       const missingContracts = requiredKeys.filter((key) => !dataContractKeys.includes(key));

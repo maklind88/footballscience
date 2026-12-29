@@ -217,6 +217,8 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
     if (activeViewId === "medical-team") deps.renderMedicalTeamWorkspace();
     deps.renderPerformanceWorkspace?.();
     if (activeViewId === "player-profiles") deps.renderPlayerProfilesWorkspace();
+    // Also release the previous team's roster and any open dialog when leaving.
+    if (activeViewId === "academy" || deps.ui?.academyWorkspace?.firstElementChild) deps.renderAcademyWorkspace();
     if (activeViewId === "idp") deps.renderIdpWorkspace();
     if (activeViewId === "scouting") deps.renderScoutingWorkspace();
     if (activeViewId === "gameplan") deps.renderGameplanWorkspace();

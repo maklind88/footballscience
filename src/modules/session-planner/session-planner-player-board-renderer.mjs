@@ -120,8 +120,8 @@ export function createSessionPlannerPlayerBoardRenderer(options = {}) {
       data-session-player-board-token="${escapeHtml(item.player.id)}"
       data-session-player-board-token-kind="${item.player.playerBoardCustom ? "custom" : "roster"}"
       style="left: ${position.x}%; top: ${position.y}%; ${colorStyle}"
-      title="${escapeHtml(`${item.player.name} · ${item.participation}%${bridgeTitle}${temporaryTitle}${customTitle}`)}"
-      aria-label="${escapeHtml(`${item.player.name}, ${item.participation}% available${bridgeTitle}${temporaryTitle}${customTitle}`)}"
+      title="${escapeHtml(`${item.player.name} · ${item.planningLabel || item.participation + "%"}${bridgeTitle}${temporaryTitle}${customTitle}`)}"
+      aria-label="${escapeHtml(`${item.player.name}, ${item.planningLabel || item.participation + "% available"}${bridgeTitle}${temporaryTitle}${customTitle}`)}"
     >
       <strong>${escapeHtml(label)}</strong>
       ${secondaryRole ? `<span>${escapeHtml(secondaryRole)}</span>` : ""}

@@ -12,6 +12,7 @@ periodization: '<path d="M21 12a9 9 0 0 0-15.5-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15
 "sdp": '<circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M15 15a5 5 0 0 1 7 4v1"/>',
 "idp": '<circle cx="8" cy="7" r="3"/><path d="M4.5 21v-1.8a4.2 4.2 0 0 1 4.2-4.2H10"/><path d="M12.4 18.4 17 13.8l2 2 2.5-5.3-5.3 2.5 2 2-4.6 4.6"/><path d="M13 8.5h4.5M15.3 6.2v4.6"/>',
 "player-profiles": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+academy: '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5.5q6 5 12 0V11m4-2v7"/>',
 scouting: '<circle cx="11" cy="11" r="6"/><path d="m16 16 5 5M8.5 11h5M11 8.5v5"/>',
 "transfer-room": '<path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/>',
 "analysis-room": '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M7.5 14.5l3-3 2.2 2.2 3.8-5"/>',

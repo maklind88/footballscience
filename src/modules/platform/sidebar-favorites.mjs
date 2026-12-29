@@ -12,7 +12,7 @@ export function sidebarSections(workspaces) {
   for (const workspace of workspaces) {
     const id = workspace.id;
     let group = "Coaching";
-    if (["player-profiles", "medical-team", "performance-room", "idp", "analysis-room"].includes(id)) group = "Squad & performance";
+    if (["player-profiles", "academy", "medical-team", "performance-room", "idp", "analysis-room"].includes(id)) group = "Squad & performance";
     if (["scouting", "transfer-room"].includes(id)) group = "Recruitment";
     if (["staff", "sdp", "season-review", "admin"].includes(id)) group = "Club";
     groups.get(group).push(workspace);

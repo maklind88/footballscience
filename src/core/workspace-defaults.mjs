@@ -139,6 +139,15 @@ export const defaultHubState = {
       icon: "☷",
     },
     {
+      id: "academy",
+      kind: "academy",
+      title: "Academy",
+      meta: "Training guests",
+      description: "Plan academy player availability and first-team training days.",
+      status: "Active",
+      icon: "◎",
+    },
+    {
       id: "sdp",
       kind: "sdp",
       title: "Staff Development",
@@ -196,6 +205,7 @@ export const topIconMenuOrder = [
   "idp",
   "sdp",
   "player-profiles",
+  "academy",
   "scouting",
   "transfer-room",
   "analysis-room",
@@ -207,6 +217,7 @@ export const topIconMenuOrder = [
 
 export const platformSidebarPrimaryOrder = [
   "player-profiles",
+  "academy",
   "schedule",
   "periodization",
   "medical-team",

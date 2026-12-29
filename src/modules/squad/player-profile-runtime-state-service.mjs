@@ -263,6 +263,8 @@ export function createPlayerProfileRuntimeStateService(options = {}) {
       archivedPlayers: [...archivedPlayersById.values()].sort(options.comparePlayerProfiles),
       removedPlayerIds,
       rosterVersion: source.rosterVersion || options.playerProfilesDefaultRosterVersion,
+      ...(source.academy && Array.isArray(source.academy.members) ? { academy: source.academy } : {}),
+      ...(source.academyRestricted === true ? { academyRestricted: true } : {}),
       changeLog: options.normalizePlayerProfileChangeLog(source.changeLog || source.history || []),
       schemaVersion: options.playerProfilesSchemaVersion,
       updatedAt: source.updatedAt || getNow(),

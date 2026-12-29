@@ -292,6 +292,9 @@ export function createPlatformRuntimeServices(deps = {}) {
     return leaderboardModuleContract?.[roleListKey]?.includes(role) === true;
   }
 
+  const hydrateSquadProfiles = () => {
+    if (!deps.getPlayerProfilesState()) setPlayerProfilesState(readPlayerProfilesState());
+  };
   const workspaceModuleRuntimeController = createWorkspaceModuleRuntimeController({
     setActiveWorkspace,
     ui,
@@ -399,11 +402,8 @@ export function createPlatformRuntimeServices(deps = {}) {
           deps.setMedicalState(deps.readMedicalState());
         }
       },
-      idp: () => {
-        if (!deps.getPlayerProfilesState()) {
-          setPlayerProfilesState(readPlayerProfilesState());
-        }
-      },
+      academy: hydrateSquadProfiles,
+      idp: hydrateSquadProfiles,
       transferRoom: () => {
         workspaceDataRuntimeService.syncTransferRoomLinkedState();
       },

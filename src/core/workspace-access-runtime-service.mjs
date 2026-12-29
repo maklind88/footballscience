@@ -1,5 +1,6 @@
 import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
 import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
+import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
 
 const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
 // A personal workspace has no shared settings, hub record or role override.
@@ -90,6 +91,15 @@ return config;
 }, {});
 }
 function getWorkspaceByIdFromPool(workspaceId, sourceState = getHubState()) { return getAllWorkspacePool(sourceState).find((workspace) => workspace.id === workspaceId) ?? null; }
+// Academy reads Schedule and writes through Squad. Saved menu overrides may
+// restrict it further, but cannot grant access beyond either source.
+function hasAcademySourceAccess(user, accessConfig, edit = false) {
+  if (!user?.id || !user.teamId || user.status !== "active" || user.playerOnly || user.staffIdentityUnknown || !isPlatformStaffUser(user)) return false;
+  const role = normalizePlatformRole(user.role, "");
+  if (!(edit ? squadEditRoles : squadViewRoles).includes(role)) return false;
+  return ["player-profiles", "schedule"].every(id => canUserAccessWorkspace(getWorkspaceByIdFromPool(id), user, accessConfig))
+    && (!edit || canUserEditWorkspace("player-profiles", user, accessConfig));
+}
 function canUserAccessWorkspace(
 workspace,
 user = getCurrentPlatformUser(),
@@ -98,6 +108,7 @@ accessConfig = getWorkspaceAccessConfig()
 if (!workspace) {
 return false;
 }
+if (workspace.id === "academy" && !hasAcademySourceAccess(user, accessConfig)) return false;
 if (workspace.id === liftWorkspace.id) {
 return Boolean(user?.id && user.status === "active" && !user.playerOnly && !win.platformAuthStore?.isDevMode?.() &&
   liftRoles.has(normalizePlatformRole(user.role, "")));
@@ -133,6 +144,7 @@ accessConfig = getWorkspaceAccessConfig()
 if (workspaceId === "performance-room" || workspaceId === "player-brief" || workspaceId === liftWorkspace.id) {
 return false;
 }
+if (workspaceId === "academy" && !hasAcademySourceAccess(user, accessConfig, true)) return false;
 if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview, user, accessConfig);
 if (ownerPreviewWorkspaces.has(workspaceId)) {
 return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
@@ -190,11 +202,12 @@ const mergedWorkspace = {
 ...fallback,
 ...workspace,
 };
-if (defaultWorkspace.id === "session-planner" || defaultWorkspace.id === "player-profiles") {
+const isSquadWorkspace = defaultWorkspace.id === "player-profiles" || defaultWorkspace.id === "academy";
+if (defaultWorkspace.id === "session-planner" || isSquadWorkspace) {
 mergedWorkspace.kind = defaultWorkspace.kind;
 mergedWorkspace.status = defaultWorkspace.status;
 }
-if (defaultWorkspace.id === "player-profiles") {
+if (isSquadWorkspace) {
 mergedWorkspace.title = defaultWorkspace.title;
 mergedWorkspace.meta = defaultWorkspace.meta;
 mergedWorkspace.description = defaultWorkspace.description;
@@ -370,6 +383,7 @@ return "medical-team";
 if (workspace.kind === "player-profiles") {
 return "player-profiles";
 }
+if (workspace.id === "academy") return "academy";
 if (workspace === seasonReview) return seasonReview.id;
 if (workspace.kind === "sdp") return "sdp";
 if (workspace.kind === "idp") {

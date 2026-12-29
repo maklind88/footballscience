@@ -540,6 +540,11 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
       hydrateState.playerProfiles?.();
       return;
     }
+    if (viewId === "academy") {
+      hydrateState.schedule?.();
+      hydrateState.academy?.();
+      return;
+    }
     if (viewId === "idp") {
       hydrateState.idp?.();
       gameModelCatalog.getCatalog().catch(() => {});

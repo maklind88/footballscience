@@ -237,6 +237,18 @@ export const moduleStandardContracts = Object.freeze([
     notes: "Product language is Squad while legacy workspace id remains player-profiles.",
   }),
   createModuleStandardContract({
+    id: "academy",
+    label: "Academy",
+    migrationStatus: moduleMigrationStatuses.extracted,
+    mountId: "academyWorkspace",
+    currentFiles: ["src/modules/academy/index.mjs", "src/modules/academy/academy-renderer.mjs"],
+    cssFiles: ["src/modules/academy/academy.css"],
+    testFiles: ["qa/academy-module-contract.api.spec.mjs", "qa/academy-shell.api.spec.mjs"],
+    extractionOrder: 9.1,
+    riskLevel: "medium",
+    notes: "Academy uses Squad identities, permissions and persistence. Schedule supplies training days.",
+  }),
+  createModuleStandardContract({
     id: "leaderboard",
     label: "Leaderboard",
     migrationStatus: moduleMigrationStatuses.databasePrimary,

@@ -535,6 +535,7 @@ export function createPlayerProfileRuntimeFacade(deps = {}) {
     queuePlayerProfileAutosave,
     readPlayerProfileAgeCache,
     readPlayerProfilesState,
+    recordPlayerProfileChange,
     registerPlayerProfileImportUndoSnapshot,
     removePlayerProfile,
     changePlayerArchive,

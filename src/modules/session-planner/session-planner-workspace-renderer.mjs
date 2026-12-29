@@ -74,6 +74,7 @@ export function createSessionPlannerWorkspaceRenderer({
   }
 
   function renderMedicalAvailability(availability = {}) {
+    const academy = (availability.all ?? []).filter((item) => item.academyScheduled);
     const buckets = [0, 10, 25, 50, 75, 100]
       .map((participation) => ({
         participation,
@@ -94,6 +95,7 @@ export function createSessionPlannerWorkspaceRenderer({
         <div>
           <span>Availability</span>
           <strong>${escapeHtml(summaryLabel)}</strong>
+          ${academy.length ? `<strong data-session-academy-scheduled title="${escapeHtml(academy.map(({ player }) => player.name).join(", "))}">Academy scheduled · ${academy.length}</strong>` : ""}
         </div>
       </header>
       ${buckets.length ? `

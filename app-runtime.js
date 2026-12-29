@@ -159,6 +159,7 @@ import {
 } from "./src/modules/medical/index.mjs";
 import * as medicalRuntimeAccessors from "./src/modules/medical/medical-runtime-accessors.mjs";
 import { createSquadArchiveAction } from "./src/modules/squad/squad-archive-sync.mjs";
+import { createAcademyWorkspace } from "./src/modules/academy/index.mjs";
 import { createSquadArchiveAccountOption } from "./src/modules/squad/squad-archive-account-option.mjs";
 import { createGameSimulatorLazyRuntimeBridge } from "./src/modules/game-simulator/lazy-runtime-bridge.mjs";
 const {
@@ -829,9 +830,16 @@ function isSquadProfileListVisible() {
     && workspaceRuntimeComposition.profileStaffWorkspaceController.isArchiveViewActive());
 }
 function acceptSyncedSquad(nextState, fromStorageEvent = false) {
+  const academyChanged = JSON.stringify(playerProfilesState?.academy) !== JSON.stringify(nextState?.academy);
   const archivedIds = state => JSON.stringify((state?.archivedPlayers || []).map(player => player.id).sort());
   const changed = archivedIds(playerProfilesState) !== archivedIds(nextState);
   playerProfilesState = nextState;
+  if (hubState?.activeWorkspaceId === "academy") return renderAcademyWorkspace();
+  if (academyChanged && hubState?.activeWorkspaceId === "session-planner") {
+    if (shouldDeferCentralizedAppStateReload()) setCentralizedAppStateReloadPending(true);
+    else renderSessionPlannerWorkspace({ preserveDateStripScroll: true });
+    return;
+  }
   if (!changed || !hubState?.activeWorkspaceId) return;
   const view = getWorkspaceViewId(hubState.activeWorkspaceId);
   // Squad, Transfer Room and some storage listeners already refresh on every profile update.
@@ -1547,6 +1555,7 @@ escapeHtml,
 formatScheduleDateValue,
 getDashboardSessionTotalMinutes,
 getMedicalAvailabilityItems,
+getLatestMedicalRecord,
 getMedicalCoachComment,
 getMedicalPlayerAvailabilityStatusOption,
 getMedicalRecordStatus,
@@ -3002,6 +3011,30 @@ dashboardChatWidgetRuntimeFunctions = {
   requestDashboardChatScrollToLatest: dashboardChatWidgetRuntime.requestDashboardChatScrollToLatest || (() => {}),
   scrollDashboardChatActiveThreadToLatest: dashboardChatWidgetRuntime.scrollDashboardChatActiveThreadToLatest || (() => false),
 };
+const renderAcademyWorkspace = createAcademyWorkspace({
+  getRoot: () => ui.academyWorkspace,
+  getScope: () => {
+    const user = getCurrentPlatformUser();
+    return user?.id && getWorkspaceById("academy") && hubState?.activeWorkspaceId === "academy"
+      ? JSON.stringify([user.id, user.teamId, getCentralStateBridge()?.getReadScope?.()]) : "";
+  },
+  canEdit: () => {
+    const bridge = getCentralStateBridge();
+    return canCurrentUserEditWorkspace("academy") && (getPlatformAuthStore()?.isDevMode?.() === true ||
+      (bridge?.getReadScope?.() && [playerProfilesStorageKey, scheduleStorageKey].every(key => bridge.isKeyHydrated?.(key))));
+  },
+  getState: ensurePlayerProfilesState,
+  getEvents: () => (scheduleState || readScheduleState()).events || [],
+  getToday: () => formatScheduleDateValue(new Date()),
+  validatePlayerProfileFormValues, comparePlayerProfiles,
+  recordPlayerProfileChange: playerProfileRuntimeAccessors.recordPlayerProfileChange,
+  write: writePlayerProfilesState,
+  canOpenSession: () => Boolean(getWorkspaceById("session-planner")),
+  openSession: date => {
+    setActiveWorkspace("session-planner");
+    selectSessionPlannerDate(date);
+  },
+});
 const workspaceRuntimeComposition = createWorkspaceRuntimeComposition({
 getPeriodizationSaveState: () => readDataSafetyManifest()?.entries?.[periodizationStorageKey],
 periodizationReview: {
@@ -3233,6 +3266,7 @@ renderIdpWorkspace,
 renderMedicalTeamWorkspace,
 renderPerformanceWorkspace: platformRuntimeServices.renderPerformanceWorkspace,
 renderPeriodizationWorkspace,
+renderAcademyWorkspace,
 renderPlayerProfilesWorkspace,
 renderPlayerProfilesWorkspaceMessage,
 renderPlatformTeamLogoMark,

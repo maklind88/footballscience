@@ -36,6 +36,7 @@ The user may speak directly with any specialist chat or ask the Project Lead for
 | Tacticalboard | Session exercise board, drawing tools, pitch objects and board interaction | Must preserve Sessions integration and existing saved board data |
 | Exercise Library | Exercise records, folders, tags, archive/restore, versions and library workflows | Folder operations never delete or overwrite exercise ownership |
 | Squad Room | Squad roster, player profiles, temporary players, position/order display and Squad-owned status presentation | Medical owns clinical clearance; Scouting owns recruitment data; IDP owns development records |
+| Academy | Guest membership, availability by day, week and session views and schedule imports | Squad Room owns guest identities and persistence. Schedule owns team dates. Sessions consumes scheduled players. Medical owns clearance. |
 | IDP | Player development goals, interventions, reviews, evidence links, milestones and Player Board | References Squad identity and FS Player clips without duplicating either source of truth |
 | FS Player / Video Analysis | Video coding, clips, timelines, media, tracking, spatial analysis and analysis presentation assets | Does not own Squad identity, IDP plans, recruitment scouting, or global Presentation Mode shell |
 | Scouting / Football Science DB | Recruitment Scouting, Shadow XI, lists, reports, provider imports, global player identity and FSDB | Does not own Squad membership, IDP plans, Medical data, or FS Player video coding |

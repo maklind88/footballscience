@@ -4,6 +4,8 @@ const managerRoles = Object.freeze(["admin", "club-admin", "team-admin", "coach"
 const medicalAccessRoles = Object.freeze(["admin", "club-admin", "team-admin", "coach", "performance", "medical"]);
 const medicalEditRoles = Object.freeze(["admin", "club-admin", "team-admin", "medical", "performance"]);
 const transferRoomAdminRoles = Object.freeze(["admin", "team-admin"]);
+export const squadViewRoles = Object.freeze(["admin", "club-admin", "team-admin", "coach", "scout", "performance", "medical"]);
+export const squadEditRoles = Object.freeze(["admin", "club-admin", "team-admin", "coach", "scout"]);
 
 export const protectedStorageKeys = Object.freeze([
   "football-workspace-hub-v3",
@@ -312,10 +314,22 @@ export const platformModules = Object.freeze([
       "squad_players",
       "squad_roster_memberships",
     ]),
-    viewRoles: Object.freeze(["admin", "club-admin", "team-admin", "coach", "scout", "performance", "medical"]),
-    editRoles: Object.freeze(["admin", "club-admin", "team-admin", "coach", "scout"]),
+    viewRoles: squadViewRoles,
+    editRoles: squadEditRoles,
     emits: Object.freeze(["profile.updated"]),
     consumes: Object.freeze(["medical.availability-updated"]),
+  }),
+  Object.freeze({
+    id: "academy",
+    label: "Academy",
+    stage: "module",
+    permissionModuleId: "player-profiles",
+    storageKeys: Object.freeze([]),
+    futureTables: Object.freeze([]),
+    viewRoles: squadViewRoles,
+    editRoles: squadEditRoles,
+    emits: Object.freeze(["profile.updated"]),
+    consumes: Object.freeze(["profile.updated", "schedule.event-created", "schedule.event-updated"]),
   }),
   Object.freeze({
     id: "sdp",

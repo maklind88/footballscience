@@ -29,7 +29,7 @@ export function createSessionPlannerPlayerBoardProfiles({
           : "Daily medical log";
     const dateLabel = formatDateLabel(getState().selectedDate, "long");
     const squadContract = getBridgeContract(player);
-    const squadPrimaryRole = squadContract?.primaryRole || getBridgeRoleLabel(player) || "Not linked";
+    const squadPrimaryRole = squadContract?.primaryRole || getBridgeRoleLabel(player) || (squadContract ? "Not set" : "Not linked");
     const squadBestMatch = squadContract
       ? Object.entries(squadContract.roleFit || {})
         .filter(([role, score]) => getPlayerProfileRoleOptions().includes(role) && Number.isFinite(Number(score)))
@@ -47,7 +47,7 @@ export function createSessionPlannerPlayerBoardProfiles({
       </header>
       <div class="session-player-board-profile-kpis">
         <span>
-          <strong>${participation}%</strong>
+          <strong>${escapeHtml(item.planningLabel || participation + "%")}</strong>
           <small>Planned today</small>
         </span>
         <span>

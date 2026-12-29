@@ -57,6 +57,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
   const sessionPlannerMedicalAvailabilitySelectors = createSessionPlannerMedicalAvailabilitySelectors({
     buildMedicalPlayerFromPlayerProfile: deps.buildMedicalPlayerFromPlayerProfile,
     createMedicalRecordFromSquadAvailabilityBlock: deps.createMedicalRecordFromSquadAvailabilityBlock,
+    getLatestMedicalRecord: deps.getLatestMedicalRecord,
     getMedicalAvailabilityItems: deps.getMedicalAvailabilityItems,
     getMedicalRecordStatus: deps.getMedicalRecordStatus,
     getSelectedDate: deps.getSelectedMedicalDate,

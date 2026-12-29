@@ -3,6 +3,10 @@ import {
   getSessionPlannerMedicalBlockRule,
 } from "./session-planner-medical-block-rules.mjs";
 
+// An Academy guest may be called up before a coach has assigned a position.
+const hasUnassignedRole = (profile) => profile?.rosterType === "academy" &&
+  !profile.primaryRole && !profile.roleGroup && !profile.secondaryRoles?.length;
+
 export function createSessionPlannerPlayerInsights({
   deps, getSessionPlannerAvailabilityItems, getSessionPlannerSelectedBlock, getSessionPlannerSelectedSession,
   local,
@@ -74,7 +78,7 @@ export function createSessionPlannerPlayerInsights({
     return null;
   }
   function getSessionPlannerPlayerBoardProfileRoleFitMap(profile = {}) {
-    if (!profile) {
+    if (!profile || hasUnassignedRole(profile)) {
       return {};
     }
     if (profile.roleFit && typeof profile.roleFit === "object" && !Array.isArray(profile.roleFit)) {
@@ -133,7 +137,7 @@ export function createSessionPlannerPlayerInsights({
       availability_status: profile.status || player.availability_status,
       number: profile.number || player.number,
       name: profile.name || player.name,
-      position: profile.position || player.position,
+      position: profile.position || (hasUnassignedRole(profile) ? "" : player.position),
       photoUrl: profile.photoUrl || player.photoUrl,
       sourceUrl: profile.sourceUrl || player.sourceUrl,
       rosterOrder: Number.isFinite(Number(profile.rosterOrder)) ? Number(profile.rosterOrder) : player.rosterOrder,
@@ -167,7 +171,8 @@ export function createSessionPlannerPlayerInsights({
     if (!profile) {
       return null;
     }
-    return createSessionPlannerPlayerProfileContract(profile, local.sessionPlannerState?.selectedDate);
+    const contract = createSessionPlannerPlayerProfileContract(profile, local.sessionPlannerState?.selectedDate);
+    return contract && hasUnassignedRole(profile) ? { ...contract, roleFit: {} } : contract;
   }
   function getSessionPlannerPlayerBoardBridgeRoleLabel(player = {}) {
     const primaryRole = normalizePlayerProfileRole(player.primaryRole, "");

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bindAdminRuntimeBindings } from "../src/modules/admin/index.mjs";
+import { permissionModelFor, renderPermissionEditor } from "../src/modules/admin/admin-permission-editor.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -98,7 +99,7 @@ function createHarness() {
       getPlatformStructureState: () => ({ teams: [{ id: "team-1" }] }),
       getPlatformUsers: () => users,
       getUserTeamId: () => "team-1",
-      getWorkspaceAccessConfig: () => ({ home: { view: ["admin"], edit: ["admin"] } }),
+      getWorkspaceAccessConfig: () => ({ schedule: { view: ["admin"], edit: ["admin"] }, home: { view: ["admin"], edit: ["admin"] } }),
       hasUserFieldConflict: () => false,
       isCurrentPlatformUserAdmin: () => true,
       isPlatformAdminUser: () => true,
@@ -235,10 +236,12 @@ test("Admin runtime bindings preserve create, password, and update user behavior
 
 test("Admin runtime bindings preserve access and transfer room forms", async () => {
   const { calls, mutable, workspaceElement } = createHarness();
-  const accessControls = [
-    { dataset: { adminAccessWorkspace: "home", adminAccessRole: "coach" }, value: "edit" },
-    { dataset: { adminAccessWorkspace: "home", adminAccessRole: "player" }, value: "none" },
-  ];
+  const binding = { ownerId: "admin-1" };
+  const accessForm = createWorkspace();
+  renderPermissionEditor({ roles: ["admin", "coach"], users: [], label: role => role,
+    config: { schedule: { view: ["admin"], edit: ["admin"] } }, workspaces: [{ id: "schedule" }] }, binding);
+  binding.mount(accessForm);
+  permissionModelFor(accessForm).record("schedule", "edit");
   const transferControls = [
     { checked: false, dataset: { adminTransferRoomAccessUser: "user-2" } },
     { checked: true, dataset: { adminTransferRoomAccessUser: "user-3" } },
@@ -257,14 +260,13 @@ test("Admin runtime bindings preserve access and transfer room forms", async () 
 
   await workspaceElement.listeners.submit(createEvent(createTarget({
     closest: {
-      "#adminAccessForm": {
-        querySelectorAll: () => accessControls,
-      },
+      "#adminAccessForm": accessForm,
     },
   })));
   expect(mutable.hubState.repaired).toBe(true);
-  expect(mutable.hubState.workspaceAccess.home.view).toEqual(["admin", "coach"]);
-  expect(mutable.hubState.workspaceAccess.home.edit).toEqual(["admin", "coach"]);
+  expect(mutable.hubState.workspaceAccess.schedule.view).toEqual(["admin", "coach"]);
+  expect(mutable.hubState.workspaceAccess.schedule.edit).toEqual(["admin", "coach"]);
+  expect(mutable.hubState.workspaceAccess.home).toEqual({ view: ["admin"], edit: ["admin"] });
   expect(calls).toContain("write-hub");
-  expect(calls).toContainEqual(["render", "Access saved."]);
+  expect(calls).toContainEqual(["render", "Access saved on this device. Check sync status before relying on changes."]);
 });

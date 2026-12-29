@@ -1,6 +1,7 @@
 const { isDeepStrictEqual: equal } = require("node:util");
 const { hasModulePermission, getModulePermissionContract } = require("../../src/core/permission-matrix.cjs");
 const { staffContext } = require("./home-staff-context.js");
+const { accessAllowed } = require("./workspace-people.js");
 const { directory } = require("./reflection-readers.js");
 const { isUuid } = require("./leaderboard-contract.js");
 
@@ -40,7 +41,7 @@ async function allowed(actor, edit, config, resolve) {
     editors.includes(actor.role) ? "edit" : view.includes(actor.role) ? "view" : "none";
   if (level === "none" || (edit && level !== "edit")) return false;
   if (actor.role !== "admin") {
-    if (!["player-profiles", "schedule"].every(id => config[id]?.view?.includes(actor.role))) return false;
+    if (!["player-profiles", "schedule"].every(id => accessAllowed(actor, id, config[id]))) return false;
     if (edit && !config["player-profiles"].edit?.includes(actor.role)) return false;
   }
   return Boolean(await context(actor, config, resolve));

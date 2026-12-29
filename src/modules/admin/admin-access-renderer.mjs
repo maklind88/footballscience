@@ -1,11 +1,13 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderAcademyAccess } from "./admin-academy-access.mjs";
+import { renderPermissionEditor } from "./admin-permission-editor.mjs";
 
 export function createAdminAccessRenderer({
   escapeHtml = defaultEscapeHtml,
   getTransferRoomState,
   getTransferRoomAccessTeamId,
   getManagedWorkspaces,
+  renderIcon,
   getRoleLabel,
   getWorkspaceAccessConfig,
   normalizeWorkspaceAccessEntry,
@@ -53,56 +55,11 @@ export function createAdminAccessRenderer({
     renderAcademyAccessPanel: (users, currentUser) => renderAcademyAccess({
       users, currentUser, access: getWorkspaceAccessConfig(), getRoleLabel,
     }),
-    renderRoleAccessForm: (roles = []) => {
-      const accessConfig = getWorkspaceAccessConfig();
-      const accessRows = getManagedWorkspaces()
-        .filter((workspace) => workspace.id !== "academy")
-        .map((workspace) => {
-          const permission = normalizeWorkspaceAccessEntry(workspace.id, accessConfig[workspace.id]);
-          const viewRoles = new Set(workspace.requiresAdmin ? ["admin"] : permission.view);
-          const editRoles = new Set(workspace.requiresAdmin ? ["admin"] : permission.edit);
-          const roleControls = roles
-            .map((role) => {
-              const isLocked = workspace.requiresAdmin && role !== "admin";
-              const value = isLocked ? "none" : editRoles.has(role) ? "edit" : viewRoles.has(role) ? "view" : "none";
-              return `
-                <label class="admin-access-toggle admin-access-level${isLocked ? " is-locked" : ""}">
-                  <span>${escapeHtml(getRoleLabel(role))}</span>
-                  <select
-                    name="${escapeHtml(`${workspace.id}::${role}`)}"
-                    data-admin-access-workspace="${escapeHtml(workspace.id)}"
-                    data-admin-access-role="${escapeHtml(role)}"
-                    ${isLocked ? "disabled" : ""}
-                  >
-                    <option value="none"${value === "none" ? " selected" : ""}>Hidden</option>
-                    <option value="view"${value === "view" ? " selected" : ""}>View</option>
-                    <option value="edit"${value === "edit" ? " selected" : ""}>Edit</option>
-                  </select>
-                </label>
-              `;
-            })
-            .join("");
-          return `
-            <article class="admin-access-row">
-              <div class="admin-access-title">
-                <strong>${escapeHtml(workspace.title)}</strong>
-                <small>${workspace.requiresAdmin ? "Admin only" : escapeHtml(workspace.meta ?? "Module")}</small>
-              </div>
-              <div class="admin-access-roles">${roleControls}</div>
-            </article>
-          `;
-        })
-        .join("");
-
-      return `
-<form id="adminAccessForm" class="admin-access-card" aria-label="Workspace access">
-<div class="admin-access-list">${accessRows}</div>
-<div class="profile-form-footer admin-access-footer">
-<span>Platform admins have full access to the workspaces listed here.</span>
-<button type="submit">Save access</button>
-</div>
-</form>
-`;
+    renderRoleAccessForm: (roles = [], users = [], binding) => {
+      const workspaces = getManagedWorkspaces();
+      const raw = getWorkspaceAccessConfig();
+      const config = Object.fromEntries(workspaces.map(({ id }) => [id, normalizeWorkspaceAccessEntry(id, raw[id])]));
+      return renderPermissionEditor({ roles, users, workspaces, label: getRoleLabel, config, renderIcon }, binding);
     },
   };
 }

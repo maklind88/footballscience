@@ -1,6 +1,7 @@
 import { filterAdminUsers } from "./admin-workspace-view.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { createAdminReflectionReaders } from "./admin-reflection-readers.mjs";
+import { permissionModelFor } from "./admin-permission-editor.mjs";
 
 export function createAdminRuntimeService(deps = {}) {
   const {
@@ -328,7 +329,12 @@ export function createAdminRuntimeService(deps = {}) {
     const search = workspace.querySelector?.("[data-admin-user-search-input]");
     const adminSearchQuery = search?.value ?? "";
     const searchHadFocus = search?.matches(":focus");
+    const permissionBinding = {
+      ownerId: currentUser?.id,
+      previous: permissionModelFor(workspace.querySelector?.("#adminAccessForm"))?.draft,
+    };
     workspace.innerHTML = adminWorkspaceRenderer.renderWorkspace({
+      permissionBinding,
       adminAuditLoadedAt: state.adminAuditLoadedAt,
       adminSection: workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection,
       adminStructureSetupOpen: Boolean(workspace.querySelector?.("[data-admin-structure-setup][open]")),
@@ -356,6 +362,7 @@ export function createAdminRuntimeService(deps = {}) {
       structure,
       users,
     });
+    permissionBinding.mount?.(workspace.querySelector?.("#adminAccessForm"));
     call("mountTeamSeasons", workspace.querySelector?.("[data-admin-team-seasons]"));
     mountReflectionReaders(workspace.querySelector?.("[data-admin-reflection-readers]"));
     if (adminSearchQuery) filterAdminUsers(workspace, adminSearchQuery);
@@ -373,6 +380,7 @@ export function createAdminRuntimeService(deps = {}) {
       getHubState: deps.getHubState,
       setHubState: deps.setHubState,
       flushCentralStateWrites: deps.flushCentralStateWrites,
+      getAccessSaveEntry: deps.getAccessSaveEntry,
     };
   }
 

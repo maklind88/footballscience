@@ -230,8 +230,8 @@ export function createAdminWorkspaceRenderer(options = {}) {
           ${currentUserIsPlatformAdmin ? renderSection("permissions", `
             <header class="admin-section-heading"><h2>Permissions</h2></header>
             <details class="admin-card admin-settings-disclosure" data-admin-permission-panel="workspace"${adminPermissionsOpen.includes("workspace") ? " open" : ""}>
-              <summary>Workspace access</summary>
-              ${renderAdminRoleAccessForm(roles)}
+              <summary>Workspace access <span class="permission-caption">Roles, departments &amp; people</span></summary>
+              ${renderAdminRoleAccessForm(roles, users, context.permissionBinding, structure)}
             </details>
             <details class="admin-card admin-settings-disclosure" data-admin-permission-panel="transfer-room"${adminPermissionsOpen.includes("transfer-room") ? " open" : ""}>
               <summary>Transfer Room access</summary>

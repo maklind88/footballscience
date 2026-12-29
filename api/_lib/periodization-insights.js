@@ -39,9 +39,9 @@ async function teamCoachAccess(actor, { readAccess, canView, canEdit }, source) 
     if (!member) return denied();
     const access = await readAccess();
     for (const id of ["periodization", source]) {
-      if (!hasModulePermission(member, id, "read") || !canView(member, id, access)) return denied();
+      if (!hasModulePermission(member, id, "read") || !canView(actor, id, access)) return denied();
     }
-    if (canEdit && (!canEdit(member, "periodization", access) || !hasModulePermission(member, "periodization", "write"))) return denied();
+    if (canEdit && (!canEdit(actor, "periodization", access) || !hasModulePermission(member, "periodization", "write"))) return denied();
     return { ok: true, teamId: owner.teamId, organizationId: owner.organizationId };
   } catch {
     return unavailable();

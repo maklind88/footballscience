@@ -129,6 +129,7 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     platformAppearanceToneOptions,
   });
   const adminAccessRenderer = createAdminAccessRenderer({
+    renderIcon: deps.getTopIconSvg,
     escapeHtml,
     getTransferRoomState,
     getTransferRoomAccessTeamId: getTransferRoomAccessTeamId || getAdminTransferRoomAccessTeamId,
@@ -161,8 +162,10 @@ export function createPlatformWorkspaceRenderers(deps = {}) {
     renderAdminAccountSummary: (user) => adminUserRenderer.renderAccountSummary(user),
     renderAdminAuditLog: () => adminUserRenderer.renderAuditLog(),
     renderAdminGroupedUsers: (users, currentUser, structure) => adminUserRenderer.renderGroupedUsers(users, currentUser, structure),
-    renderAdminRoleAccessForm: (roles) => adminAccessRenderer.renderRoleAccessForm(roles),
     renderAdminAcademyAccessPanel: (users, currentUser) => adminAccessRenderer.renderAcademyAccessPanel(users, currentUser),
+    renderAdminRoleAccessForm: (roles, users, binding, structure) => adminAccessRenderer.renderRoleAccessForm(
+      roles, users.map(user => ({ ...user, teamName: getUserTeamName?.(user, structure) || user.teamName })), binding
+    ),
     renderAdminRoleOptions,
     renderAdminStructurePanel: (currentUser, structure, visibleUsers, options) => adminStructureRenderer.renderStructurePanel(currentUser, structure, visibleUsers, options),
     renderAdminTeamOptions,

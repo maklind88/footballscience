@@ -8,6 +8,7 @@ const { currentStaffTeam } = require("./schedule-agenda-staff.js");
 const { agendaConfig } = require("./schedule-agenda.js");
 const { readApprovedWindow } = require("./schedule-agenda-snapshot.js");
 const { workspaceAccess } = require("./home-training-notices.js");
+const { accessAllowed } = require("./workspace-people.js");
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 
 // Team selection is a hint. The live staff membership, not the requested ID or UI role, grants access.
@@ -46,9 +47,9 @@ async function staffContext(actor, requested, {
   };
   const access = await getAccess(readRecord);
   const canView = id => hasModulePermission(actor, id, "read")
-    && (actor.role === "admin" || access[id]?.view?.includes(actor.role) === true);
+    && (actor.role === "admin" || accessAllowed(actor, id, access[id]));
   const canEdit = id => canView(id) && hasModulePermission(actor, id, "write")
-    && (actor.role === "admin" || access[id]?.edit?.includes(actor.role) === true);
+    && (actor.role === "admin" || accessAllowed(actor, id, access[id], true));
   const stamp = now();
   const ctx = { actor, platform, team, role: actor.role, now: stamp, deps, canView, canEdit };
   if (canView("schedule")) {

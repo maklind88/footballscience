@@ -2,6 +2,8 @@ import { filterAdminUsers, showAdminSection } from "./admin-workspace-view.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { refreshAcademyForm, submitAcademyAccess } from "./admin-academy-access.mjs";
+import { permissionModelFor } from "./admin-permission-editor.mjs";
+import { applyPermissionChanges, matchesAccessReceipt } from "./admin-permission-model.mjs";
 
 function getStateValue(state = {}, key, fallback = undefined) {
   const getter = state[`get${key}`];
@@ -343,7 +345,7 @@ export function bindAdminRuntimeBindings(deps = {}) {
       return;
     }
     const accessForm = event.target.closest("#adminAccessForm");
-    if (accessForm) submitAccessForm(event, accessForm);
+    if (accessForm) await submitAccessForm(event, accessForm);
   };
 
   const onDraftInput = (event) => {
@@ -439,36 +441,71 @@ export function bindAdminRuntimeBindings(deps = {}) {
     renderAdmin(hasChanges ? "Transfer Room access saved." : "Transfer Room access is already up to date.");
   }
 
-  function submitAccessForm(event, accessForm) {
+  async function submitAccessForm(event, accessForm) {
     event.preventDefault();
     if (!actions.isPlatformAdminUser?.(getCurrentUser(actions))) {
       renderAdmin("Platform admin required.");
       return;
     }
-    const roles = actions.getPlatformRoles?.();
-    const controls = Array.from(accessForm.querySelectorAll("[data-admin-access-workspace][data-admin-access-role]"));
-    const nextAccess = { ...actions.getWorkspaceAccessConfig?.() };
-    actions.getAdminManagedWorkspaces?.().forEach((workspace) => {
-      if (workspace.id === "academy") return;
-      if (workspace.requiresAdmin) {
-        nextAccess[workspace.id] = { view: ["admin"], edit: ["admin"] };
-        return;
+    const model = permissionModelFor(accessForm);
+    if (!model || model.draft.saving || model.draft.ownerId !== getCurrentUser(actions)?.id || !model.draft.changes.size) return;
+    const report = message => {
+      const status = accessForm.querySelector?.("[data-permission-feedback]");
+      if (status) status.textContent = message;
+    };
+    const otherDraft = [...(workspaceElement.querySelectorAll?.("#adminAcademyAccessForm select, #adminTransferRoomAccessForm input") ?? [])]
+      .some(input => input.tagName === "SELECT" ? input.value !== input.dataset.initial : input.checked !== input.defaultChecked);
+    if (otherDraft) return report("Save or undo your changes in Academy or Transfer Room first.");
+    const hubKey = "football-workspace-hub-v3";
+    const bridge = win?.footballScienceCentralState;
+    const central = bridge?.isCentralKey?.(hubKey) && !actions.getPlatformAuthStore?.()?.isDevMode?.();
+    const scope = bridge?.getReadScope?.();
+    const revision = () => Number(bridge?.getStatus?.()?.metadata?.[hubKey]?.revision ?? 0);
+    const before = revision();
+    if (central && (!scope || !bridge.isKeyHydrated?.(hubKey))) return report("Wait for permissions to finish loading.");
+    const current = actions.getWorkspaceAccessConfig();
+    const error = model.validate(current, getUsers(actions));
+    if (error) {
+      renderAdmin(error);
+      return;
+    }
+    const previous = getStateValue(state, "HubState");
+    const changes = [...model.draft.changes.values()];
+    const workspaceAccess = applyPermissionChanges(current, changes);
+    setStateValue(state, "HubState", actions.repairWorkspaceState({ ...previous, workspaceAccess }));
+    if (!actions.writeWorkspaceHubState?.()) {
+      setStateValue(state, "HubState", previous);
+      renderAdmin("Could not save access on this device. Your draft is still open.");
+      return;
+    }
+    let message = "Access saved on this device. Check sync status before relying on changes.";
+    if (central) {
+      model.draft.saving = true;
+      accessForm.inert = true;
+      report("Saving access…");
+      message = "Server confirmation pending. Check sync status before relying on these permissions.";
+      try {
+        await state.flushCentralStateWrites();
+        const saved = state.getAccessSaveEntry?.();
+        if (revision() > before && Number(saved?.serverRevision) === revision() &&
+            saved.pendingCentralSync === false && !saved.localWritePrepared &&
+            matchesAccessReceipt(bridge.getCachedValue(hubKey), changes)) {
+          message = "Access saved centrally.";
+        }
+      } catch {
+        // Keep the existing sync queue and local recovery copy intact.
+      } finally {
+        accessForm.inert = false;
+        model.draft.saving = false;
       }
-      const viewRoles = new Set(["admin"]);
-      const editRoles = new Set(["admin"]);
-      controls.filter((control) => control.dataset.adminAccessWorkspace === workspace.id).forEach((control) => {
-        const role = control.dataset.adminAccessRole;
-        if (!roles.includes(role)) return;
-        if (control.value === "view" || control.value === "edit") viewRoles.add(role);
-        if (control.value === "edit") editRoles.add(role);
-      });
-      nextAccess[workspace.id] = { view: Array.from(viewRoles), edit: Array.from(editRoles).filter((role) => viewRoles.has(role)) };
-    });
-    const nextHubState = { ...getStateValue(state, "HubState"), workspaceAccess: nextAccess };
-    setStateValue(state, "HubState", actions.repairWorkspaceState?.(nextHubState));
-    actions.writeWorkspaceHubState?.();
+      if (bridge.getReadScope() !== scope || model.draft.ownerId !== getCurrentUser(actions)?.id) return;
+    }
+    for (const [key, entry] of model.draft.changes) {
+      if (changes.includes(entry)) model.draft.changes.delete(key);
+    }
+    model.draft.review = false;
     actions.renderWorkspaceChrome?.();
-    renderAdmin("Access saved.");
+    renderAdmin(message);
   }
 
   workspaceElement.addEventListener("click", onClick);

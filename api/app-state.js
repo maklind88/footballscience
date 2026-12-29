@@ -26,6 +26,7 @@ const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authoriz
 const { hasSquadArchiveHistory, reconcileSquadArchive } = require("./_lib/squad-roster-archive.js");
 const academySchedule = require("./_lib/academy-schedule.js");
 const academyAccess = require("./_lib/academy-access.js");
+const workspacePeople = require("./_lib/workspace-people.js");
 const warmUpAccess = require("./_lib/session-warm-up-access.js");
 const {
   isAppStateDatabaseEnabled,
@@ -447,6 +448,7 @@ function normalizeWorkspaceAccessEntry(workspaceId, entry) {
     return {
       view,
       edit: normalizeRoleList(edit, ["admin"]),
+      ...(workspacePeople.validPeople(workspaceId, entry?.people) ? { people: entry.people } : {}),
     };
   };
 
@@ -479,10 +481,8 @@ function normalizeWorkspaceAccessConfig(config = {}) {
     ...Object.keys(config || {}),
   ]);
 
-  return Array.from(workspaceIds).reduce((normalized, workspaceId) => {
-    normalized[workspaceId] = normalizeWorkspaceAccessEntry(workspaceId, config?.[workspaceId]);
-    return normalized;
-  }, {});
+  return Object.fromEntries(Array.from(workspaceIds, workspaceId =>
+    [workspaceId, normalizeWorkspaceAccessEntry(workspaceId, config?.[workspaceId])]));
 }
 
 function objectPathForKey(key) {
@@ -2219,11 +2219,13 @@ function summarizeWorkspaceAccessChanges(previousRawValue, nextRawValue) {
 
     const changedUsers = workspaceId === "academy" &&
       JSON.stringify(previousPermission.users) !== JSON.stringify(nextPermission.users);
-    if (previousView !== nextView || previousEdit !== nextEdit || changedUsers) {
+    const peopleChanged = workspacePeople.changedPeople(previousPermission.people, nextPermission.people);
+    if (previousView !== nextView || previousEdit !== nextEdit || changedUsers || peopleChanged) {
       changes.push({
         workspaceId,
-        from: previousPermission,
-        to: nextPermission,
+        from: { view: previousPermission.view, edit: previousPermission.edit },
+        to: { view: nextPermission.view, edit: nextPermission.edit },
+        ...(peopleChanged ? { peopleChanged } : {}),
       });
     }
 
@@ -2236,9 +2238,8 @@ function canActorViewWorkspace(actor, workspaceId, accessConfig = {}) {
     return true;
   }
 
-  const role = actor?.role || "guest";
   const permission = normalizeWorkspaceAccessEntry(workspaceId, accessConfig[workspaceId]);
-  return permission.view.includes(role);
+  return workspacePeople.accessAllowed(actor, workspaceId, permission);
 }
 
 function canActorEditWorkspace(actor, workspaceId, accessConfig = {}) {
@@ -2246,9 +2247,8 @@ function canActorEditWorkspace(actor, workspaceId, accessConfig = {}) {
     return true;
   }
 
-  const role = actor?.role || "guest";
   const permission = normalizeWorkspaceAccessEntry(workspaceId, accessConfig[workspaceId]);
-  return permission.view.includes(role) && permission.edit.includes(role);
+  return workspacePeople.accessAllowed(actor, workspaceId, permission, true);
 }
 
 function stableJsonValue(value) {
@@ -2431,7 +2431,7 @@ function createDelegatedTeamLogoStructureWrite(actor, rawValue, previousRawValue
   return { ok: true, value: JSON.stringify(mergedState), merged: true };
 }
 
-function sanitizeWorkspaceHubRead(rawValue, accessConfig = {}) {
+function sanitizeWorkspaceHubRead(actor, rawValue, accessConfig = {}) {
   const hubState = safeParseJson(rawValue, {});
   if (!hubState || typeof hubState !== "object") {
     return rawValue;
@@ -2440,30 +2440,39 @@ function sanitizeWorkspaceHubRead(rawValue, accessConfig = {}) {
 
   return JSON.stringify({
     ...sharedState,
-    workspaceAccess: normalizeWorkspaceAccessConfig(accessConfig),
+    workspaceAccess: workspacePeople.projectPeople(actor, normalizeWorkspaceAccessConfig(accessConfig)),
   });
 }
 
-async function sanitizeWorkspaceHubWriteForActor(actor, rawValue, context) {
-  const nextState = safeParseJson(rawValue, {});
-  if (!nextState || typeof nextState !== "object" || Array.isArray(nextState)) {
+async function authorizeWorkspaceHubWrite(actor, rawValue, removed, { previousEntry, clientBaseRevision, batchSeed }) {
+  const admin = workspacePeople.accessAdmin(actor);
+  if (removed && !admin) return { ok: false, reason: "Only admins can remove workspace settings." };
+  const revision = getStateEntryRevision(previousEntry);
+  if ((clientBaseRevision ?? 0) !== revision) {
+    return { ok: false, status: 409, currentRevision: revision, missingBaseRevision: clientBaseRevision == null,
+      reason: "Refresh workspace permissions and review the latest settings before saving." };
+  }
+  if (removed) return { ok: true, value: rawValue };
+  const next = safeParseJson(rawValue);
+  const previous = previousEntry && !previousEntry.removed ? safeParseJson(previousEntry.value) : {};
+  if ([previous, next].some(value => !value || typeof value !== "object" || Array.isArray(value))) {
     return { ok: false, status: 400, reason: "Invalid workspace settings." };
   }
-  const { activeWorkspaceId, ...sharedNextState } = nextState;
-  const currentState = safeParseJson(context.previousEntry?.value || "{}", {});
-  const admin = actor?.role === "admin";
-  const workspaceAccess = normalizeWorkspaceAccessConfig(
-    (admin ? sharedNextState.workspaceAccess : currentState?.workspaceAccess) || {}
-  );
-  const result = await academyAccess.protect(actor, currentState?.workspaceAccess?.academy,
-    context.batchSeed ? null : sharedNextState.workspaceAccess?.academy, workspaceAccess);
-  if (result.ok === false) return result;
-  workspaceAccess.academy = result.value;
-  return { ok: true, value: JSON.stringify({
-    ...sharedNextState,
-    workspaces: admin ? sharedNextState.workspaces : currentState?.workspaces || sharedNextState.workspaces,
-    workspaceAccess,
-  }) };
+  // Use the same snapshot as the revision guard. Unprivileged clients may
+  // round-trip an actor-specific projection but cannot change access rules.
+  const merged = workspacePeople.mergeAccess(previous.workspaceAccess, admin ? next.workspaceAccess : {});
+  if (!merged) return { ok: false, status: 400, reason: "Invalid workspace permissions." };
+  const { activeWorkspaceId, ...shared } = { ...previous, ...next };
+  if (!admin) shared.workspaces = previous.workspaces || next.workspaces;
+  shared.workspaceAccess = normalizeWorkspaceAccessConfig(merged);
+  if (admin && !workspacePeople.validRoleChanges(normalizeWorkspaceAccessConfig(previous.workspaceAccess), shared.workspaceAccess)) {
+    return { ok: false, status: 400, reason: "This role cannot receive the selected workspace access." };
+  }
+  const academy = await academyAccess.protect(actor, previous.workspaceAccess?.academy,
+    batchSeed ? null : next.workspaceAccess?.academy, shared.workspaceAccess);
+  if (academy.ok === false) return academy;
+  shared.workspaceAccess.academy = academy.value;
+  return { ok: true, value: JSON.stringify(shared) };
 }
 
 function canActorViewPrivateMedical(actor) {
@@ -3035,6 +3044,7 @@ async function appendDataSafetyWriteAudit(actor, previousEntry, nextEntry, merge
 }
 
 async function authorizeStateWrite(actor, key, rawValue, removed = false, context = {}) {
+  if (key === WORKSPACE_HUB_KEY) return authorizeWorkspaceHubWrite(actor, rawValue, removed, context);
   if (key === presentation.key) {
     return presentation.protect(actor, rawValue, { ...context, removed, databaseEnabled: isAppStateDatabaseEnabled() });
   }
@@ -3100,23 +3110,11 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
       return protectTransferRoomStateValue(rawValue, { ...context, actor });
     }
 
-    if (key === WORKSPACE_HUB_KEY && !removed) {
-      return sanitizeWorkspaceHubWriteForActor(actor, rawValue, context);
-    }
-
     return { ok: true, value: rawValue };
   }
 
   if (ADMIN_ONLY_STATE_KEYS.has(key)) {
     return { ok: false, reason: "Only admins can sync this data centrally." };
-  }
-
-  if (key === WORKSPACE_HUB_KEY) {
-    if (removed) {
-      return { ok: false, reason: "Only admins can remove workspace settings." };
-    }
-
-    return sanitizeWorkspaceHubWriteForActor(actor, rawValue, context);
   }
 
   if (key === PLATFORM_STRUCTURE_KEY) {
@@ -3213,7 +3211,7 @@ async function filterStateEntriesForActor(actor, entries = {}, { includeHub = tr
     }
 
     if (key === WORKSPACE_HUB_KEY) {
-      if (hubConfig) filtered[key] = sanitizeWorkspaceHubRead(value, hubConfig);
+      if (hubConfig) filtered[key] = sanitizeWorkspaceHubRead(actor, value, hubConfig);
       else if (!includeHub) filtered[key] = "{}";
       return filtered;
     }
@@ -3257,7 +3255,7 @@ async function filterStateEntriesForActor(actor, entries = {}, { includeHub = tr
 async function projectWriteEntry(actor, entry, accessFor) {
   if (entry.key === WORKSPACE_HUB_KEY && !entry.removed) {
     const config = await academyAccess.project(actor, getWorkspaceAccessConfigFromHubValue(entry.value));
-    const value = sanitizeWorkspaceHubRead(entry.value, config);
+    const value = sanitizeWorkspaceHubRead(actor, entry.value, config);
     return { ...entry, value, hash: hashStateValue(value) };
   }
   if (entry.key === PLAYER_PROFILES_KEY && !entry.removed) {
@@ -3715,7 +3713,7 @@ async function applyStateEntries(actor, entries = {}, metadata = {}) {
       if (changedAccess.length) {
         await appendAuditLog(actor, {
           action: "access.updated",
-          summary: "Updated role access permissions",
+          summary: "Updated workspace access permissions",
           details: { changedAccess },
         });
       }
@@ -4312,7 +4310,7 @@ module.exports = async (req, res) => {
       if (changedAccess.length) {
         await appendAuditLog(actor, {
           action: "access.updated",
-          summary: "Updated role access permissions",
+          summary: "Updated workspace access permissions",
           details: {
             changedAccess,
           },

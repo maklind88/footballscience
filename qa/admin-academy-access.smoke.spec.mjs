@@ -91,6 +91,8 @@ test("Platform admins manage role defaults and individual permissions independen
   expect(db.hub.workspaceAccess.academy).toEqual(approved);
   await expect(link).toHaveCount(1);
   await page.locator('[data-admin-permission-panel="workspace"] summary').click();
+  await expect(page.locator("#adminAccessForm").getByRole("button", { name: "Save access" })).toBeDisabled();
+  await page.locator('#adminAccessForm [data-permission-level="periodization"]').selectOption("view");
   await page.locator("#adminAccessForm").getByRole("button", { name: "Save access" }).click();
   await expect.poll(() => db.posts.length).toBe(2);
   expect(db.hub.workspaceAccess.academy).toEqual(approved);

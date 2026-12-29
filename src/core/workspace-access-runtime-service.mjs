@@ -2,6 +2,7 @@ import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
 import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
 import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
 import { academyAccessLevel, normalizeAcademyAccess } from "../modules/academy/academy-access.mjs";
+import { normalizePeople, personalLevel } from "./workspace-person-access.mjs";
 
 const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
 // A personal workspace has no shared settings, hub record or role override.
@@ -58,6 +59,7 @@ view.includes(role)
 return {
 view,
 edit: normalizeWorkspaceRoleList(edit, ["admin"]),
+...normalizePeople(workspaceId, entry?.people),
 };
 };
 if (Array.isArray(entry)) {
@@ -135,6 +137,8 @@ if (workspace.requiresAdmin) {
 return isPlatformManagementUser(user);
 }
 const permission = normalizeWorkspaceAccessEntry(workspace.id, accessConfig[workspace.id]);
+const override = personalLevel(permission, user);
+if (override !== undefined) return override === "view" || override === "edit";
 if (!permission.view.length) {
 return true;
 }
@@ -172,6 +176,8 @@ if (!isPlatformStaffUser(user)) {
 return false;
 }
 const permission = normalizeWorkspaceAccessEntry(workspaceId, accessConfig[workspaceId]);
+const override = personalLevel(permission, user);
+if (override !== undefined) return override === "edit";
 return permission.view.includes(normalizedRole) && permission.edit.includes(normalizedRole);
 }
 function canCurrentUserEditWorkspace(workspaceId) { return canUserEditWorkspace(workspaceId); }

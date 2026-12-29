@@ -1,5 +1,6 @@
 const { DateTime } = require("luxon");
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
+const { accessAllowed } = require("./workspace-people.js");
 const { membershipCoversTeam } = require("./leaderboard-scope.js");
 const { isUuid } = require("./leaderboard-contract.js");
 const { readAppStateRecord } = require("./app-state-records-database.js");
@@ -37,12 +38,13 @@ async function workspaceAccess(read = readAppStateRecord) {
 }
 
 const canView = (actor, key, access) => hasModulePermission(actor, key, "read")
-  && access[key]?.view?.includes(actor.role);
+  && accessAllowed(actor, key, access[key]);
 const canEdit = (actor, key, access) => hasModulePermission(actor, key, "write")
-  && canView(actor, key, access) && access[key]?.edit?.includes(actor.role);
+  && canView(actor, key, access) && accessAllowed(actor, key, access[key], true);
 
-function canReflectRole(role, access) {
-  return coachRoles.has(role) && canEdit({ role }, "session-planner", access) && canView({ role }, "schedule", access);
+function canReflectRole(role, access, actor) {
+  const person = actor?.role === role ? actor : { role };
+  return coachRoles.has(role) && canEdit(person, "session-planner", access) && canView(person, "schedule", access);
 }
 
 // Verify the actual owner before reading any of the legacy, globally keyed snapshots.
@@ -62,7 +64,7 @@ async function permissions(ctx, deps) {
   if (owner?.teamId !== team.id || owner.organizationId !== team.organizationId) return null;
   const read = deps.readRecord || readAppStateRecord;
   const access = await workspaceAccess(read);
-  if (![member, actor].every(person => canReflectRole(person.role, access))) return null;
+  if (![member, actor].every(person => canReflectRole(person.role, access, actor))) return null;
   return { read, access };
 }
 

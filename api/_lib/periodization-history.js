@@ -97,8 +97,12 @@ async function resolveAccess(actor, { readAccess, canView, canEdit,
   const team = platform.scope.teams.find(t => t.id === tenant.teamId && t.organizationId === tenant.organizationId);
   if (!team) return denied;
   const config = await readAccess();
+  // A membership row's id is not the person's auth id. Apply an exception only
+  // when the current account role also holds that role in the owning team.
   const roles = platform.scope.memberships.filter(m => m.organizationId === team.organizationId &&
-    membershipCoversTeam(m, team) && hasModulePermission(m, "periodization", "read") && canView(m, "periodization", config));
+    membershipCoversTeam(m, team) && hasModulePermission(m, "periodization", "read"))
+    .map(m => m.role === actor.role ? actor : { role: m.role })
+    .filter(m => canView(m, "periodization", config));
   if (!roles.length || !canView(actor, "periodization", config)) return denied;
   const canRestore = canEdit(actor, "periodization", config) && hasModulePermission(actor, "periodization", "restore") &&
     roles.some(m => canEdit(m, "periodization", config) && hasModulePermission(m, "periodization", "restore") &&

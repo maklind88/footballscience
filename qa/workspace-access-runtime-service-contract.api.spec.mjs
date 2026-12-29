@@ -131,6 +131,34 @@ test("Workspace access runtime preserves view and edit permission behavior", () 
   expect(service.canUserEditWorkspace("leaderboard", { role: "coach" })).toBe(false);
 });
 
+test("Personal settings affect navigation and editing for the reviewed account and role only", () => {
+  const user = { role: "coach", id: "ce828121-486e-49d8-a91a-a178bea39163", status: "active" };
+  const { service, state, win } = createService({ currentUser: user });
+  const rule = { role: "coach", level: "none" };
+  const schedule = service.getWorkspaceByIdFromPool("schedule");
+  state.hubState.workspaceAccess = {
+    schedule: { view: ["coach", "guest"], edit: ["coach"], people: { [user.id]: rule } },
+    "session-planner": { view: ["coach"], edit: ["coach"], people: { [user.id]: rule } },
+  };
+  expect(service.getSafeWorkspaceId("schedule")).not.toBe("schedule");
+  expect(service.canUserEditWorkspace("schedule", user)).toBe(false);
+  expect(service.canUserAccessWorkspace(schedule, { ...user, role: "guest" })).toBe(true);
+  expect(service.canUserEditWorkspace("schedule", { ...user, id: "ce828121-486e-49d8-a91a-a178bea39164" })).toBe(true);
+  expect(service.canUserEditWorkspace("session-planner", user)).toBe(true);
+  rule.level = "view";
+  expect(service.getSafeWorkspaceId("schedule")).toBe("schedule");
+  expect(service.canUserEditWorkspace("schedule", user)).toBe(false);
+  state.hubState.workspaceAccess.schedule.edit = [];
+  rule.level = "edit";
+  expect(service.canUserEditWorkspace("schedule", user)).toBe(true);
+  expect(service.canUserEditWorkspace("schedule", { ...user, playerOnly: true })).toBe(false);
+  expect(service.canUserEditWorkspace("schedule", { ...user, status: "paused" })).toBe(false);
+  expect(service.writeWorkspaceHubState()).toBe(true);
+  expect(service.readWorkspaceHubState().workspaceAccess.schedule.people[user.id]).toEqual(rule);
+  win.localStorage.setItem = () => { throw new Error("full"); };
+  expect(service.writeWorkspaceHubState()).toBe(false);
+});
+
 test("Workspace access runtime normalizes access once per pool query", () => {
   const { service, state } = createService();
   let accessEntryReads = 0;

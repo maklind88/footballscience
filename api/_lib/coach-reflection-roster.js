@@ -19,7 +19,8 @@ async function reflectionRoster(ctx, deps = {}) {
   for (const { id, name, title, appointments } of people.values()) {
     // Administrative access alone does not make someone a coach. The owner also coaches.
     const coaches = /\bcoach\b|tränare\b/i.test(title) || (id === ctx.actor.id && !title);
-    const roles = appointments.filter(m => (m.role === "coach" || coaches) && canReflectRole(m.role, access));
+    const roles = appointments.filter(m => (m.role === "coach" || coaches) &&
+      canReflectRole(m.role, access, { id, role: m.role, status: "active" }));
     if (!roles.length) continue;
     const dates = roles.map(m => startDate(m.since, ctx.zone || "America/New_York")).filter(Boolean);
     roster.push({ id, name, since: dates.sort()[0] || "" });

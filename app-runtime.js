@@ -1737,6 +1737,7 @@ squadProfileSupportRenderer,
 squadRosterRenderer,
 squadWorkspaceRenderer,
 } = createPlatformWorkspaceRenderers({
+getTopIconSvg,
 canOpenPerformancePlan: () => {
   const user = getCurrentPlatformUser();
   const teamId = user?.teamId || user?.team_id || getPlatformTeamDisplayTeam()?.id;
@@ -1837,6 +1838,7 @@ function canOpenPlayerApp() {
     workspaceRuntimeComposition.profileStaffWorkspaceController.canManagePlayerApp();
 }
 adminRuntimeService = createAdminRuntimeService({
+getAccessSaveEntry: () => readDataSafetyManifest()?.entries?.[workspaceHubStorageKey],
 adminWorkspaceRenderer,
 mountTeamSeasons: dashboardRuntimeController.mountTeamSeasons,
 canOpenPlayerApp,

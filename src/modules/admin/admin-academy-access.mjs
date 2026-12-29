@@ -1,6 +1,7 @@
 import { squadEditRoles, squadViewRoles } from "../../core/platform-contracts.mjs";
 import { platformDefaultTeamId } from "../../core/app-runtime-constants.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
+import { personalLevel } from "../../core/workspace-person-access.mjs";
 import { defaultEscapeHtml as esc } from "../../core/default-escape-html.mjs";
 import { normalizeAcademyAccess, academyAccessLevel } from "../academy/academy-access.mjs";
 
@@ -12,8 +13,11 @@ const roles = ["coach", "scout", ...squadViewRoles.filter(role => !["coach", "sc
 const displayedName = user => [user.firstName, user.lastName].filter(Boolean).join(" ") ||
   user.name || user.username || user.email || "Staff member";
 
-function levels(role, access) {
-  const readable = id => role === "admin" || access[id]?.view?.includes(role);
+function levels(role, access, user) {
+  const readable = id => {
+    const level = user && personalLevel(access[id], user);
+    return level ? level !== "none" : role === "admin" || access[id]?.view?.includes(role);
+  };
   if (!squadViewRoles.includes(role) || !readable("schedule") || !readable("player-profiles")) return ["none"];
   const writable = squadEditRoles.includes(role) &&
     (role === "admin" || access["player-profiles"]?.edit?.includes(role));
@@ -30,8 +34,10 @@ function teamStaff(users, currentUser) {
   return active;
 }
 
-function control(role, name, selected, access, userId = "", inherited = "") {
-  const allowed = levels(role, access);
+function control(role, name, selected, access, user, inherited = "") {
+  const userId = user?.id;
+  const allowed = levels(role, access, user);
+  if (userId && allowed.length === 1) return "<small>Requires Schedule and Squad Room</small>";
   const options = userId ? ["inherit", ...allowed] : allowed;
   const value = options.includes(selected) ? selected : "none";
   return `<select aria-label="${esc(name)}" data-academy-access-role="${esc(role)}"
@@ -62,7 +68,7 @@ export function renderAcademyAccess({ users = [], currentUser, access, getRoleLa
     const info = [role, user.title && ![role, "Coach"].includes(user.title) && user.title].filter(Boolean).join(" · ");
     return `<label data-academy-access-row>
       <span><strong>${esc(name + current)}</strong><small>${esc(info)}</small></span>
-      ${control(user.role, name + current, entry.users[user.id] || "inherit", access, user.id, defaults[user.role])}
+      ${control(user.role, name + current, entry.users[user.id] || "inherit", access, user, academyAccessLevel({ role: user.role }, entry))}
     </label>`;
   });
   return `<form id="adminAcademyAccessForm" class="admin-access-card admin-academy" aria-label="Academy access"
@@ -96,8 +102,11 @@ export function refreshAcademyForm(form) {
   let count = 0;
   for (const row of form.querySelectorAll("[data-academy-access-row]")) {
     const input = row.querySelector("select");
-    const level = defaults[input.dataset.academyAccessRole];
-    input.querySelector('[value="inherit"]').textContent = "Use role · " + label[level];
+    if (input) {
+      const role = input.dataset.academyAccessRole;
+      const root = controls.find(item => !item.dataset.academyAccessUser && item.dataset.academyAccessRole === role);
+      if (!root?.disabled) input.querySelector('[value="inherit"]').textContent = "Use role · " + label[defaults[role]];
+    }
     const name = searchText(row.querySelector("span").textContent);
     row.hidden = !terms.every(word => name.includes(word));
     if (!row.hidden) count++;
@@ -117,7 +126,7 @@ function updateEntry(form, users, access) {
   for (const { value, dataset } of form.querySelectorAll("select")) {
     const { academyAccessRole: role, academyAccessUser: id, initial } = dataset;
     if (value === initial) continue;
-    const permitted = levels(role, access);
+    const permitted = levels(role, access, id && users.get(id));
     if (!roles.includes(role) || !(permitted.includes(value) || (id && value === "inherit"))) return null;
     if (id) {
       if (users.get(id)?.role !== role || (previous.users[id] || "inherit") !== initial) return null;

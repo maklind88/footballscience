@@ -161,7 +161,7 @@ for (const width of [1280, 455]) {
     });
 
     test("Sessions Print session", async ({ page, baseURL }) => {
-      const read = await openDialogWorkspace(page, baseURL, "session-planner");
+      const read = await openDialogWorkspace(page, baseURL, "session-planner", { duplex: true });
       const opener = page.locator("[data-session-open-print]");
       await opener.click();
       const dialog = await keyboard(page, "Print session");

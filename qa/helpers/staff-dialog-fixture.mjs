@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { installSdpAppFixture, waitForStorageHealthApp } from "./sdp-app-fixture.mjs";
 
 // Keep production asset checks read-only as well. Never use a real account, roster or endpoint.
-export async function openDialogWorkspace(page, baseURL, workspace, { roster = false } = {}) {
+export async function openDialogWorkspace(page, baseURL, workspace, { roster = false, duplex = false } = {}) {
   const origin = new URL(baseURL).origin;
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -24,6 +24,12 @@ export async function openDialogWorkspace(page, baseURL, workspace, { roster = f
         blocks: [{ id: "a", label: "Block 1", title: "Test exercise" }] },
     } },
   };
+  // A single landscape page fits entirely on a narrow phone. Use an
+  // actual two-sided session for the scroll preservation assertion.
+  if (duplex) data[sessionKey].sessions[date].blocks.push(
+    { id: "b", label: "Block 2", title: "Second exercise" },
+    { id: "c", label: "Block 3", title: "Final exercise" },
+  );
   if (roster) {
     const players = data["football-player-profiles-v1"].players;
     players.push({ ...players[0], id: "p2", name: "QA Second", birthDate: "2001" + date.slice(4) });
@@ -36,7 +42,17 @@ export async function openDialogWorkspace(page, baseURL, workspace, { roster = f
   }
   await page.route("**/api/app-state**", route => {
     if (route.request().method() !== "GET") return route.abort();
-    const keys = (new URL(route.request().url()).searchParams.get("keys") || "").split(",").filter(Boolean);
+    const params = new URL(route.request().url()).searchParams;
+    // Meeting access has a dedicated authenticated response, not a state envelope.
+    if (params.get("presentationGate") === "1") {
+      if (route.request().headers().authorization !== `Bearer qa-set-pieces-token-${server.actor.id}` ||
+          params.get("date") !== date || params.get("meetingType") !== "team") {
+        return route.fulfill({ status: 403, json: { ok: false } });
+      }
+      // No deck exists in this fixture. Its revision is independent of the session revision.
+      return route.fulfill({ json: { ok: true, userId: server.actor.id, mode: "open", version: "", revision: 0 } });
+    }
+    const keys = (params.get("keys") || "").split(",").filter(Boolean);
     const present = Object.keys(data).filter(key => !keys.length || keys.includes(key));
     return route.fulfill({ json: {
       ok: true, entries: Object.fromEntries(present.map(key => [key, JSON.stringify(data[key])])),

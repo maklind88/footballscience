@@ -51,7 +51,7 @@ export function renderHours(report, expanded, canEdit, { playerName, control, ic
   ].filter(Boolean);
   return `<section class="academy-card ac-hours" aria-label="PBR hours">
     <div class="academy-summary">
-      <div><h2>PBR hours</h2><small>Breakfast start to lunch end · Team local time</small></div>
+      <div><h2>PBR hours</h2><small>Technical Staff Meeting start to lunch end · Team local time</small></div>
       ${control("csv", icon("download") + "Export CSV", rows.length ? "" : "disabled")}
     </div>
     ${warnings.length ? `<div class="ac-hours-alert" role="status">${warnings.join(" ")}</div>` : ""}
@@ -69,7 +69,7 @@ export function hoursDialog(report, playerId, date, { dialog, control }) {
   if (!day) return null;
   const others = report.rows.filter(p => p.id !== playerId && p.active &&
     p.days.some(d => d.date === date && d.missing && !d.manual));
-  const schedule = isTimeRange(day.schedule) ? "Schedule · " + hoursLabel(day.schedule) : "No complete breakfast and lunch times in Schedule.";
+  const schedule = isTimeRange(day.schedule) ? "Schedule · " + hoursLabel(day.schedule) : "Check the Technical Staff Meeting start and lunch end in Schedule.";
   const range = day.start ? day : day.schedule || {};
   const all = day.missing && others.length ? others.map(p => p.id) : [];
   const html = dialog(player.name, dateLabel(date) + " " + date.slice(0, 4) + " · PBR hours", `

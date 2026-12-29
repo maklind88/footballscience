@@ -10,7 +10,7 @@ The Squad record stores Academy membership and availability by guest ID and ISO 
 
 ### PBR hours
 
-Open Academy → PBR hours to review the selected month. Each scheduled first-team training day contributes a single interval from the start of breakfast to the end of lunch in the team calendar. The report includes breaks and excludes later meetings. Future and ongoing intervals remain in Planned until departure. Year to date starts on January 1 and ends at the earlier of now or the selected month end. The same totals appear in the player's Squad Room profile for the current month.
+Open Academy → PBR hours to review the selected month. Each scheduled first-team training day contributes a single interval from the start of Technical Staff Meeting to the end of lunch in the team calendar. The report includes breaks and excludes later meetings. Future and ongoing intervals remain in Planned until departure. Year to date starts on January 1 and ends at the earlier of now or the selected month end. The same totals appear in the player's Squad Room profile for the current month.
 
 Expand a player to adjust arrival and departure, record an absence or restore Schedule. A shared correction can fill other missing entries on that date in one save. Changing a booking away from Scheduled clears the exception. Missing and ambiguous times stay flagged and contribute no minutes. The CSV contains per-player minute totals, decimal hours, planned time and review counts. Staff review this schedule-based report before copying totals to the league template.
 

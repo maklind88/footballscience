@@ -17,7 +17,7 @@ const profiles = {
   schemaVersion: 3, rosterVersion: "qa-pbr", selectedPlayerId: guest.id,
   players: [guest, { ...guest, id: "other", name: "Second Guest" }],
   academy: { members: [{ playerId: guest.id, from: "2027-01-05", days }] },
-  academyMeals: { timeZone: "America/New_York", windows: {
+  academyMeals: { rule: "technical-staff-meeting", timeZone: "America/New_York", windows: {
     "2027-02-02": { start: "08:00", end: "13:00" },
     "2027-02-08": { start: "08:30", end: "13:00" },
   } },

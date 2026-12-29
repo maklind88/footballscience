@@ -41,7 +41,7 @@ Run `resumeApprovals_` in the owner editor to stop automatic sharing and republi
 
 ### Academy PBR hours
 
-After an approved snapshot succeeds, Academy keeps elapsed breakfast-to-lunch intervals by team and date in the private server record `fs-academy-meals-v1:<teamId>`. This provides monthly reporting beyond the rolling feed. The current and previous day follow published changes or withdrawals. Older dates retain the last completed interval. Dates that left the feed before capture began require staff review. Current intervals expire with the approved snapshot. Staff can correct times in Academy without editing the published agenda.
+After an approved snapshot succeeds, Academy keeps elapsed intervals from the start of Technical Staff Meeting to the end of lunch by team and date in the private server record `fs-academy-meals-v2:<teamId>`. The previous breakfast archive remains separate. Staff corrections continue to apply. The current and previous day follow published changes or withdrawals. Older dates retain the last completed interval. Dates that left the feed before capture began require staff review. Current intervals expire with the approved snapshot. Staff can correct times in Academy without editing the published agenda.
 
 ### Optional locations in Home
 

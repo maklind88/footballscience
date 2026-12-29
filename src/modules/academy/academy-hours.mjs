@@ -15,12 +15,15 @@ function standaloneMeals(events) {
   const slots = new Map();
   for (const event of events) {
     const title = event?.title?.trim() || "";
-    if (!validDate(event?.date) || !/\b(breakfast|frukost|lunch)\b/i.test(title) ||
-        /\b(staff|coach(?:es)?|meeting|idp|unit|optional|cancelled|canceled)\b/i.test(title)) continue;
+    if (!validDate(event?.date) || /\b(cancelled|canceled|optional|idp|unit)\b/i.test(title) ||
+        /\b(before|after|pre|post|no)[\s-]+(technical|lunch)\b/i.test(title)) continue;
+    const meeting = /\btechnical[\s-]+staff[\s-]+meeting\b/i.test(title) && !/\blunch\b/i.test(title);
+    if (!meeting && (!/\blunch\b/i.test(title) || /\b(meetings?|briefing|review|möte)\b/i.test(title) ||
+        (/\b(staff|coach(?:es)?|coaching|ledare)\b/i.test(title) && !/\b(players?|spelare)\b/i.test(title)))) continue;
     const [start, end] = String(event.time || "").split(/\s*[-–—]\s*/);
     const slot = slots.get(event.date) || { starts: new Set(), ends: new Set() };
-    if (/\b(breakfast|frukost)\b/i.test(title)) slot.starts.add(start);
-    if (/\blunch\b/i.test(title)) slot.ends.add(/\b(lunch (end|ends|finish)|end of lunch)\b/i.test(title)
+    if (meeting) slot.starts.add(start);
+    else slot.ends.add(/\b(lunch (end|ends|finish)|end of lunch)\b/i.test(title)
       ? start : event.endTime || end || "");
     slots.set(event.date, slot);
   }
@@ -38,6 +41,8 @@ export function mealTimes({ state, events = [], now = new Date() }) {
   const meals = state.academyMeals;
   if (state.academyRestricted) return { windows: {}, unavailable: true };
   if (!meals) return { windows: standaloneMeals(events), unavailable: false };
+  // A pending Squad edit can keep an older server projection in this browser.
+  if (meals.rule !== "technical-staff-meeting") return { windows: {}, unavailable: true };
   const expired = meals.validUntil != null && meals.validUntil <= now.getTime();
   const windows = expired
     ? Object.fromEntries(Object.entries(meals.windows || {}).filter(([date]) => date < (meals.fromDate || "")))

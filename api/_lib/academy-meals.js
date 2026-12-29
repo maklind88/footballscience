@@ -8,25 +8,26 @@ const { readApprovedWindow, snapshotRequest, validSnapshot } = require("./schedu
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const isDay = date => typeof date === "string" && /^20\d\d-\d\d-\d\d$/.test(date) &&
   Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
-const keyFor = source => "fs-academy-meals-v1:" + source.teamId;
+// The old archive holds breakfast times with no event identifiers to recalculate them.
+const keyFor = source => "fs-academy-meals-v2:" + source.teamId;
 const validSource = s => s?.type === "approved" && [s.organizationId, s.teamId, s.publisherId].every(isUuid)
   && /^[a-f0-9]{64}$/.test(s.calendarHash) && IANAZone.isValidZone(s.timeZone);
 
-// In automatic sharing the publisher labels every approved activity STAFF,
-// including player meals. Exclude staff-only events by title, not audience.
-function meal(title) {
-  if (/\b(meetings?|briefing|review|unit|idp|cancelled|canceled|möte)\b/i.test(title) ||
-      /\b(before|after|pre|post|no)[\s-]+(breakfast|frukost|lunch)\b/i.test(title)) return "";
+// Automatic sharing labels every approved activity STAFF. Identify the
+// specific start meeting before applying the exclusions for player lunch.
+function pbrBoundary(title) {
+  if (/\b(cancelled|canceled|optional|idp|unit)\b/i.test(title) ||
+      /\b(before|after|pre|post|no)[\s-]+(technical|lunch)\b/i.test(title)) return "";
+  if (/\btechnical[\s-]+staff[\s-]+meeting\b/i.test(title) && !/\blunch\b/i.test(title)) return "meeting";
+  if (!/\blunch\b/i.test(title) || /\b(meetings?|briefing|review|möte)\b/i.test(title)) return "";
   if (/\b(staff|coach(?:es)?|coaching|ledare)\b/i.test(title) && !/\b(players?|spelare)\b/i.test(title)) return "";
-  const breakfast = /\b(breakfast|frukost)\b/i.test(title);
-  const lunch = /\blunch\b/i.test(title);
-  return breakfast === lunch ? "" : breakfast ? "breakfast" : "lunch";
+  return "lunch";
 }
 
 function mealWindows(entries, zone, first, last, elapsedBy = Infinity) {
   const days = new Map();
   for (const row of entries) {
-    const kind = meal(row.title);
+    const kind = pbrBoundary(row.title);
     if (!kind || row.start.length === 10) continue;
     const start = DateTime.fromISO(row.start, { zone });
     const end = DateTime.fromISO(row.end, { zone });
@@ -40,9 +41,9 @@ function mealWindows(entries, zone, first, last, elapsedBy = Infinity) {
     day[kind] = { start, end };
   }
   const windows = {};
-  for (const [date, { breakfast, lunch, ambiguous }] of days) {
-    if (!breakfast || !lunch || ambiguous || breakfast.end > lunch.start || lunch.end > elapsedBy) continue;
-    const { start } = breakfast, { end } = lunch;
+  for (const [date, { meeting, lunch, ambiguous }] of days) {
+    if (!meeting || !lunch || ambiguous || meeting.end > lunch.start || lunch.end > elapsedBy) continue;
+    const { start } = meeting, { end } = lunch;
     // An offset transition cannot be represented by a single pair of wall times.
     if (start.offset !== end.offset || +start % 60000 || +end % 60000) continue;
     windows[date] = { start: start.toFormat("HH:mm"), end: end.toFormat("HH:mm") };
@@ -91,7 +92,7 @@ async function recordAcademyMeals(source, body, {
     if ((await loadSnapshot(source))?.captured_ms !== capturedMs) return;
     const result = await writeRecord({
       key: keyFor(source), organizationId: source.organizationId, updatedBy: source.publisherId,
-      moduleId: "player-profiles", mergePolicy: "academy-meals-v1", revision: previous.revision + 1,
+      moduleId: "player-profiles", mergePolicy: "academy-meals-v2", revision: previous.revision + 1,
       value: JSON.stringify({ capturedMs, windows }),
     }, previous.revision);
     if (result.ok || result.status !== 409) return;
@@ -114,7 +115,7 @@ async function readAcademyMeals(ctx, dates, {
   const today = DateTime.fromMillis(stamp, { zone: timeZone });
   const fromDate = today.minus({ days: 1 }).toISODate();
   const scheduled = [...new Set(dates)].filter(date => date < fromDate && isDay(date)).sort();
-  const result = { timeZone, fromDate, validUntil: 0, windows: {} };
+  const result = { rule: "technical-staff-meeting", timeZone, fromDate, validUntil: 0, windows: {} };
   // Independent reads keep a feed outage from wiping a previous month's report.
   const [live, archive] = await Promise.allSettled([
     loadAgenda(source, { now: () => stamp }),

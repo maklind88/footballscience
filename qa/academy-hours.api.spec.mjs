@@ -15,12 +15,12 @@ function options() {
   const academy = { members: players.map(p => ({ playerId: p.id, from: dates[0],
     days: Object.fromEntries(dates.map(date => [date, booked])) })) };
   const windows = Object.fromEntries(dates.map(date => [date, five]));
-  const state = { players, academy, academyMeals: { timeZone: "America/New_York", windows } };
+  const state = { players, academy, academyMeals: { rule: "technical-staff-meeting", timeZone: "America/New_York", windows } };
   const events = dates.map(date => ({ date, type: "training", title: "Training", time: "10:30" }));
   return { now, events, state, playerId: "One" };
 }
 
-test("PBR counts each scheduled player once per day from breakfast to lunch in team time", () => {
+test("PBR counts each scheduled player once from Technical Staff Meeting through lunch in team time", () => {
   const input = options();
   input.events.push(...input.events, { date: day, title: "IDP", type: "training", time: "15:15" });
   const { members } = input.state.academy;
@@ -42,6 +42,14 @@ test("PBR counts each scheduled player once per day from breakfast to lunch in t
   expect(academyHours(input).rows).toHaveLength(0);
 });
 
+test("a cached breakfast projection cannot count as a meeting or override a correction", () => {
+  const input = options();
+  delete input.state.academyMeals.rule;
+  input.state.academyMeals.validUntil = +now + 86400000;
+  input.state.academy.members[0].days[day] = entry({ start: "08:30", end: "12:30" });
+  expect(playerHours(input)).toMatchObject({ minutes: 240, plannedMinutes: 0, missing: 4 });
+});
+
 test("missing, stale, corrected and absent days are explicitly distinguished", () => {
   const input = options();
   input.state.academyMeals.validUntil = +now;
@@ -50,11 +58,14 @@ test("missing, stale, corrected and absent days are explicitly distinguished", (
   input.state.academy.members[0].days["2027-01-06"] = entry({ start: "08:33", end: "12:01" });
   expect(playerHours(input)).toMatchObject({ missing: 2, yearMissing: 1, visits: 2, minutes: 508, absent: 1, plannedMinutes: 0 });
   delete input.state.academyMeals;
-  input.events.push({ title: "Breakfast", time: "08:15", date: "2027-01-05" },
+  input.events.push({ title: "Breakfast", time: "07:30", date: "2027-01-05" },
+    { title: "Staff meeting", time: "08:00", date: "2027-01-05" },
     { title: "Lunch", time: "12:00", date: "2027-01-05" },
     { title: "Unit meeting", time: "14:00", date: "2027-01-05" });
   expect(playerHours(input).minutes).toBe(208);
   input.events.at(-2).time = "12:00–13:00";
+  expect(playerHours(input).minutes).toBe(208);
+  input.events.push({ title: "TECHNICAL STAFF MEETING", time: "08:15–08:45", date: "2027-01-05" });
   expect(playerHours(input).minutes).toBe(493);
   input.state.players[0].name = '=FORMULA("subject")';
   expect(hoursCsv(academyHours(input))).toContain('"\u0027=FORMULA(""subject"")","2","493","8.22"');

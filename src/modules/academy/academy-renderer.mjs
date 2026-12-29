@@ -154,7 +154,7 @@ function mealSummary(span) {
   if (span?.absent) return "<small>PBR · Absent</small>";
   const minutes = duration(span);
   return minutes ? `<small>PBR · ${hoursLabel(span)} · ${formatHours(minutes)}</small>`
-    : "<small>PBR · Waiting for meal times</small>";
+    : "<small>PBR · Waiting for Technical Staff Meeting and lunch times</small>";
 }
 
 function sessions(model, days, selected) {

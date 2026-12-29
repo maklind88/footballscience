@@ -13,7 +13,7 @@ async function setup(page, access = "edit") {
     [start]: booked, [missing]: i < 2 ? booked : { status: "available", reason: "" }, [future]: booked,
   } }));
   const windows = { [start]: { start: "08:00", end: "13:00" }, [future]: { start: "08:30", end: "12:45" } };
-  const state = { players, schemaVersion: 3, rosterVersion: "qa-pbr", academy: { members }, academyMeals: { windows } };
+  const state = { players, schemaVersion: 3, rosterVersion: "qa-pbr", academy: { members }, academyMeals: { rule: "technical-staff-meeting", windows } };
   const store = {
     [squad]: JSON.stringify(state),
     "football-workspace-hub-v3": JSON.stringify({ workspaceAccess: {
@@ -40,6 +40,7 @@ async function setup(page, access = "edit") {
   const action = name => root.locator('[data-academy="' + name + '"]');
   await expect(action("week")).toHaveAttribute("aria-pressed", "true", { timeout: 25000 });
   await action("hours").click();
+  await expect(root.getByText(/Technical Staff Meeting start to lunch end/)).toBeVisible();
   const table = root.getByRole("table", { name: "Monthly PBR hours" });
   const total = table.locator("tfoot");
   await expect(total).toContainText("30h");

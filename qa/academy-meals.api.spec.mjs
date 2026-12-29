@@ -25,7 +25,7 @@ const event = (title, day, from, to, audience = "STAFF") => ({
   title, audience, start: local(day, from).toUTC().toISO(), end: local(day, to).toUTC().toISO(),
 });
 const meals = (date, start = "08:00", end = "13:00") => [
-  event("Team Breakfast", date, start, "09:00"), event("LUNCH", date, "12:00", end),
+  event("Technical Staff Meeting", date, start, "09:00"), event("LUNCH", date, "12:00", end),
 ];
 const five = { start: "08:00", end: "13:00" };
 
@@ -34,14 +34,14 @@ function fixture() {
   let at = +local(day, "14:00");
   const now = () => at;
   const readRecord = async (key, org) => {
-    expect(key).toBe("fs-academy-meals-v1:" + teamId);
+    expect(key).toBe("fs-academy-meals-v2:" + teamId);
     expect(org).toBe(organizationId);
     return { ok: true, entry: stored };
   };
   const writeRecord = async (row, revision) => {
     expect(revision).toBe(stored?.revision || 0);
     expect(row.revision).toBe(revision + 1);
-    expect(row.key).toBe("fs-academy-meals-v1:" + teamId);
+    expect(row.key).toBe("fs-academy-meals-v2:" + teamId);
     expect(row.organizationId).toBe(organizationId);
     expect(row.updatedBy).toBe(publisherId);
     expect(row.value).not.toMatch(/TEAM|STAFF|ORG|Lunch|Breakfast|Field|Training|Meeting|title|player|audience|location/i);
@@ -69,38 +69,42 @@ test("Schedule provides the entire team-local span before booking, independent o
   const [start, end] = meals(day);
   const entries = [
     { ...start, location: "Field 1" }, end, start,
-    event("Staff Breakfast", day, "07:00", "08:00"),
+    event("Breakfast", day, "07:00", "08:00"), event("Team Meeting", day, "09:15", "09:45"),
     event("Lunch meeting", day, "13:00", "14:00"),
     event("IDP", day, "14:00", "14:20"), event("Unit meeting", day, "15:00", "16:00"),
     event("NCC Training", day, "10:30", "12:00"),
-    event("Frukost", tomorrow, "08:15", "09:00", "TEAM"),
+    event("Technical   staff meeting", tomorrow, "08:15", "09:00", "TEAM"),
     event("Players' lunch", tomorrow, "12:15", "13:45", "ORG"),
   ];
   expect(await app.read(entries)).toEqual({
     windows: { [day]: five, [tomorrow]: { start: "08:15", end: "13:45" } },
-    fromDate: yesterday, timeZone: zone, validUntil: app.now() + 899000,
+    rule: "technical-staff-meeting", fromDate: yesterday, timeZone: zone, validUntil: app.now() + 899000,
   });
   await app.save(entries);
   expect(app.value()).toEqual({ capturedMs: app.now(), windows: { [day]: five } });
 });
 
-test("Missing, overlapping, ambiguous and non-meal events never invent an arrival or a lunch end", async () => {
+test("Missing, overlapping, ambiguous and unrelated events never invent an arrival or a lunch end", async () => {
   const app = fixture();
-  const [breakfast, lunch] = meals(day);
+  const [meeting, lunch] = meals(day);
   for (const entries of [
-    [lunch], [breakfast], [breakfast, ...meals(tomorrow)],
-    [breakfast, { ...lunch, title: "Coach Lunch" }],
-    [breakfast, { ...lunch, title: "Post-lunch" }],
-    [breakfast, { ...lunch, title: "Lunch cancelled" }],
-    [breakfast, { ...lunch, end: local(tomorrow, "01:00").toUTC().toISO() }],
-    [breakfast, { ...lunch, start: day, end: tomorrow }],
-    [breakfast, event("Lunch", day, "08:15", "09:00")],
-    [...meals(day), event("Breakfast", day, "08:15", "09:00")],
+    [event("Breakfast", day, "07:00", "08:00"), lunch],
+    [event("Staff Meeting", day, "08:00", "09:00"), lunch],
+    [event("Technical Staff Meeting cancelled", day, "08:00", "09:00"), lunch],
+    [event("Pre-Technical Staff Meeting", day, "08:00", "09:00"), lunch],
+    [lunch], [meeting], [meeting, ...meals(tomorrow)],
+    [meeting, { ...lunch, title: "Coach Lunch" }],
+    [meeting, { ...lunch, title: "Post-lunch" }],
+    [meeting, { ...lunch, title: "Lunch cancelled" }],
+    [meeting, { ...lunch, end: local(tomorrow, "01:00").toUTC().toISO() }],
+    [meeting, { ...lunch, start: day, end: tomorrow }],
+    [meeting, event("Lunch", day, "08:15", "09:00")],
+    [...meals(day), event("Technical staff meeting", day, "08:15", "09:00")],
     [...meals(day), event("Lunch", day, "13:00", "14:30")],
   ]) expect((await app.read(entries)).windows[day]).toBeUndefined();
 });
 
-test("Archive only elapsed meals, amend in-window changes, honor withdrawals, retain older dates on rollover", async () => {
+test("Archive only elapsed PBR intervals, amend in-window changes, honor withdrawals, retain older dates on rollover", async () => {
   const app = fixture();
   app.time(day, "12:59");
   await app.save(meals(day));
@@ -126,7 +130,7 @@ test("Archive only elapsed meals, amend in-window changes, honor withdrawals, re
   expect((await app.read([], [tomorrow])).windows).toEqual({});
   expect((await app.read([], [day, tomorrow])).windows).toEqual({ [day]: amended });
   expect(await app.read([], [day], { loadAgenda: async () => { throw Error("Agenda expired"); } }))
-    .toEqual({ timeZone: zone, windows: { [day]: amended }, fromDate: tomorrow, validUntil: 0, unavailable: true });
+    .toEqual({ rule: "technical-staff-meeting", timeZone: zone, windows: { [day]: amended }, fromDate: tomorrow, validUntil: 0, unavailable: true });
 });
 
 test("Stale or unpaired callbacks, write conflicts, and invalid archives cannot remove confirmed hours", async () => {

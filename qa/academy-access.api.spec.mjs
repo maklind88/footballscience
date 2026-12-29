@@ -135,7 +135,8 @@ test("approved Schedule hours are server projections and only corrected times ar
   const date = new Date().toISOString().slice(0, 10);
   const event = (title, from, to) => ({ audience: "STAFF", title, start: date + "T" + from + ":00.000Z", end: date + "T" + to + ":00.000Z" });
   const agenda = { captured_ms: Date.now(), entries: [
-    event("Breakfast", "08:00", "09:00"), event("Lunch", "12:00", "13:00"), event("IDP", "14:00", "15:00"),
+    event("Technical staff meeting", "08:00", "08:30"), event("Lunch", "12:00", "13:00"),
+    event("Breakfast", "07:15", "08:00"), event("IDP", "14:00", "15:00"),
   ] };
   const original = { start: "08:00", end: "13:00" }, correction = { start: "08:20", end: "12:45" };
   await exercise(async ({ call, store, saved }) => {
@@ -152,6 +153,10 @@ test("approved Schedule hours are server projections and only corrected times ar
     expect((await store(owner)).academyMeals).toBeUndefined();
     agenda.entries[1] = event("Lunch", "12:00", "13:30");
     expect((await store(editor)).academyMeals.windows[date].end).toBe("13:30");
+    agenda.entries[0] = event("Technical Staff Meeting", "08:15", "08:45");
+    expect((await store(editor)).academyMeals.windows[date]).toEqual({ start: "08:15", end: "13:30" });
+    agenda.entries.shift();
+    expect((await store(editor)).academyMeals.windows[date]).toBeUndefined();
     expect((await store(editor)).academy).toEqual(academy);
   }, false, agenda);
 });

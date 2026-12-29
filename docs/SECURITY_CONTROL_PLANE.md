@@ -11,7 +11,7 @@ Football Science treats live data as tenant-owned production data. UI state can 
 
 ## Tenant Isolation
 
-PBR time corrections use the Academy schedule permissions and revision checks. The approved Schedule publisher records elapsed meal intervals in a private organization and team record after a successful publication. It stores day, breakfast start and lunch end with a publication timestamp. Calendar titles, locations and player details stay out of this record. Only staff who pass both Academy and Schedule checks receive the computed meal times. The server discards client copies of the projection on Squad writes.
+PBR time corrections use the Academy schedule permissions and revision checks. The approved Schedule publisher records elapsed PBR intervals in a private organization and team record after a successful publication. It stores day, Technical Staff Meeting start and lunch end with a publication timestamp. Calendar titles, locations and player details stay out of this record. Only staff who pass both Academy and Schedule checks receive the computed PBR times. The server discards client copies of the projection on Squad writes.
 
 Academy is a protected section of the existing Squad record. The API checks the verified staff membership of the record's owning team, the authenticated role and workspace access before exposing availability or accepting a revision-matched change. Restricted reads omit Academy history and dates. Older clients that omit the section preserve it on save.
 

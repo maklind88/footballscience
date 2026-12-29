@@ -22,6 +22,8 @@ async function openAcademy(page) {
         [dates[3]]: { status: i >= 3 ? "scheduled" : "unavailable", reason: i >= 3 ? "" : "Camp" },
       },
     }));
+    // Prior bookings and times are retained on disk if a day is removed from Schedule.
+    members[0].days["2027-01-06"] = { status: "scheduled", reason: "" };
     localStorage.setItem("football-player-profiles-v1", JSON.stringify({
       schemaVersion: 3, rosterVersion: "qa-academy-ui", selectedPlayerId: players[0].id,
       players, removedPlayerIds: [], academy: { members, calendar: { "2027-01-06": { time: "13:30", label: "Training" } } },
@@ -48,9 +50,10 @@ test("Academy week and sessions share one date, with editable reasons and unavai
   const action = name => root.locator(`[data-academy="${name}"]`);
   const cell = date => root.locator(`[data-academy="edit"][data-player="test-guest-0"][data-date="2027-01-${date}"]`);
   await expect(action("week")).toHaveAttribute("aria-pressed", "true");
-  const sheetTime = root.getByRole("columnheader", { name: /13:30 from Academy · No first-team training in Schedule/ });
-  await expect(sheetTime.locator(".academy-long-time")).toHaveText("1:30 PM");
-  await expect(sheetTime.locator("button")).toHaveCount(0);
+  const unscheduled = root.locator(".academy-matrix thead th").nth(3);
+  await expect(unscheduled.locator("small")).toHaveText("–");
+  await expect(unscheduled.locator("button")).toHaveCount(0);
+  await expect(cell("06")).toHaveClass(/academy-available/);
   await cell("06").click();
   await expect(root.locator('[data-choice="scheduled"]')).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -79,37 +82,26 @@ test("Academy week and sessions share one date, with editable reasons and unavai
   await expect(checkbox).toBeDisabled();
   await root.locator("[data-academy-date]").fill("2027-01-05");
   await expect(checkbox).toBeEnabled();
-  await action("players").click();
-  await root.locator("[data-academy-guest]").selectOption("test-guest-6");
-  await action("add").click();
-  await expect(root.locator('[data-academy-book][data-player="test-guest-6"]')).toBeDisabled();
-  await expect(root.locator("[data-academy-book]")).toHaveCount(7);
 });
 
-test("Academy reuses a guest, saves a new profile and opens the planned day in Sessions", async ({ page }) => {
+test("Academy adds an existing training guest and opens the planned day in Sessions", async ({ page }) => {
   const root = await openAcademy(page);
   const action = name => root.locator(`[data-academy="${name}"]`);
   await action("players").click();
-  await action("import").click();
-  const tsv = root.locator("[data-academy-tsv]");
-  const schedule = "Player\t2027-01-07\nTraining time\t11:00\nAnother Guest\tAvailable\nNew Player\tX";
-  await tsv.fill(schedule);
-  await action("preview").click();
-  await expect(action("confirm")).toBeVisible();
-  await expect(root.locator(".academy-preview")).toContainText("1 matched · 1 new · 1 new scheduled");
-  await expect(root.locator(".academy-matrix tbody tr")).toHaveCount(6);
-  await tsv.fill("Player");
-  await expect(action("confirm")).toBeHidden();
-  await tsv.fill(schedule);
-  await action("preview").click();
-  await action("confirm").click();
-  await expect(root.locator(".academy-matrix tbody tr")).toHaveCount(8);
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(root.locator(".academy-matrix tbody tr")).toHaveCount(8);
-  await expect(root.locator('[data-player="test-guest-6"][data-date="2027-01-07"]')).toHaveClass(/academy-available/);
-  const planned = root.locator(".academy-matrix tbody tr").filter({ hasText: "New Player" }).locator('[data-date="2027-01-07"]');
+  await expect(root.getByRole("button", { name: /import/i })).toHaveCount(0);
+  await root.locator("[data-academy-guest]").selectOption("test-guest-6");
+  await action("add").click();
+  await expect(root.locator(".academy-matrix tbody tr")).toHaveCount(7);
+  const planned = root.locator('[data-player="test-guest-6"][data-date="2027-01-07"]');
+  await expect(planned).toHaveClass(/academy-unknown/);
+  await planned.click();
+  await root.locator('[data-choice="scheduled"]').click();
   await expect(planned).toHaveClass(/academy-scheduled/);
-  const id = await planned.getAttribute("data-player");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(root.locator(".academy-matrix tbody tr")).toHaveCount(7);
+  await expect(root.locator('[data-player="test-guest-0"][data-date="2027-01-07"]')).toHaveClass(/academy-available/);
+  await expect(root.locator('[data-player="test-guest-5"][data-date="2027-01-09"]')).toHaveClass(/academy-scheduled/);
+  await expect(planned).toHaveClass(/academy-scheduled/);
   await root.locator('[data-academy="day"][data-date="2027-01-07"]').click();
   await action("open").click();
   const planner = page.locator("#sessionPlannerWorkspace");
@@ -118,8 +110,8 @@ test("Academy reuses a guest, saves a new profile and opens the planned day in S
   await expect(planner.locator("[data-session-open-player-board]")).toBeVisible();
   await planner.locator("[data-session-open-player-board]").click();
   const board = page.locator(".session-player-board-overlay");
-  await expect(board.locator(`[data-session-player-board-token="${id}"]`)).toHaveCount(1);
-  await expect(board.locator('[data-session-player-board-token="test-guest-6"]')).toHaveCount(0);
+  await expect(board.locator('[data-session-player-board-token="test-guest-6"]')).toHaveCount(1);
+  await expect(board.locator('[data-session-player-board-token="test-guest-0"]')).toHaveCount(0);
 });
 
 test("Academy retains every player and date at mobile widths and desktop in dark mode", async ({ page }) => {
@@ -128,7 +120,7 @@ test("Academy retains every player and date at mobile widths and desktop in dark
   for (const width of [1380, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 845 });
     await expect(root.locator(".academy-matrix [data-academy=edit]")).toHaveCount(42);
-    await expect(root.locator(".academy-matrix thead .academy-long-time:visible, .academy-matrix thead .academy-short-time:visible")).toHaveCount(5);
+    await expect(root.locator(".academy-matrix thead .academy-long-time:visible, .academy-matrix thead .academy-short-time:visible")).toHaveCount(4);
     await expect.poll(() => root.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await root.locator('[data-academy="sessions"]').click();
     await expect(root.locator("[data-academy-book]")).toHaveCount(6);
@@ -158,14 +150,18 @@ test("Academy saves the Squad entry centrally and a fresh browser reads the sche
   await page.clock.setFixedTime(new Date(date + "T16:00:00Z"));
   await page.goto("/?workspace=academy", { waitUntil: "domcontentloaded" });
   const root = page.locator("#academyWorkspace");
-  await expect(root.locator('[data-academy="import"]')).toBeVisible();
-  await root.locator('[data-academy="import"]').click();
-  await root.locator("[data-academy-tsv]").fill("Player\t" + date + "\nTraining time\t11:00\nExisting Guest\tX");
-  await root.locator('[data-academy="preview"]').click();
-  await expect(root.locator('[data-academy="confirm"]')).toBeVisible();
-  await root.locator('[data-academy="confirm"]').click();
+  await expect(root.getByText(/create a training guest in Squad Room/)).toBeVisible();
+  await expect(root.getByRole("button", { name: /import/i })).toHaveCount(0);
+  await root.getByRole("button", { name: "Add from Training guests" }).click();
+  await root.locator("[data-academy-guest]").selectOption(guest.id);
+  await root.locator('[data-academy="add"]').click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].baseRevision ?? posts[0].metadata?.baseRevision).toBe(10);
+  expect(JSON.parse(store[key]).academy.members[0]).toMatchObject({ playerId: guest.id, days: {} });
+  await root.locator(`[data-player="guest"][data-date="${date}"]`).click();
+  await root.locator('[data-choice="scheduled"]').click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1].baseRevision ?? posts[1].metadata?.baseRevision).toBe(11);
   expect(JSON.parse(store[key]).academy.members[0]).toMatchObject({ playerId: guest.id, days: { [date]: { status: "scheduled" } } });
   const fresh = await browser.newPage();
   try {

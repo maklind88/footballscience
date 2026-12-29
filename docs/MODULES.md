@@ -4,7 +4,7 @@
 
 Academy opens from the main menu beside Squad Room. Week is the default. Sessions shows the same daily selections and opens the chosen date in the team session planner. Only Scheduled adds a guest to planning. Changing the status removes that day's invitation without recording attendance, changing medical clearance or replacing saved session content.
 
-The Squad record stores Academy members by guest ID and ISO date. Import previews link unique active training guests and identify new Academy profiles before one Squad save. Use tab-separated rows with a Player header of increasing ISO dates and a Training time row. Available, X (scheduled), Not available, a reason or Not set are explicit decisions. Empty cells preserve existing values. A copied spreadsheet omits background colours, so convert colours to text first. Schedule determines training days and takes priority over imported times.
+The Squad record stores Academy membership and availability by guest ID and ISO date. Add existing training guests in Academy and create new profiles in Squad Room. Schedule is the only source of training dates and times. Academy uses the same team training criteria as Sessions. A cancelled training day retains the availability history and no longer places guests in the session plan.
 
 ## Platform Shell
 

@@ -1,4 +1,4 @@
-import { isScheduleTrainingEvent } from "../schedule/events.mjs";
+import { plannerTraining } from "../session-planner/session-planner-training.mjs";
 
 export function validDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -14,7 +14,7 @@ export function academyEntry(status, reason = "") {
 export const isGuest = profile => Boolean(profile?.id && profile.name && !profile.archivedAt &&
   profile.countsInSquad === false && ["academy", "guest"].includes(profile.rosterType));
 
-export function getAcademyPlanningDecision(profileState, profile, dateValue) {
+export function getAcademyPlanningDecision(profileState, profile, dateValue, hasTraining = true) {
   if (!profile?.id || profile.countsInSquad === true || !validDate(dateValue)) return null;
   if (profileState?.academyRestricted && profile.rosterType === "academy" && !profile.temporaryFrom && !profile.temporaryTo) return false;
   const members = profileState?.academy?.members;
@@ -22,26 +22,21 @@ export function getAcademyPlanningDecision(profileState, profile, dateValue) {
   if (!member) return null;
   if (profile.archivedAt || profileState.removedPlayerIds?.includes(profile.id)) return false;
   const entry = member.days?.[dateValue];
-  if (entry) return entry.status === "scheduled";
+  if (entry) return hasTraining && entry.status === "scheduled";
   // Only pre-existing bounded guest spells can precede the Academy calendar.
   if (dateValue < member.from && (profile.temporaryFrom || profile.temporaryTo)) return null;
   return false;
 }
 
-export function academyDays(events = [], calendar = {}) {
+export function academyDays(events = []) {
   const days = {};
-  for (const [date, value] of Object.entries(calendar)) {
-    if (!validDate(date)) continue;
-    // A spreadsheet can supply a time but cannot create a first-team training day.
-    days[date] = { time: value.time, training: false, label: value.label || "No training" };
-  }
   for (const event of events) {
     if (!event || !validDate(event.date)) continue;
     const { date, type } = event;
     const current = days[date];
-    const training = isScheduleTrainingEvent(event);
+    const training = plannerTraining(event);
     if (training) {
-      const time = event.time || calendar[date]?.time || "";
+      const time = event.time || "";
       if (current?.training && current.time && (!time || current.time <= time)) continue;
       days[date] = { time, training: true, label: "Training" };
     } else if (!current?.training && (type === "match" || type === "off")) {
@@ -63,16 +58,21 @@ function initialDate(today, players, days) {
 }
 
 export function readAcademy({ state, events, today, canEdit, canOpenSession }) {
-  const { members = [], calendar = {} } = state.academy || {};
+  const { members = [] } = state.academy || {};
+  const days = academyDays(events);
   const available = new Map(state.players.filter(isGuest).map(p => [p.id, p]));
   const players = [];
-  for (const { playerId, days } of members) {
+  for (const { playerId, days: decisions } of members) {
     const p = available.get(playerId);
     if (!p) continue;
-    players.push({ id: p.id, name: p.name, position: p.position, photoUrl: p.photoUrl, days });
+    // A cancellation suppresses the invitation without editing the player's history.
+    const visible = { ...decisions };
+    for (const [date, entry] of Object.entries(visible)) {
+      if (entry.status === "scheduled" && !days[date]?.training) visible[date] = academyEntry("available");
+    }
+    players.push({ id: p.id, name: p.name, position: p.position, photoUrl: p.photoUrl, days: visible });
     available.delete(playerId);
   }
   const guests = [...available.values()].map(({ id, name, position }) => ({ id, name, position }));
-  const days = academyDays(events, calendar);
   return { players, guests, days, today, initialDate: initialDate(today, players, days), canEdit, canOpenSession };
 }

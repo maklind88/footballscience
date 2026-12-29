@@ -9,12 +9,12 @@ const date = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(va
 const text = (value, limit) => typeof value === "string" && value.length <= limit && !/[\u0000-\u001f]/.test(value);
 const isEntry = item => shape(item, ["status", "reason"]) && ["available", "scheduled", "unavailable", "unknown"].includes(item.status)
   && text(item.reason, 120) && (item.status === "unavailable" || item.reason === "");
-const isDay = item => shape(item, ["label","time"]) && text(item.label, 48) &&
-  text(item.time, 5) && (!item.time || /^([01]\d|2[0-3]):[0-5]\d$/.test(item.time));
 const validDays = (list, check) => map(list) && Object.entries(list).every(([key, item]) => date(key) && check(item));
 
 function validSchedule(next, previous, players) {
-  if (!shape(next, ["calendar", "members"]) || !validDays(next.calendar, isDay) ||
+  // A pre-existing time snapshot may pass through unchanged. Only Schedule owns events.
+  if (!shape(next, ["calendar", "members"]) ||
+      (Object.hasOwn(next, "calendar") && !equal(next.calendar, previous?.calendar ?? {})) ||
       !Array.isArray(next.members) || next.members.length > 500) return false;
   const known = new Map((previous?.members || []).map(m => [m.playerId, m]));
   const guests = new Set(players.filter(p => p?.countsInSquad === false && !p.archivedAt &&
@@ -29,8 +29,7 @@ function validSchedule(next, previous, players) {
     if (prior && (m.from > prior.from || Object.keys(prior.days).some(d => !Object.hasOwn(m.days, d)))) return false;
     ids.add(m.playerId);
   }
-  return [...known.keys()].every(id => ids.has(id)) &&
-    Object.keys(previous?.calendar || {}).every(d => Object.hasOwn(next.calendar, d));
+  return [...known.keys()].every(id => ids.has(id));
 }
 
 // The legacy Squad record has a single owner. A client-supplied team ID is

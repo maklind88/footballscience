@@ -50,6 +50,17 @@ function fixture(overrides = {}) {
   return { board, selectors, workspace, state, session, days, local };
 }
 
+test("removing a training day from Schedule suppresses Academy invitations without erasing the plan", () => {
+  let training = null;
+  const { selectors, state, session } = fixture({ getScheduleSessionEventForDate: () => training });
+  const original = structuredClone(session);
+  expect(selectors.getAvailabilityItems(date)).toHaveLength(0);
+  expect(getTacticalRosterChoices(state.players, date, state, false)).toHaveLength(0);
+  training = { date, type: "training" };
+  expect(selectors.getAvailabilityItems(date)).toHaveLength(1);
+  expect(session).toEqual(original);
+});
+
 test("Academy scheduled dates update existing plans, never log attendance and keep saved board positions", () => {
   const { board, selectors, workspace, state, session, days, local } = fixture();
   const original = structuredClone(session);

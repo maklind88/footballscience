@@ -3026,7 +3026,6 @@ const renderAcademyWorkspace = createAcademyWorkspace({
   getState: ensurePlayerProfilesState,
   getEvents: () => (scheduleState || readScheduleState()).events || [],
   getToday: () => formatScheduleDateValue(new Date()),
-  validatePlayerProfileFormValues, comparePlayerProfiles,
   recordPlayerProfileChange: playerProfileRuntimeAccessors.recordPlayerProfileChange,
   write: writePlayerProfilesState,
   canOpenSession: () => Boolean(getWorkspaceById("session-planner")),

@@ -1,13 +1,10 @@
-import { prepareAcademyRoster } from "../squad/squad-academy-roster.mjs";
 import { academyEntry, isGuest, readAcademy, validDate } from "./academy-state.mjs";
-import { planAcademyImport } from "./academy-import.mjs";
 
 const failure = message => ({ ok: false, message });
 const success = (message = "") => ({ ok: true, message });
 
 export function createAcademyAdapter(deps) {
   const { getState, getEvents, getToday, canEdit, canOpenSession, write, recordPlayerProfileChange } = deps;
-  let preview = "";
   const read = () => readAcademy({
     state: getState(), events: getEvents(), today: getToday(), canEdit: canEdit(), canOpenSession: canOpenSession(),
   });
@@ -26,48 +23,15 @@ export function createAcademyAdapter(deps) {
     return success(message);
   }
 
-  function apply(state, { rows, first, calendar = {} }) {
-    const { next, resolved } = prepareAcademyRoster(state, rows, deps);
-    const members = [...(state.academy?.members || [])];
-    for (const row of resolved) {
-      const index = members.findIndex(m => m.playerId === row.playerId);
-      const existing = members[index];
-      if (existing && !Object.keys(row.days).length) continue;
-      const member = {
-        playerId: row.playerId,
-        from: existing?.from && existing.from < first ? existing.from : first,
-        days: { ...existing?.days, ...row.days },
-      };
-      if (existing) members[index] = member;
-      else members.push(member);
-      const player = next.players.find(p => p.id === row.playerId);
-      recordPlayerProfileChange("academy-schedule", player, [], {
-        state: next, summary: !existing ? "Added to Academy" : "Updated Academy training schedule",
-      });
-    }
-    next.academy = { members, calendar: { ...calendar, ...state.academy?.calendar } };
-    if (JSON.stringify(next.academy) === JSON.stringify(state.academy)) return success("The schedule is already up to date.");
-    return commit(state, next, rows.length === 1 ? "Academy updated." : "Imported " + rows.length + " players.");
-  }
-
-  function importSchedule(text, confirm = false) {
-    return guarded(state => {
-      const plan = planAcademyImport(text, state, read().days);
-      const signature = JSON.stringify([deps.getScope(), plan]);
-      if (!confirm) {
-        preview = signature;
-        return success(plan.message);
-      }
-      if (signature !== preview) return failure("The roster or schedule changed. Preview the import again.");
-      preview = "";
-      return { ...apply(state, plan), initialDate: plan.first };
-    });
-  }
-
   function addGuest(playerId) {
     return guarded(state => {
-      if (!read().guests.some(p => p.id === playerId)) return failure("Choose a current training guest.");
-      return apply(state, { first: getToday(), rows: [{ playerId, days: {} }] });
+      const player = state.players.find(p => p.id === playerId && isGuest(p));
+      const members = state.academy?.members || [];
+      if (!player || members.some(m => m.playerId === playerId)) return failure("Choose a current training guest.");
+      const member = { playerId, from: getToday(), days: {} };
+      const next = { ...state, academy: { members: [...members, member] } };
+      recordPlayerProfileChange("academy-schedule", player, [], { state: next, summary: "Added to Academy" });
+      return commit(state, next, "Added to Academy.");
     });
   }
 
@@ -82,7 +46,7 @@ export function createAcademyAdapter(deps) {
       if (previous?.status === entry.status && previous.reason === entry.reason) return success();
       const updated = { ...member, from: date < member.from ? date : member.from, days: { ...member.days, [date]: entry } };
       const members = state.academy.members.map(m => m === member ? updated : m);
-      const next = { ...state, academy: { ...state.academy, members } };
+      const next = { ...state, academy: { members } };
       recordPlayerProfileChange("academy-schedule", guest, [
         { field: "Academy " + date, from: previous?.status || "unknown", to: status },
       ], { state: next, summary: "Training on " + date + " · " + status });
@@ -90,7 +54,7 @@ export function createAcademyAdapter(deps) {
     });
   }
 
-  return { read, update, addGuest, importSchedule, openSession(date) {
+  return { read, update, addGuest, openSession(date) {
     if (canOpenSession() && validDate(date) && read().days[date]?.training) deps.openSession(date);
   } };
 }

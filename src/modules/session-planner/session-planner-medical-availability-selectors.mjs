@@ -37,6 +37,7 @@ export function createSessionPlannerMedicalAvailabilitySelectors({
   getMedicalAvailabilityItems = () => [],
   getMedicalRecordStatus = () => planningGuestStatus,
   getSelectedDate = () => "",
+  getScheduleSessionEventForDate,
   getSessionPlannerPlayerBoardProfileState = () => ({}),
   getSessionPlannerPlayerBoardSyncedPlayer = (player) => player,
   isMedicalPlayerBlockedBySquadAvailability = () => false,
@@ -48,9 +49,11 @@ export function createSessionPlannerMedicalAvailabilitySelectors({
     const profiles = Array.isArray(profileState?.players) ? profileState.players : [];
     const isArchived = createArchivedPlayerVisibility(profileState);
     const decisions = new Map();
+    const hasTraining = !profileState?.academy?.members?.length || !getScheduleSessionEventForDate ||
+      Boolean(getScheduleSessionEventForDate(dateValue));
     for (const profile of profiles) {
       if (!isTemporaryPlayerProfile(profile)) continue;
-      const decision = getAcademyPlanningDecision(profileState, profile, dateValue);
+      const decision = getAcademyPlanningDecision(profileState, profile, dateValue, hasTraining);
       if (decision != null) decisions.set(profile.id, decision);
     }
     const isPlayerProfileTemporaryActiveOnDate = (player, date) =>

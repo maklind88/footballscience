@@ -8,7 +8,6 @@ const paths = {
   unavailable: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0ZM6 6l12 12",
   calendar: "M8 2v4M16 2v4M3 9h18M6 4h12a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z",
   players: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
-  import: "M12 16V2m-5 5 5-5 5 5M4 14v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4",
   session: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM12 5v14M3 12h4m10 0h4M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z",
 };
 paths.scheduled = paths.calendar + "m2.5 11 2.4 2.3 4.9-5";
@@ -45,7 +44,7 @@ export function weekDays(model, selected) {
 }
 
 function timeOf(day) {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)/.exec(day.time || "");
+  const match = day.training && /^([01]\d|2[0-3]):([0-5]\d)/.exec(day.time || "");
   if (!match) return escape(day.label || (day.training ? "Training" : "–"));
   const hour = Number(match[1]);
   return `<span class="academy-long-time">${hour % 12 || 12}:${match[2]} ${hour < 12 ? "AM" : "PM"}</span><span class="academy-short-time">${match[0]}</span>`;
@@ -92,10 +91,7 @@ function head(day, today) {
   const date = parseScheduleDateValue(day.date);
   const text = `<span>${day.day} <b>${date.getDate()}</b></span><small>${timeOf(day)}</small>`;
   const link = control("day", text, `data-date="${day.date}" aria-label="View session on ${dayFormat.format(date)}"`);
-  const note = !day.training && day.time
-    ? `${dayFormat.format(date)} · ${escape(day.time)} from Academy · No first-team training in Schedule` : "";
-  return `<th scope="col" class="${day.training ? "" : "academy-off"}" ${today === day.date ? 'aria-current="date"' : ""}
-    ${note ? `title="${note}" aria-label="${note}"` : ""}>${day.training ? link : text}</th>`;
+  return `<th scope="col" class="${day.training ? "" : "academy-off"}" ${today === day.date ? 'aria-current="date"' : ""}>${day.training ? link : text}</th>`;
 }
 
 function entry(player, date) {
@@ -168,10 +164,13 @@ function sessions(model, days, selected) {
   </div>`;
 }
 
+const guestHint = "<small>To add a new player, create a training guest in Squad Room first.</small>";
+
 export function renderAcademy(model, selected, view) {
   const days = weekDays(model, selected);
   if (!model.players.length) return `<div class="academy-card academy-empty"><h2>No academy players yet</h2>
-    ${model.canEdit ? control("players", "Add from Training guests") + control("import", "Import schedule") : ""}</div>`;
+    ${model.canEdit && model.guests.length ? control("players", "Add from Training guests") : ""}
+    ${model.canEdit ? guestHint : ""}</div>`;
   return toolbar(days, selected, view) + (view === "sessions" ? sessions(model, days, selected) : week(model, days));
 }
 
@@ -190,19 +189,7 @@ export function playerDialog(model) {
     </select></label>${control("add", "Add to Academy", "disabled")}` : "";
   return dialog("Academy players", countPlayers(model.players.length), `
     <div class="academy-members">${model.players.map(playerName).join("")}</div>
-    ${model.canEdit ? `<div class="academy-fields">${add}${control("import", icon("import") + "Import schedule")}</div>` : ""}`);
-}
-
-export function importDialog() {
-  return dialog("Import schedule", "Preview the players and dates before saving.", `
-    <div class="academy-fields">
-      <label>Paste tab-separated rows<textarea data-academy-tsv rows="6" spellcheck="false" autocomplete="off" autofocus></textarea></label>
-      <small>Start with Player and dates (YYYY-MM-DD), then Training time and times (HH:mm, OFF or MATCH).
-        Use one row per player with their name and Available, X for Scheduled, Unavailable or a reason. Leave unknown cells blank.</small>
-      <div class="academy-preview" role="status" hidden></div>
-      ${control("preview", "Preview import", "disabled")}
-      ${control("confirm", "Confirm import", "hidden")}
-    </div>`);
+    ${model.canEdit ? `<div class="academy-fields">${add}${guestHint}</div>` : ""}`);
 }
 
 const reasons = ["ECNL Showcase", "U16 NT camp", "GD -1", "Game", "School", "Travel"];
@@ -215,8 +202,7 @@ export function editDialog(player, date, event) {
     return control("choose", icon(key) + label, `data-choice="${key}" class="academy-${key}" aria-pressed="${status === key}"
       ${blocked ? "disabled" : status === key ? "autofocus" : ""}`);
   }).join("");
-  const note = event?.training ? event.time || event.label
-    : [event?.time, "No first-team training in Schedule"].filter(Boolean).join(" · ");
+  const note = event?.training ? event.time || event.label : "No first-team training in Schedule";
   return dialog(player.name, [dayFormat.format(parseScheduleDateValue(date)), note].filter(Boolean).join(" · "), `
     <div class="academy-choices">${choices}</div>
     <div class="academy-fields" data-academy-reasons ${status === "unavailable" ? "" : "hidden"}>

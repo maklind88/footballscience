@@ -8,10 +8,10 @@ const { getInitialLabelMap } = createSessionPlannerPlayerBoardHelpers();
 const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;")
   .replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("'", "&#39;");
 
-export function getTacticalRosterChoices(players, date, profileState = {}) {
+export function getTacticalRosterChoices(players, date, profileState = {}, hasTraining = true) {
   const eligible = (Array.isArray(players) ? players : []).filter((player) => player?.id && player.name
     && !player.archivedAt && !player.deletedAt
-    && (getAcademyPlanningDecision(profileState, player, date) ?? isSquadPlayerTemporaryActiveOnDate(player, date)));
+    && (getAcademyPlanningDecision(profileState, player, date, hasTraining) ?? isSquadPlayerTemporaryActiveOnDate(player, date)));
   const labels = getInitialLabelMap(eligible.map((player) => ({ player })));
   return eligible.map((player) => normalizeTacticalPlayerIdentity({
     squadPlayerId: player.id, name: player.name, number: player.number,
@@ -20,7 +20,7 @@ export function getTacticalRosterChoices(players, date, profileState = {}) {
 }
 
 export function createTacticalRosterController({ getWorkspace, getBlock, getSelectedIds, getPlayers, getPlayerProfilesState,
-  getDate, canEdit, persist, refreshCanvas }) {
+  getDate, getScheduleSessionEventForDate, canEdit, persist, refreshCanvas }) {
   const mounted = new WeakSet();
   let query = "";
   let selectionKey = "";
@@ -30,7 +30,11 @@ export function createTacticalRosterController({ getWorkspace, getBlock, getSele
     const markers = (getBlock()?.tacticalElements || []).filter((element) => selected.has(element.id) && isTacticalRosterPlayer(element));
     return visibleTacticalMarkers(markers, getPlayerProfilesState);
   };
-  const choices = () => getTacticalRosterChoices(getPlayers(), getDate(), getPlayerProfilesState?.());
+  const choices = () => {
+    const date = getDate();
+    const hasTraining = !getScheduleSessionEventForDate || Boolean(getScheduleSessionEventForDate(date));
+    return getTacticalRosterChoices(getPlayers(), date, getPlayerProfilesState?.(), hasTraining);
+  };
 
   function renderOptions(players, selectedId) {
     const matching = players.filter((player) => `${player.name} ${player.number}`.toLowerCase().includes(query.toLowerCase()));

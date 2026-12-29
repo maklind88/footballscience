@@ -111,7 +111,8 @@ test("the real Squad API persists Academy, protects membership and preserves the
     const old = await store(owner);
     const calendar = { "2027-01-09": { time: "11:00", label: "Training" } };
     const days = { "2027-01-09": { status: "scheduled", reason: "" } };
-    const academy = { calendar, members: [{ playerId: "player", from: "2027-01-09", days }] };
+    const academy = { members: [{ playerId: "player", from: "2027-01-09", days }] };
+    expect((await call(owner, "", update({ ...old, academy: { ...academy, calendar } }, 7))).status).toBe(400);
     const request = update({ ...old, academy }, 7);
     for (const user of [other, former, roleOnlyAdmin]) {
       expect((await call(user, "", request)).status).toBe(403);

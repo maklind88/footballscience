@@ -61,6 +61,7 @@ export function createSessionPlannerRuntimeRenderers(deps = {}) {
     getMedicalAvailabilityItems: deps.getMedicalAvailabilityItems,
     getMedicalRecordStatus: deps.getMedicalRecordStatus,
     getSelectedDate: deps.getSelectedMedicalDate,
+    getScheduleSessionEventForDate: deps.getScheduleSessionEventForDate,
     getSessionPlannerPlayerBoardProfileState: deps.getSessionPlannerPlayerBoardProfileState,
     getSessionPlannerPlayerBoardSyncedPlayer: deps.getSessionPlannerPlayerBoardSyncedPlayer,
     isMedicalPlayerBlockedBySquadAvailability: deps.isMedicalPlayerBlockedBySquadAvailability,

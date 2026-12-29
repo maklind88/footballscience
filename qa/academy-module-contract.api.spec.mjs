@@ -8,14 +8,9 @@ import { createPlayerProfileRuntimeStateService } from "../src/modules/squad/pla
 const first = "2027-01-05";
 const date = "2027-01-09";
 const names = ["One Test", "Two Test", "Three Test", "Four Test", "Five Test", "Six Test"];
-const matrix = [
-  ["Player", first, "2027-01-06", date],
-  ["Training time", "11:00", "OFF", "11:30"],
-  ...names.map((name, index) => [name, "Available", "", index >= 3 ? "X" : "Camp"]),
-].map(row => row.join("\t")).join("\n");
 
 function fixture() {
-  let state, stored, serial = 0, saves = 0, scope = "team", edit = true;
+  let state, stored, serial = 0, saves = 0, edit = true;
   const createId = prefix => prefix + "-" + (++serial);
   const helpers = createPlayerProfileHelpers({ createId });
   const service = createPlayerProfileRuntimeStateService({
@@ -26,35 +21,33 @@ function fixture() {
     logEvent: message => { throw new Error(message); },
   });
   state = service.clonePlayerProfilesState({
-    players: names.slice(0,3).map((name, i) => ({
-      name, id: "guest-" + i, temporaryTo: "2026-11-01", coachNotes: "Keep",
-      position: "Defender", primaryRole: "CB", rosterType: i ? "academy" : "guest", countsInSquad: false,
+    players: [...names, "Other Guest"].map((name, i) => ({
+      name, id: "guest-" + i, temporaryTo: i < 3 ? "2026-11-01" : "", coachNotes: "Keep",
+      position: i < 3 ? "Defender" : "", primaryRole: i < 3 ? "CB" : "",
+      rosterType: i ? "academy" : "guest", countsInSquad: false,
     })), changeLog: [],
+    academy: { members: names.map((name, i) => ({
+      playerId: "guest-" + i, from: first, days: {
+        [first]: { status: "available", reason: "" },
+        [date]: i >= 3 ? { status: "scheduled", reason: "" } : { status: "unavailable", reason: "Camp" },
+      },
+    })) },
   });
   const events = [first, date].map(date => ({ date, type: "training", title: "Training", time: date === first ? "12:00" : "" }));
   const adapter = createAcademyAdapter({
     ...helpers, ...service, getState: () => state, getEvents: () => events, canOpenSession: () => false,
-    getToday: () => "2026-12-29", getScope: () => scope, canEdit: () => edit, write: service.writePlayerProfilesState,
+    getToday: () => "2026-12-29", canEdit: () => edit, write: service.writePlayerProfilesState,
   });
   return {
-    ...adapter, get state() { return state; }, get saves() { return saves; },
+    ...adapter, events, get state() { return state; }, get saves() { return saves; },
     reload() { state = service.readPlayerProfilesState(); },
-    lock() { edit = false; }, switchTeam() { scope = "new"; },
+    lock() { edit = false; },
   };
 }
 
-function confirm(app) {
-  const preview = app.importSchedule(matrix);
-  expect(preview.message).toContain("6 players · 3 matched · 3 new · 3 new scheduled");
-  expect(app.saves).toBe(0);
-  const saved = app.importSchedule(matrix, true);
-  expect(saved.ok, saved.message).toBe(true);
-}
-
-test("one save links three guests, adds three and retains all profiles, blank cells and decisions after reload", () => {
+test("Academy retains six existing guest IDs and their decisions after a Squad save and reload", () => {
   const app = fixture();
-  confirm(app);
-  expect(app.saves).toBe(1);
+  expect(app.update({ playerId: "guest-1", date: "2027-01-12", status: "available" }).ok).toBe(true);
   app.reload();
   const { players, days, initialDate } = app.read();
   expect(initialDate).toBe(first);
@@ -62,7 +55,7 @@ test("one save links three guests, adds three and retains all profiles, blank ce
   expect(players.slice(0,3).map(p => p.id)).toEqual(["guest-0", "guest-1", "guest-2"]);
   expect(new Set(players.map(p => p.id)).size).toBe(6);
   expect(days[first].time).toBe("12:00");
-  expect(days[date].time).toBe("11:30");
+  expect(days[date].time).toBe("");
   for (const [i, p] of players.entries()) {
     const profile = app.state.players.find(guest => guest.id === p.id);
     expect(profile.countsInSquad).toBe(false);
@@ -73,42 +66,50 @@ test("one save links three guests, adds three and retains all profiles, blank ce
     expect(getAcademyPlanningDecision(app.state, profile, first)).toBe(false);
     expect(getAcademyPlanningDecision(app.state, profile, date)).toBe(i >= 3);
   }
-  expect(app.importSchedule(matrix).ok).toBe(true);
-  const writes = app.saves;
-  expect(app.importSchedule(matrix, true).ok).toBe(true);
-  expect(app.saves).toBe(writes);
-  expect(app.state.players.length).toBe(6);
+});
+
+test("Schedule exclusively supplies days and times, including changes and cancellations", () => {
+  const app = fixture();
+  app.state.academy.calendar = {
+    [date]: { time: "11:30", label: "Training" }, "2027-01-06": { time: "08:30", label: "Training" },
+  };
+  expect(app.read().days[date].time).toBe("");
+  expect(app.read().days["2027-01-06"]).toBeUndefined();
+  app.events[1].time = "09:45";
+  expect(app.read().days[date].time).toBe("09:45");
+  app.events[1].title = "Lift";
+  expect(app.read().days[date]).toBeUndefined();
+  expect(app.read().players[4].days[date].status).toBe("available");
+  expect(app.update({ playerId: "guest-0", date, status: "scheduled" }).ok).toBe(false);
+  app.events[1].title = "Training";
+  expect(app.read().players[4].days[date].status).toBe("scheduled");
+  expect(app.saves).toBe(0);
 });
 
 test("rescheduling one expired guest only changes the selected day and respects current coaching decisions", () => {
   const app = fixture();
-  confirm(app);
   const player = app.state.players.find(p => p.id === "guest-0");
   const apply = (status, date = first) => app.update({ playerId: player.id, status, date });
   expect(apply("scheduled", "2027-01-06").ok).toBe(false);
   expect(apply("scheduled").ok).toBe(true);
   expect(getAcademyPlanningDecision(app.state, player, first)).toBe(true);
   expect(getAcademyPlanningDecision(app.state, player, date)).toBe(false);
-  expect(app.importSchedule(matrix).ok).toBe(false);
   expect(apply("available").ok).toBe(true);
   expect(getAcademyPlanningDecision(app.state, player, first)).toBe(false);
   app.lock();
   expect(apply("scheduled").ok).toBe(false);
 });
 
-test("preview must match team, active guests, dates and confirmed selection", () => {
+test("Academy can link each existing training guest just once and cannot create profiles", () => {
   const app = fixture();
-  expect(app.importSchedule(matrix, true).ok).toBe(false);
-  expect(app.importSchedule(matrix.replace("Available", "Available\tX")).ok).toBe(false);
-  expect(app.importSchedule(matrix.replace("Two Test", "ONE TEST")).ok).toBe(false);
-  expect(app.importSchedule(matrix.replace("2027-01-06", "2027-02-29")).ok).toBe(false);
-  expect(app.importSchedule(matrix).ok).toBe(true);
-  app.switchTeam();
-  expect(app.importSchedule(matrix, true).ok).toBe(false);
-  app.state.archivedPlayers = [{ name: names[4], id: "archive" }];
-  expect(app.importSchedule(matrix).ok).toBe(false);
-  expect(app.saves).toBe(0);
-  expect(app.state.players).toHaveLength(3);
+  expect(app).not.toHaveProperty("importSchedule");
+  expect(app.addGuest("other").ok).toBe(false);
+  expect(app.addGuest("guest-1").ok).toBe(false);
+  expect(app.addGuest("guest-6").ok).toBe(true);
+  app.reload();
+  expect(app.addGuest("guest-6").ok).toBe(false);
+  expect(app.read().players).toHaveLength(7);
+  expect(app.state.players).toHaveLength(7);
 });
 
 const actor = { role: "coach", appMetadataRole: "coach", id: "staff", status: "active" };
@@ -117,7 +118,7 @@ const config = () => Object.fromEntries(["academy","player-profiles","schedule"]
 
 test("only verified source-team staff can read dates or change the Academy schedule", async () => {
   const app = fixture();
-  confirm(app);
+  expect(app.update({ playerId: "guest-0", date, status: "available" }).ok).toBe(true);
   const incoming = app.state;
   const value = JSON.stringify(incoming);
   const payload = { incoming, actor, config, resolve };
@@ -142,7 +143,6 @@ test("only verified source-team staff can read dates or change the Academy sched
 
 test("the API preserves archived history and refuses duplicate or unknown members", () => {
   const app = fixture();
-  confirm(app);
   const { academy, players } = app.state;
   const changed = structuredClone(academy);
   const member = changed.members[0];

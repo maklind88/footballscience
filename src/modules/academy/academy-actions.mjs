@@ -1,6 +1,6 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
-import { editDialog, importDialog, moveDate, playerDialog, playerMenuButton, renderAcademy } from "./academy-renderer.mjs";
+import { editDialog, moveDate, playerDialog, playerMenuButton, renderAcademy } from "./academy-renderer.mjs";
 
 function validDay(date) {
   return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
@@ -13,7 +13,7 @@ function reference(target) {
   return node ? [node.dataset.academy || node.type, node.dataset.player, node.dataset.date].join("|") : "";
 }
 
-export function mountAcademyUI({ root, read, update, addGuest, importSchedule, openSession }) {
+export function mountAcademyUI({ root, read, update, addGuest, openSession }) {
   const doc = root.ownerDocument;
   const controller = new doc.defaultView.AbortController();
   const { signal } = controller;
@@ -34,7 +34,6 @@ export function mountAcademyUI({ root, read, update, addGuest, importSchedule, o
   let selected;
   let view = "week";
   let editing;
-  let preview;
   let restore;
 
   function render(message = "", focus = reference(doc.activeElement)) {
@@ -54,7 +53,7 @@ export function mountAcademyUI({ root, read, update, addGuest, importSchedule, o
   function close() {
     modal.close();
     modal.replaceChildren();
-    editing = preview = undefined;
+    editing = undefined;
   }
 
   function show(html, target) {
@@ -100,36 +99,6 @@ export function mountAcademyUI({ root, read, update, addGuest, importSchedule, o
     save(update({ ...editing, status, reason: custom }), editing.date, restore);
   }
 
-  function resetPreview() {
-    preview = undefined;
-    modal.querySelector(".academy-preview").hidden = true;
-    modal.querySelector(".academy-error").textContent = "";
-    modal.querySelector('[data-academy="confirm"]').hidden = true;
-    const button = modal.querySelector('[data-academy="preview"]');
-    button.hidden = false;
-    button.disabled = !modal.querySelector("textarea").value.trim();
-  }
-
-  function transfer(confirm) {
-    const text = modal.querySelector("textarea").value;
-    if (!text.trim() || (confirm && text !== preview)) return resetPreview();
-    const result = importSchedule(text, confirm);
-    if (!result?.ok) {
-      resetPreview();
-      return report(result?.message);
-    }
-    if (confirm) {
-      view = "week";
-      return save(result, result.initialDate || read().initialDate, "players||");
-    }
-    preview = text;
-    const note = modal.querySelector(".academy-preview");
-    note.textContent = result.message;
-    note.hidden = false;
-    modal.querySelector('[data-academy="preview"]').hidden = true;
-    modal.querySelector('[data-academy="confirm"]').hidden = false;
-  }
-
   function navigate(action, target) {
     if (action === "open") return openSession?.(target.dataset.date);
     if (action === "day") selected = target.dataset.date;
@@ -157,8 +126,6 @@ export function mountAcademyUI({ root, read, update, addGuest, importSchedule, o
     const model = read();
     if (action === "players") return show(playerDialog(model), target);
     if (!model.canEdit) return report("Editing is unavailable.");
-    if (action === "import") show(importDialog(), target);
-    if (action === "preview" || action === "confirm") transfer(action === "confirm");
     if (action === "add") save(addGuest(modal.querySelector("select").value), selected, restore);
     if (action === "edit") edit(player, date, target, model);
     if (action === "choose") choose(choice, false);
@@ -187,7 +154,6 @@ export function mountAcademyUI({ root, read, update, addGuest, importSchedule, o
   host.addEventListener("click", onClick, { signal });
   host.addEventListener("change", onChange, { signal });
   modal.addEventListener("cancel", close, { signal });
-  modal.addEventListener("input", ({ target }) => { if (target.matches("[data-academy-tsv]")) resetPreview(); }, { signal });
   host.addEventListener("error", ({ target }) => { if (target.closest?.(".academy-avatar")) target.remove(); }, { signal, capture: true });
   render();
   return {

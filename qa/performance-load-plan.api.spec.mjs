@@ -76,6 +76,7 @@ function fixture({
 } = {}) {
   const calls = [];
   const handler = createPerformanceLoadPlanHandler({
+    readAccess: async () => ({}),
     readActuals, readGpsSnapshots, readBodyReports, readBodyPolicy, checkins, registerRpc, ...archivedReads,
     readMedicalActivities: async (from, end) => {
       calls.push({ activityRange: [from, end] });

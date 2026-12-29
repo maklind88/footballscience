@@ -57,6 +57,7 @@ function fixture({ store, role = "performance", tenant = true, active = true, de
     return result;
   };
   const staff = staffEndpoint.createPerformanceLoadPlanHandler({
+    readAccess: async () => ({}),
     readActor: async auth => auth && { id: staffId, status: "active", role: "admin" },
     readScope: async actor => ({ ok: true, actor, scope: {
       teams: [{ id: teamId, organizationId, status: "active" }],

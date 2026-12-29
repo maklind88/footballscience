@@ -50,6 +50,7 @@ function setup() {
     return { ok: true, entry };
   };
   const staff = (body, role = "performance", query = "") => send(endpoint.createPerformanceLoadPlanHandler({
+    readAccess: async () => ({}),
     readActor: async () => ({ id: staffId, status: "active" }),
     readScope: async () => ({ ok: true }),
     resolveTeam: async () => ({ actor: { id: staffId, role }, teamId, organizationId, canEdit: true }),

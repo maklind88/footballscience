@@ -68,6 +68,7 @@ function fixture() {
     },
   };
   const handler = createGameModelHandler({
+    readAccess: async () => ({}),
     getCurrentActor: async () => scope.actor, resolveGameModelScope: async () => scope,
     guardApiRequest: () => ({ ok: true }), enforceApiPermission: () => ({ ok: true }),
     readGameModelCatalog: store.readCatalog, readGameModelPositionFocuses: async () => ({ ok: true, positionFocuses: [] }),

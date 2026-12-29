@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const {
   getCurrentActor,
   sendCorsHeaders,
@@ -119,6 +120,7 @@ module.exports = async (req, res) => {
   if (!security.ok) {
     return;
   }
+  if (!await guardStaffWorkspace(req, res, actor, "session-planner")) return;
 
   if (!canViewSessionHistory(actor)) {
     return sendJson(res, 403, { ok: false, reason: "You do not have access to Session Planner history." });

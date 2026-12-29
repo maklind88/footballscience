@@ -1,7 +1,7 @@
 import { squadEditRoles, squadViewRoles } from "../../core/platform-contracts.mjs";
 import { platformDefaultTeamId } from "../../core/app-runtime-constants.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
-import { personalLevel } from "../../core/workspace-person-access.mjs";
+import { workspaceLevel } from "../../core/workspace-person-access.mjs";
 import { defaultEscapeHtml as esc } from "../../core/default-escape-html.mjs";
 import { normalizeAcademyAccess, academyAccessLevel } from "../academy/academy-access.mjs";
 
@@ -14,13 +14,10 @@ const displayedName = user => [user.firstName, user.lastName].filter(Boolean).jo
   user.name || user.username || user.email || "Staff member";
 
 function levels(role, access, user) {
-  const readable = id => {
-    const level = user && personalLevel(access[id], user);
-    return level ? level !== "none" : role === "admin" || access[id]?.view?.includes(role);
-  };
+  const source = id => workspaceLevel(id, access[id], user || { role });
+  const readable = id => source(id) !== "none";
   if (!squadViewRoles.includes(role) || !readable("schedule") || !readable("player-profiles")) return ["none"];
-  const writable = squadEditRoles.includes(role) &&
-    (role === "admin" || access["player-profiles"]?.edit?.includes(role));
+  const writable = squadEditRoles.includes(role) && source("player-profiles") === "edit";
   return writable ? ["none", "view", "edit"] : ["none", "view"];
 }
 

@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const {
   DEFAULT_ROLES,
   readConfig,
@@ -265,6 +266,7 @@ module.exports = async (req, res) => {
         return sendJson(res, 403, { ok: false, reason: "Admin access required." });
       }
 
+      if (!await guardStaffWorkspace(req, res, actor, "staff")) return;
       const body = await parseJsonBody(req);
       const nextPayload = sanitizeUserPayloadForActor(actor, body);
       const result = await createAuthUser(nextPayload);
@@ -294,6 +296,7 @@ module.exports = async (req, res) => {
       return sendJson(res, 400, { ok: false, reason: "Missing user id." });
     }
 
+    if (targetId !== actor.id && canManageUsers(actor) && !await guardStaffWorkspace(req, res, actor, "staff")) return;
     if (method === "DELETE") {
       if (targetId === actor.id) {
         return sendJson(res, 400, { ok: false, reason: "You cannot remove your own account." });

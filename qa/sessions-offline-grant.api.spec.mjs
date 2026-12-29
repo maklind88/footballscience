@@ -34,6 +34,7 @@ test("Sessions offline app-state preparation authenticates current membership an
   const originalFetch = globalThis.fetch;
   const calls = [];
   let policyPresent = true;
+  let rules;
   let teamStatus = "active";
   let unexpectedRequest = false;
   const tokenClaims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 1200 })).toString("base64url");
@@ -74,7 +75,7 @@ test("Sessions offline app-state preparation authenticates current membership an
         payload = [{ id: team, organization_id: org, club_id: club, status: teamStatus }];
       } else if (url.pathname.endsWith("/platform_app_state_records") &&
           url.searchParams.get("state_key") === "eq.football-workspace-hub-v3") {
-        const access = { view: ["coach", "admin"], edit: ["admin"] };
+        const access = { view: ["coach", "admin"], edit: ["admin"], rules };
         payload = policyPresent ? [{ state_key: "football-workspace-hub-v3", organization_id: "global", revision: 1,
           value: JSON.stringify({ workspaceAccess: { "session-planner": access } }) }] : [];
       } else {
@@ -91,6 +92,16 @@ test("Sessions offline app-state preparation authenticates current membership an
     const permission = await verifySessionsOfflineGrant(grant, keys, { origin: root });
     expect(permission).toMatchObject({ date, owner: actorOwner, action: "read-local-session-date" });
     expect(permission.expiresAt).toBe(JSON.parse(Buffer.from(tokenClaims, "base64url")).exp * 1000);
+
+    for (const deniedRules of [{ roles: { coach: "none" }, people: {} },
+      { roles: { coach: "edit" }, people: { [user]: { role: "coach", level: "none" } } }]) {
+      rules = deniedRules;
+      const revoked = response();
+      await handler(request(), revoked);
+      expect(revoked.statusCode, revoked.body).toBe(403);
+      expect(JSON.parse(revoked.body)).not.toHaveProperty("grant");
+    }
+    rules = undefined;
 
     const spoofedRole = response();
     await handler(request(actorOwner.replace("coach", "admin")), spoofedRole);

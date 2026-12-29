@@ -58,7 +58,10 @@ export function createAdminAccessRenderer({
     renderRoleAccessForm: (roles = [], users = [], binding) => {
       const workspaces = getManagedWorkspaces();
       const raw = getWorkspaceAccessConfig();
-      const config = Object.fromEntries(workspaces.map(({ id }) => [id, normalizeWorkspaceAccessEntry(id, raw[id])]));
+      // A tool with no hub record is a valid baseline for its very first rule.
+      // Do not invent role arrays that would fail the stale-draft check.
+      const config = Object.fromEntries(workspaces.filter(({ id }) => Object.hasOwn(raw, id))
+        .map(({ id }) => [id, normalizeWorkspaceAccessEntry(id, raw[id])]));
       return renderPermissionEditor({ roles, users, workspaces, label: getRoleLabel, config, renderIcon }, binding);
     },
   };

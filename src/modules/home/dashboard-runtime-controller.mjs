@@ -68,6 +68,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     getFormValues = () => ({}),
     confirm = (config) => confirmPlatformAction(config, { win }),
     openScheduleDate = noop,
+    canEditHome = () => true,
     canAccessSchedule = () => false,
     canAccessWorkspace = () => false,
     openPeriodizationDate = noop,
@@ -226,6 +227,9 @@ export function createDashboardRuntimeController(dependencies = {}) {
       .join("");
     const restoreActivityFocus = homeDay.captureActivityFocus();
     ui.dashboardGrid.innerHTML = `${homeCardsRenderer.render(context, staffOptions, appearance)}`;
+    if (!canEditHome()) {
+      for (const item of ui.dashboardGrid.querySelectorAll("#dashboardTaskForm :is(button,input,select,textarea),[data-dashboard-toggle-task],[data-dashboard-remove-task]")) item.disabled = true;
+    }
     const renderedSchedulePreview = getElement("dashboardSchedulePreview") || schedulePreview;
     if (renderedSchedulePreview) {
       renderSchedulePreview({
@@ -275,7 +279,7 @@ export function createDashboardRuntimeController(dependencies = {}) {
     shouldShowTutorialOnLogin, win,
   });
   const { bindInteractions } = createDashboardInteractions({
-    canAccessSchedule, canAccessWorkspace, closeModal, confirm, createSessionDate, createTask, documentRef,
+    canEditHome, canAccessSchedule, canAccessWorkspace, closeModal, confirm, createSessionDate, createTask, documentRef,
     getActiveWorkspaceId, getCurrentUser, getElement, getFormValues, getHomeDate, getTodayValue, getUi,
     homeDay, markNewsSeen, openPeriodizationDate, openPresentationMode, openScheduleDate, openSessionDate,
     openTacticalBoardDate, previewState, readTasks, refreshSurfaces, removeTask, renderCards,

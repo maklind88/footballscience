@@ -102,6 +102,7 @@ export function createSessionPlannerRuntimeService(deps = {}) {
     canEditLeaderboard: deps.canEditLeaderboard,
     canEditSessionPlanner: deps.canEditSessionPlanner,
     canManageWarmUp: deps.canManageWarmUp,
+    canViewExerciseLibrary: deps.canViewExerciseLibrary,
     syncWarmUpFieldsFromDom: stateService.syncSelectedBlockFieldsFromDom,
     clamp: deps.clamp,
     clearSelectedSessionPlannerTacticalBoard: delegates.clearSelectedSessionPlannerTacticalBoard,

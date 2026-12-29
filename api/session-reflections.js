@@ -26,6 +26,7 @@ module.exports = async (req, res) => {
       return fail(400, "Choose a team and day.");
     const ctx = await staffContext(actor, query.get("teamId"));
     if (!ctx) return fail(403, "Active staff membership required.");
+    if (!ctx.canView("session-planner") || (write && !ctx.canEdit("session-planner"))) return fail(403, "Sessions access required.");
     if (coaches && !write) {
       const result = await readCoaches(ctx, query.get("date"), { range });
       return sendJson(res, result.status, result.payload);

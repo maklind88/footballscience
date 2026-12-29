@@ -48,6 +48,7 @@ async function invoke({ method = "GET", query = "date=" + date, actor = user, id
   config = () => [source], list = async () => [expected] } = {}) {
   const calls = [];
   const handle = createScheduleAgendaHandler({
+    readAccess: async () => ({}),
     readActor: async () => actor, readScope: async () => identity, config,
     list: async (...args) => { calls.push(args); return list(...args); },
   });

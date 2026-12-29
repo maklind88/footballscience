@@ -1703,13 +1703,26 @@ test("chat notification cursor is persisted when active-thread toasts are suppre
   expect(widgetRuntimeSource).toContain("if (isDashboardChatThreadActivelyViewed(latestVisibleMessage.threadId)) {");
   expect(widgetRuntimeSource).toContain("writeDashboardChatWidgetNotificationCursorForMessage(latestVisibleMessage);");
   expect(widgetRuntimeSource).toContain("markDashboardChatWidgetNotificationSeenForThread?.(latestVisibleMessage.threadId, latestVisibleMessage);");
-  expect(widgetRuntimeSource).toContain("{ message: latestVisibleMessage }");
+  expect(widgetRuntimeSource).toContain('{ message: latestVisibleMessage, heading, context: threadName === senderName ? "Direct message" : threadName }');
   expect(widgetRuntimeSource).toContain("function dismissDashboardChatWidgetToast");
   expect(chatWidgetRendererSource).toContain("data-dashboard-chat-toast-dismiss");
   expect(appRuntimeSource).toContain("event.target.closest(\"[data-dashboard-chat-toast-dismiss]\")");
   expect(appRuntimeSource).toContain("const toastMessageId = String(toastOpenButton.dataset.dashboardChatToastMessage || \"\").trim();");
   expect(appRuntimeSource).toContain("scrollDashboardChatDeepLinkMessage(toastMessageId);");
   expect(widgetRuntimeSource).toContain("hideDashboardChatWidgetToast();");
+});
+
+test("view-only Staff Chat keeps the conversation visible without a writable composer", () => {
+  const currentUser = { id: "u1", name: "QA" };
+  const result = createRenderer([]).render({
+    currentUser, users: [currentUser, { id: "u2", role: "coach", status: "active", name: "Peer" }], readOnly: true, messages: [],
+    state: { isOpen: true, selectedThreadId: "team" }, activeThreadId: "team",
+    threads: [{ threadId: "team", label: "Team Chat", isTeamThread: true, messageCount: 0, unreadCount: 0 }],
+  });
+  expect(result.html).toContain("Chat is read only.");
+  expect(result.html).toContain('inert aria-disabled="true" data-dashboard-chat-form');
+  expect(result.html).toMatch(/<textarea[^>]*readonly/);
+  expect(result.html).toContain("disabled data-dashboard-chat-create-menu-trigger");
 });
 
 test("group creator overlay exposes a labelled dialog contract", () => {

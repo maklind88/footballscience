@@ -25,9 +25,10 @@ const selection = { teamId, homeSeasonId: savedSeason.id };
 test.beforeEach(() => rateLimitBuckets.clear());
 
 function setup({ membership = staff, actor = { id: actorId, role: "admin" }, primaryTeamId = teamId, preference = {},
-  extraTeams = [], extraMemberships = [], readSquadTeam, scopeStatus = "active", operations = {} } = {}) {
+  extraTeams = [], extraMemberships = [], readSquadTeam, scopeStatus = "active", operations = {}, access = {} } = {}) {
   const calls = [];
   const handler = createTeamSeasonsHandler({
+    readAccess: async () => access,
     readActor: async () => actor,
     readScope: async (_, options) => ({
       ok: true,
@@ -84,6 +85,20 @@ test("Team seasons registers private GET, POST and PATCH with Schedule permissio
     moduleId: "schedule", enforcePermission: true,
     actions: { GET: "read", POST: "write", PATCH: "write" }, rateLimits: { read: 60, write: 12 },
   });
+});
+
+test("A Home restriction stops season changes but preserves the shared season catalogue", async () => {
+  for (const level of ["view", "none"]) {
+    const { calls, handler } = setup({
+      actor: { id: actorId, role: "team-admin", appMetadataRole: "team-admin", status: "active" },
+      membership: { ...staff, role: "team-admin" },
+      access: { home: { rules: { roles: { "team-admin": level }, people: {} } } },
+    });
+    expect((await request(handler, "POST", { teamId, ...season })).statusCode).toBe(403);
+    expect((await request(handler, "PATCH", rename)).statusCode).toBe(403);
+    expect(calls).toEqual([]);
+    expect((await request(handler)).statusCode).toBe(200);
+  }
 });
 
 test("The current team's view and create permission come from active staff membership", async () => {

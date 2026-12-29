@@ -1,5 +1,6 @@
 "use strict";
 
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { appendAuditLog } = require("./_lib/audit-log.js");
@@ -75,6 +76,7 @@ async function handleSign(req, res, body) {
   if (!security.ok) {
     return;
   }
+  if (!await guardStaffWorkspace(req, res, actor, "gameplan")) return;
 
   const planId = String(body?.planId || body?.gameplanId || "").trim();
   const playerId = String(body?.playerId || "").trim();

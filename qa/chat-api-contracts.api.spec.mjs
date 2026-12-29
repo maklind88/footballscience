@@ -80,6 +80,7 @@ test("typing broadcasts only verified ephemeral updates for accessible canonical
     const url = new URL(input);
     expect(url.origin).toBe(databaseUrl);
     const method = options.method || "GET";
+    if (url.pathname.endsWith("/football-workspace-hub-v3.json") && method === "GET") return Response.json({}, { status: 404 });
     if (url.pathname === "/auth/v1/user") {
       const token = options.headers.Authorization;
       return Response.json({
@@ -262,6 +263,7 @@ test("legacy notification lookup applies stored thread access and message visibi
     const url = new URL(input);
     requests.push(options.method || "GET");
     expect(url.origin).toBe(apiUrl);
+    if (url.pathname.endsWith("/football-workspace-hub-v3.json")) return Response.json({}, { status: 404 });
     if (url.pathname === "/auth/v1/user") return Response.json({ id: userId, app_metadata: { role: "coach" } });
     expect(url.pathname).toBe("/storage/v1/object/footballscience-app-state/global/football-dashboard-chat-v1.json");
     return Response.json({ value: JSON.stringify({

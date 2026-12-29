@@ -244,6 +244,7 @@ export function createPlatformRuntimeServices(deps = {}) {
   });
 
   transferRoomRuntime = createTransferRoomRuntime({
+    getRoomAccess: () => workspaceAccessRuntimeService.getExplicitWorkspaceLevel("transfer-room"),
     storageKey: transferRoomStorageKey,
     getCachedState: getTransferRoomState,
     setCachedState: setTransferRoomState,
@@ -278,6 +279,8 @@ export function createPlatformRuntimeServices(deps = {}) {
   });
 
   function getExerciseLibraryForIdp() {
+    if (!workspaceAccessRuntimeService.canCurrentUserAccessWorkspace({ id: "exercise-library" }) ||
+        !workspaceAccessRuntimeService.canCurrentUserAccessWorkspace({ id: "session-planner" })) return [];
     let exerciseLibrary = deps.getSessionPlannerExerciseLibrary?.();
     if (!Array.isArray(exerciseLibrary)) {
       exerciseLibrary = readSessionPlannerExerciseLibrary();
@@ -322,18 +325,22 @@ export function createPlatformRuntimeServices(deps = {}) {
     renderPlayerProfileScoutingSpider: deps.renderPlayerProfileScoutingSpider,
     canEditGameplan: () => canCurrentUserEditWorkspace("gameplan"),
     canDeleteGameplan: () => {
+      if (!canCurrentUserEditWorkspace("gameplan")) return false;
       const user = getCurrentPlatformUser();
       return isPlatformManagementUser(user) || normalizePlatformRole(user?.role, "") === "coach";
     },
     canEditVideoAnalysis: () => canCurrentUserEditWorkspace("analysis-room"),
     canEditIdp: () => canCurrentUserEditWorkspace("idp"),
-    canEditExerciseLibrary: canEditSessionPlanner,
+    canEditExerciseLibrary: () => canEditSessionPlanner() &&
+      !["view", "none"].includes(workspaceAccessRuntimeService.getExplicitWorkspaceLevel("exercise-library")),
     canViewGameModel: () => workspaceAccessRuntimeService.canCurrentUserAccessWorkspace(
       workspaceAccessRuntimeService.getWorkspaceByIdFromPool("game-model"),
     ),
     canEditGameModel: () => canCurrentUserEditWorkspace("game-model"),
-    canViewLeaderboard: () => Boolean(getCurrentPlatformUser()?.id),
-    canEditLeaderboard: () => currentUserHasLeaderboardRole("editRoles"),
+    canViewLeaderboard: () => Boolean(getCurrentPlatformUser()?.id) &&
+      workspaceAccessRuntimeService.getExplicitWorkspaceLevel("leaderboard") !== "none",
+    canEditLeaderboard: () => currentUserHasLeaderboardRole("editRoles") &&
+      !["none", "view"].includes(workspaceAccessRuntimeService.getExplicitWorkspaceLevel("leaderboard")),
     getAuthToken: getPlatformApiAccessToken,
     getUserTeamId: platformStructureRuntimeService.getUserTeamId,
     suppressCentralWrites,
@@ -343,7 +350,8 @@ export function createPlatformRuntimeServices(deps = {}) {
     ensureScoutingState,
     writeScoutingState,
     canEditScouting: canEditScoutingWorkspace,
-    canSendToTransferRoom: canUserEditTransferRoom,
+    canSendToTransferRoom: (...args) => !["view", "none"].includes(workspaceAccessRuntimeService.getExplicitWorkspaceLevel("transfer-room"))
+      && canUserEditTransferRoom(...args),
     sendToTransferRoom: workspaceDataRuntimeService.addTransferRoomTargetFromScoutingSnapshot,
     scoutingTabs,
     scoutingShadowSlots,

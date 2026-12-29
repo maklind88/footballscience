@@ -368,6 +368,7 @@ test("Only the paired active writer can publish an exact, recent snapshot. Staff
   for (const role of ["coach", "medical", "admin"]) {
     const viewer = role === "admin" ? source : { ...source, publisherId: other.teamId };
     const handler = createScheduleAgendaHandler({
+      readAccess: async () => ({}),
       config: () => [source], readActor: async () => ({ id: viewer.publisherId, role }),
       readScope: async () => role === "admin" ? organizationPublisher() : identity(viewer, role),
       readApproved: (s, d) => readApprovedAgenda(s, d, { load, now: () => body.capturedMs }),

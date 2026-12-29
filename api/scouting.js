@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const {
   getCurrentActor,
   sendCorsHeaders,
@@ -28,6 +29,7 @@ module.exports = async (req, res) => {
   if (!security.ok) {
     return;
   }
+  if (!await guardStaffWorkspace(req, res, actor, "scouting")) return;
 
   try {
     return await handleScoutingDatabaseRequest(req, res, actor);

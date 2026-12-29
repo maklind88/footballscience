@@ -13,6 +13,10 @@ export function createSessionPlannerLibraryPanels({
   } = deps;
 
   function setSessionPlannerLibraryOpen(isOpen, { warmUp = false, render = true } = {}) {
+    if (isOpen && deps.canViewExerciseLibrary?.() === false) {
+      deps.showSessionPlannerToast?.("Exercise Library access is restricted.");
+      return;
+    }
     local.sessionPlannerLibraryOpen = Boolean(isOpen);
     local.sessionPlannerWarmUpLibraryOpen = Boolean(isOpen && warmUp);
     if (local.sessionPlannerLibraryOpen) {

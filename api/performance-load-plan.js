@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { buildSupabaseKeyHeaders, getCurrentActor, parseJsonBody, readConfig, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
@@ -161,7 +162,7 @@ function createPerformanceLoadPlanHandler({
   readHistoryRoster = () => readPerformanceRoster(undefined, { squadOnly: true }),
   readHistory = readPerformancePlayerHistory,
   readArchivedPlayer = readArchivedPerformancePlayer,
-  readArchivedSources = readArchivedPerformanceSources, briefRpc,
+  readArchivedSources = readArchivedPerformanceSources, briefRpc, readAccess,
 } = {}) {
   return async function performanceLoadPlan(req, res) {
     sendCorsHeaders(res);
@@ -180,6 +181,12 @@ function createPerformanceLoadPlanHandler({
       const options = { route, actor, requireAuth: true, ...(receipt ? { action:"read" } : {}) };
       if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
       if (receipt && req.method !== "POST") return fail(405, "Method not allowed.");
+      // Shared URL, different Staff workspaces. A receipt is a read action.
+      const workspace = view === "lift" ? "lift"
+        : ["wellness-body-reports", "wellness-body-heatmap"].includes(view) ? "medical-team"
+        : receipt || view === "coach-brief" ? "session-planner" : "performance-room";
+      const access = await guardStaffWorkspace(req, res, actor, workspace, { readAccess, write: !receipt && req.method !== "GET" });
+      if (!access) return;
       if (view === "home-test-training") {
         return handleHomeTestTraining(req, res, { actor, params, readScope, resolveTeam, rpc: gpsTestRpc, store: homeTestStore });
       }
@@ -231,7 +238,7 @@ function createPerformanceLoadPlanHandler({
         const sources = await readSources(week, end);
         return await sessionBrief({ scope, sources, params, write, body, reply, fail, rpc: briefRpc });
       }
-      if (individualCheckins && !scope.canEdit) return fail(403, "Individual check-ins require Performance staff access.");
+      if (individualCheckins && (!scope.canEdit || !access.canEdit)) return fail(403, "Individual check-ins require Performance staff access.");
       if (view === "source-register" || view === "gps-devices") {
         if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
         const handle = view === "gps-devices" ? handleDevices : handleSourceRegister;
@@ -353,7 +360,7 @@ function createPerformanceLoadPlanHandler({
         && validRecordKey(record.kind, record.subjectKey, record.activityId, sources, weekKey)
       ) : records.filter(record => record.kind !== "week-goal" || playerGoals)
         .map(record => record.kind === "week-goal" ? { ...record, basis: "per-player" } : record);
-      return reply(200, { ok: true, week, ...(playerGoals && { goalBasis: "per-player" }), canEdit: !archivedPlayer && scope.canEdit, records: visibleRecords, planningSources, gpsActuals });
+      return reply(200, { ok: true, week, ...(playerGoals && { goalBasis: "per-player" }), canEdit: !archivedPlayer && scope.canEdit && access.canEdit, records: visibleRecords, planningSources, gpsActuals });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE") return fail(413, "The plan is too large.");
       return fail(503, unavailable);

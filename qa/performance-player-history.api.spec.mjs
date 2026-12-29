@@ -37,6 +37,7 @@ function fixture(overrides = {}) {
   const calls = [];
   const platform = { ok: true, actor, scope: {} };
   const handler = performanceEndpoint.createPerformanceLoadPlanHandler({
+    readAccess: async () => ({}),
     readActor: async (auth) => auth ? actor : null,
     readScope: async () => platform,
     resolveTeam: async (identity, action) => {

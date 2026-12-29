@@ -1295,16 +1295,15 @@ async function getActiveAccessToken() {
       )
     );
   }
-  // Access changes can project a different view of the same saved Squad or Hub revision.
-  function academyProjectionChanged(key, localValue, centralValue) {
+  // Each Staff identity receives its own access projection, even at the same revision.
+  function workspaceProjectionChanged(key, localValue, centralValue) {
     if (key !== PLAYER_PROFILES_STATE_KEY && key !== WORKSPACE_HUB_STATE_KEY) return false;
     const local = parseCentralObjectStateValue(localValue);
     const server = parseCentralObjectStateValue(centralValue);
     if (!local || !server) return false;
     if (key === WORKSPACE_HUB_STATE_KEY) {
-      const access = server.workspaceAccess?.academy;
-      return access?.version === 1 && !centralJsonEquals(
-        JSON.stringify(local.workspaceAccess?.academy ?? null), JSON.stringify(access)
+      return Boolean(server.workspaceAccess) && !centralJsonEquals(
+        JSON.stringify(local.workspaceAccess ?? null), JSON.stringify(server.workspaceAccess)
       );
     }
     const visible = state => !state.academyRestricted && Array.isArray(state.academy?.members);
@@ -1341,7 +1340,7 @@ async function getActiveAccessToken() {
     ) {
       if (appliedRevision !== incomingRevision || pendingEntry.pendingCentralSync ||
           Number(pendingEntry.serverRevision) > incomingRevision ||
-          !academyProjectionChanged(key, localValue, centralValue)) return false;
+          !workspaceProjectionChanged(key, localValue, centralValue)) return false;
     }
     const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY ||
       key === PLAYER_PROFILES_STATE_KEY || key === SCOUTING_STATE_KEY ||

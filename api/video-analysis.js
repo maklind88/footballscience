@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const {
   getCurrentActor,
   sendCorsHeaders,
@@ -29,6 +30,7 @@ module.exports = async (req, res) => {
   if (!security.ok) {
     return;
   }
+  if (!await guardStaffWorkspace(req, res, actor, "analysis-room")) return;
 
   try {
     const staff = videoActor(actor);

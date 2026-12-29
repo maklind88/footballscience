@@ -32,6 +32,7 @@ function fixture({ admin = false, account = { id: actor, status: "active", role:
   };
   const writes = [], reads = [], suggestions = [], files = [];
   const handler = createSdpHandler({
+    readAccess: async () => ({}),
     getCurrentActor: async () => account,
     readSnapshot: async (...args) => { reads.push(args); return structuredClone(snapshot); },
     writeSnapshot: async write => writes.push(write),

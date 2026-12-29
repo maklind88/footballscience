@@ -100,6 +100,44 @@
   margin-bottom: .7rem;
 }
 
+.permission-editor .permission-tools {
+  display: flex;
+  gap: .6rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: .25rem 0 .8rem;
+  color: var(--fs-text-muted);
+  font-size: .8rem;
+  line-height: 1.4;
+}
+
+.permission-editor .permission-tools input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 22rem;
+  min-height: 2.35rem;
+  color: var(--fs-text-strong);
+  font: inherit;
+  font-size: .875rem;
+  border: 1px solid transparent;
+  background: var(--fs-surface-soft);
+  border-radius: .58rem;
+  padding: .45rem .8rem;
+}
+
+.permission-editor .permission-group + .permission-group {
+  margin-top: 1.35rem;
+}
+
+.permission-editor [data-permission-academy] {
+  display: block;
+  padding: .15rem .1rem .15rem 0;
+  border: 0;
+  min-height: 1.5rem;
+  font-size: .78rem;
+}
+
 .permission-editor .permission-members label {
   display: flex;
   align-items: center;
@@ -145,7 +183,7 @@
   border-top: 1px solid var(--fs-border);
 }
 
-.permission-editor :is(.permission-owner, .permission-subject, .permission-locked, .permission-effective) {
+.permission-editor :is(.permission-subject, .permission-locked, .permission-effective) {
   display: flex;
   gap: .65rem;
   align-items: center;
@@ -154,7 +192,7 @@
   color: var(--fs-text-strong);
 }
 
-.permission-editor :is(.permission-subject, .permission-owner, .permission-members) span {
+.permission-editor :is(.permission-subject, .permission-members) span {
   overflow-wrap: anywhere;
 }
 
@@ -197,11 +235,6 @@
 .permission-effective[data-level="view"]::before { background: #3482ea; }
 .permission-effective[data-level="edit"]::before { background: #209065; }
 .permission-effective[data-level="mixed"]::before { background: #ce8218; }
-
-.permission-editor .permission-owner {
-  border-block: 1px solid var(--fs-border);
-  padding: .75rem 0;
-}
 
 .permission-editor .permission-changes {
   list-style: none;
@@ -304,6 +337,9 @@
 }
 
 @container (max-width: 36rem) {
+  .permission-editor .permission-tools input { max-width: 100%; font-size: 1rem; }
+  .permission-editor .permission-tools span { flex-basis: 100%; }
+  .permission-editor [data-permission-academy] { min-height: 2.25rem; }
   .permission-editor .permission-modes { width: 100%; }
   .permission-editor .permission-modes button { padding-inline: .25rem; font-size: .81rem; }
   .permission-editor [data-permission-audience] { max-width: 100%; }

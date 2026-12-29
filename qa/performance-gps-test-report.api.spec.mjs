@@ -18,6 +18,7 @@ async function request({ method = "GET", body, role = "performance", signedIn = 
     end(payload) { this.body = JSON.parse(payload); },
   };
   const handler = endpoint.createPerformanceLoadPlanHandler({
+    readAccess: async () => ({}),
     readActor: async (auth) => auth ? { id: actorId, status: "active" } : null,
     readScope: async () => ({ ok: true }),
     resolveTeam: async (_platform, action) => {

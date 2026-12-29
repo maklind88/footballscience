@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
 const { attachmentFields, fail, readSnapshot, signEvidence, validId, writeSnapshot } = require("./_lib/sdp-database.js");
@@ -104,6 +105,7 @@ function createSdpHandler(services = {}) {
       if (!guardApiRequest(req, res, { ...policy, actor, enforcePermission: false, requireAuth: true }).ok) return;
       if (actor.playerOnly || actor.status !== "active" || !validId(actor.id)) fail(403);
       const input = await requestData(req);
+      if (!await guardStaffWorkspace(req, res, actor, "sdp", { readAccess: services.readAccess })) return;
       // The More grant comes only from the authenticated platform owner's app metadata and server configuration.
       if (input.command?.type === "deleteMeeting" &&
           (actor.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin")) fail(403);

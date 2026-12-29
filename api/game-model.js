@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { readGameModelCatalog, saveGameModelItem } = require("./_lib/game-model-catalog.js");
@@ -56,6 +57,8 @@ function createGameModelHandler(dependencies = {}) {
       const scope = await resolveScope(actor, requestedTeamId);
       if (!scope.ok) return reply(res, scope.status, { ok: false, reason: scope.reason });
       if (!enforce(req, res, { route, moduleId, actor: scope.actor, enforcePermission: true }).ok) return;
+      const access = await guardStaffWorkspace(req, res, actor, moduleId, { readAccess: dependencies.readAccess });
+      if (!access) return;
       let focusSchedule;
       if (publishing || (!writing && (params.has("focusDate") || params.has("activityId")))) {
         const focusDate = publishing ? body.focusDate : params.get("focusDate");
@@ -96,7 +99,7 @@ function createGameModelHandler(dependencies = {}) {
         ? await readPlayers(scope, focusSchedule, catalog.items).catch(() => ({ playersUnavailable: true }))
         : {};
       return reply(res, 200, {
-        ok: true, teamId: scope.teamId, canEdit: scope.canEdit, items: catalog.items, positionFocuses: positions.positionFocuses,
+        ok: true, teamId: scope.teamId, canEdit: scope.canEdit && access.canEdit, items: catalog.items, positionFocuses: positions.positionFocuses,
         ...personal,
         ...(skills.skillEdits ? { skillEdits: skills.skillEdits } : {}),
         ...(focusSchedule ? { focusSchedule } : {}),

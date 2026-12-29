@@ -95,9 +95,13 @@ test("package delta permits only reviewed release, recovery, PDF, theme, Schedul
       "node --check api/_lib/schedule-database.js",
       "node --check api/_lib/schedule-database.js && node --check api/schedule-agenda.js && node --check api/_lib/schedule-agenda.js && node --check src/modules/schedule/schedule-agenda.mjs"
     ),
+    // Keep the Presentation access checks introduced in 46b785760 mandatory.
     "qa:contracts": candidate.scripts["qa:contracts"].replace(
       "qa/schedule-adapter.api.spec.mjs",
       "qa/schedule-adapter.api.spec.mjs qa/schedule-agenda.api.spec.mjs"
+    ).replace(
+      "qa/platform-safety-contracts.api.spec.mjs",
+      "qa/platform-safety-contracts.api.spec.mjs qa/presentation-access.api.spec.mjs"
     ),
     "qa:static": "npm run verify:local-isolation && npm run check && npm run release:rules && npm run release:incident-readiness && npm run storage:guard && npm run save:interaction-policy && npm run security:platform && npm run platform:readiness && npm run qa:supabase && npm run qa:perf && npm run architecture:budgets",
     "security:audit": "node scripts/run-security-audit.mjs",

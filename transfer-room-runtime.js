@@ -159,6 +159,7 @@ export function createTransferRoomRuntime(deps = {}) {
   }
 
   function canAccess(user = getCurrentUser()) {
+    if (deps.getRoomAccess?.() === "none") return false;
     const role = getRole(user);
     if (role === "admin" || role === "team-admin") {
       return true;
@@ -167,9 +168,13 @@ export function createTransferRoomRuntime(deps = {}) {
     return isTransferRoomSelectedUser(user, getStateForAccess(), aliases);
   }
 
+  function canEdit(user = getCurrentUser()) {
+    return deps.getRoomAccess?.() !== "view" && canAccess(user);
+  }
+
   function canManageAccess(user = getCurrentUser()) {
     const role = getRole(user);
-    return (role === "admin" || role === "team-admin") && canAccess(user);
+    return (role === "admin" || role === "team-admin") && canEdit(user);
   }
 
   function getActorMeta() {
@@ -269,7 +274,7 @@ export function createTransferRoomRuntime(deps = {}) {
   }
 
   function updateSettings(patch = {}) {
-    if (!canAccess()) {
+    if (!canEdit()) {
       return;
     }
     const state = ensureState();
@@ -291,7 +296,7 @@ export function createTransferRoomRuntime(deps = {}) {
   function updateSquadPlan(playerId, patch = {}) {
     const state = ensureState();
     const id = normalizeTransferRoomText(playerId, 180);
-    if (!canAccess() || !id || createArchivedPlayerVisibility(deps.getPlayerProfilesState?.())(id)) {
+    if (!canEdit() || !id || createArchivedPlayerVisibility(deps.getPlayerProfilesState?.())(id)) {
       return;
     }
     const previous = { ...(state.squadPlans?.[id] || {}) };
@@ -316,7 +321,7 @@ export function createTransferRoomRuntime(deps = {}) {
   function updateTargetPlan(recordId, patch = {}) {
     const state = ensureState();
     const id = normalizeTransferRoomText(recordId, 180);
-    if (!canAccess() || !id) {
+    if (!canEdit() || !id) {
       return;
     }
     const previous = { ...(state.targetPlans?.[id] || {}) };
@@ -376,7 +381,7 @@ export function createTransferRoomRuntime(deps = {}) {
     const state = ensureState();
     const id = normalizeTransferRoomText(recordId, 180);
     const role = transferRoomApprovalRoles.find((item) => item.id === roleId);
-    if (!canAccess() || !id || !role || !state.targetPlans?.[id]) {
+    if (!canEdit() || !id || !role || !state.targetPlans?.[id]) {
       return;
     }
     const previous = { ...(state.targetPlans[id] || {}) };
@@ -420,7 +425,7 @@ export function createTransferRoomRuntime(deps = {}) {
 
   function updateScenarioDraft(patch = {}) {
     const state = ensureState();
-    if (!canAccess()) {
+    if (!canEdit()) {
       return;
     }
     applyTransferRoomScenarioDraftPatch(state, patch);
@@ -429,7 +434,7 @@ export function createTransferRoomRuntime(deps = {}) {
 
   function saveScenario(options = {}) {
     const state = ensureState();
-    if (!canAccess()) {
+    if (!canEdit()) {
       return;
     }
     if (options.name || options.notes) {
@@ -453,7 +458,7 @@ export function createTransferRoomRuntime(deps = {}) {
 
   function activateScenario(scenarioId) {
     const state = ensureState();
-    if (!canAccess()) {
+    if (!canEdit()) {
       return;
     }
     const scenario = activateTransferRoomScenario(state, scenarioId, createArchivedPlayerVisibility(deps.getPlayerProfilesState?.()));
@@ -471,7 +476,7 @@ export function createTransferRoomRuntime(deps = {}) {
 
   function removeScenario(scenarioId) {
     const state = ensureState();
-    if (!canAccess()) {
+    if (!canEdit()) {
       return;
     }
     const scenario = removeTransferRoomScenario(state, scenarioId);
@@ -508,7 +513,7 @@ export function createTransferRoomRuntime(deps = {}) {
     const state = ensureState();
     const id = normalizeTransferRoomText(recordId, 180);
     const previous = id ? state.targetPlans?.[id] : null;
-    if (!canAccess() || !removeTransferRoomTargetFromState(state, id)) {
+    if (!canEdit() || !removeTransferRoomTargetFromState(state, id)) {
       return;
     }
     if (state.activeTargetProfileRecordId === id) {
@@ -543,7 +548,7 @@ export function createTransferRoomRuntime(deps = {}) {
   }
 
   function addTargetFromScoutingSnapshot(snapshot = {}, options = {}) {
-    if (!canAccess()) {
+    if (!canEdit()) {
       return false;
     }
     const state = ensureState();
@@ -579,7 +584,7 @@ export function createTransferRoomRuntime(deps = {}) {
       squadPlayers: getSquadPlayers(),
       currencyOptions: transferRoomCurrencyOptions,
       wagePeriodOptions: transferRoomWagePeriodOptions,
-      canEdit: canAccess,
+      canEdit,
       canManageAccess,
       setActiveTab,
       updateSettings,

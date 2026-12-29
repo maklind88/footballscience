@@ -1,3 +1,4 @@
+import { explicitWorkspaceLevel } from "./src/core/workspace-person-access.mjs";
 import { initializeWorkspaceTopCards, resolveWorkspaceClubIdentity } from "./src/modules/platform/workspace-top-card.mjs";
 import { readSessionPlannerMyTeamSnapshot } from "./src/modules/session-planner/session-planner-position-selection.mjs";
 import { resolvePlannedStartingXi } from "./src/modules/video-analysis/services/plannedStartingXi.mjs";
@@ -621,6 +622,7 @@ homeContextSelectors: dashboardHomeContextSelectors,
 homeCardsRenderer: dashboardHomeCardsRenderer,
 scheduleMonthRenderer: scheduleHomeMonthRenderer,
 canAccessWorkspace: (id) => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool(id)),
+canEditHome: () => !["none", "view"].includes(staffChoice("home")),
 canAccessSchedule: () => canCurrentUserAccessWorkspace(getWorkspaceByIdFromPool("schedule")),
 getSeasonAuthToken: getPlatformApiAccessToken,
 appearanceStorageKey: platformAppearanceStorageKey,
@@ -1117,6 +1119,11 @@ ui,
 win,
 });
 let hubState = null;
+function staffChoice(id) {
+  return explicitWorkspaceLevel(id, hubState?.workspaceAccess?.[id], getCurrentPlatformUser());
+}
+const canViewExerciseLibrary = () => staffChoice("exercise-library") !== "none" && staffChoice("session-planner") !== "none";
+const canChangeExerciseLibrary = () => !["none", "view"].includes(staffChoice("exercise-library"));
 let periodizationState = null;
 let scheduleState = null;
 let medicalState = null;
@@ -1186,8 +1193,8 @@ const renderDashboardChatWidget = (...args) => {
   dashboardChatLauncherRuntime?.syncAvailability();
 };
 syncDashboardChatWidgetNotificationCursor = (...args) =>
-  dashboardChatWidgetRuntimeFunctions.syncDashboardChatWidgetNotificationCursor(...args);
-const showDashboardChatWidgetToast = (...args) => dashboardChatWidgetRuntimeFunctions.showDashboardChatWidgetToast(...args);
+  staffChoice("chat") !== "none" && dashboardChatWidgetRuntimeFunctions.syncDashboardChatWidgetNotificationCursor(...args);
+const showDashboardChatWidgetToast = (...args) => staffChoice("chat") !== "none" && dashboardChatWidgetRuntimeFunctions.showDashboardChatWidgetToast(...args);
 const hideDashboardChatWidgetToast = (...args) => dashboardChatWidgetRuntimeFunctions.hideDashboardChatWidgetToast(...args);
 const dismissDashboardChatWidgetToast = (...args) => dashboardChatWidgetRuntimeFunctions.dismissDashboardChatWidgetToast(...args);
 const focusDashboardChatWidgetComposer = (...args) => dashboardChatWidgetRuntimeFunctions.focusDashboardChatWidgetComposer(...args);
@@ -1502,13 +1509,16 @@ function getDashboardAttachmentStorageRef(attachment = {}) {
 }
 
 function canManageWarmUp() {
+  if (["none", "view"].includes(staffChoice("session-planner"))) return false;
   return canEditSessionPlanner() || Boolean(win.footballScienceCentralState?.canManageSessionWarmUp?.());
 }
 
 let sessionPlannerWorkspaceController;
 const sessionPlannerAppRuntimeComposition = createSessionPlannerAppRuntimeComposition({
 canEditSessionPlanner,
-canManageWarmUp,
+canManageWarmUp: () => canChangeExerciseLibrary() && canManageWarmUp(),
+canViewExerciseLibrary,
+canEditExerciseLibrary: () => canChangeExerciseLibrary() && canEditSessionPlanner(),
 canRemoveSessionPlannerLibraryExerciseFromSelectedFolder,
 clamp,
 dataSafetySnapshotStoreName,
@@ -2926,6 +2936,7 @@ const {
   focusDashboardChatWidgetComposer: _focusDashboardChatWidgetComposer,
   scrollDashboardChatFirstUnread: _scrollDashboardChatFirstUnread,
 } = (dashboardChatWidgetRuntime = createDashboardChatWidgetRuntime({
+  getChatAccess: () => staffChoice("chat"),
   dashboardChatTeamThreadId,
   dashboardChatApiPageLimit,
   dashboardChatWidgetRenderer,
@@ -3069,6 +3080,7 @@ canEditLeaderboard,
 canEditPeriodizationWorkspace,
 canEditSessionPlanner,
 canManageWarmUp,
+canViewExerciseLibrary,
 canViewPrivateMedicalDetails,
 canWriteCentralBackedCache,
 clamp,

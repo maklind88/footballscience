@@ -62,9 +62,16 @@ export function createAdminRuntimeService(deps = {}) {
   }
 
   function getAdminManagedWorkspaces() {
-    return topIconMenuOrder
+    const items = topIconMenuOrder
       .map((workspaceId) => call("getWorkspaceByIdFromPool", workspaceId))
       .filter((workspace) => workspace && !workspace.hiddenFromNav);
+    // Include independently secured features without creating navigation routes
+    // or writing fictitious workspaces to the shared hub.
+    if (!call("getWorkspaceByIdFromPool", "home")) return items;
+    return [...items, ...[
+      ["home", "Home"], ["chat", "Staff Chat"], ["exercise-library", "Exercise Library"],
+      ["lift", "Lift"], ["leaderboard", "Leaderboard"], ["game-simulator", "Game Simulator"], ["season-review", "Season Review"],
+    ].filter(([id]) => !items.some(item => item.id === id)).map(([id, title]) => ({ id, title }))];
   }
 
   function getAdminUsersForTeam(users = [], teamId = "", structure = getStructure()) {

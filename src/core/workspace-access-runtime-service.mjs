@@ -2,7 +2,7 @@ import { createWorkspaceHubStateHelpers } from "./workspace-hub-state.mjs";
 import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
 import { squadViewRoles, squadEditRoles } from "./platform-contracts.mjs";
 import { academyAccessLevel, normalizeAcademyAccess } from "../modules/academy/academy-access.mjs";
-import { normalizePeople, personalLevel } from "./workspace-person-access.mjs";
+import { explicitWorkspaceLevel, normalizePeople, normalizeRules, personalLevel } from "./workspace-person-access.mjs";
 
 const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
 // A personal workspace has no shared settings, hub record or role override.
@@ -60,6 +60,7 @@ return {
 view,
 edit: normalizeWorkspaceRoleList(edit, ["admin"]),
 ...normalizePeople(workspaceId, entry?.people),
+...normalizeRules(workspaceId, entry?.rules),
 };
 };
 if (Array.isArray(entry)) {
@@ -88,7 +89,8 @@ const workspaceIds = new Set([
 ...Object.keys(defaultWorkspaceEditAccess),
 ...Object.keys(configuredAccess),
 ]);
-workspaceIds.delete(liftWorkspace.id);
+// The independent Lift endpoint never derives rights from persisted legacy role arrays.
+if (!configuredAccess[liftWorkspace.id]?.rules) workspaceIds.delete(liftWorkspace.id);
 return Array.from(workspaceIds).reduce((config, workspaceId) => {
 config[workspaceId] = normalizeWorkspaceAccessEntry(workspaceId, configuredAccess[workspaceId]);
 return config;
@@ -116,6 +118,8 @@ if (!workspace) {
 return false;
 }
 if (workspace.id === "academy") return hasAcademySourceAccess(user, accessConfig);
+const choice = explicitWorkspaceLevel(workspace.id, accessConfig[workspace.id], user);
+if (choice === "none") return false;
 if (workspace.id === liftWorkspace.id) {
 return Boolean(user?.id && user.status === "active" && !user.playerOnly && !win.platformAuthStore?.isDevMode?.() &&
   liftRoles.has(normalizePlatformRole(user.role, "")));
@@ -124,8 +128,12 @@ if (workspace.id === seasonReview.id) {
 return !win.platformAuthStore?.isDevMode?.() && win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
 if (ownerPreviewWorkspaces.has(workspace.id)) {
-return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
+if (win.platformAuthStore?.canPreviewWorkspaces?.(user) === true) return true;
+if (!choice || !user?.id || !isPlatformStaffUser(user)) return false;
+if (workspace.id === "transfer-room") return canUserAccessTransferRoom(user);
+return !workspace.requiresAdmin || isPlatformManagementUser(user);
 }
+if (choice) return true;
 const normalizedRole = normalizePlatformRole(user?.role, "guest");
 if (normalizedRole === "admin") {
 return true;
@@ -150,11 +158,18 @@ workspaceId,
 user = getCurrentPlatformUser(),
 accessConfig = getWorkspaceAccessConfig()
 ) {
-if (workspaceId === "performance-room" || workspaceId === "player-brief" || workspaceId === liftWorkspace.id) {
+if (workspaceId === "player-brief" || workspaceId === liftWorkspace.id) {
 return false;
 }
 if (workspaceId === "academy") return hasAcademySourceAccess(user, accessConfig, true);
 if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview, user, accessConfig);
+const choice = explicitWorkspaceLevel(workspaceId, accessConfig[workspaceId], user);
+if (choice !== undefined) {
+  if (choice !== "edit" || !user?.id || !isPlatformStaffUser(user)) return false;
+  if (workspaceId === "transfer-room") return canUserEditTransferRoom(user);
+  return workspaceId !== "staff" || isPlatformManagementUser(user);
+}
+if (workspaceId === "performance-room") return false;
 if (ownerPreviewWorkspaces.has(workspaceId)) {
 return win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
@@ -440,6 +455,7 @@ getAllWorkspacePool,
 normalizeWorkspaceRoleList,
 normalizeWorkspaceAccessEntry,
 getWorkspaceAccessConfig,
+getExplicitWorkspaceLevel: id => explicitWorkspaceLevel(id, getHubState()?.workspaceAccess?.[id], getCurrentPlatformUser()),
 getWorkspaceByIdFromPool,
 canUserAccessWorkspace,
 canCurrentUserAccessWorkspace,

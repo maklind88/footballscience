@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { getCurrentActor, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { enforceApiPermission, guardApiRequest } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
@@ -55,6 +56,7 @@ function createLeaderboardHandler(dependencies = {}) {
         enforcePermission: true,
       });
       if (!security.ok) return;
+      if (!await guardStaffWorkspace(req, res, actor, "leaderboard")) return;
       return await handleRequest(req, res, context, { preparedRequest });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE" || error?.status === 413) {

@@ -46,6 +46,50 @@ async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememb
   });
 }
 
+async function withStaffRules(page, workspaceAccess) {
+  const id = "20380000-0000-4000-8000-000000000001";
+  const key = "football-workspace-hub-v3";
+  await installAuthFixture(page, { id, role: "coach", canPreviewWorkspaces: false });
+  await page.route("**/api/app-state**", route => {
+    const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",") || [];
+    if (!keys.includes(key)) return route.fallback();
+    return route.fulfill({ json: { ok: true, entries: { [key]: JSON.stringify({ workspaceAccess }) },
+      metadata: { [key]: { revision: 7 } }, absentKeys: keys.filter(item => item !== key) } });
+  });
+  return id;
+}
+
+test("personal More access opens just the named room while role denials cover deep links and Chat", async ({ page }) => {
+  const deny = { rules: { roles: { coach: "none" }, people: {} } };
+  const choices = { "session-planner": deny, chat: deny, "player-profiles": deny };
+  const id = await withStaffRules(page, choices);
+  choices.scouting = { rules: { roles: { coach: "none" }, people: { [id]: { role: "coach", level: "view" } } } };
+  await openAsFixture(page, "/?workspace=session-planner", id);
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+  for (const name of ["session-planner", "player-profiles", "academy", "admin", "gameplan"]) {
+    await expect(page.locator('#workspaceList [data-open-workspace="' + name + '"]')).toHaveCount(0);
+  }
+  await expect(page.locator("#dashboardChatWidgetRoot")).toHaveJSProperty("hidden", true);
+  await page.locator("#workspaceList .platform-nav-more-trigger").click();
+  const target = page.locator('#workspaceList [data-open-workspace="scouting"]');
+  await expect(target).toBeVisible();
+  await target.click();
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "scouting");
+  await openAsFixture(page, "/?workspace=admin", id);
+  await expect(page.locator("body")).not.toHaveAttribute("data-active-workspace", "admin");
+});
+
+test("individual Sessions exception overrides a blocked role and keeps other workspaces closed", async ({ page }) => {
+  const choices = {};
+  const id = await withStaffRules(page, choices);
+  choices["session-planner"] = { rules: { roles: { coach: "none" }, people: { [id]: { role: "coach", level: "view" } } } };
+  choices["medical-team"] = { rules: { roles: { coach: "none" }, people: {} } };
+  await openAsFixture(page, "/?workspace=session-planner", id);
+  await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "session-planner");
+  await expect(page.locator('#workspaceList [data-open-workspace="medical-team"]')).toHaveCount(0);
+  await expect(page.locator("#workspaceList .platform-nav-more-trigger")).toHaveCount(0);
+});
+
 async function openAsFixture(page, path, id) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#hubShell")).toBeVisible();

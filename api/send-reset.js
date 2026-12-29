@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const {
   getCurrentActor,
   getAuthUserById,
@@ -117,6 +118,7 @@ module.exports = async (req, res) => {
     return sendJson(res, 400, { ok: false, reason: "Missing user id." });
   }
 
+  if (targetId !== actor.id && !await guardStaffWorkspace(req, res, actor, "staff")) return;
   const target = await getAuthUserById(targetId);
   if (!target?.email) {
     return sendJson(res, 400, { ok: false, reason: "No user email on file." });

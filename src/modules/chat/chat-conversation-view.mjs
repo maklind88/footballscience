@@ -140,7 +140,7 @@ export function createChatConversationView({
       : "";
     const newMessageButtonMarkup = directCreateUsers.length
       ? `
-          <button type="button" class="dashboard-chat-new-message" data-dashboard-chat-create-menu-trigger data-dashboard-chat-open-direct-creator aria-haspopup="dialog">
+          <button type="button" class="dashboard-chat-new-message" ${options.readOnly ? 'disabled' : ''} data-dashboard-chat-create-menu-trigger data-dashboard-chat-open-direct-creator aria-haspopup="dialog">
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6M9 15l1-4L19 2l3 3-9 9-4 1ZM17 4l3 3"/></svg> New message
           </button>
         `
@@ -405,7 +405,8 @@ export function createChatConversationView({
             </div>
           ` : ""}
           <div class="dashboard-chat-voice-host"></div>
-          <form class="dashboard-chat-form" data-dashboard-chat-form data-dashboard-chat-composer-thread="${escapeHtml(activeThreadId)}"${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
+          ${options.readOnly ? '<div role="status">Chat is read only.</div>' : ""}
+          <form class="dashboard-chat-form" ${options.readOnly ? 'inert aria-disabled="true"' : ""} data-dashboard-chat-form data-dashboard-chat-composer-thread="${escapeHtml(activeThreadId)}"${attachmentDraft ? " data-dashboard-chat-attachment-draft" : ""}${attachmentReady ? " data-dashboard-chat-attachment-ready" : ""}>
             ${attachmentMenuMarkup}
             <div class="dashboard-chat-input-shell">
               ${
@@ -423,7 +424,8 @@ export function createChatConversationView({
                 autocomplete="off"
                 rows="1"
                 maxlength="${maxMessageLength}"
-                placeholder="Message"
+                ${options.readOnly ? "readonly" : ""}
+                placeholder="${options.readOnly ? 'Read only' : 'Message'}"
                 aria-label="${escapeHtml(`Message ${activeThreadLabel}`)}"
               ></textarea>
               ${emojiPickerMarkup}

@@ -1,5 +1,5 @@
 export function createDashboardInteractions({
-  canAccessSchedule, canAccessWorkspace, closeModal, confirm, createSessionDate, createTask, documentRef,
+  canEditHome = () => true, canAccessSchedule, canAccessWorkspace, closeModal, confirm, createSessionDate, createTask, documentRef,
   getActiveWorkspaceId, getCurrentUser, getElement, getFormValues, getHomeDate, getTodayValue, getUi, homeDay,
   markNewsSeen, openPeriodizationDate, openPresentationMode, openScheduleDate, openSessionDate,
   openTacticalBoardDate, previewState, readTasks, refreshSurfaces, removeTask, renderCards,
@@ -64,6 +64,7 @@ export function createDashboardInteractions({
     }
     const toggleTaskButton = event.target.closest("[data-dashboard-toggle-task]");
     if (toggleTaskButton) {
+      if (!canEditHome()) return true;
       const task = readTasks().find((candidate) => candidate.id === toggleTaskButton.dataset.dashboardToggleTask);
       if (!task) {
         return true;
@@ -74,6 +75,7 @@ export function createDashboardInteractions({
     }
     const removeTaskButton = event.target.closest("[data-dashboard-remove-task]");
     if (removeTaskButton) {
+      if (!canEditHome()) return true;
       Promise.resolve(confirm({
         eyebrow: "Home",
         title: "Remove task?",
@@ -179,6 +181,7 @@ export function createDashboardInteractions({
     const taskForm = event.target.closest("#dashboardTaskForm");
     if (taskForm) {
       event.preventDefault();
+      if (!canEditHome()) return true;
       const values = getFormValues(taskForm);
       createTask({ title: values.title, note: values.note, assignedTo: values.assignedTo, scope: "team" });
       renderCards();

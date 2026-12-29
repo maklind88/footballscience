@@ -185,7 +185,7 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
     getSelectedBlock: deps.getSessionPlannerSelectedBlock,
     updateSelectedBlockField: deps.updateSelectedSessionPlannerBlockField,
     getReviewNotes: (...args) => getSessionPlannerExerciseReviewNotes(...args),
-    canEdit: deps.canEditSessionPlanner,
+    canEdit: deps.canEditExerciseLibrary ?? deps.canEditSessionPlanner,
     canManageWarmUp: deps.canManageWarmUp,
     isWarmUpBlock: isSessionPlannerWarmUpBlock,
     sessionPlannerMultiSelectFields,
@@ -296,10 +296,10 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
     normalizeFolderExerciseIds: normalizeSessionPlannerLibraryFolderExerciseIds,
     getReviewNotes: getSessionPlannerExerciseReviewNotes,
     getMultiValueSummary: getSessionPlannerMultiValueSummary,
-    canEdit: deps.canEditSessionPlanner,
+    canEdit: deps.canEditExerciseLibrary ?? deps.canEditSessionPlanner,
     sortOptions: deps.sessionPlannerLibrarySortOptions,
     getState: () => ({
-      isOpen: sessionPlannerLocalUiState.state.sessionPlannerLibraryOpen,
+      isOpen: sessionPlannerLocalUiState.state.sessionPlannerLibraryOpen && deps.canViewExerciseLibrary?.() !== false,
       isWarmUpLibrary: sessionPlannerLocalUiState.state.sessionPlannerWarmUpLibraryOpen,
       canManageWarmUp: deps.canManageWarmUp?.() === true,
       archiveView: sessionPlannerLocalUiState.state.sessionPlannerLibraryArchiveView,
@@ -329,7 +329,7 @@ export function createSessionPlannerAppRuntimeComposition(deps = {}) {
   });
 
   exerciseLibraryActions = createExerciseLibraryActions({
-    canEdit: deps.canEditSessionPlanner,
+    canEdit: deps.canEditExerciseLibrary ?? deps.canEditSessionPlanner,
     getScope: () => deps.win?.footballScienceCentralState?.getReadScope?.() || "",
     canManageWarmUp: deps.canManageWarmUp,
     isWarmUpBlock: isSessionPlannerWarmUpBlock,

@@ -36,6 +36,7 @@ export function createSessionPlannerRuntimeServiceComposition(deps = {}) {
     canEditLeaderboard: deps.canEditLeaderboard,
     canEditSessionPlanner: deps.canEditSessionPlanner,
     canManageWarmUp: deps.canManageWarmUp,
+    canViewExerciseLibrary: deps.canViewExerciseLibrary,
     canWriteCentralBackedCache: deps.canWriteCentralBackedCache,
     clamp: deps.clamp,
     compareMedicalPlayers: deps.compareMedicalPlayers,

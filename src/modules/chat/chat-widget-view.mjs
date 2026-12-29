@@ -5,6 +5,7 @@ import {
 import { resizeDashboardChatComposer, syncDashboardChatComposerAction } from "./chat-composer-actions.mjs";
 
 export function createChatWidgetView({
+  getChatAccess = () => undefined,
   dashboardChatTeamThreadId, dashboardChatApiPageLimit, dashboardChatWidgetRenderer,
   dashboardChatAdvancedThreadTemplates, dashboardChatSubmittedComposerDrafts, getDashboardApiThreads,
   syncDashboardChatTypingConversation, getDashboardApiPagination,
@@ -43,6 +44,14 @@ export function createChatWidgetView({
     }
 
     const currentUser = getCurrentPlatformUser();
+    const access = getChatAccess();
+    root.hidden = root.inert = access === "none";
+    if (currentUser && root.hidden) {
+      syncDashboardChatTypingConversation();
+      documentRef?.body?.classList.remove("has-dashboard-chat-widget", "is-dashboard-chat-closed", "is-dashboard-chat-open");
+      delete root.dataset.dashboardChatRenderSignature;
+      return;
+    }
     if (!currentUser) {
       syncDashboardChatTypingConversation();
       readDashboardChatWidgetState(); // Drop the previous principal's navigation on logout.
@@ -221,6 +230,7 @@ export function createChatWidgetView({
       ? Array.from(openPicker.querySelectorAll(".is-recent [data-dashboard-chat-emoji]"), (button) => button.dataset.dashboardChatEmoji)
       : getDashboardChatRecentEmojis();
     const renderedWidget = dashboardChatWidgetRenderer.render({
+      readOnly: access === "view",
       currentUser,
       users,
       notificationState,

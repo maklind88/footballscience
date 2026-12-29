@@ -35,6 +35,7 @@ const {
   writeAppStateRecord,
 } = require("./_lib/app-state-records-database.js");
 const { dataSafetyRegistry } = require("../src/core/data-safety-contracts.cjs");
+const { hasModulePermission } = require("../src/core/permission-matrix.cjs");
 const {
   PLATFORM_APPEARANCE_STORAGE_KEY,
   normalizePlatformAppearanceValue,
@@ -122,6 +123,7 @@ const PERIODIZATION_SCALAR_FIELDS = [
 const PERIODIZATION_MULTI_FIELDS = ["matchPhases", "subPhases", "teamPrinciples", "miniGamePrinciples"];
 const PERIODIZATION_FIELD_SET = new Set([...PERIODIZATION_SCALAR_FIELDS, ...PERIODIZATION_MULTI_FIELDS]);
 const CENTRAL_STATE_KEYS = new Set(dataSafetyRegistry.keys());
+const HOME_STATE_KEYS = new Set([...CENTRAL_STATE_KEYS].filter(key => dataSafetyRegistry.requireByKey(key).moduleId === "home"));
 const WORKSPACE_HUB_KEY = "football-workspace-hub-v3";
 const PLATFORM_STRUCTURE_KEY = "football-platform-structure-v1";
 const PLATFORM_APPEARANCE_KEY = PLATFORM_APPEARANCE_STORAGE_KEY;
@@ -201,6 +203,7 @@ const STATE_KEY_WORKSPACE_EDIT_MAP = {
   [PLAYER_PROFILES_KEY]: "player-profiles",
   [SCOUTING_KEY]: "scouting",
   [GAMEPLAN_KEY]: "gameplan",
+  [SET_PIECES_ROOM_KEY]: "set-pieces-room",
   [TRANSFER_ROOM_KEY]: "transfer-room",
   "football-simulator-sequence-v1": "game-simulator",
   "football-simulator-sequence-library-v2": "game-simulator",
@@ -435,6 +438,9 @@ function normalizeRoleList(roles = [], fallback = []) {
 }
 
 function normalizeWorkspaceAccessEntry(workspaceId, entry) {
+  if (entry && Object.hasOwn(entry, "rules") && !workspacePeople.validRules(workspaceId, entry.rules)) {
+    throw new Error("Invalid stored workspace permissions.");
+  }
   if (workspaceId === "academy") return academyAccess.normalizeAcademyAccess(entry);
   const defaultView = DEFAULT_WORKSPACE_ACCESS[workspaceId] || DEFAULT_ROLES;
   const defaultEdit = DEFAULT_WORKSPACE_EDIT_ACCESS[workspaceId] || ["admin"];
@@ -449,6 +455,7 @@ function normalizeWorkspaceAccessEntry(workspaceId, entry) {
       view,
       edit: normalizeRoleList(edit, ["admin"]),
       ...(workspacePeople.validPeople(workspaceId, entry?.people) ? { people: entry.people } : {}),
+      ...(entry?.rules ? { rules: entry.rules } : {}),
     };
   };
 
@@ -481,6 +488,7 @@ function normalizeWorkspaceAccessConfig(config = {}) {
     ...Object.keys(config || {}),
   ]);
 
+  if (!config?.lift?.rules) workspaceIds.delete("lift");
   return Object.fromEntries(Array.from(workspaceIds, workspaceId =>
     [workspaceId, normalizeWorkspaceAccessEntry(workspaceId, config?.[workspaceId])]));
 }
@@ -2195,12 +2203,12 @@ async function readWorkspaceHubStateValue() {
 }
 
 async function readWorkspaceAccessConfig() {
-  const hubState = safeParseJson(await readWorkspaceHubStateValue(), {});
-  return normalizeWorkspaceAccessConfig(hubState?.workspaceAccess || {});
+  return getWorkspaceAccessConfigFromHubValue(await readWorkspaceHubStateValue());
 }
 
 function getWorkspaceAccessConfigFromHubValue(rawValue) {
-  const hubState = safeParseJson(rawValue, {});
+  const hubState = rawValue ? JSON.parse(rawValue) : {};
+  if (!hubState || typeof hubState !== "object" || Array.isArray(hubState)) throw new Error("Invalid workspace hub.");
   return normalizeWorkspaceAccessConfig(hubState?.workspaceAccess || {});
 }
 
@@ -2219,13 +2227,21 @@ function summarizeWorkspaceAccessChanges(previousRawValue, nextRawValue) {
 
     const changedUsers = workspaceId === "academy" &&
       JSON.stringify(previousPermission.users) !== JSON.stringify(nextPermission.users);
-    const peopleChanged = workspacePeople.changedPeople(previousPermission.people, nextPermission.people);
-    if (previousView !== nextView || previousEdit !== nextEdit || changedUsers || peopleChanged) {
+    const peopleChanged = workspacePeople.changedPeople(previousPermission.people, nextPermission.people) +
+      workspacePeople.changedPeople(previousPermission.rules?.people, nextPermission.rules?.people);
+    const oldRoles = previousPermission.rules?.roles || {};
+    const newRoles = nextPermission.rules?.roles || {};
+    const changedRoles = DEFAULT_ROLES.filter(role => oldRoles[role] !== newRoles[role]);
+    if (previousView !== nextView || previousEdit !== nextEdit || changedUsers || peopleChanged || changedRoles.length) {
       changes.push({
         workspaceId,
         from: { view: previousPermission.view, edit: previousPermission.edit },
         to: { view: nextPermission.view, edit: nextPermission.edit },
         ...(peopleChanged ? { peopleChanged } : {}),
+        // Audit fields deeper than three levels are redacted. Keep role
+        // changes readable without recording individual account IDs.
+        ...(changedRoles.length ? { changedRoles: changedRoles.map(role =>
+          [role, oldRoles[role] ?? "inherit", "→", newRoles[role] ?? "inherit"].join(" ")).join(", ") } : {}),
       });
     }
 
@@ -2234,7 +2250,7 @@ function summarizeWorkspaceAccessChanges(previousRawValue, nextRawValue) {
 }
 
 function canActorViewWorkspace(actor, workspaceId, accessConfig = {}) {
-  if (actor?.role === "admin") {
+  if (workspacePeople.accessAdmin(actor)) {
     return true;
   }
 
@@ -2243,7 +2259,7 @@ function canActorViewWorkspace(actor, workspaceId, accessConfig = {}) {
 }
 
 function canActorEditWorkspace(actor, workspaceId, accessConfig = {}) {
-  if (actor?.role === "admin") {
+  if (workspacePeople.accessAdmin(actor)) {
     return true;
   }
 
@@ -2440,7 +2456,7 @@ function sanitizeWorkspaceHubRead(actor, rawValue, accessConfig = {}) {
 
   return JSON.stringify({
     ...sharedState,
-    workspaceAccess: workspacePeople.projectPeople(actor, normalizeWorkspaceAccessConfig(accessConfig)),
+    workspaceAccess: workspacePeople.projectPeople(actor, accessConfig),
   });
 }
 
@@ -2465,7 +2481,7 @@ async function authorizeWorkspaceHubWrite(actor, rawValue, removed, { previousEn
   const { activeWorkspaceId, ...shared } = { ...previous, ...next };
   if (!admin) shared.workspaces = previous.workspaces || next.workspaces;
   shared.workspaceAccess = normalizeWorkspaceAccessConfig(merged);
-  if (admin && !workspacePeople.validRoleChanges(normalizeWorkspaceAccessConfig(previous.workspaceAccess), shared.workspaceAccess)) {
+  if (admin && !workspacePeople.validRoleChanges(normalizeWorkspaceAccessConfig(previous.workspaceAccess), shared.workspaceAccess, DEFAULT_WORKSPACE_ACCESS)) {
     return { ok: false, status: 400, reason: "This role cannot receive the selected workspace access." };
   }
   const academy = await academyAccess.protect(actor, previous.workspaceAccess?.academy,
@@ -3045,6 +3061,23 @@ async function appendDataSafetyWriteAudit(actor, previousEntry, nextEntry, merge
 
 async function authorizeStateWrite(actor, key, rawValue, removed = false, context = {}) {
   if (key === WORKSPACE_HUB_KEY) return authorizeWorkspaceHubWrite(actor, rawValue, removed, context);
+  const workspaceId = STATE_KEY_WORKSPACE_EDIT_MAP[key];
+  const home = HOME_STATE_KEYS.has(key);
+  const admin = workspacePeople.accessAdmin(actor);
+  const accessConfig = !admin && (home || (workspaceId && key !== PLATFORM_STRUCTURE_KEY))
+    ? await readWorkspaceAccessConfig() : {};
+  const denied = deniedWorkspace(actor, key, accessConfig, true);
+  if (denied) return { ok: false, status: 403, reason: `You do not have edit access for ${denied}.` };
+  if (removed) {
+    // A new edit exception must not confer the separate right to delete
+    // an entire source record, even on routes without their own delete guard.
+    const { moduleId } = dataSafetyRegistry.requireByKey(key);
+    const permission = accessConfig[moduleId];
+    if (permission?.rules && workspacePeople.ruleAllowed(actor, moduleId, permission, true) === true &&
+        !hasModulePermission(actor, moduleId, "delete")) {
+      return { ok: false, status: 403, reason: `You do not have delete access for ${moduleId}.` };
+    }
+  }
   if (key === presentation.key) {
     return presentation.protect(actor, rawValue, { ...context, removed, databaseEnabled: isAppStateDatabaseEnabled() });
   }
@@ -3146,12 +3179,10 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
     return { ok: true, value: rawValue };
   }
 
-  const workspaceId = STATE_KEY_WORKSPACE_EDIT_MAP[key];
   if (!workspaceId) {
     return { ok: true, value: rawValue };
   }
 
-  const accessConfig = await readWorkspaceAccessConfig();
   if (!canActorEditWorkspace(actor, workspaceId, accessConfig)) {
     return { ok: false, reason: `You do not have edit access for ${workspaceId}.` };
   }
@@ -3179,27 +3210,42 @@ async function authorizeStateWrite(actor, key, rawValue, removed = false, contex
   return { ok: true, value: rawValue };
 }
 
-async function checkWarmUpAccess(actor, accessConfig) {
+// Dedicated handlers still authorize their own resources. This additional
+// check keeps revocations effective even when a handler returns early.
+function deniedWorkspace(actor, key, config, edit = false) {
+  const primary = STATE_KEY_WORKSPACE_EDIT_MAP[key];
+  const workspace = HOME_STATE_KEYS.has(key) ? "home" : primary;
+  if (workspace && workspacePeople.ruleAllowed(actor, workspace, config[workspace], edit) === false) return workspace;
+  if (primary === "session-planner" && key !== SESSION_PLANNER_KEY &&
+      workspacePeople.ruleAllowed(actor, "exercise-library", config["exercise-library"], edit) === false) return "exercise-library";
+  return "";
+}
+
+async function checkWarmUpAccess(actor, accessConfig, key = SESSION_PLANNER_KEY) {
   if (actor?.role !== "performance") return warmUpAccess.denial();
   const config = accessConfig ?? await readWorkspaceAccessConfig();
+  if (deniedWorkspace(actor, key, config, true)) return warmUpAccess.denial();
   return warmUpAccess.authorizePerformanceWarmUp(actor, canActorViewWorkspace(actor, "session-planner", config));
 }
 
-async function filterStateEntriesForActor(actor, entries = {}, { includeHub = true } = {}) {
-  const accessConfig = getWorkspaceAccessConfigFromHubValue(entries[WORKSPACE_HUB_KEY]);
+async function filterStateEntriesForActor(actor, entries = {}, {
+  includeHub = true, requireHome = false, accessConfig = getWorkspaceAccessConfigFromHubValue(entries[WORKSPACE_HUB_KEY]),
+} = {}) {
+  if (requireHome && deniedWorkspace(actor, homeTasksStorageKey, accessConfig)) return {};
   const hubConfig = includeHub && entries[WORKSPACE_HUB_KEY] ? await academyAccess.project(actor, accessConfig) : null;
   if (entries[PLAYER_PROFILES_KEY] && canActorViewWorkspace(actor, "player-profiles", accessConfig)) {
     const value = await academySchedule.project(entries[PLAYER_PROFILES_KEY], actor,
       entries[WORKSPACE_HUB_KEY] ? () => accessConfig : readWorkspaceAccessConfig);
     entries = { ...entries, [PLAYER_PROFILES_KEY]: value };
   }
-  const presentationEntry = Object.hasOwn(entries, presentation.key)
+  const presentationEntry = Object.hasOwn(entries, presentation.key) && !deniedWorkspace(actor, presentation.key, accessConfig)
     ? await presentation.project(actor, { key: presentation.key, value: entries[presentation.key] }).catch(() => null)
     : null;
-  const homeEntry = Object.hasOwn(entries, homeTasksStorageKey)
+  const homeEntry = Object.hasOwn(entries, homeTasksStorageKey) && !deniedWorkspace(actor, homeTasksStorageKey, accessConfig)
     ? await projectHomeTaskEntry(actor, { key: homeTasksStorageKey, value: entries[homeTasksStorageKey] })
     : null;
   return Object.entries(entries).reduce((filtered, [key, value]) => {
+    if (deniedWorkspace(actor, key, accessConfig)) return filtered;
     if (key === presentation.key) {
       if (!presentationEntry) return filtered;
       value = presentationEntry.value;
@@ -3859,6 +3905,15 @@ module.exports = async (req, res) => {
 
   const params = new URL(req.url || "/", "http://localhost").searchParams;
   if (params.has("presentationAccess") || params.has("presentationGate")) {
+    if (!workspacePeople.accessAdmin(actor)) {
+      try {
+        if (deniedWorkspace(actor, presentation.key, await readWorkspaceAccessConfig(), req.method !== "GET")) {
+          return sendJson(res, 403, { ok: false, reason: "Home access required." });
+        }
+      } catch {
+        return sendJson(res, 503, { ok: false, reason: "Home access could not be verified." });
+      }
+    }
     return presentation.serve(req, res, actor, params, {
       databaseEnabled: isAppStateDatabaseEnabled(), readStateObject, normalizeStateEntry,
       writeStateObject: entry => writeStateObject(entry, measure), appendDataSafetyWriteAudit,
@@ -3872,7 +3927,9 @@ module.exports = async (req, res) => {
     try {
       const result = await readHomeMedicalAvailability(actor, params.get("homeDate"), {
         medicalKey: MEDICAL_TEAM_KEY, profilesKey: PLAYER_PROFILES_KEY, hubKey: WORKSPACE_HUB_KEY,
-        readStorageStateObject, filterStateEntriesForActor, sanitizeMedicalRecordForCoach,
+        readStorageStateObject, sanitizeMedicalRecordForCoach,
+        filterStateEntriesForActor: (person, entries) =>
+          filterStateEntriesForActor(person, entries, { requireHome: true, includeHub: false }),
       });
       return sendJson(res, 200, result);
     } catch {
@@ -3947,12 +4004,26 @@ module.exports = async (req, res) => {
       const readKeys = requestedKeys === null
         ? null
         : Array.from(new Set([...requestedKeys, WORKSPACE_HUB_KEY]));
+      const bypassSnapshot = shouldBypassStateReadSnapshot(req);
       const stateObjects = await listStateObjects({
-        bypassSnapshot: shouldBypassStateReadSnapshot(req),
+        bypassSnapshot,
         keys: readKeys,
       });
+      // A shared storage snapshot can outlive a revocation in another
+      // instance. Never authorize from its cached grant.
+      if (!isAppStateDatabaseEnabled() && !bypassSnapshot) {
+        const current = await readStorageStateObject(WORKSPACE_HUB_KEY, { fresh: true });
+        if (current && !current.removed) {
+          stateObjects.entries[WORKSPACE_HUB_KEY] = current.value;
+          stateObjects.metadata[WORKSPACE_HUB_KEY] = getStateEntryMetadata(current);
+        } else {
+          delete stateObjects.entries[WORKSPACE_HUB_KEY];
+          delete stateObjects.metadata[WORKSPACE_HUB_KEY];
+        }
+      }
+      const accessConfig = getWorkspaceAccessConfigFromHubValue(stateObjects.entries[WORKSPACE_HUB_KEY]);
       const actorEntries = await filterStateEntriesForActor(actor, stateObjects.entries,
-        { includeHub: !requestedKeys || requestedKeys.includes(WORKSPACE_HUB_KEY) });
+        { accessConfig, includeHub: !requestedKeys || requestedKeys.includes(WORKSPACE_HUB_KEY) });
       const entries = requestedKeys === null
         ? actorEntries
         : selectStateListResultKeys({ entries: actorEntries }, requestedKeys).entries;
@@ -3965,15 +4036,19 @@ module.exports = async (req, res) => {
       delete probeEntries[PLAYER_PROFILES_KEY];
       const readableMissing = await filterStateEntriesForActor(actor, {
         ...probeEntries, ...Object.fromEntries(missingKeys.map((key) => [key, "{}"])),
-      }, { includeHub: false });
+      }, { accessConfig, includeHub: false });
       const absentKeys = missingKeys.filter((key) => Object.hasOwn(readableMissing, key));
       // Explicit read-policy evidence; an omitted response alone is not revocation.
       const libraryKeys = [SESSION_EXERCISE_LIBRARY_KEY, SESSION_EXERCISE_LIBRARY_FOLDERS_KEY]
         .filter(key => !requestedKeys || requestedKeys.includes(key));
       const libraryAccess = await filterStateEntriesForActor(actor, { ...probeEntries,
-        ...Object.fromEntries(libraryKeys.map(key => [key, "[]"])) }, { includeHub: false });
+        ...Object.fromEntries(libraryKeys.map(key => [key, "[]"])) }, { accessConfig, includeHub: false });
       const deniedKeys = libraryKeys.filter(key => !Object.hasOwn(libraryAccess, key));
+      for (const key of requestedKeys || CENTRAL_STATE_KEYS) {
+        if (deniedWorkspace(actor, key, accessConfig) && !deniedKeys.includes(key)) deniedKeys.push(key);
+      }
       if ((!requestedKeys || requestedKeys.includes(presentation.key)) &&
+          !deniedKeys.includes(presentation.key) &&
           (Object.hasOwn(stateObjects.entries, presentation.key) || missingKeys.includes(presentation.key)) &&
           !Object.hasOwn(entries, presentation.key) && !absentKeys.includes(presentation.key)) {
         deniedKeys.push(presentation.key);
@@ -3981,7 +4056,7 @@ module.exports = async (req, res) => {
       const requestsWarmUp = !requestedKeys ||
         requestedKeys.includes(SESSION_PLANNER_KEY) || requestedKeys.includes(SESSION_EXERCISE_LIBRARY_KEY);
       const canManageSessionWarmUp = requestsWarmUp && isAppStateDatabaseEnabled() &&
-        (await checkWarmUpAccess(actor, getWorkspaceAccessConfigFromHubValue(stateObjects.entries[WORKSPACE_HUB_KEY]))).ok;
+        (await checkWarmUpAccess(actor, accessConfig)).ok;
       return sendJson(res, 200, {
         deniedKeys,
         ...(requestsWarmUp ? { canManageSessionWarmUp } : {}),
@@ -4130,7 +4205,7 @@ module.exports = async (req, res) => {
       const access = await measure("authorize", () => authorizeStateWrite(actor, key, previousEntry?.value || "[]", false, { previousEntry, clientBaseRevision }));
       if (!access.ok) {
         const scoped = key === SESSION_EXERCISE_LIBRARY_KEY
-          ? await measure("warmUpAccess", () => checkWarmUpAccess(actor))
+          ? await measure("warmUpAccess", () => checkWarmUpAccess(actor, undefined, key))
           : warmUpAccess.denial();
         if (!scoped.ok) return sendJson(res, scoped.status === 503 ? 503 : access.status || 403, {
           ok: false, reason: scoped.status === 503 ? scoped.reason : access.reason,

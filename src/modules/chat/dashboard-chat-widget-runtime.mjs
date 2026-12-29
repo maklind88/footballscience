@@ -173,6 +173,7 @@ export function createDashboardChatWidgetRuntime(dependencies = {}) {
     documentRef, renderDashboardChatWidget,
   });
   const { renderDashboardChatView } = createChatWidgetView({
+    getChatAccess: dependencies.getChatAccess,
     dashboardChatTeamThreadId, dashboardChatApiPageLimit, dashboardChatWidgetRenderer,
     dashboardChatAdvancedThreadTemplates, dashboardChatSubmittedComposerDrafts, getDashboardApiThreads,
     syncDashboardChatTypingConversation, getDashboardApiPagination,

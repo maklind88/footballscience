@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { getCurrentActor, parseJsonBody, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
@@ -60,6 +61,7 @@ function isHomeSeason(season, id) {
 }
 
 function createTeamSeasonsHandler({
+  readAccess,
   readActor = getCurrentActor,
   readScope = resolvePlatformActorScope,
   readSquadTeam = resolveSquadTeam,
@@ -96,6 +98,8 @@ function createTeamSeasonsHandler({
         permissionDeniedReason: adminChange ? "An active administrator membership for the current team is required." : undefined,
       });
       if (!permission.ok) return;
+      // The catalogue is shared with Squad and SDP. Season changes belong to Home.
+      if (action === "write" && !await guardStaffWorkspace(req, res, actor, "home", { readAccess })) return;
 
       const canSetHomeSeason = Boolean(renameRole) && actor.canPreviewWorkspaces === true;
       let season, homeSeasonId;

@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const crypto = require("crypto");
 const {
   getCurrentActor,
@@ -1817,16 +1818,15 @@ module.exports = async (req, res) => {
     return sendJson(res, 400, { ok: false, reason: "Typing indicators are unavailable." });
   }
 
+  if (req.method === "GET" && !hasActiveChatReadIntent(req)) return sendChatReadPaused(res);
   if (req.method === "GET" && !databaseMode) {
-    if (!hasActiveChatReadIntent(req)) {
-      return sendChatReadPaused(res);
-    }
     const rateLimit = checkChatRateLimit(actor, getChatReadAction(req));
     if (!rateLimit.ok) {
       return sendChatReadRateLimited(res, rateLimit);
     }
   }
 
+  if (!await guardStaffWorkspace(req, res, actor, "chat")) return;
   if (databaseMode) {
     try {
       return await handleDatabaseChatRequest(req, res, actor, { typingOnly });

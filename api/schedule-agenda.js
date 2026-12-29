@@ -1,3 +1,4 @@
+const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
 const { getCurrentActor, sendCorsHeaders, sendJson } = require("./_lib/supabase-admin.js");
 const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
 const { resolvePlatformActorScope } = require("./_lib/platform-identity.js");
@@ -18,7 +19,7 @@ function readDate(url) {
 
 function createScheduleAgendaHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, config = agendaConfig, list = readAgenda,
-  readApproved = readApprovedAgenda,
+  readApproved = readApprovedAgenda, readAccess,
 } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
@@ -44,6 +45,7 @@ function createScheduleAgendaHandler({
       if (!context) return fail(403, "Active team staff membership required.");
       const { team, role } = context;
       if (!enforceApiPermission(req, res, { ...access, actor: { id: actor.id, role } }).ok) return;
+      if (!await guardStaffWorkspace(req, res, actor, "schedule", { readAccess })) return;
       const source = sources.find(s => s.organizationId === team.organizationId && s.teamId === team.id);
       if (!source) return disabled();
       const result = source.type === "approved" ? await readApproved(source, date) : { entries: await list(source, date) };

@@ -1,29 +1,58 @@
 import { defaultWorkspaceAccess, defaultWorkspaceEditAccess } from "./app-runtime-constants.mjs";
-import { platformRoles } from "./platform-contracts.mjs";
+import { platformRoles, squadEditRoles, squadViewRoles } from "./platform-contracts.mjs";
 import { isStaffPlatformAccount } from "./staff-platform-account.mjs";
+import { academyAccessLevel } from "../modules/academy/academy-access.mjs";
 
-// A profile department is self editable. Only an authenticated Staff id and the
-// role reviewed by the admin can match a personal workspace setting.
-export const adjustableWorkspaces = ["schedule", "periodization", "analysis-room"];
+const direct = ["schedule", "periodization", "analysis-room"];
+export const moreWorkspaces = ["game-model", "gameplan", "scouting", "sdp", "transfer-room", "performance-room", "staff"];
+export const ruleWorkspaces = [...moreWorkspaces, "player-profiles", "session-planner", "medical-team",
+  "idp", "set-pieces-room", "chat", "home", "lift", "exercise-library", "game-simulator", "leaderboard"];
+export const adjustableWorkspaces = [...direct, ...ruleWorkspaces, "academy"];
 export const isAccountId = id => typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
 export const isPermissionTarget = user => isStaffPlatformAccount(user) && user.status === "active"
   && isAccountId(user.id) && platformRoles.includes(user.role) && user.role !== "admin";
 
+// This browser module cannot import CommonJS. QA compares every level against
+// the server permission matrix. A workspace choice never creates a new role.
+const staff = platformRoles.filter(role => role !== "guest");
+const management = ["club-admin", "team-admin"];
+const performance = [...management, "performance"];
+const service = {
+  "analysis-room": [[...defaultWorkspaceAccess["analysis-room"], "performance"], defaultWorkspaceEditAccess["analysis-room"]],
+  academy: [squadViewRoles, squadEditRoles],
+  idp: [staff, [...management, "coach", "analyst"]],
+  "performance-room": [defaultWorkspaceAccess["performance-room"], performance],
+  staff: [management, management],
+  "transfer-room": [staff, staff], // The room must also include this user in its team's allowlist.
+  home: [platformRoles, staff],
+  leaderboard: [staff, [...management, "coach"]],
+  lift: [performance, performance],
+  "exercise-library": [staff, defaultWorkspaceEditAccess["session-planner"]],
+};
+
 export function supportedLevels(id, role) {
   if (!adjustableWorkspaces.includes(id) || role === "admin" || !platformRoles.includes(role)) return [];
-  const levels = [];
-  if (defaultWorkspaceAccess[id].includes(role) || (id === "analysis-room" && role === "performance")) {
-    levels.push("none", "view");
-    if (defaultWorkspaceEditAccess[id].includes(role)) levels.push("edit");
-  }
-  return levels;
+  const [readers, writers] = service[id] ?? [defaultWorkspaceAccess[id], defaultWorkspaceEditAccess[id]];
+  if (!readers?.includes(role)) return [];
+  return writers?.includes(role) ? ["none", "view", "edit"] : ["none", "view"];
+}
+
+function cleanPeople(id, people) {
+  return Object.fromEntries(Object.entries(people || {}).filter(([key, rule]) =>
+    isAccountId(key) && supportedLevels(id, rule?.role).includes(rule?.level))
+    .map(([key, {role, level}]) => [key, {role, level}]));
 }
 
 export function normalizePeople(id, people) {
-  if (!adjustableWorkspaces.includes(id) || !people || typeof people !== "object" || Array.isArray(people)) return {};
-  const entries = Object.entries(people).filter(([key, rule]) => isAccountId(key)
-    && supportedLevels(id, rule?.role).includes(rule?.level));
-  return { people: Object.fromEntries(entries.map(([key, { role, level }]) => [key, { role, level }])) };
+  if (!direct.includes(id) || !people || typeof people !== "object" || Array.isArray(people)) return {};
+  return { people: cleanPeople(id, people) };
+}
+
+export function normalizeRules(id, rules) {
+  if (!ruleWorkspaces.includes(id) || !rules || typeof rules !== "object" || Array.isArray(rules)) return {};
+  const roles = Object.fromEntries(Object.entries(rules.roles || {})
+    .filter(([role, level]) => supportedLevels(id, role).includes(level)));
+  return { rules: { roles, people: cleanPeople(id, rules.people) } };
 }
 
 export function personalLevel(entry, user) {
@@ -35,4 +64,39 @@ export function personalLevel(entry, user) {
 export function roleLevel(entry, role) {
   if (!entry?.view?.includes(role)) return "none";
   return entry.edit?.includes(role) ? "edit" : "view";
+}
+
+export function workspacePersonalLevel(id, entry, user) {
+  if (!isPermissionTarget(user)) return undefined;
+  if (id === "academy") return entry?.users?.[user.id];
+  return personalLevel(ruleWorkspaces.includes(id) ? entry?.rules : entry, user);
+}
+
+export function explicitWorkspaceLevel(id, entry, user) {
+  if (!ruleWorkspaces.includes(id) || user?.role === "admin") return undefined;
+  const level = workspacePersonalLevel(id, entry, user) ?? entry?.rules?.roles?.[user?.role];
+  if (level === undefined) return undefined;
+  if (!isStaffPlatformAccount(user) || user.status !== "active" ||
+      !supportedLevels(id, user.role).includes(level)) return "none";
+  return level;
+}
+
+export function workspaceRoleLevel(id, entry, role) {
+  if (id === "academy") return academyAccessLevel({ role }, entry);
+  if (role === "admin") return "edit";
+  if (id === "admin" || id === "season-review") return "none";
+  if (!ruleWorkspaces.includes(id)) return roleLevel(entry, role);
+  const allowed = supportedLevels(id, role);
+  if (!allowed.length) return "none";
+  const choice = entry?.rules?.roles?.[role];
+  if (choice) return allowed.includes(choice) ? choice : "none";
+  if (moreWorkspaces.includes(id)) return "none";
+  if (["home", "exercise-library", "lift", "leaderboard"].includes(id)) return allowed.at(-1);
+  const base = roleLevel(entry, role);
+  return base === "edit" && !allowed.includes("edit") ? "view" : base;
+}
+
+export function workspaceLevel(id, entry, user) {
+  if (id === "academy") return academyAccessLevel(user, entry);
+  return workspacePersonalLevel(id, entry, user) ?? workspaceRoleLevel(id, entry, user?.role);
 }

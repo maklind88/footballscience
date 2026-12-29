@@ -100,6 +100,7 @@ function createHandler({ readActor = getCurrentActor, context = staffContext, so
       if (query.size !== 1 || !query.get("teamId")) return fail(400, "Choose one team.");
       const ctx = await context(actor, query.get("teamId"));
       if (!ctx) return fail(403, "Active staff required.");
+      if (ctx.homeHidden) return fail(403, "Home access required.");
       let nextEnd = Infinity;
       const onTrainingEnd = end => { nextEnd = Math.min(nextEnd, end); };
       const [feed, reviewAccess] = await Promise.all([

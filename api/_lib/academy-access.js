@@ -42,7 +42,7 @@ async function allowedContext(actor, edit, config, resolve) {
   if (level === "none" || (edit && level !== "edit")) return false;
   if (actor.role !== "admin") {
     if (!["player-profiles", "schedule"].every(id => accessAllowed(actor, id, config[id]))) return false;
-    if (edit && !config["player-profiles"].edit?.includes(actor.role)) return false;
+    if (edit && !accessAllowed(actor, "player-profiles", config["player-profiles"], true)) return false;
   }
   return context(actor, config, resolve);
 }

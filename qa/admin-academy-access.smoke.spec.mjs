@@ -57,7 +57,7 @@ test("Platform admins manage role defaults and individual permissions independen
   const link = page.locator('#workspaceList [data-open-workspace="academy"]');
   await expect(link).toHaveCount(0);
   await expect(panel.locator("[data-academy-access-user]")).toHaveCount(5);
-  await expect(page.locator('[data-admin-access-workspace="academy"]')).toHaveCount(0);
+  await expect(page.locator('[data-admin-access-workspace="academy"]')).toHaveValue("edit");
   await expect(role("Coach")).toHaveValue("edit");
   await expect(role("Scout")).toHaveValue("edit");
   await expect(role("Platform Admin")).toHaveValue("none");
@@ -91,6 +91,7 @@ test("Platform admins manage role defaults and individual permissions independen
   expect(db.hub.workspaceAccess.academy).toEqual(approved);
   await expect(link).toHaveCount(1);
   await page.locator('[data-admin-permission-panel="workspace"] summary').click();
+  await expect(page.locator('[data-admin-access-workspace="academy"]')).toHaveValue("view");
   await expect(page.locator("#adminAccessForm").getByRole("button", { name: "Save access" })).toBeDisabled();
   await page.locator('#adminAccessForm [data-permission-level="periodization"]').selectOption("view");
   await page.locator("#adminAccessForm").getByRole("button", { name: "Save access" }).click();

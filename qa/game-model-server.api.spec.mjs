@@ -46,6 +46,7 @@ test("the Game Model route uses fresh team membership to authorize reads and wri
   const teams = [teamId, otherTeamId].map((id) => ({ id, organizationId, status: "active" }));
   const memberships = [{ teamId, organizationId, role: "analyst", scope: "team", status: "active" }];
   const handler = createGameModelHandler({
+    readAccess: async () => ({}),
     getCurrentActor: async (authorization) => authorization ? { id: actorId, role: "admin" } : null,
     resolveGameModelScope: (actor, requestedTeam) => resolveGameModelScope(actor, requestedTeam, {
       resolvePlatformActorScope: async () => ({
@@ -81,6 +82,7 @@ test("technical edits on the Game Model route use current permissions and only o
   let reads = 0;
   let role = "analyst";
   const handler = createGameModelHandler({
+    readAccess: async () => ({}),
     getCurrentActor: async () => ({ id: actorId, role: "admin" }),
     resolveGameModelScope: async () => ({ ok: true, teamId, organizationId, canEdit: role === "coach", actor: { id: actorId, role } }),
     readGameModelCatalog: async () => ({ ok: true, items: [] }),
@@ -129,6 +131,7 @@ test("position focus uses active same-position revisions and serves an ordered p
   };
   const service = { rpc, readCatalog: async () => ({ ok: true, items: defaultGameModelItems }) };
   const handler = createGameModelHandler({
+    readAccess: async () => ({}),
     getCurrentActor: async () => scope.actor, resolveGameModelScope: async () => scope,
     guardApiRequest: () => ({ ok: true }), enforceApiPermission: () => ({ ok: true }),
     readGameModelCatalog: service.readCatalog,

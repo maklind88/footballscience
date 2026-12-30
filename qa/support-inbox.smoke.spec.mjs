@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { createRequire } from "node:module";
 import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
@@ -7,15 +7,55 @@ import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpe
 const { createSupportReportsHandler } = createRequire(import.meta.url)("../api/support-reports.js");
 test.use({ serviceWorkers: "block" });
 
-// Production UI and handler. Both identities and the database are private to this test.
+// Synthetic installed Mac. No OS permissions, real subscriptions or network delivery.
+async function installMacDevice(client, endpoint) {
+  await client.addInitScript(endpoint => {
+    const subscription = { endpoint };
+    const registration = {
+      scope: location.origin + "/",
+      pushManager: { getSubscription: async () => subscription },
+      update: async () => {},
+    };
+    const workers = Object.assign(new EventTarget(), {
+      getRegistration: async () => registration,
+      register: async () => registration,
+      ready: Promise.resolve(registration),
+    });
+    Object.defineProperties(navigator, {
+      platform: { configurable: true, value: "MacIntel" },
+      standalone: { configurable: true, value: true },
+      serviceWorker: { configurable: true, value: workers },
+    });
+    class TestNotification extends EventTarget { static get permission() { return "granted"; } }
+    Object.defineProperty(window, "Notification", { configurable: true, value: TestNotification });
+  }, endpoint);
+}
+
+// Production UI and handler. Both identities, database and push transport are private to this test.
 test("A Staff warning arrives in the owner's bell with the same reference and a separate read receipt", async ({ page, browser, baseURL }, info) => {
   const origin = new URL(baseURL).origin;
   const owner = randomUUID();
   const sender = randomUUID();
+  const endpoint = "https://web.push.apple.com/synthetic";
+  const deviceHash = createHash("sha256").update(endpoint).digest("hex");
+  const preferences = [];
+  const pushes = [];
+  let enabled = false;
   let record;
   const handler = createSupportReportsHandler({
     getOwnerId: () => owner,
     readOwner: async () => ({ id: owner, app_metadata: { role: "admin", status: "active" } }),
+    preference: async ({ ownerId, device, action }) => {
+      preferences.push({ ownerId, device, action });
+      if (ownerId !== owner || device !== deviceHash) return false;
+      if (action === "enable" || action === "disable") enabled = action === "enable";
+      return enabled;
+    },
+    notify: async ({ ownerId, report }) => {
+      if (!enabled) return "disabled";
+      pushes.push({ ownerId, id: report.id });
+      return "accepted";
+    },
     readActor: async auth => {
       const id = [owner, sender].find(id => auth === "Bearer qa-set-pieces-token-" + id);
       if (!id) return null;
@@ -76,6 +116,7 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
 
   const admin = await browser.newPage({ serviceWorkers: "block", viewport: { width: 390, height: 800 } });
   try {
+    await installMacDevice(admin, endpoint);
     await open(admin, owner);
     const bell = admin.locator("#homeNotifications");
     const inbox = admin.locator(".support-inbox");
@@ -94,7 +135,13 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
     expect(record.revision).toBe(2);
     expect(JSON.parse(record.value)).toMatchObject([{ read: true }]);
     await expect(warning).toContainText("Sync failed");
+    const enable = inbox.getByRole("button", { name: "Enable on this Mac" });
+    const disable = inbox.getByRole("button", { name: "Disable on this Mac" });
+    await enable.click();
+    await expect(disable).toBeVisible();
+    expect(preferences).toContainEqual({ ownerId: owner, device: deviceHash, action: "enable" });
     const sendTest = inbox.getByRole("button", { name: "Send test report" });
+    await expect(sendTest).toBeEnabled();
     await sendTest.evaluate(button => { button.click(); button.click(); });
     await expect(inbox.locator("summary")).toContainText("1 new");
     await expect(bell).toHaveAttribute("data-unread", "");
@@ -102,11 +149,27 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
     await expect(delivered).toHaveCount(1);
     const testRef = (await delivered.innerText()).match(/#[0-9A-F]{8}/)[0];
     await expect(inbox).toContainText("Test report " + testRef + " delivered.");
+    await expect(inbox).toContainText("Accepted by Apple");
+    const [probe] = JSON.parse(record.value);
+    expect(pushes).toEqual([{ ownerId: owner, id: probe.id }]);
     expect(record.revision).toBe(3);
     await admin.keyboard.press("Escape");
     await bell.click();
     await expect(delivered.getByRole("button", { name: "Mark as read " + testRef })).toBeVisible();
     expect(JSON.parse(record.value)).toMatchObject([{ read: false, issues: ["test"] }, { read: true, issues: ["sync"] }]);
+    await admin.goto(origin + "/?workspace=home&staffNotices=1&supportReport=" + probe.id.slice(0, 32),
+      { waitUntil: "domcontentloaded" });
+    await waitForStorageHealthApp(admin);
+    const target = inbox.locator("article[data-target]");
+    await expect(target).toBeVisible();
+    await expect(target).toContainText(testRef);
+    await expect(target.getByRole("button", { name: "Mark as read " + testRef })).toBeVisible();
+    await expect(bell).toHaveAttribute("data-unread", "");
+    expect(JSON.parse(record.value)[0].read).toBe(false);
+    await disable.click();
+    await expect(enable).toBeVisible();
+    expect(preferences).toContainEqual({ ownerId: owner, device: deviceHash, action: "disable" });
+    expect(record.revision).toBe(3);
     await admin.evaluate(() => {
       const store = window.platformAuthStore;
       store.canPreviewWorkspaces = () => false;

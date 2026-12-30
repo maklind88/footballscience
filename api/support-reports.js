@@ -6,6 +6,8 @@ const { guardApiRequest } = require("./_lib/platform-security.js");
 const { isOwner } = require("./_lib/reflection-readers.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { readAppStateRecord, writeAppStateRecord } = require("./_lib/app-state-records-database.js");
+const { createSupportPush } = require("./_lib/support-mac-push.js");
+const push = createSupportPush();
 
 const route = "/api/support-reports";
 const moduleId = "home";
@@ -65,7 +67,7 @@ async function inbox({ ownerId, actor, method, body, readRecord, writeRecord }) 
       value, updatedBy: actor.id, revision: revision + 1,
     }, revision);
     if (saved.ok && saved.entry?.key === key && !saved.entry.removed && saved.entry.organizationId === organizationId
-      && saved.entry.revision === revision + 1 && saved.entry.value === value) return { report };
+      && saved.entry.revision === revision + 1 && saved.entry.value === value) return { report, created: method === "POST" };
     if (!saved.conflict && saved.status !== 409) return null;
   }
   return null;
@@ -75,6 +77,7 @@ function createSupportReportsHandler({
   readActor = getCurrentActor, readOwner = getRawAuthUserById,
   getOwnerId = () => process.env.PLATFORM_PREVIEW_OWNER_USER_ID?.trim().toLowerCase(),
   readRecord = readAppStateRecord, writeRecord = writeAppStateRecord,
+  preference = push.preference, notify = push.notify,
 } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
@@ -93,6 +96,13 @@ function createSupportReportsHandler({
       if (method !== "POST" && (!isOwner(actor) || actor.id !== ownerId)) return fail(403, "Owner required.");
       if (!uuid(ownerId)) return fail(503);
       const body = method === "GET" ? null : await parseJsonBody(req, { maxBytes: 1024 });
+      if (method === "POST" && body && Object.hasOwn(body, "macAlerts")) {
+        if (!isOwner(actor) || actor.id !== ownerId) return fail(403, "Owner required.");
+        if (Object.keys(body).length !== 2 || !validId(body.device) || !["enable", "disable", "status"].includes(body.macAlerts))
+          return fail(400, "Invalid preference.");
+        const enabled = await preference({ ownerId, device: body.device, action: body.macAlerts });
+        return sendJson(res, 200, { ok: true, enabled });
+      }
       if (method === "POST") {
         if (!body || Object.keys(body).length !== 2 || !uuid(body.requestId) || !validIssues(body.issues))
           return fail(400, "Invalid report.");
@@ -109,9 +119,25 @@ function createSupportReportsHandler({
       if (method === "POST") {
         // Retrying a delivery must not reveal when the owner read it.
         const { id, issues, createdAt } = result.report;
-        return sendJson(res, 200, { ok: true, report: { id, issues, createdAt } });
+        const receipt = { ok: true, report: { id, issues, createdAt } };
+        const test = isTest(issues);
+        if (result.created) {
+          // Only the winner of the inbox revision can notify. Delivery failure must
+          // never undo a saved report or expose the owner's device to a sender.
+          const delivery = Promise.resolve().then(() => notify({ ownerId, report: receipt.report }))
+            .then(status => ["accepted", "disabled"].includes(status) ? status : "unavailable")
+            .catch(() => "unavailable");
+          if (test) receipt.macPush = await delivery;
+          else {
+            const pending = delivery.then(status => {
+              if (status === "unavailable") console.warn("Staff support notification unavailable.");
+            });
+            try { require("@vercel/functions").waitUntil(pending); } catch { await pending; }
+          }
+        } else if (test) receipt.macPush = "already-received";
+        return sendJson(res, 200, receipt);
       }
-      return sendJson(res, 200, { ok: true, ...result });
+      return sendJson(res, 200, { ok: true, ...(method === "GET" ? result : { report: result.report }) });
     } catch (error) {
       if (error?.code === "BODY_TOO_LARGE") return fail(413, "Request too large.");
       return fail(503);

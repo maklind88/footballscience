@@ -72,7 +72,7 @@ export function bindCoachTools(options) {
   });
   const viewed = new Set();
   const onChange = () => dialog.open ? render() : updateBell();
-  const support = createSupportInbox({ dialog, scope, onChange: () => updateBell() });
+  const support = createSupportInbox({ dialog, scope, onChange: () => updateBell(), openNotifications });
   const feed = createRoleNotices({ api, scope, onChange });
   // This grant opens a read-only tool. Keep it out of workspace pins and history.
   const workspaceList = doc.getElementById("workspaceList");

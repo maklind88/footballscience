@@ -85,6 +85,8 @@ const reminderCopy = new Map([
   ["training", ["📋 Training", "Training reflection reminder"]],
   ["idp", ["🎯 IDP", "New item to review in IDP"]],
 ]);
+const bellPath = "/?workspace=home&staffNotices=1";
+const supportPath = bellPath + "&supportReport=";
 
 function describeNotification(payload) {
   if (payload.schema === "footballscience-chat-push-v1") {
@@ -104,6 +106,16 @@ function describeNotification(payload) {
       },
     };
   }
+  if (payload.schema === "footballscience-staff-push-v1" && payload.kind === "support") {
+    const report = typeof payload.tag === "string" && /^footballscience-support-([0-9a-f]{32})$/.exec(payload.tag)?.[1];
+    return {
+      title: "Football Science · 🛟 Support",
+      icon: "/assets/pwa/icon-192.png",
+      body: payload.test === true ? "Test report received" : "New support report",
+      tag: report ? payload.tag : "footballscience-support",
+      data: { url: notificationUrl(report ? supportPath + report : bellPath) },
+    };
+  }
   if (payload.schema === "footballscience-staff-push-v1" && payload.kind === "reminder") {
     const category = reminderCopy.has(payload.category) ? payload.category : "reminder";
     const [topic, body] = reminderCopy.get(category) || ["🔔 Reminders", "New reminders and updates"];
@@ -112,7 +124,7 @@ function describeNotification(payload) {
       icon: "/assets/staff-alerts/" + category + ".png",
       body,
       tag: /^footballscience-reminder-[0-9a-f]{32}$/.test(payload.tag) ? payload.tag : "footballscience-reminder",
-      data: { url: notificationUrl("/?workspace=home&staffNotices=1") },
+      data: { url: notificationUrl(bellPath) },
     };
   }
   const isPlayerFeedback = payload.schema === "footballscience-staff-push-v1" && payload.kind === "player-feedback";
@@ -150,7 +162,7 @@ async function displayPush(payload) {
     throw error;
   }
   reportTestResult(payload, "accepted");
-  if (payload.schema === "footballscience-staff-push-v1" && ["player-feedback", "reminder"].includes(payload.kind)) {
+  if (payload.schema === "footballscience-staff-push-v1" && ["player-feedback", "reminder", "support"].includes(payload.kind)) {
     // A hint only. Each open Staff page reads its own authorized bell feed.
     try {
       const windows = await self.clients.matchAll({ type: "window" });
@@ -158,7 +170,7 @@ async function displayPush(payload) {
         const url = new URL(page.url);
         if (page.visibilityState === "visible" && page.frameType !== "nested" &&
             url.origin === self.location.origin && ["/", "/index.html"].includes(url.pathname)) {
-          page.postMessage({ type: "staff-notices-changed" });
+          page.postMessage({ type: payload.kind === "support" ? "staff-support-changed" : "staff-notices-changed" });
         }
       }
     } catch {}
@@ -174,10 +186,16 @@ self.addEventListener("notificationclick", (event) => {
   const targetUrl = notificationUrl(event.notification.data?.url);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const destinationWindow = windows.find((client) => client.url === targetUrl);
+    const prefix = self.location.origin + supportPath;
+    const report = targetUrl.startsWith(prefix) ? targetUrl.slice(prefix.length) : "";
+    const destinationWindow = windows.find((client) => client.url === targetUrl && (!report || client.frameType !== "nested"));
     if (destinationWindow) {
       try {
-        return await destinationWindow.focus();
+        const focused = await destinationWindow.focus();
+        if (/^[0-9a-f]{32}$/.test(report)) {
+          destinationWindow.postMessage({ type: "staff-support-open", report });
+        }
+        return focused;
       } catch {}
     }
     return self.clients.openWindow(targetUrl);

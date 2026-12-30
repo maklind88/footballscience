@@ -54,10 +54,12 @@ for (const [kind, category, topic, body, destination, icon] of [
   ["player-feedback", undefined, "📝 Feedback", "New player feedback in IDP", "/?workspace=idp", "feedback"],
   ["reminder", undefined, "🔔 Reminders", "New reminders and updates", "/?workspace=home&staffNotices=1", "reminder"],
   ["reminder", "schedule", "📅 Schedule", "Team calendar updated", "/?workspace=home&staffNotices=1", "schedule"],
+  ["support", undefined, "🛟 Support", "New support report", "/?workspace=home&staffNotices=1&supportReport=" + "b".repeat(32), "support"],
 ]) test("Chromium receives a Staff " + icon + " push after closing the app window", async ({ baseURL, context, page }) => {
   const origin = new URL(baseURL).origin;
   const fixtureUrl = `${origin}/qa/staff-worker-probe.html`;
-  const tag = kind === "reminder" ? "footballscience-reminder-" + "b".repeat(32) : "staff-feedback-browser-qa";
+  const tag = kind === "player-feedback" ? "staff-feedback-browser-qa" : "footballscience-" + kind + "-" + "b".repeat(32);
+  const iconPath = kind === "support" ? "/assets/pwa/icon-192.png" : "/assets/staff-alerts/" + icon + ".png";
   await context.route(fixtureUrl, route => route.fulfill({
     contentType: "text/html",
     body: "<!doctype html><title>Staff worker probe</title>",
@@ -96,14 +98,14 @@ for (const [kind, category, topic, body, destination, icon] of [
     return (await registration.getNotifications({ tag })).map(({ title, body, data, icon }) => ({ title, body, data, icon }));
   }, tag)).toEqual([{
     title: "Football Science · " + topic,
-    icon: origin + "/assets/staff-alerts/" + icon + ".png",
+    icon: origin + iconPath,
     body,
     data: { url: origin + destination },
   }]);
-  expect(await probe.evaluate(async icon => {
+  expect(await probe.evaluate(async path => {
     const image = new Image();
-    image.src = "/assets/staff-alerts/" + icon + ".png";
+    image.src = path;
     await image.decode();
     return [image.naturalWidth, image.naturalHeight];
-  }, icon)).toEqual([216, 216]);
+  }, iconPath)).toEqual(kind === "support" ? [192, 192] : [216, 216]);
 });

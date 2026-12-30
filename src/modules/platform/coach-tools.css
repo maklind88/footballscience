@@ -127,3 +127,10 @@
 .support-inbox article + article { border-top: 1px solid var(--fs-border); }
 .support-inbox small { font-size: .8rem; color: var(--fs-text-muted); }
 .coach-tools-dialog .support-inbox button { justify-self: start; color: var(--fs-control-action); font-size: .84rem; }
+.support-inbox article[data-target] {
+  background: var(--fs-accent-soft);
+  padding-inline: .5rem;
+  border-radius: 8px;
+}
+.support-mac-alerts { padding-top: .55rem; border-top: 1px solid var(--fs-border); }
+.support-mac-alerts small { display: block; }

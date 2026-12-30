@@ -34,6 +34,7 @@ export async function requestSupport(win, current, method, body) {
   });
   const result = response.ok && await response.json();
   if (!active() || result?.ok !== true) throw new Error("Support unavailable");
+  if (method === "POST" && body?.macAlerts && typeof result.enabled === "boolean") return result.enabled;
   if (method === "GET") {
     if (!Array.isArray(result.reports) || !result.reports.every(row => validReceipt(row) && typeof row.read === "boolean"))
       throw new Error("Invalid inbox");
@@ -44,5 +45,5 @@ export async function requestSupport(win, current, method, body) {
     || (method === "POST" && JSON.stringify(report.issues) !== JSON.stringify(body.issues))) {
     throw new Error("Unconfirmed report");
   }
-  return report;
+  return method === "POST" && body.issues[0] === "test" ? { ...report, macPush: result.macPush } : report;
 }

@@ -14,15 +14,29 @@ const incident = () => ({ requestId: randomUUID(), issues: ["sync"] });
 
 test.beforeEach(() => rateLimitBuckets.clear());
 
-function setup({ ownerId = owner.id, account = rawOwner, beforeWrite, readResult, invalidReceipt } = {}) {
+function setup({
+  ownerId = owner.id, account = rawOwner, beforeWrite, readResult, invalidReceipt,
+  notify = async () => "unavailable", preference = async () => false,
+} = {}) {
   let current = null;
   const reads = [];
   const writes = [];
+  const pushes = [];
+  const preferences = [];
   async function request(actor, method = "GET", body, url = "/api/support-reports") {
     const handler = createSupportReportsHandler({
       readActor: async () => actor,
       getOwnerId: () => ownerId,
       readOwner: async id => id === ownerId ? account : null,
+      notify: async input => {
+        const confirmed = current && JSON.parse(current.value).some(row => row.id === input.report.id);
+        pushes.push({ ...input, confirmed });
+        return notify(input);
+      },
+      preference: async input => {
+        preferences.push(input);
+        return preference(input);
+      },
       readRecord: async (key, organizationId) => {
         reads.push({ key, organizationId });
         if (readResult) return readResult(key, organizationId);
@@ -50,11 +64,11 @@ function setup({ ownerId = owner.id, account = rawOwner, beforeWrite, readResult
     await handler(req, res);
     return res;
   }
-  return { request, reads, writes };
+  return { request, reads, writes, pushes, preferences };
 }
 
 test("A lost support response can be retried without duplicating the report or resetting read state", async () => {
-  const { request, reads, writes } = setup();
+  const { request, reads, writes, pushes } = setup({ notify: async () => "accepted" });
   const body = incident();
   const sent = await request(staff, "POST", body);
   expect(sent.statusCode).toBe(200);
@@ -77,6 +91,7 @@ test("A lost support response can be retried without duplicating the report or r
   expect((await request(staff, "POST", body)).payload).toEqual(sent.payload);
   expect((await request(owner)).payload.reports).toMatchObject([{ id, createdAt, read: true }]);
   expect(writes).toHaveLength(2);
+  expect(pushes).toMatchObject([{ ownerId: owner.id, confirmed: true, report: sent.payload.report }]);
 });
 
 test("Simultaneous senders keep their own report even when they use the same client request ID", async () => {
@@ -116,7 +131,7 @@ test("Only the designated active owner can read or acknowledge reports, includin
 });
 
 test("Senders cannot choose a recipient or include arbitrary diagnostic or work data", async () => {
-  const { request, writes } = setup();
+  const { request, writes, pushes } = setup();
   for (const body of [{ ...incident(), ownerId: randomUUID() }, { ...incident(), details: "synthetic draft" },
     { ...incident(), requestId: "invalid" }, { ...incident(), issues: [] }, { ...incident(), issues: ["sync", "draft"] }]) {
     const response = await request(staff, "POST", body);
@@ -124,6 +139,7 @@ test("Senders cannot choose a recipient or include arbitrary diagnostic or work 
     expect(JSON.stringify(response.payload)).not.toContain("synthetic draft");
   }
   expect(writes).toEqual([]);
+  expect(pushes).toEqual([]);
 });
 
 test("A trusted platform-admin alias is accepted but a nested role is not", async () => {
@@ -156,10 +172,11 @@ test("Unreadable history stays untouched and an unverified write never produces 
     () => ({ ok: false, status: 503 }),
     entry => ({ ok: true, entry: { ...entry, value: "[]" } }),
   ]) {
-    const { request } = setup({ invalidReceipt });
+    const { request, pushes } = setup({ invalidReceipt });
     const result = await request(staff, "POST", incident());
     expect(result.statusCode).toBe(503);
     expect(result.payload.ok).toBe(false);
+    expect(pushes).toEqual([]);
   }
 });
 
@@ -188,16 +205,16 @@ test("Only the verified owner can send a standalone support test or request test
 });
 
 test("A support test survives retry and is visible only to clients that opt in", async () => {
-  const { request, writes } = setup();
+  const { request, writes, pushes } = setup({ notify: async () => "accepted" });
   const regular = await request(staff, "POST", incident());
   expect(regular.statusCode).toBe(200);
   const probe = { requestId: randomUUID(), issues: ["test"] };
   const sent = await request(owner, "POST", probe);
   expect(sent.statusCode).toBe(200);
-  expect(sent.payload).toEqual({ ok: true, report: {
+  expect(sent.payload).toEqual({ ok: true, macPush: "accepted", report: {
     id: expect.stringMatching(/^[a-f0-9]{64}$/), issues: ["test"], createdAt: expect.any(String),
   } });
-  expect((await request(owner, "POST", probe)).payload).toEqual(sent.payload);
+  expect((await request(owner, "POST", probe)).payload).toEqual({ ...sent.payload, macPush: "already-received" });
   expect(writes).toHaveLength(2);
   const regularRow = { ...regular.payload.report, read: false };
   const probeRow = { ...sent.payload.report, read: false };
@@ -207,4 +224,82 @@ test("A support test survives retry and is visible only to clients that opt in",
   expect((await request(owner)).payload.reports).toEqual([regularRow]);
   expect((await request(owner, "GET", undefined, "/api/support-reports?includeTests=0")).payload.reports)
     .toEqual([regularRow]);
+  expect(pushes).toMatchObject([regular, sent].map(response => ({
+    ownerId: owner.id, confirmed: true, report: response.payload.report,
+  })));
+});
+
+test("Two simultaneous submissions of the same test only notify for the winning revision", async () => {
+  const probe = { requestId: randomUUID(), issues: ["test"] };
+  let winner;
+  const { request, writes, pushes } = setup({
+    beforeWrite: async send => { winner = await send(owner, "POST", probe); },
+    notify: async () => "accepted",
+  });
+  const replay = await request(owner, "POST", probe);
+  expect(writes.map(entry => entry.expectedRevision)).toEqual([0, 0]);
+  expect(winner.payload.macPush).toBe("accepted");
+  expect(replay.payload).toEqual({ ...winner.payload, macPush: "already-received" });
+  expect(pushes).toMatchObject([{ ownerId: owner.id, confirmed: true, report: winner.payload.report }]);
+});
+
+test("A failed Mac notification preserves delivery and keeps provider details private", async () => {
+  const { request, pushes } = setup({ notify: async () => { throw new Error("private provider detail"); } });
+  const sent = await request(staff, "POST", incident());
+  const probe = await request(owner, "POST", { requestId: randomUUID(), issues: ["test"] });
+  expect(sent.statusCode).toBe(200);
+  expect(sent.payload).toEqual({ ok: true, report: {
+    id: expect.any(String), issues: ["sync"], createdAt: expect.any(String),
+  } });
+  expect(probe.statusCode).toBe(200);
+  expect(probe.payload).toEqual({ ok: true, macPush: "unavailable", report: {
+    id: expect.any(String), issues: ["test"], createdAt: expect.any(String),
+  } });
+  const inbox = await request(owner, "GET", undefined, "/api/support-reports?includeTests=1");
+  expect(inbox.payload.reports).toEqual(expect.arrayContaining([
+    { ...sent.payload.report, read: false }, { ...probe.payload.report, read: false },
+  ]));
+  expect(pushes).toHaveLength(2);
+});
+
+test("Only the configured owner can query or change Mac alerts for a device", async () => {
+  const device = "ab".repeat(32);
+  const enabledDevices = new Set();
+  const { request, writes, pushes, preferences } = setup({
+    preference: async input => {
+      if (input.action === "enable") enabledDevices.add(input.device);
+      if (input.action === "disable") enabledDevices.delete(input.device);
+      return enabledDevices.has(input.device);
+    },
+  });
+  for (const actor of [staff, { ...owner, id: randomUUID() }, { ...owner, canPreviewWorkspaces: false }]) {
+    for (const macAlerts of ["enable", "status", "disable"]) {
+      expect((await request(actor, "POST", { device, macAlerts })).statusCode).toBe(403);
+    }
+  }
+  expect(preferences).toEqual([]);
+  const steps = [["enable", true], ["status", true], ["disable", false]];
+  for (const [macAlerts, enabled] of steps) {
+    const result = await request(owner, "POST", { device, macAlerts });
+    expect(result.statusCode).toBe(200);
+    expect(result.payload).toEqual({ ok: true, enabled });
+  }
+  expect(preferences).toEqual(steps.map(([action]) => ({ ownerId: owner.id, device, action })));
+  expect(writes).toEqual([]);
+  expect(pushes).toEqual([]);
+});
+
+test("Mac alert preferences reject malformed device IDs, unknown actions and extra fields", async () => {
+  const { request, writes, pushes, preferences } = setup();
+  const valid = { device: "a".repeat(64), macAlerts: "enable" };
+  for (const body of [
+    { ...valid, device: "a".repeat(63) }, { ...valid, device: "A".repeat(64) },
+    { ...valid, device: "z".repeat(64) }, { ...valid, macAlerts: "send" },
+    { ...valid, ownerId: randomUUID() }, { ...valid, ...incident() },
+  ]) {
+    expect((await request(owner, "POST", body)).statusCode).toBe(400);
+  }
+  expect(preferences).toEqual([]);
+  expect(writes).toEqual([]);
+  expect(pushes).toEqual([]);
 });

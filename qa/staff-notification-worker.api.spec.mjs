@@ -76,6 +76,58 @@ test("Staff feedback produces a private desktop notification without open window
   ]);
 });
 
+test("Staff support opens the owner's bell from a cold start with only a safe reference and the FS mark", async () => {
+  const report = "a1".repeat(16);
+  const tag = "footballscience-support-" + report;
+  const url = homeUrl + "&staffNotices=1&supportReport=" + report;
+  for (const [probe, body] of [[false, "New support report"], [true, "Test report received"]]) {
+    const worker = createWorkerHarness();
+    await worker.dispatch("push", pushPayload({
+      schema: "footballscience-staff-push-v1", kind: "support", test: probe, tag,
+      title: "Private title", body: "Private content", icon: "https://other.test/", url: idpUrl,
+    }));
+    expect(worker.calls).toEqual([["show", "Football Science · 🛟 Support", {
+      body, tag, icon: "/assets/pwa/icon-192.png", badge: "/assets/football-science-mark.png",
+      renotify: false, data: { url },
+    }], ["match", { type: "window" }]]);
+    await worker.dispatch("notificationclick", clickedNotification(worker.calls[0][2].data.url, worker.calls));
+    expect(worker.calls.at(-1)).toEqual(["open", url]);
+  }
+});
+
+test("Staff support only hints at a change and focuses the exact report on click", async () => {
+  const report = "bd".repeat(16);
+  const url = homeUrl + "&staffNotices=1&supportReport=" + report;
+  const messages = [];
+  const tab = (name, path, visibilityState = "visible") => ({
+    url: path, visibilityState,
+    postMessage: data => messages.push([name, data]),
+    navigate: () => messages.push([name, "navigate"]),
+    focus: async () => messages.push([name, "focus"]),
+  });
+  const worker = createWorkerHarness([tab("editor", origin + "/?workspace=schedule"), tab("player", origin + "/player/"),
+    tab("foreign", "https://other.test/"), { ...tab("embed", url), frameType: "nested" }, tab("support", url, "hidden")]);
+  await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1", kind: "support",
+    tag: "footballscience-support-" + report }));
+  expect(messages).toEqual([["editor", { type: "staff-support-changed" }]]);
+  await worker.dispatch("notificationclick", clickedNotification(url, worker.calls));
+  expect(messages.slice(1)).toEqual([["support", "focus"], ["support", { type: "staff-support-open", report }]]);
+  expect(worker.calls.some(([action]) => action === "open")).toBe(false);
+});
+
+test("Malformed support references never enter system alerts or links", async () => {
+  const prefix = "footballscience-support-";
+  for (const tag of [null, prefix + "A".repeat(32), prefix + "a".repeat(32) + "&player=private",
+    prefix + "a".repeat(31), [prefix + "a".repeat(32)]]) {
+    const worker = createWorkerHarness();
+    await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1", kind: "support", tag,
+      test: "true", url: chatUrl, report: "f".repeat(32) }));
+    expect(worker.calls[0][2]).toMatchObject({
+      tag: "footballscience-support", body: "New support report", data: { url: homeUrl + "&staffNotices=1" },
+    });
+  }
+});
+
 test("Staff reminder is neutral, refreshes only visible Staff windows and opens the bell without navigating an editor", async () => {
   const hints = [];
   const editor = { url: origin + "/?workspace=session-planner", visibilityState: "visible", postMessage: data => hints.push(data) };

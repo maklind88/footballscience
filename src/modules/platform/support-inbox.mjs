@@ -1,7 +1,8 @@
 import { reportReference, requestSupport, supportIssues } from "../../core/staff-support.mjs";
+import { macAlertControls } from "./support-mac-alerts.mjs";
 
 // Never mix support with team notices, dashboard search, reminder receipts or local storage.
-export function createSupportInbox({ dialog, scope, onChange }) {
+export function createSupportInbox({ dialog, scope, onChange, openNotifications }) {
   const doc = dialog.ownerDocument;
   const win = doc.defaultView;
   const inbox = doc.createElement("details");
@@ -23,8 +24,35 @@ export function createSupportInbox({ dialog, scope, onChange }) {
   };
   let state;
   let timer;
+  const launch = new URL(win.location.href);
+  const reference = launch.searchParams.get("supportReport");
+  const validTarget = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
+  let target = launch.searchParams.get("staffNotices") === "1" && validTarget(reference) ? reference : "";
+  if (reference !== null) {
+    launch.searchParams.delete("supportReport");
+    win.history.replaceState(win.history.state, "", launch.href);
+  }
+  function showTarget() {
+    if (!target || !state?.rows || identity() !== state.key || doc.hidden) return;
+    if (!dialog.open) openNotifications();
+    if (!dialog.open) return;
+    inbox.open = true;
+    const item = list.querySelector("[data-target]");
+    if (item) item.scrollIntoView({ block: "nearest" });
+    else status.textContent = "This report is no longer available.";
+  }
+  inbox.addEventListener("toggle", () => {
+    const active = state;
+    if (!inbox.open || !active || active.mac) return;
+    active.mac = macAlertControls(doc, () => active === state && identity() === active.key);
+    inbox.append(active.mac);
+  });
+  dialog.addEventListener("close", () => {
+    if (!dialog.open && state?.rows) target = "";
+  });
   function clear() {
     win.clearInterval(timer);
+    state?.mac?.remove();
     state = null;
     inbox.remove();
     inbox.open = false;
@@ -40,8 +68,12 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     const focus = list.contains(doc.activeElement) && doc.activeElement.dataset.report;
     list.replaceChildren();
     if (!rows.length) list.textContent = "No reports yet.";
-    for (const row of [...unread, ...rows.filter(row => row.read).slice(0, 20)]) {
+    const selected = target && rows.find(row => row.id.startsWith(target));
+    const visible = [...unread, ...rows.filter(row => row.read).slice(0, 20)];
+    if (selected && !visible.includes(selected)) visible.push(selected);
+    for (const row of visible) {
       const item = doc.createElement("article");
+      item.toggleAttribute("data-target", row === selected);
       const title = doc.createElement("strong");
       title.textContent = row.issues[0] === "test" ? "Test report" : row.issues.map(issue => supportIssues[issue]).join(" · ");
       const meta = doc.createElement("small");
@@ -80,7 +112,7 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     active.busy = true;
     active.next = Date.now() + 60000;
     inbox.setAttribute("aria-busy", "true");
-    inbox.querySelectorAll("button").forEach(button => { button.disabled = true; });
+    inbox.querySelectorAll("button:not(.support-mac-alerts button)").forEach(button => { button.disabled = true; });
     try {
       let rows;
       let receipt;
@@ -100,11 +132,16 @@ export function createSupportInbox({ dialog, scope, onChange }) {
       status.replaceChildren();
       test.hidden = false;
       if (receipt) {
-        status.textContent = "Test report " + reportReference(receipt.id) + " delivered.";
+        const push = { accepted: "Accepted by Apple.", disabled: "Mac alerts are off.",
+          unavailable: "Mac notification not confirmed.", "already-received": "Already received." };
+        status.textContent = "Test report " + reportReference(receipt.id) + " delivered. " + (push[receipt.macPush] || "");
         active.testRequestId = null;
       }
-      if (JSON.stringify(active.rows) !== JSON.stringify(rows)) draw(rows);
+      if (active.target !== target || JSON.stringify(active.rows) !== JSON.stringify(rows)) draw(rows);
+      const reveal = target && active.target !== target;
+      active.target = target;
       active.rows = rows;
+      if (reveal) showTarget();
     } catch {
       if (!current()) return;
       if (sendTest) {
@@ -124,8 +161,12 @@ export function createSupportInbox({ dialog, scope, onChange }) {
       active.busy = false;
       if (current()) {
         inbox.removeAttribute("aria-busy");
-        inbox.querySelectorAll("button").forEach(button => { button.disabled = false; });
+        inbox.querySelectorAll("button:not(.support-mac-alerts button)").forEach(button => { button.disabled = false; });
         onChange();
+        if (active.pending) {
+          active.pending = false;
+          void refresh(true);
+        }
       } else if (active === state) clear();
     }
   }
@@ -135,6 +176,15 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     return Boolean(state?.rows?.some(row => !row.read));
   };
   const check = () => { if (state && !doc.hidden) void refresh(); };
+  win.navigator.serviceWorker?.addEventListener?.("message", event => {
+    if (!event.source || event.source !== win.navigator.serviceWorker.controller || !identity()) return;
+    if (event.data?.type === "staff-support-open" && validTarget(event.data.report)) {
+      target = event.data.report;
+      if (state) state.target = "";
+    } else if (event.data?.type !== "staff-support-changed" || doc.hidden) return;
+    if (state?.busy) state.pending = true;
+    else void refresh(true);
+  });
   win.addEventListener("platform:user-change", () => { clear(); queueMicrotask(onChange); });
   win.addEventListener("pagehide", clear);
   win.addEventListener("pageshow", () => onChange());

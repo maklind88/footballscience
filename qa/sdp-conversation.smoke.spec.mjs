@@ -86,3 +86,20 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   expect(data.privateNotes[staffId].notes[0].body).toBe(privateGuide);
   expect(errors).toEqual([]);
 });
+
+test("A decision without tasks or booking closes on the agreed words alone", async ({page}) => {
+  const {click, root, dialog, field, save, data, errors} = await setup(page);
+  await click("Start conversation with QA Assistant");
+  await field("notes").fill("Background for the coach.");
+  await click("Finish conversation", dialog);
+  await dialog.locator("[data-more-outcome] > summary").click();
+  const decision = "Vi behåller samma uppvärmning.";
+  await field("decisions").fill(decision);
+  await save("Complete without booking");
+  await expect(root.getByRole("heading", {name:"What we agreed"})).toBeVisible();
+  await expect(root.locator(".sd-recap-facts dd")).toHaveText([decision]);
+  await expect(root.locator(".sd-recap")).not.toContainText(/Background|Next conversation|next step/);
+  expect(data.plans[staffId].meetings).toHaveLength(1);
+  expect(data.plans[staffId].commitments).toHaveLength(0);
+  expect(errors).toEqual([]);
+});

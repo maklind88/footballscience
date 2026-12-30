@@ -77,7 +77,11 @@ test("Swedish discussion becomes reviewed notes, approved decision, assigned ste
   expect(plan.commitments[0]).toMatchObject({action:"Skicka klippen",dueDate:due,owner:"staff"});
   expect(JSON.stringify(plan)).not.toContain("boka planen");
   expect(JSON.stringify(plan)).not.toContain("Hur gick passet");
-  await expect(root.locator(".sd-recap")).toContainText("Skicka klippen");
+  const recap = root.locator(".sd-recap-facts");
+  await expect(recap).toContainText("Vi bestämde att behålla upplägget.");
+  await expect(recap).toContainText("Skicka klippen");
+  await expect(recap).toContainText("14:30");
+  await expect(recap).not.toContainText(/Keep this written note|Spelarna ledde|boka planen/);
   await click("Back to Today");
   await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Assistant");
   await click("Start conversation with QA Assistant");

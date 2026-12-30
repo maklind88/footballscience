@@ -57,13 +57,15 @@ export function recap(model, row, meeting) {
   const booking = followUp(plan, meeting);
   const facts = steps.map(c => `<div><dt>${e(ownerLabel(c, staff, model.actorId))}
     <small>· ${displayDate(c.dueDate)}</small></dt><dd>${e(c.action)}</dd></div>`);
+  const decision = meeting.decisions?.trim();
+  if (decision) facts.unshift(`<div><dt>Decision</dt><dd>${e(decision)}</dd></div>`);
   if (booking) facts.push(`<div><dt>Next conversation</dt>
     <dd>${displayDate(booking.date)} · ${e(booking.time)}</dd></div>`);
 
   return `<div class="sd-recap-body">
     <p class="sd-recap-saved">${icon("tick")}Conversation saved</p>
     <h2 id="sd-recap-title">${facts.length ? "What we agreed" : "Conversation complete"}</h2>
-    ${facts.length ? `<dl class="sd-recap-facts">${facts.join("")}</dl>` : '<p class="sd-empty">No next steps or booking.</p>'}
+    ${facts.length ? `<dl class="sd-recap-facts">${facts.join("")}</dl>` : ""}
     <div class="sd-line sd-recap-actions">
       ${button("person", "View profile", staff.id, "quiet")}
       ${button("reflection", "Leadership reflection", meeting.id, "quiet", staff.id)}

@@ -18,7 +18,7 @@ const model = plan => selectStaff({
 function complete(document = {}, values = {}) {
   const command = {
     type: "meeting", status: "completed", date: today, time: "10:00", duration: 15,
-    templateId: "monthly", notes: "SECRET", reflections: "SECRET", decisions: "SECRET",
+    templateId: "monthly", notes: "SECRET", reflections: "SECRET", decisions: "",
     nextDate: next, theirStep: "Watch <video> & discuss", myStep: "Send the clip", ...values,
   };
   const before = model({ version: 0, ...document });
@@ -42,6 +42,14 @@ test("new conversation displays only its saved steps, real follow-up and navigat
   assert.ok(html.includes('data-action="reflection" data-ref="' + meeting.id + '" data-person="member"'));
   assert.match(html, /data-action="person" data-ref="member"[^>]*>View profile/);
   assert.match(html, /data-action="page" data-ref="overview"[^>]*class="primary">Back to Today/);
+});
+
+test("a decision alone confirms only the saved agreement and keeps notes and preparation private", () => {
+  const { html } = complete({}, { nextDate: "", myStep: "", theirStep: "", preparation: "SECRET",
+    discovery: "SECRET", decisions: "Vi behåller samma uppvärmning. <A & B>" });
+  assert.match(html, /What we agreed/);
+  assert.match(html, /Decision<\/dt><dd>Vi behåller samma uppvärmning. &lt;A &amp; B&gt;/);
+  assert.doesNotMatch(html, /SECRET|<A & B>|Next conversation|next step|Conversation complete/);
 });
 
 test("scheduled and preparation-reserved IDs must match the completed meeting", () => {
@@ -77,7 +85,7 @@ test("unbooked steps retain their due date and distinguish the assigned manager 
   assert.doesNotMatch(html, /Next conversation|another-manager/);
   const empty = complete({}, { nextDate: "", myStep: "", theirStep: "" });
   assert.match(empty.html, /Conversation complete/);
-  assert.match(empty.html, /No next steps or booking/);
+  assert.doesNotMatch(empty.html, /No next steps or booking|sd-recap-facts/);
   assert.doesNotMatch(empty.html, /SECRET|Next conversation|What we agreed/);
 });
 

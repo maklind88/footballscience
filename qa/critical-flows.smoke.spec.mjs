@@ -1000,7 +1000,7 @@ test("Chat launcher shows unread chat until the thread is opened", async ({ page
   const popup = await toast.boundingBox();
   expect(popup.y).toBeLessThan(100);
   expect(popup.x + popup.width).toBeGreaterThan(1100);
-  await expect(toastBrand).toHaveText("Football Science");
+  await expect(toastBrand).toHaveText("Football Science · Chat");
   await expect(toastBrand.locator('[data-alert-kind="chat"] svg')).toBeVisible();
   await expect(toastOpen.locator(".staff-alert-title")).toHaveText("New message from QA Colleague");
   await expect(toastOpen.locator(".staff-alert-detail")).toHaveText("North Carolina Courage Chat");
@@ -1162,7 +1162,7 @@ test("Chat uses a branded native fallback when the browser tab is hidden", async
   await expect.poll(() => page.evaluate(() => window.qaChatNativeNotifications)).toEqual([{
     title: "Football Science · 💬 Chat",
     body: "New message from QA Colleague · North Carolina Courage Chat",
-    icon: "/assets/football-science-mark.png",
+    icon: "/assets/staff-alerts/chat.png",
     badge: "/assets/football-science-mark.png",
     tag: "footballscience-chat-message-qa-background-notification",
     renotify: false,

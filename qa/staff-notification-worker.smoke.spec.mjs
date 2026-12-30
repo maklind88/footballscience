@@ -46,14 +46,15 @@ test("Chromium acknowledges each Staff test and keeps both notifications", async
   expect(stored.map(n => n.tag).sort()).toEqual(tags.sort());
   for (const note of stored) {
     expect(note.title).toBe("Football Science · 🔔 Test");
-    expect(note.icon).toBe(origin + "/assets/football-science-mark.png");
+    expect(note.icon).toBe(origin + "/assets/staff-alerts/reminder.png");
   }
 });
 
-for (const [kind, topic, body, destination] of [
-  ["player-feedback", "📝 Feedback", "New player feedback in IDP.", "/?workspace=idp"],
-  ["reminder", "🔔 Reminders", "New reminders or updates in Staff.", "/?workspace=home&staffNotices=1"],
-]) test("Chromium receives a Staff " + kind + " push after closing the app window", async ({ baseURL, context, page }) => {
+for (const [kind, category, topic, body, destination, icon] of [
+  ["player-feedback", undefined, "📝 Feedback", "New player feedback in IDP", "/?workspace=idp", "feedback"],
+  ["reminder", undefined, "🔔 Reminders", "New reminders and updates", "/?workspace=home&staffNotices=1", "reminder"],
+  ["reminder", "schedule", "📅 Schedule", "Team calendar updated", "/?workspace=home&staffNotices=1", "schedule"],
+]) test("Chromium receives a Staff " + icon + " push after closing the app window", async ({ baseURL, context, page }) => {
   const origin = new URL(baseURL).origin;
   const fixtureUrl = `${origin}/qa/staff-worker-probe.html`;
   const tag = kind === "reminder" ? "footballscience-reminder-" + "b".repeat(32) : "staff-feedback-browser-qa";
@@ -85,17 +86,24 @@ for (const [kind, topic, body, destination] of [
   await cdp.send("ServiceWorker.deliverPushMessage", {
     origin,
     registrationId,
-    data: JSON.stringify({ schema: "footballscience-staff-push-v1", kind, tag }),
+    data: JSON.stringify({ schema: "footballscience-staff-push-v1", kind, tag, category }),
   });
 
   const probe = await context.newPage();
   await probe.goto(fixtureUrl);
   await expect.poll(() => probe.evaluate(async tag => {
     const registration = await navigator.serviceWorker.ready;
-    return (await registration.getNotifications({ tag })).map(({ title, body, data }) => ({ title, body, data }));
+    return (await registration.getNotifications({ tag })).map(({ title, body, data, icon }) => ({ title, body, data, icon }));
   }, tag)).toEqual([{
     title: "Football Science · " + topic,
+    icon: origin + "/assets/staff-alerts/" + icon + ".png",
     body,
     data: { url: origin + destination },
   }]);
+  expect(await probe.evaluate(async icon => {
+    const image = new Image();
+    image.src = "/assets/staff-alerts/" + icon + ".png";
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, icon)).toEqual([216, 216]);
 });

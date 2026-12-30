@@ -76,13 +76,14 @@ function notificationUrl(rawUrl) {
   return homeUrl;
 }
 
-// System banners use the OS layout. Keep the brand and topic in the
-// title even on systems that replace the supplied icon with a browser icon.
+// The worker must be self-contained for cold starts. Parity with the Staff
+// banner is checked in QA. Keep the subject in the title even if the OS
+// replaces the branded topic icon with the browser's own icon.
 const reminderCopy = new Map([
-  ["schedule", ["📅 Schedule", "Your team schedule has changed."]],
-  ["task", ["☑️ Tasks", "You have a new assignment."]],
-  ["training", ["📋 Training", "A training reflection is due."]],
-  ["idp", ["🎯 IDP", "There’s a new item to review in IDP."]],
+  ["schedule", ["📅 Schedule", "Team calendar updated"]],
+  ["task", ["☑️ Tasks", "New assignment for you"]],
+  ["training", ["📋 Training", "Training reflection reminder"]],
+  ["idp", ["🎯 IDP", "New item to review in IDP"]],
 ]);
 
 function describeNotification(payload) {
@@ -93,6 +94,7 @@ function describeNotification(payload) {
       .join(" · ");
     return {
       title: payload.test === true ? "Football Science · 🔔 Test" : "Football Science · 💬 Chat",
+      icon: payload.test === true ? "/assets/staff-alerts/reminder.png" : "/assets/staff-alerts/chat.png",
       body: body || "New chat activity",
       tag: String(payload.tag || payload.threadId || "footballscience-chat"),
       data: {
@@ -103,9 +105,11 @@ function describeNotification(payload) {
     };
   }
   if (payload.schema === "footballscience-staff-push-v1" && payload.kind === "reminder") {
-    const [topic, body] = reminderCopy.get(payload.category) || ["🔔 Reminders", "New reminders or updates in Staff."];
+    const category = reminderCopy.has(payload.category) ? payload.category : "reminder";
+    const [topic, body] = reminderCopy.get(category) || ["🔔 Reminders", "New reminders and updates"];
     return {
       title: "Football Science · " + topic,
+      icon: "/assets/staff-alerts/" + category + ".png",
       body,
       tag: /^footballscience-reminder-[0-9a-f]{32}$/.test(payload.tag) ? payload.tag : "footballscience-reminder",
       data: { url: notificationUrl("/?workspace=home&staffNotices=1") },
@@ -114,7 +118,8 @@ function describeNotification(payload) {
   const isPlayerFeedback = payload.schema === "footballscience-staff-push-v1" && payload.kind === "player-feedback";
   return {
     title: isPlayerFeedback ? "Football Science · 📝 Feedback" : "Football Science · 🔔 Staff",
-    body: isPlayerFeedback ? "New player feedback in IDP." : "New activity is available.",
+    icon: isPlayerFeedback ? "/assets/staff-alerts/feedback.png" : "/assets/staff-alerts/reminder.png",
+    body: isPlayerFeedback ? "New player feedback in IDP" : "New activity is available.",
     tag: isPlayerFeedback ? String(payload.tag || "footballscience-staff-player-feedback") : "footballscience-staff",
     data: { url: notificationUrl(isPlayerFeedback ? "/?workspace=idp" : "/?workspace=home") },
   };
@@ -138,7 +143,6 @@ async function displayPush(payload) {
     await self.registration.showNotification(title, {
       ...notification,
       renotify: false,
-      icon: "/assets/football-science-mark.png",
       badge: "/assets/football-science-mark.png",
     });
   } catch (error) {

@@ -2845,7 +2845,7 @@ const body = [notification.title, notification.body]
   .join(" · ") || "New chat activity";
 const browserNotification = new win.Notification("Football Science · 💬 Chat", {
 body,
-icon: "/assets/football-science-mark.png",
+icon: "/assets/staff-alerts/chat.png",
 badge: "/assets/football-science-mark.png",
 tag: notification.messageId ? `footballscience-chat-message-${notification.messageId}` : `footballscience-chat-${notification.threadId || "message"}`,
 renotify: false,

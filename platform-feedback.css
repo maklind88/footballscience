@@ -66,6 +66,12 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) :is(.staff-arrival, #dashboardC
   height: 44px;
   align-self: center;
 }
+.staff-arrival .staff-alert-open:not(:has(.staff-alert-detail)) {
+  grid-template-rows: 1fr 1fr;
+}
+.staff-arrival .staff-alert-open:not(:has(.staff-alert-detail)) .staff-alert-mark { grid-row-end: 3; }
+.staff-arrival .staff-alert-open:not(:has(.staff-alert-detail)) .staff-alert-name { align-self: end; }
+.staff-arrival .staff-alert-open:not(:has(.staff-alert-detail)) .staff-alert-title { align-self: start; }
 .staff-alert-logo {
   display: block;
   border-radius: 11px;

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { expect, test } from "@playwright/test";
+import { staffBannerLabel } from "../src/modules/platform/staff-banners.mjs";
+import { staffAlertBrand } from "../src/modules/platform/staff-alert-brand.mjs";
 
 const origin = "https://footballscience.test";
 const homeUrl = `${origin}/?workspace=home`;
@@ -59,10 +61,10 @@ test("Staff feedback produces a private desktop notification without open window
 
   expect(worker.imports).toEqual(["/src/core/sessions-offline-code-worker.js"]);
   expect(worker.calls).toEqual([["show", "Football Science · 📝 Feedback", {
-    body: "New player feedback in IDP.",
+    body: "New player feedback in IDP",
     tag: "footballscience-staff-feedback-123",
     renotify: false,
-    icon: "/assets/football-science-mark.png",
+    icon: "/assets/staff-alerts/feedback.png",
     badge: "/assets/football-science-mark.png",
     data: { url: idpUrl },
   }], ["match", { type: "window" }]]);
@@ -84,7 +86,7 @@ test("Staff reminder is neutral, refreshes only visible Staff windows and opens 
     title: "Private name", body: "Private note", url: "https://other.test", tag }));
   const url = homeUrl + "&staffNotices=1";
   expect(worker.calls[0]).toEqual(["show", "Football Science · 🔔 Reminders", expect.objectContaining({
-    tag, body: "New reminders or updates in Staff.", data: { url },
+    tag, body: "New reminders and updates", data: { url },
   })]);
   expect(hints).toEqual([{ type: "staff-notices-changed" }]);
   await worker.dispatch("notificationclick", clickedNotification(url, worker.calls));
@@ -93,20 +95,45 @@ test("Staff reminder is neutral, refreshes only visible Staff windows and opens 
 
 test("System banners identify the Staff category using only neutral, predefined copy", async () => {
   for (const [category, topic, body] of [
-    ["schedule", "📅 Schedule", "Your team schedule has changed."],
-    ["task", "☑️ Tasks", "You have a new assignment."],
-    ["training", "📋 Training", "A training reflection is due."],
-    ["idp", "🎯 IDP", "There’s a new item to review in IDP."],
-    ["medical-followup", "🔔 Reminders", "New reminders or updates in Staff."],
-    ["__proto__", "🔔 Reminders", "New reminders or updates in Staff."],
+    ["schedule", "📅 Schedule", "Team calendar updated"],
+    ["task", "☑️ Tasks", "New assignment for you"],
+    ["training", "📋 Training", "Training reflection reminder"],
+    ["idp", "🎯 IDP", "New item to review in IDP"],
+    ["medical-followup", "🔔 Reminders", "New reminders and updates"],
+    ["__proto__", "🔔 Reminders", "New reminders and updates"],
+    ["../../private", "🔔 Reminders", "New reminders and updates"],
   ]) {
     const worker = createWorkerHarness();
     await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1", kind: "reminder", category,
       title: "Private name", body: "Confidential material", url: "https://other.test" }));
     expect(worker.calls[0]).toEqual(["show", "Football Science · " + topic, expect.objectContaining({
-      body, icon: "/assets/football-science-mark.png", badge: "/assets/football-science-mark.png",
+      body, icon: "/assets/staff-alerts/" + (topic === "🔔 Reminders" ? "reminder" : category) + ".png",
+      badge: "/assets/football-science-mark.png",
       data: { url: homeUrl + "&staffNotices=1" },
     })]);
+  }
+});
+
+test("Staff and the closed-window worker agree on topic art, headline and safe copy", async () => {
+  for (const [row, category] of [
+    [{ kind: "schedule-change" }, "schedule"],
+    [{ type: "task" }, "task"],
+    [{ kind: "training-review" }, "training"],
+    [{ kind: "reflections" }, "feedback"],
+    [{ kind: "idp-training" }, "idp"],
+    [{ kind: "idp-reviews" }, "idp"],
+    [{ kind: "medical-followup" }, "reminder"],
+  ]) {
+    const [kind, headline] = staffBannerLabel([row]);
+    const worker = createWorkerHarness();
+    await worker.dispatch("push", pushPayload({ schema: "footballscience-staff-push-v1",
+      kind: category === "feedback" ? "player-feedback" : "reminder", category }));
+    const [, title, options] = worker.calls[0];
+    expect(kind).toBe(category);
+    expect(options.icon).toBe("/assets/staff-alerts/" + kind + ".png");
+    expect(staffAlertBrand(kind)).toContain(title.replace(/· \S+ /, "· "));
+    // The worker cannot identify the type of IDP review and must stay generic.
+    if (category !== "idp") expect(options.body).toBe(headline);
   }
 });
 
@@ -125,7 +152,7 @@ test("Staff worker brands a Chat notification and preserves its exact message li
   expect(worker.calls[0]).toEqual(["show", "Football Science · 💬 Chat", expect.objectContaining({
     body: "New message from Staff A · Staff Chat",
     tag: "footballscience-chat-thread-1",
-    icon: "/assets/football-science-mark.png",
+    icon: "/assets/staff-alerts/chat.png",
     badge: "/assets/football-science-mark.png",
     data: { url: chatUrl, threadId: "dm:staff-a:staff-b", messageId: "message-1" },
   })]);
@@ -166,7 +193,7 @@ test("Staff worker retains the test notification body without repeating the bran
   expect(worker.calls).toEqual([["show", "Football Science · 🔔 Test", expect.objectContaining({
     body: "This device can receive Staff notifications.",
     tag: "footballscience-chat-test",
-    icon: "/assets/football-science-mark.png",
+    icon: "/assets/staff-alerts/reminder.png",
     badge: "/assets/football-science-mark.png",
     data: { url: homeUrl, threadId: "", messageId: "" },
   })]]);

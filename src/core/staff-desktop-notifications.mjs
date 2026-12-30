@@ -1,6 +1,17 @@
+import { detectInstallAppEnvironment } from "./install-app-controller.mjs";
+
 function enabledHere(status) {
   return status.ok === true && status.supported === true &&
     status.permission === "granted" && status.registeredHere === true;
+}
+
+function displayHint(win) {
+  const { isMac, isChrome, isEdge, isStandalone } = detectInstallAppEnvironment(win);
+  if (isMac && isChrome && !isEdge) {
+    return (isStandalone ? "" : "Chrome icon? Try the installed Football Science app. ")
+      + "Check System Settings → Notifications and Focus for Football Science or Google Chrome.";
+  }
+  return "No banner? Check Focus or Do Not Disturb and allow banners for this browser in system settings.";
 }
 
 // Only a successful interactive sign-in starts this check. Session hydration,
@@ -188,7 +199,7 @@ export function bindStaffDesktopNotifications({
     hint.hidden = !hint.textContent;
     const visible = {
       enable, test: serviceAvailable && enabled, disable: enabled,
-      display: enabled && Boolean(diagnostic) && failed,
+      display: enabled,
       check: retry, feedback: enabled && Boolean(feedback),
       reminders: enabled && Boolean(reminders),
     };
@@ -237,7 +248,7 @@ export function bindStaffDesktopNotifications({
     if (action === "test" || action === "display") {
       diagnostic = failed && action === "test"
         ? "Try a local display test to check banners without sending another push."
-        : "No banner? Check Focus or Do Not Disturb and allow banners for this browser in system settings.";
+          : displayHint(win);
       // Neither test changes preferences. A second round trip can mask the
       // receipt and would make the local-only display test depend on a server.
       if (lastCheck && (action === "display" || delivery)) {

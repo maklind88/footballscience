@@ -105,7 +105,7 @@ test("New Staff notices appear at top right without taking focus or marking anyt
   account.notices = [{ kind: "training-review", personalPending: true, date, revision: "c".repeat(64) }];
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(banner).toContainText("Training reflection reminder");
-  await expect(banner.locator(".staff-alert-name")).toHaveText("Football Science");
+  await expect(banner.locator(".staff-alert-name")).toHaveText("Football Science · Training");
   await expect(banner.locator('[data-alert-kind="training"] svg')).toBeVisible();
   await expect(banner.locator(".staff-alert-logo img")).toBeVisible();
   await expect(bell).toBeFocused();
@@ -115,6 +115,15 @@ test("New Staff notices appear at top right without taking focus or marking anyt
   await banner.getByRole("button", { name: "Dismiss banner" }).click();
   await expect(banner).toHaveCount(0);
   await expect(bell).toHaveAccessibleName("Notifications, unread");
+  expect(account.writes).toEqual([]);
+  account.notices.push({ kind: "schedule-change", date, start: "14:00", previous: "13:30",
+    title: "Private meeting", revision: "a".repeat(64) });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(banner.locator(".staff-alert-title")).toHaveText("Team calendar updated");
+  await expect(banner.locator(".staff-alert-name")).toHaveText("Football Science · Schedule");
+  await expect(banner.locator('[data-alert-kind="schedule"] svg')).toBeVisible();
+  await expect(banner).not.toContainText("Private meeting");
+  await banner.screenshot({ path: test.info().outputPath("schedule-banner.png"), animations: "disabled" });
   expect(account.writes).toEqual([]);
   account.notices.push({ kind: "reflections", count: 1, date, revision: "d".repeat(64) });
   await page.evaluate(() => window.dispatchEvent(new Event("online")));

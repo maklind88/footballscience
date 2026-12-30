@@ -316,7 +316,8 @@ export function createChatPushClient(options = {}) {
     try {
       await registration.showNotification("Football Science · 🔔 Test", {
         body: "Local display test only. No push was sent.",
-        icon: "/assets/football-science-mark.png",
+        icon: "/assets/staff-alerts/reminder.png",
+        badge: "/assets/football-science-mark.png",
         data: { url: "/?workspace=home" },
       });
       return { ok: true, message: "Local display test only. This browser accepted the notification." };

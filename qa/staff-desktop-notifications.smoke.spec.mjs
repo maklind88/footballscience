@@ -141,6 +141,10 @@ test("Staff can enable and send a test to this desktop without changing another 
 });
 
 test("A provider response alone never confirms delivery and display can be tested without a second push", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "platform", { value: "MacIntel" });
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Macintosh) Chrome/159.0.0.0 Safari/537.36" });
+  });
   await installStorageHealthAppFixture(page);
   await installPushBrowserFixture(page, { initialPermission: "granted", initiallySubscribed: true });
   const ids = [];
@@ -168,12 +172,16 @@ test("A provider response alone never confirms delivery and display can be teste
   const dialog = await openDesktopNotifications(page);
   const status = dialog.getByRole("status");
   const testButton = dialog.getByRole("button", { name: "Send a test" });
+  await expect(dialog.getByRole("button", { name: "Test display only" })).toBeVisible();
   await testButton.click();
   await expect(status).toContainText("No confirmation from this browser", { timeout: 16000 });
   const beforeDisplay = requests;
   await dialog.getByRole("button", { name: "Test display only" }).click();
   await expect(status).toContainText("Local display test only");
-  expect(await page.evaluate(() => window.__localBanner?.title)).toBe("Football Science · 🔔 Test");
+  expect(await page.evaluate(() => window.__localBanner)).toMatchObject({
+    title: "Football Science · 🔔 Test", icon: "/assets/staff-alerts/reminder.png", badge: "/assets/football-science-mark.png",
+  });
+  await expect(dialog.locator("[data-staff-hint]")).toContainText("System Settings → Notifications");
   expect(ids).toHaveLength(1);
   expect(requests).toBe(beforeDisplay);
   await testButton.click();

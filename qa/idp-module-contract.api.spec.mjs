@@ -58,8 +58,11 @@ test("idp UI modules avoid direct database access and use only the API service f
   }
 
   expect(read("src/modules/idp/services/idp-api-service.mjs")).toContain("/api/idp");
-  expect(read("api/idp.js")).toContain('route: "/api/idp"');
-  expect(read("api/idp.js")).toContain('moduleId: "idp"');
+  const route = read("api/idp.js");
+  expect(route).toContain('route: "/api/idp"');
+  // Archive writes stay behind IDP permissions. Only dedicated Leadership actions can switch modules.
+  expect(route).toMatch(/moduleId:\s*leadershipWrite\(req, actor\) && hasModulePermission\(actor, "idp", "read"\)\s*\? "performance-room" : "idp"/);
+  expect(route).toContain('guardStaffWorkspace(req, res, actor, "idp")');
 });
 
 test("idp board normalization preserves explicitly empty object layers", () => {

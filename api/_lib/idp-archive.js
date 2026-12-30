@@ -1,6 +1,7 @@
 const { hasModulePermission } = require("../../src/core/permission-matrix.cjs");
 const { buildTeamParams, patchRows, selectRows } = require("./idp-database-core.js");
 const { isUuid } = require("./leaderboard-contract.js");
+const { membershipCoversTeam } = require("./leaderboard-scope.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
 
@@ -193,12 +194,31 @@ async function changeArchive(context, body) {
   return { status: 200, payload: { ok: true, playerId, kind, id, operation, auditPending } };
 }
 
+// IDP's general delete permission also covers coaches. Removing an archive
+// entry additionally requires a current admin assignment for this tenant.
+function administersArchive(actor, platform, team) {
+  const { bootstrapRole, profile } = platform.actor;
+  if (!["admin", "club-admin"].includes(bootstrapRole) || actor.role !== bootstrapRole
+    || (profile && profile.status !== "active")) return false;
+  const owner = platform.scope.teams?.find(row => row.id === team.teamId
+    && row.organizationId === team.organizationId && row.status === "active");
+  if (!owner || (profile?.primaryClubId && profile.primaryClubId !== owner.clubId)) return false;
+  if (bootstrapRole === "club-admin" && (!isUuid(owner.clubId)
+    || !platform.scope.clubs?.some(club => club.id === owner.clubId
+      && club.organizationId === owner.organizationId && club.status === "active"))) return false;
+  return platform.scope.memberships?.some(member =>
+    member.role === bootstrapRole && member.relationship === "staff" && !member.teamId
+    && member.organizationId === owner.organizationId && membershipCoversTeam(member, owner)
+    && (bootstrapRole === "admin" ? member.scope === "organization" && !member.clubId : member.scope === "club")
+  ) === true;
+}
+
 function validCommand(body) {
   return body && typeof body === "object" && Object.keys(body).length === 4
     && typeof body.kind === "string" && Object.hasOwn(sources, body.kind)
     && typeof body.id === "string" && body.id === body.id.trim() && isUuid(body.id)
     && Number.isSafeInteger(body.rowVersion) && body.rowVersion > 0
-    && (body.operation === "reactivate" || (body.operation === "delete" && body.kind === "focus"));
+    && (body.operation === "reactivate" || body.operation === "delete");
 }
 
 async function handleIdpArchive({ actor, query, body }, {
@@ -229,7 +249,7 @@ async function handleIdpArchive({ actor, query, body }, {
     if (matches.length !== 1 || matches[0].idp?.status === "archived") return denied;
     const canEdit = allowed("write") && matches[0].idp?.status !== "none";
     const canReactivate = canEdit && allowed("restore");
-    const canDelete = canEdit && allowed("delete");
+    const canDelete = canEdit && allowed("delete") && administersArchive(actor, platform, team);
     if (write && !(body.operation === "delete" ? canDelete : canReactivate)) return denied;
 
     const params = parameters(playerId, "id,player_id,team_id,organization_id,deleted_at,status");

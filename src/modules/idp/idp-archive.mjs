@@ -38,7 +38,8 @@ export function syncArchive(runtime, refresh = false) {
     }
     Object.assign(state, {
       items: data.items, events: data.events, status: "ready",
-      canReactivate: data.canReactivate === true, canDelete: data.canDelete === true,
+      canReactivate: data.canReactivate === true,
+      canDelete: data.canDelete === true && ["club-admin", "admin"].includes(runtime.context.currentUser.role),
     });
   }).catch(() => {
     if (current()) state.status = "unavailable";
@@ -48,11 +49,11 @@ export function syncArchive(runtime, refresh = false) {
   return state;
 }
 
-function confirmation(item, removing) {
+function confirmation(item, removing, playerName) {
   if (removing) return {
-    title: "Delete archived focus?",
-    message: `Remove “${item.title}” from History? You won’t be able to reactivate this focus. Linked records will be kept.`,
-    confirmLabel: "Delete focus", tone: "danger",
+    title: `Delete archived ${item.kind}?`,
+    message: `Remove “${item.title}” from ${playerName || "this player"}’s History? You won’t be able to reactivate this ${item.kind}. Linked records will be kept.`,
+    confirmLabel: "Delete " + item.kind, tone: "danger",
   };
   const destination = item.kind === "focus" ? focusLevels[item.focusLevel] : item.kind === "goal" ? "Goals" : "Player Board";
   return {
@@ -67,7 +68,7 @@ function allowChange(runtime, state, item, removing, canEdit) {
   const { playerDetail } = runtime.store.getState();
   if (runtime.archive !== state || historyScope(runtime) !== state.scope || !canEdit(runtime.context)
     || isInactiveIdpProfile(playerDetail.profile) || state.view !== "archive" || state.status !== "ready") return false;
-  if (removing) return state.canDelete && item.kind === "focus";
+  if (removing) return state.canDelete && ["focus", "goal", "exercise"].includes(item.kind);
   return state.canReactivate && (item.kind !== "focus" || availableFocusLevels(playerDetail).includes(item.focusLevel));
 }
 
@@ -86,7 +87,7 @@ function syncDraft(runtime, playerId, item) {
 async function change(runtime, state, item, operation, canEdit, confirm) {
   const removing = operation === "delete";
   if (!allowChange(runtime, state, item, removing, canEdit)) return;
-  if (!await confirm(confirmation(item, removing))) return;
+  if (!await confirm(confirmation(item, removing, state.detail.profile.playerName))) return;
   if (state.busy || !allowChange(runtime, state, item, removing, canEdit)) return;
   const { kind, id, rowVersion } = item;
   const playerId = state.detail.profile.playerId;
@@ -101,7 +102,7 @@ async function change(runtime, state, item, operation, canEdit, confirm) {
       || result.operation !== operation) throw new Error("Check History before trying again.");
     saved = true;
     if (current()) {
-      state.notice = removing ? "Focus deleted." : "Reactivated “" + item.title + "”.";
+      state.notice = removing ? `${kind[0].toUpperCase() + kind.slice(1)} deleted.` : "Reactivated “" + item.title + "”.";
       if (result.auditPending) state.error = "History was saved, but the secondary audit log could not be confirmed.";
     }
     if (idpShareStatusScope(runtime) !== state.scope) return;

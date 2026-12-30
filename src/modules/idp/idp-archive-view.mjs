@@ -51,7 +51,7 @@ function renderItem(item, detail, options) {
   const state = options.archive;
   const { kind, id, title, focusLevel } = item;
   const canEdit = options.canEdit && !isInactiveIdpProfile(detail.profile);
-  const showDelete = canEdit && state.canDelete && kind === "focus";
+  const showDelete = canEdit && state.canDelete && Object.hasOwn(types, kind);
   const showRestore = canEdit && state.canReactivate;
   const occupied = showRestore && kind === "focus" && !availableFocusLevels(detail).includes(focusLevel);
   const key = `data-record="${esc(id)}" data-kind="${esc(kind)}"`;
@@ -67,13 +67,17 @@ function renderItem(item, detail, options) {
     <div class="idp-archive-period">${esc(period)}
       <small>${coach ? "Archived by " + esc(coach) : "Archived"}</small>
     </div>
-    ${showRestore ? `<button type="button" class="idp-archive-restore" data-idp-history="reactivate" ${key}
-      ${state.busy || occupied ? "disabled" : ""}>${icon('<path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1.2 7"/>')}Reactivate</button>` : ""}
+    ${showRestore || showDelete ? `<div class="idp-archive-actions">
+      ${showRestore ? `<button type="button" class="idp-archive-restore" data-idp-history="reactivate" ${key}
+        ${state.busy || occupied ? "disabled" : ""}>${icon('<path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1.2 7"/>')}Reactivate</button>` : ""}
+      ${showDelete ? `<button type="button" class="idp-archive-delete" data-idp-history="delete" ${key}
+        aria-label="Delete ${kind}" title="Delete ${kind}" ${state.busy ? "disabled" : ""}>
+        ${icon('<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>')}<span>Delete</span></button>` : ""}
+    </div>` : ""}
     ${occupied ? `<small class="idp-archive-conflict">${esc(label)} is in use. Move or archive the current focus first.</small>` : ""}
     <details class="idp-archive-record">
       <summary>View details</summary>
       ${renderArchiveDetails(item, detail, state.items, options)}
-      ${showDelete ? `<button type="button" class="idp-archive-delete" data-idp-history="delete" ${key} ${state.busy ? "disabled" : ""}>Delete focus</button>` : ""}
     </details>
   </article>`;
 }

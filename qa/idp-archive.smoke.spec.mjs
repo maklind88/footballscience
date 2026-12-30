@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-async function setup(page, { occupied = false, canEdit = true, conflict = false } = {}) {
+async function setup(page, { occupied = false, canEdit = true, conflict = false, role = "coach",
+  canDelete = role === "admin" || role === "club-admin", canReactivate = role === "coach" || role === "admin" } = {}) {
   const profile = { playerId: "p1", status: "active", playerName: "Test Player", position: "ST" };
   const detail = {
     profile, focuses: occupied ? [{ id: "other", title: "Occupying focus", status: "Active", focusLevel: "main" }] : [],
@@ -25,7 +26,7 @@ async function setup(page, { occupied = false, canEdit = true, conflict = false 
     if (action === "dashboard") return route.fulfill({ json: { players: [{ profile }] } });
     if (action !== "archive") return route.fulfill({ json: detail });
     expect(url.searchParams.get("playerId")).toBe(profile.playerId);
-    if (req.method() === "GET") return route.fulfill({ json: { ok: true, playerId: "p1", items, events, canReactivate: true, canDelete: true } });
+    if (req.method() === "GET") return route.fulfill({ json: { ok: true, playerId: "p1", items, events, canReactivate, canDelete } });
     const body = req.postDataJSON();
     writes.push(body);
     if (conflict) return route.fulfill({ status: 409, json: { reason: "This item has changed. Refresh History and try again." } });
@@ -42,13 +43,13 @@ async function setup(page, { occupied = false, canEdit = true, conflict = false 
     return route.fulfill({ json: { ok: true, playerId: "p1", ...body } });
   });
   await page.goto("/__idp-archive");
-  await page.evaluate(async editable => {
+  await page.evaluate(async ({ editable, role }) => {
     const idp = await import("/src/modules/idp/index.mjs");
     const root = document.querySelector("#idpWorkspace");
     root.addEventListener("click", idp.handleClick);
     idp.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => editable,
-      users: [{ id: "c1", name: "Test Coach", role: "coach" }], currentUser: { id: "c1", role: "coach" } });
-  }, canEdit);
+      users: [{ id: "c1", name: "Test Coach", role }], currentUser: { id: "c1", role } });
+  }, { editable: canEdit, role });
   const button = name => page.getByRole("button", { name, exact: true });
   await page.locator('[data-idp-player="p1"]').click();
   await button("History").click();
@@ -66,7 +67,7 @@ for (const width of [1470, 390]) {
     await focus.getByText("View details").click();
     await expect(focus).toContainText("Find space behind the fullback");
     await expect(focus).toContainText("10 attempts in a week");
-    await expect(button("Delete focus")).toHaveCount(1);
+    await expect(page.locator('[data-idp-history="delete"]')).toHaveCount(0);
     const history = page.locator(".idp-river-panel");
     await history.screenshot({ path: testInfo.outputPath("history.png") });
     expect(await history.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -97,12 +98,12 @@ for (const width of [1470, 390]) {
   });
 }
 
-test("A current focus is protected and only an archived focus can be deleted after confirmation", async ({ page }) => {
-  const { row, button, writes } = await setup(page, { occupied: true });
+test("An admin can delete an archived focus even when the current slot is occupied", async ({ page }) => {
+  const { row, button, writes } = await setup(page, { occupied: true, role: "admin" });
   const focus = row("Dribble 1v1");
   await expect(focus.getByRole("button", { name: "Reactivate" })).toBeDisabled();
   await expect(focus).toContainText("Main focus is in use");
-  await focus.getByText("View details").click();
+  await expect(button("Delete focus")).toBeVisible();
   await button("Delete focus").click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Dribble 1v1");
@@ -115,6 +116,66 @@ test("A current focus is protected and only an archived focus can be deleted aft
   await expect(focus).toHaveCount(0);
   await expect(page.locator(".idp-archive-row")).toHaveCount(2);
   expect(writes).toEqual([{ id: "f1", kind: "focus", rowVersion: 3, operation: "delete" }]);
+});
+
+for (const width of [1470, 390]) {
+  test(`Club admin can delete archived items without restore privileges at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 767 });
+    const { button, row, writes, errors } = await setup(page, { role: "club-admin" });
+    await expect(button("Reactivate")).toHaveCount(0);
+    await expect(page.locator('[data-idp-history="delete"]')).toHaveCount(3);
+    await page.locator(".idp-river-panel").screenshot({ path: testInfo.outputPath("club-archive.png") });
+    for (const [kind, id, title] of [["exercise", "e1", "Draw the defender and drive across"],
+      ["goal", "g1", "10 attempts in a week"], ["focus", "f1", "Dribble 1v1"]]) {
+      const entry = row(title);
+      const remove = entry.getByRole("button", { name: "Delete " + kind });
+      await remove.click();
+      const dialog = page.getByRole("alertdialog", { name: "Delete archived " + kind + "?" });
+      await expect(dialog).toContainText("Test Player");
+      await expect(dialog).toContainText(title);
+      await expect(dialog).toContainText("Linked records will be kept");
+      const count = writes.length;
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      expect(writes).toHaveLength(count);
+      await expect(entry).toBeVisible();
+      await remove.click();
+      await dialog.getByRole("button", { name: "Delete " + kind }).click();
+      await expect(entry).toHaveCount(0);
+      await expect(page.locator(".idp-archive-row")).toHaveCount(2 - count);
+      expect(writes.at(-1)).toEqual({ kind, id, rowVersion: 3, operation: "delete" });
+    }
+    await expect(page.getByText("No archived items.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Archived/ })).toContainText("0");
+    expect(writes).toHaveLength(3);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const options of [{ role: "club-admin", canDelete: false }, { role: "coach", canDelete: true }]) {
+  test("An unverified " + options.role + " cannot delete", async ({ page }) => {
+    const { row, writes } = await setup(page, options);
+    await expect(row("Dribble 1v1")).toBeVisible();
+    await expect(page.locator('[data-idp-history="delete"]')).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+}
+
+test("Restore, Delete and View details stay separate on small screens", async ({ page }, testInfo) => {
+  const { row } = await setup(page, { role: "admin", occupied: true });
+  const focus = row("Dribble 1v1");
+  for (const width of [1470, 390, 360]) {
+    await page.setViewportSize({ width, height: 767 });
+    await page.locator(".idp-river-panel").screenshot({ path: testInfo.outputPath("admin-" + width + ".png") });
+    await expect(focus.getByRole("button", { name: "Delete focus" })).toBeVisible();
+    expect(await focus.evaluate(el => {
+      const actions = el.querySelector(".idp-archive-actions").getBoundingClientRect();
+      const summary = el.querySelector("summary").getBoundingClientRect();
+      return el.scrollWidth <= el.clientWidth && (summary.right <= actions.left || summary.top >= actions.bottom || summary.bottom <= actions.top);
+    })).toBe(true);
+    await focus.getByText("View details").click();
+    await expect(focus.getByText("Find space behind the fullback")).toBeVisible();
+    await focus.getByText("View details").click();
+  }
 });
 
 test("Read-only coaches can inspect the archive without actions", async ({ page }) => {

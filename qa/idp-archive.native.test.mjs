@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { archiveFields, handleIdpArchive } from "../api/_lib/idp-archive.js";
 import { handleIdpRequest } from "../api/_lib/idp-database.js";
+import { createPlatformActorScopePayload } from "../api/_lib/platform-identity.js";
+import { resolvePerformanceTeam } from "../api/_lib/performance-load-sources.js";
 
 const uuid = n => `18ac001a-2222-4333-a444-${String(n).padStart(12, "0")}`;
 const actor = { id: uuid(1), status: "active", role: "coach" };
@@ -34,6 +36,26 @@ function item(kind, extra = {}) {
 
 function request(kind, fields = {}) {
   return { kind, id: ids[kind], operation: "reactivate", rowVersion: 3, ...fields };
+}
+
+const clubId = uuid(31);
+const admin = { ...actor, role: "club-admin" };
+function adminScope({ role, changes = {}, status = "active", clubStatus = "active" } = {}) {
+  return {
+    readScope(user) {
+      const assigned = role ?? user.role;
+      return createPlatformActorScopePayload(user, { id: user.id, app_metadata: { role: assigned } }, {
+        profile: { primary_organization_id: team.organizationId, primary_team_id: team.teamId, primary_club_id: clubId, status },
+        teams: [{ id: team.teamId, organization_id: team.organizationId, club_id: clubId, status: "active" }],
+        clubs: [{ id: clubId, organization_id: team.organizationId, status: clubStatus }],
+        memberships: [{ organization_id: team.organizationId, relationship: "staff", status: "active", role: assigned,
+          ...(assigned === "admin" ? { scope: "organization" } : { scope: "club", club_id: clubId }), ...changes }],
+      });
+    },
+    resolveTeam: (platform, mode) => resolvePerformanceTeam(platform, mode, async () => ({
+      ok: true, rows: [{ id: team.teamId, organization_id: team.organizationId }],
+    })),
+  };
 }
 
 // Simulate the subset of the REST filters used by the archive. Projection keeps
@@ -107,7 +129,7 @@ test("History only returns this player's archived items and safe event fields", 
   assert.equal(payload.ok, true);
   assert.equal(payload.playerId, playerId);
   assert.equal(payload.canReactivate, true);
-  assert.equal(payload.canDelete, true);
+  assert.equal(payload.canDelete, false);
   assert.equal(payload.items.length, 3);
   assert.equal(payload.events.length, 3);
   for (const kind of Object.keys(tables)) {
@@ -224,20 +246,78 @@ test("a previous client cannot delete a focus via the original direct action", a
   assert.match(res.body.reason, /History/);
 });
 
-test("delete is available only for an archived focus and a deleted focus cannot be reactivated", async () => {
-  const { run, writes, audits } = fixture();
-  for (const kind of ["goal", "exercise"]) {
-    assert.equal((await run(request(kind, { operation: "delete" }))).status, 400);
+for (const [kind, table] of Object.entries(tables)) {
+  test(`a verified club admin can remove one archived ${kind} without deleting any linked records`, async () => {
+    const { run, db, writes, audits } = fixture({}, adminScope());
+    const before = structuredClone(db);
+    const input = { actor: admin };
+    const permissions = (await run(undefined, input)).payload;
+    assert.equal(permissions.canDelete, true);
+    assert.equal(permissions.canReactivate, false);
+    assert.equal((await run(request(kind, { operation: "delete" }), input)).status, 200);
+    assert.equal(writes.length, 1);
+    const [write] = writes;
+    assert.equal(write.table, table);
+    assertScope(write.params);
+    assert.equal(write.params.profile_id, "eq." + profile.id);
+    assert.equal(write.params.id, "eq." + ids[kind]);
+    assert.equal(write.params.row_version, "eq.3");
+    assert.equal(write.params.status, "eq." + before[table][0].status);
+    assert.equal(write.params.deleted_at, "not.is.null");
+    assert.equal(write.fields.deleted_by, admin.id);
+    assert.equal(write.fields.metadata.idpLifecycleV1.at(-1).event, "deleted");
+    assert.equal(write.fields.metadata.private, "private metadata");
+    assert.equal(audits.length, 1);
+    assert.equal(audits[0].event.action, { focus: "focus", goal: "development_goal", exercise: "development_intervention" }[kind] + ".deleted");
+    assert.equal(audits[0].event.entityId, ids[kind]);
+    assert.deepEqual(db, { ...before, [table]: [{ ...before[table][0], ...write.fields, row_version: 4 }] });
+    const { payload } = await run(undefined, input);
+    assert.equal(payload.items.length, 2);
+    assert.equal(payload.items.some(row => row.id === ids[kind]), false);
+    assert.equal(payload.events.some(row => row.id === ids[kind]), false);
+    for (const operation of ["delete", "reactivate"]) {
+      assert.equal((await run(request(kind, { rowVersion: 4, operation }), { actor: { ...actor, role: "admin" } })).status, 409);
+    }
+    assert.equal(writes.length, 1);
+  });
+}
+
+test("only a current staff admin of the resolved club or organization can remove archive records", async () => {
+  const input = { actor: { ...actor, role: "admin" } };
+  const authorized = fixture({}, adminScope());
+  assert.equal((await authorized.run(undefined, input)).payload.canDelete, true);
+  assert.equal((await authorized.run(request("goal", { operation: "delete" }), input)).status, 200);
+  for (const options of [
+    { role: "coach" }, { status: "paused" }, { clubStatus: "archived" },
+    { changes: { role: "coach" } }, { changes: { relationship: "player" } },
+    { changes: { scope: "organization" } }, { changes: { scope: "team", team_id: team.teamId } },
+    { changes: { status: "paused" } }, { changes: { organization_id: uuid(200) } }, { changes: { club_id: uuid(201) } },
+  ]) {
+    const { run, writes } = fixture({}, adminScope(options));
+    const response = await run(undefined, { actor: admin });
+    assert.ok(response.status === 403 || (response.status === 200 && response.payload.canDelete === false));
+    assert.equal((await run(request("goal", { operation: "delete" }), { actor: admin })).status, 403);
+    assert.deepEqual(writes, []);
   }
-  assert.equal((await run(request("focus", { operation: "delete" }))).status, 200);
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].fields.metadata.idpLifecycleV1.at(-1).event, "deleted");
-  assert.equal(audits[0].event.action, "focus.deleted");
-  const { payload } = await run();
-  assert.equal(payload.items.some(row => row.id === ids.focus), false);
-  assert.equal(payload.events.some(row => row.id === ids.focus), false);
-  assert.ok((await run(request("focus", { rowVersion: 4 }))).status >= 400);
-  assert.equal(writes.length, 1);
+  for (const role of ["coach", "team-admin", "analyst"]) {
+    const { run, writes } = fixture();
+    for (const kind of Object.keys(tables)) {
+      assert.equal((await run(request(kind, { operation: "delete" }), { actor: { ...actor, role } })).status, 403);
+    }
+    assert.deepEqual(writes, []);
+  }
+});
+
+test("even an admin cannot remove active, changed or other players' records", async () => {
+  for (const [kind, table] of Object.entries(tables)) {
+    for (const extra of [{ status: kind === "focus" ? "Active" : "active", deleted_at: null },
+      { row_version: 4 }, { player_id: "someone-else" }, { profile_id: uuid(55) }, { team_id: "other-team" }]) {
+      const { run, writes, audits } = fixture({ [table]: [item(kind, extra)] }, adminScope());
+      assert.equal((await run(request(kind, { operation: "delete" }), { actor: admin })).status, 409);
+      assert.deepEqual(writes, []);
+      assert.deepEqual(audits, []);
+    }
+  }
 });
 
 test("permission checks include the current actor, resolved team member and roster", async () => {
@@ -258,16 +338,16 @@ test("permission checks include the current actor, resolved team member and rost
     assert.equal((await run(request("exercise"))).status, 403);
     assert.deepEqual(reads, []);
   }
-  for (const [role, canDelete] of [["analyst", false], ["team-admin", true]]) {
+  for (const role of ["analyst", "team-admin"]) {
     const user = { ...actor, role };
     for (const [services, input] of [[{}, { actor: user }], [{ resolveTeam: async () => ({ ...team, actor: user }) }, {}]]) {
       const { run, writes } = fixture({}, services);
       const { status, payload } = await run(undefined, input);
       assert.equal(status, 200);
       assert.equal(payload.canReactivate, false);
-      assert.equal(payload.canDelete, canDelete);
+      assert.equal(payload.canDelete, false);
       assert.equal((await run(request("focus"), input)).status, 403);
-      if (!canDelete) assert.equal((await run(request("focus", { operation: "delete" }), input)).status, 403);
+      assert.equal((await run(request("focus", { operation: "delete" }), input)).status, 403);
       assert.deepEqual(writes, []);
     }
   }

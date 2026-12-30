@@ -7,7 +7,7 @@ const last = "Vi tränar rest defence.";
 const spoken = "Hur gick träningen? Spelarna gav varandra feedback.";
 const late = "This late callback belongs to the wrong session.";
 
-async function listening(page) {
+async function listening(page, beforeRecording) {
   await page.addInitScript(() => {
     const capture = window.qaSpeech = { starts: 0, active: false, stopped: 0, clips: [], runs: [] };
     window.SpeechRecognition = window.webkitSpeechRecognition = undefined;
@@ -88,6 +88,7 @@ async function listening(page) {
     expect(fixture.errors).toEqual([]);
   }
   await click("Start conversation with QA Assistant");
+  await beforeRecording?.(dialog);
   await click("Record", dialog);
   expect((await status()).starts).toBe(0);
   await click("Everyone agrees · Start", dialog);
@@ -301,3 +302,25 @@ test("Listening keeps notes out of the way and preserves a manual note between q
   expect(writes).toEqual([]);
   await privacy();
 });
+
+for (const width of [390, 1280]) {
+  test("Recording keeps Next and Finish in place at " + width + "px", async ({page}) => {
+    await page.setViewportSize({width, height: width === 390 ? 844 : 800});
+    async function measure(dialog) {
+      const positions = [];
+      for (const selector of [".sd-stepper [data-advance]", "[data-live-actions] [data-finish]"]) {
+        const control = dialog.locator(selector);
+        await expect(control).toBeInViewport({ratio:.98});
+        const {x, y, width, height} = await control.boundingBox();
+        positions.push(x + width / 2, y + height / 2);
+      }
+      return positions;
+    }
+    let before;
+    const {dialog, click} = await listening(page, async d => { before = await measure(d); });
+    const after = await measure(dialog);
+    for (const [i, value] of after.entries()) expect(Math.abs(value - before[i]), JSON.stringify({before, after})).toBeLessThan(3);
+    await expect(dialog.locator("button.primary:visible")).toHaveCount(1);
+    await click("Pause", dialog);
+  });
+}

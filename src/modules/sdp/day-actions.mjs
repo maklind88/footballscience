@@ -70,7 +70,7 @@ export function resume(root, state) {
   root.querySelector(".sd-paused")?.remove();
   root.append(editor.el);
   editor.el.showModal();
-  editor.el.querySelector("[data-advance]")?.focus({ preventScroll: true });
+  editor.el.querySelector("[data-advance]:not([hidden]), [data-finish]")?.focus({ preventScroll: true });
   return editor;
 }
 

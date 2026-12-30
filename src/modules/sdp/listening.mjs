@@ -50,7 +50,7 @@ export function createListener(editor, model, setListening) {
     if (!live || live.hasAttribute("data-listening") === on) return;
     toggle.hidden = !on;
     showNote(!on);
-    setListening(live, panel, on);
+    setListening(live, on);
     if (on) {
       control.focus({ preventScroll: true });
       el.scrollTop = 0;

@@ -43,42 +43,30 @@ function conversation(model, row, meeting) {
     </div>
     <div class="sd-line sd-stepper">
       <button type="button" class="quiet" data-mode="previous"><span aria-hidden="true">‹</span> Previous</button>
-      <button type="button" class="quiet" data-finish data-mode="finish">Finish conversation</button>
+      <button type="button" class="primary" data-advance data-mode="next">
+        <span>Next question</span><span aria-hidden="true">→</span></button>
     </div>
     ${agreements.length ? `<details class="sd-agreements"><summary>Previous agreements</summary>
       ${agreements.map(a => `<p${shown.has(a) ? " data-last-line" : ""}>${e(a)}</p>`).join("")}</details>` : ""}`;
 }
 
-// Reuse the same controls and form fields so the note and current question survive interruptions.
-function setListening(live, panel, active) {
-  const form = live.closest("form");
-  const footer = form.querySelector("[data-live-actions]");
-  const stepper = live.querySelector(".sd-stepper");
-  const finish = form.querySelector("[data-finish]");
-  const advance = form.querySelector("[data-advance]");
+// Keep navigation and the close action in their own rows throughout
+// recording. Only the emphasis and final label change.
+function setListening(live, active) {
   live.toggleAttribute("data-listening", active);
-  if (active) {
-    live.querySelector(".sd-live-header").after(panel);
-    stepper.append(advance);
-    footer.append(finish);
-  } else {
-    live.append(panel);
-    stepper.append(finish);
-    footer.append(advance);
-  }
-  finish.className = active ? "primary" : "quiet";
-  advance.className = active ? "quiet" : "primary";
-  updateNavigation(live, advance, advance.dataset.mode === "finish");
+  updateNavigation(live, live.querySelector("[data-advance]").hidden);
 }
 
-function updateNavigation(live, advance, last) {
+function updateNavigation(live, last) {
   const listening = live.hasAttribute("data-listening");
   const finish = live.closest("form").querySelector("[data-finish]");
-  finish.hidden = last && !listening;
-  advance.hidden = last && listening;
-  advance.dataset.mode = last ? "finish" : "next";
-  advance.querySelector("[data-advance-label]").textContent = last ? "Agree next steps" : "Next question";
-  if (advance.hidden && advance === live.ownerDocument.activeElement) finish.focus({ preventScroll: true });
+  const advance = live.querySelector("[data-advance]");
+  const moveFocus = last && advance === live.ownerDocument.activeElement;
+  advance.hidden = last;
+  advance.className = listening ? "quiet" : "primary";
+  finish.className = last || listening ? "primary" : "quiet";
+  finish.textContent = last && !listening ? "Agree next steps" : "Finish conversation";
+  if (moveFocus) finish.focus({ preventScroll: true });
 }
 
 function displayQuestion(live, questions, direction = 0) {
@@ -100,7 +88,7 @@ function displayQuestion(live, questions, direction = 0) {
   const advance = live.closest("form").querySelector("[data-advance]");
   const last = index === questions.length - 1;
   previous.disabled = index === 0;
-  updateNavigation(live, advance, last);
+  updateNavigation(live, last);
   if (direction) {
     if (previous.disabled) advance.focus({ preventScroll: true });
     live.querySelector("[data-question-count]").scrollIntoView({ block: "nearest" });
@@ -212,7 +200,7 @@ export function bindConversation(editor, model, launch) {
     el.querySelector("[data-live-actions]").hidden = !start;
     if (start) {
       el.scrollTop = 0;
-      el.querySelector("[data-advance]").focus({ preventScroll: true });
+      el.querySelector("[data-advance]:not([hidden]), [data-finish]").focus({ preventScroll: true });
     } else if (mode === "finish") {
       const outcome = el.querySelector("[data-outcome]");
       outcome.open = true;

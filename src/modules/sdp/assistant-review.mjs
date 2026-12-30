@@ -78,8 +78,8 @@ export function conversationDraft(language) {
   function read(source, { today, staff, manager }) {
     if (last && source === last.source && today === last.today &&
         staff === last.staff && manager === last.manager) return last;
-    const { questions, statements } = readConversation(source, language);
-    const result = agreements(statements, { today, staff, manager });
+    const { questions, turns } = readConversation(source, language);
+    const result = agreements(turns, { today, staff, manager });
     const suggested = summary(result.discussion).join("\n");
     last = { source, today, staff, manager, questions, result, suggested };
     return last;
@@ -129,6 +129,8 @@ export function renderReview(editor, model, source, language, warning, previous,
   panel.innerHTML = `
     ${warning ? `<p role="alert">${e(warning)}</p>` : ""}
     ${previous ? "<small>Draft updated. Check the suggestions again.</small>" : ""}
+    ${result.corrections.length ? '<details><summary>Check a possible correction</summary>' +
+      result.corrections.map(words => "<p>" + e(words) + "</p>").join("") + "</details>" : ""}
     <label class="sd-review-summary">Summary<textarea aria-label="Suggested summary" rows="2" maxlength="12000"
       placeholder="Add a takeaway, or leave blank"></textarea></label>
     <div data-manual hidden><small>Your written notes</small><p></p></div>

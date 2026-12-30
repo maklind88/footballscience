@@ -191,3 +191,15 @@ test("Last time pairs a completed step with an open one while earlier actions st
   await expect(dialog.locator(".sd-agreements")).not.toContainText("Lead the next review", {useInnerText:true});
   expect(errors).toEqual([]);
 });
+
+test("A spoken correction stays reviewable without preselecting a replacement or booking", async ({page}) => {
+  const {dialog} = await draft(page, "Anna ska skicka klippen. Nej, vi stryker det. Vi ses om två veckor klockan 15:00 och Alex ska förbereda klippen.");
+  await dialog.getByText("Check a possible correction").click();
+  await expect(dialog.getByText("Anna ska skicka klippen. Nej, vi stryker det.", {exact:true})).toBeVisible();
+  const step = dialog.locator("[data-suggested-step]");
+  await expect(step).toHaveCount(1);
+  await expect(step.getByLabel("Agreed action")).toHaveValue(/Alex/);
+  await expect(step.getByRole("checkbox")).not.toBeChecked();
+  await expect(dialog.locator("[data-book-label]")).toContainText("15:00");
+  await expect(dialog.locator("[data-book-next]")).not.toBeChecked();
+});

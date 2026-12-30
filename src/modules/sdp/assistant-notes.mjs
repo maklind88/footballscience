@@ -3,8 +3,14 @@
 const stopWords = new Set(("these those their there about could would should will have been this that from they them then when what were with your just really also " +
   "eller inte också från våra deras finns skulle kommer detta blev efter hade bara till lite mycket något själv alla vill göra").split(" "));
 
+const insight = /^(?:det viktigaste|viktigast|min viktigaste lärdom|the most important|the (?:main|key) takeaway|what matters most)\s/iu;
+const generic = /^(?:det (?:blev|gick|var) bra|bra|it went well|very well|good|that was good)[.!]*$/iu;
+
 export function summary(lines) {
-  const rows = [...new Set(lines.filter(line => line.length >= 12 && line.length <= 650))];
+  const candidates = [...new Set(lines.filter(line => line.length >= 12 && line.length <= 650))];
+  const rows = candidates.filter(line => !generic.test(line));
+  if (!rows.length && candidates.length) return candidates.slice(0, 1);
+  rows.sort((a, b) => Number(insight.test(b)) - Number(insight.test(a)));
   if (rows.length <= 3) return rows.length ? rows : lines.slice(0, 1).map(line => line.slice(0, 650));
   const words = rows.map(line => new Set((line.toLowerCase().match(/[\p{L}]{4,}/gu) || []).filter(w => !stopWords.has(w))));
   const byWord = new Map();
@@ -37,7 +43,7 @@ export function summary(lines) {
     scores = next;
   }
   const selected = [];
-  for (const index of rows.map((_, i) => i).sort((a, b) => scores[b] - scores[a])) {
+  for (const index of rows.map((_, i) => i).sort((a, b) => Number(insight.test(rows[b])) - Number(insight.test(rows[a])) || scores[b] - scores[a])) {
     const duplicate = selected.some(j => [...words[index]].filter(w => words[j].has(w)).length >
       .7 * Math.max(words[index].size, words[j].size));
     if (!duplicate) selected.push(index);
@@ -58,18 +64,25 @@ export function readConversation(transcript, language) {
     const segments = segmenter ? Array.from(segmenter.segment(text), s => s.segment.trim()) : [text];
     for (const line of segments) lines.push(...line.split(/(?<=[?!])\s+/u));
   }
-  const questions = [], statements = [];
+  const questions = [], statements = [], turns = [];
   let pending;
   for (const line of lines) {
     const spoken = line.replace(/^(?:speaker [12]|talare [12]|coach|manager|staff|ledare|medarbetare):\s*/iu, "");
     if (spoken.includes("?") || (!/[.!]$/.test(spoken) && asking.test(spoken))) {
       pending = { question: line, reply: "" };
       questions.push(pending);
+      turns.push(null);
     } else {
       statements.push(line);
-      if (pending) pending.reply = line;
-      pending = null;
+      turns.push(line);
+      if (pending?.reply) {
+        if (insight.test(line)) pending.reply += " " + line;
+        pending = null;
+      } else if (pending) {
+        pending.reply = line;
+        if (!generic.test(line)) pending = null;
+      }
     }
   }
-  return { questions, statements };
+  return { questions, statements, turns };
 }

@@ -19,6 +19,11 @@ export function actionKey(text) {
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 }
 
+const counts = new Map([["ett", 1]]);
+for (const list of ["en två tre fyra fem sex sju åtta nio tio elva tolv", "one two three four five six seven eight nine ten eleven twelve"]) {
+  list.split(" ").forEach((word, i) => counts.set(word, i + 1));
+}
+
 function spokenDay(text, today) {
   if (/\b(?:or|eller|day after tomorrow|after tomorrow|före i ?morgon|efter i ?morgon)\b/u.test(text)) return "";
   const values = [];
@@ -36,8 +41,10 @@ function spokenDay(text, today) {
   }
   if (/(?:tomorrow|i ?morgon)\b/.test(text)) values.push(later(today, 1));
   if (/\b(?:today|i ?dag)\b/.test(text)) values.push(today);
-  for (const m of text.matchAll(/\b(?:in|om) (\d{1,2}) (days?|dag(?:ar)?|weeks?|veck(?:a|or))\b/g)) {
-    values.push(later(today, Number(m[1]) * (/^(w|v)/.test(m[2]) ? 7 : 1)));
+  for (const m of text.matchAll(/\b(?:in|om) (\d{1,2}|\p{L}+) (days?|dag(?:ar)?|weeks?|veck(?:a|or))\b/gu)) {
+    const count = counts.get(m[1]) || Number(m[1]);
+    if (!count) return "";
+    values.push(later(today, count * (/^(w|v)/.test(m[2]) ? 7 : 1)));
   }
   const days = weekdays.flatMap((names, index) => names.split(" ").some(name =>
     text.split(/[^\p{L}]+/u).includes(name)) ? [index] : []);
@@ -64,12 +71,12 @@ function clock(text) {
 
 // Split two promises, but never split a compound subject ("Alex and Robin will …").
 function actionClauses(quote) {
-  const boundary = /\s+(?:and|och)\s+(?=(?:[\p{L}'’-]+(?:\s+[\p{L}'’-]+){0,2}\s+(?:will|ska|lovar|ansvarar)|i['’]ll|we['’]ll)\s)/giu;
+  const boundary = /\s+(?:and|och)\s+(?=(?:[\p{L}'’-]+(?:\s+[\p{L}'’-]+){0,2}\s+(?:will|ska|lovar|ansvarar|kommer att)|i['’]ll|we['’]ll|vi (?:ses|träffas|bokar)|we meet|see you|next (?:meeting|conversation)|nästa (?:möte|samtal)|jag (?:skickar|bokar|tar fram|följer upp))\s)/giu;
   const clauses = [];
   let start = 0;
   for (const match of quote.matchAll(boundary)) {
     const before = quote.slice(start, match.index);
-    if (!/\b(?:will|ska|lovar|ansvarar|kommer att|i['’]ll|we['’]ll)\s/iu.test(before)) continue;
+    if (!proposals.test(speechText(before)) && !booking.test(before)) continue;
     clauses.push(before);
     start = match.index + match[0].length;
   }
@@ -92,36 +99,51 @@ function actor(text, staff, manager) {
   return theirs ? "staff" : "manager";
 }
 
+const withdrawn = /^(?:(?:nej|no)[, ]+)?(?:vi stryker det|stryk det|glöm det|vi tar tillbaka det|jag tar tillbaka det|scratch that|cancel that|forget that|i take that back)[.!…]*$/u;
+const revision = /^(?:nej[ ,]+|no[ ,]+|rättelse\b|correction\b)|\b(?:istället|i stället|instead)\b/u;
+
 export function agreements(statements, { today, staff, manager }) {
-  const actions = [], decisions = [], bookings = [];
-  const seen = new Set(), discussion = [];
-  function repeated(line) {
-    const key = actionKey(line);
-    if (seen.has(key)) return true;
-    seen.add(key);
-    return false;
-  }
+  const actions = [], decisions = [], bookings = [], discussion = [], corrections = [];
+  const seen = new Set();
+  let previous;
   for (const quote of statements) {
+    const prior = previous;
+    previous = null;
+    if (!quote || quote.includes("?")) continue;
     const text = speechText(quote);
-    if (text.includes("?")) continue;
+    // Only retract a single, immediately preceding suggestion. Keep the source
+    // available for review even when a correction has no unambiguous target.
+    if (withdrawn.test(text) || (prior && revision.test(text))) {
+      corrections.push([prior?.quote, quote].filter(Boolean).join(" "));
+      if (prior?.list && withdrawn.test(text)) {
+        prior.list.pop();
+        seen.delete(prior.key);
+      }
+      continue;
+    }
     if (noDecision.test(text) || tentative.test(text) || (!booking.test(text) && !proposals.test(text) && !decision.test(text))) {
       discussion.push(quote);
       continue;
     }
-    if (booking.test(text)) {
-      if (repeated(text)) continue;
-      bookings.push({ quote, date: spokenDay(text, today), time: clock(text) });
-      continue;
-    }
-    if (decision.test(text) && !/(?:will|ska|ansvarar|kommer att|lovar|promise|jag |we both|i'll)/iu.test(text)) {
-      if (!repeated(text)) decisions.push(quote);
-      continue;
-    }
-    for (const line of actionClauses(quote)) {
+    const parts = actionClauses(quote);
+    for (const line of parts) {
       const phrase = speechText(line);
-      if (!proposals.test(phrase) || repeated(phrase)) continue;
-      actions.push({ quote: line, owner: actor(phrase, staff, manager), dueDate: spokenDay(phrase, today) });
+      const key = actionKey(phrase);
+      if (seen.has(key)) continue;
+      let list;
+      if (booking.test(phrase)) {
+        list = bookings;
+        list.push({ quote: line, date: spokenDay(phrase, today), time: clock(phrase) });
+      } else if (decision.test(phrase) && !/(?:will|ska|ansvarar|kommer att|lovar|promise|jag |we both|i'll)/iu.test(phrase)) {
+        list = decisions;
+        list.push(line);
+      } else if (proposals.test(phrase)) {
+        list = actions;
+        list.push({ quote: line, owner: actor(phrase, staff, manager), dueDate: spokenDay(phrase, today) });
+      } else continue;
+      seen.add(key);
+      previous = parts.length === 1 ? { list, key, quote } : { quote };
     }
   }
-  return { actions, decisions, bookings, discussion };
+  return { actions, decisions, bookings, discussion, corrections };
 }

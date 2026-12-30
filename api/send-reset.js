@@ -1,149 +1,93 @@
 const { guardStaffWorkspace } = require("./_lib/staff-workspace-guard.js");
+const { delegatedScope } = require("./_lib/staff-department.js");
 const {
-  getCurrentActor,
-  getAuthUserById,
-  getStaffDirectoryRestriction,
-  sendPasswordReset,
-  sendCorsHeaders,
-  sendJson,
+  getCurrentActor, getRawAuthUserById, normalizePlatformUser, getStaffDirectoryRestriction, parseJsonBody,
 } = require("./_lib/supabase-admin.js");
 const { appendAuditLog } = require("./_lib/audit-log.js");
-const { guardApiRequest } = require("./_lib/platform-security.js");
+const { guardApiRequest, finishApiRequest } = require("./_lib/platform-security.js");
+const { recover, unavailable } = require("./_lib/staff-password-recovery.js");
 
-function sanitizeRedirectTo(value) {
-  const fallback = "https://footballscience.xyz/";
-  if (!value || typeof value !== "string") {
-    return fallback;
-  }
+const fields = new Map([
+  ["request", ["action", "email"]],
+  ["verify", ["action", "email", "code"]],
+  ["complete", ["action", "ticket", "password"]],
+]);
+const route = "/api/send-reset";
+const denied = "This account is not available for a Staff reset.";
 
-  try {
-    const parsed = new URL(value);
-    const host = parsed.hostname || "";
-
-    if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost")) {
-      return `${parsed.origin}/`;
-    }
-
-    if (parsed.protocol === "https:" && parsed.hostname.endsWith("footballscience.xyz")) {
-      return "https://footballscience.xyz/";
-    }
-  } catch {
-    return fallback;
-  }
-
-  return fallback;
+function reply(res, status, data) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json");
+  finishApiRequest(res, status, data);
+  res.end(JSON.stringify(data));
 }
 
-function normalizeRole(value) {
-  const role = String(value || "").trim().toLowerCase();
-  return ["admin", "club-admin", "team-admin", "coach", "scout", "analyst", "performance", "medical", "guest"].includes(role)
-    ? role
-    : "coach";
+function canSend(actor, target) {
+  if (actor.role === "admin") return true;
+  if (!delegatedScope(actor, target) || ["admin", "club-admin"].includes(target.role)) return false;
+  return actor.role === "club-admin" || (actor.role === "team-admin" && target.role !== "team-admin");
 }
 
-function scopeKey(value) {
-  return String(value || "").trim().toLowerCase();
-}
-
-function sameClub(firstUser = {}, secondUser = {}) {
-  const firstKey = scopeKey(firstUser.clubId || firstUser.clubName || firstUser.team || "club-ncc");
-  const secondKey = scopeKey(secondUser.clubId || secondUser.clubName || secondUser.team || "club-ncc");
-  return Boolean(firstKey && firstKey === secondKey);
-}
-
-function sameTeam(firstUser = {}, secondUser = {}) {
-  const firstKey = scopeKey(firstUser.teamId || firstUser.teamName || firstUser.team || "team-ncc-first");
-  const secondKey = scopeKey(secondUser.teamId || secondUser.teamName || secondUser.team || "team-ncc-first");
-  return Boolean(firstKey && firstKey === secondKey);
-}
-
-function canSendPasswordReset(actor, target) {
-  const actorRole = normalizeRole(actor?.role);
-  const targetRole = normalizeRole(target?.role);
-  if (actorRole === "admin") {
-    return true;
+async function adminRequest(req, res, body) {
+  const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization, { fresh: true });
+  if (!actor) return reply(res, 401, { ok: false, reason: "You must be signed in." });
+  if (!guardApiRequest(req, res, { route, moduleId: "admin-users", actor, action: "admin" }).ok) return;
+  const { userId } = body;
+  if (typeof userId !== "string" || !userId || userId.length > 80) {
+    return reply(res, 400, { ok: false, reason: "Choose an account." });
   }
-  if (actorRole === "club-admin") {
-    return sameClub(actor, target) && targetRole !== "admin" && targetRole !== "club-admin";
+  if (actor.status !== "active" || actor.role !== actor.appMetadataRole) {
+    return reply(res, 403, { ok: false, reason: denied });
   }
-  if (actorRole === "team-admin") {
-    return sameTeam(actor, target) && !["admin", "club-admin", "team-admin"].includes(targetRole);
+  if (userId !== actor.id && !await guardStaffWorkspace(req, res, actor, "staff")) return;
+  const raw = await getRawAuthUserById(userId);
+  const target = raw && normalizePlatformUser(raw);
+  if (!target || target.id !== userId || !canSend(actor, target) || target.status !== "active") {
+    return reply(res, 403, { ok: false, reason: denied });
   }
-  return false;
+  const restriction = await getStaffDirectoryRestriction(target);
+  if (restriction) return reply(res, restriction.status, { ok: false, reason: restriction.reason });
+  if (Object.keys(body).some(key => !["userId", "expectedEmail"].includes(key))) {
+    return reply(res, 400, { ok: false, reason: "Refresh before sending a code." });
+  }
+  const result = await recover(req, body, target);
+  if (result.data.ok) {
+    await appendAuditLog(actor, {
+      action: "user.reset_email_sent", target: { id: target.id },
+      summary: "Sent a Staff password reset code", details: { targetUserId: target.id },
+    });
+  }
+  return reply(res, result.status, result.data);
 }
 
 module.exports = async (req, res) => {
-  sendCorsHeaders(res);
-
-  if (req.method === "OPTIONS") {
-    res.statusCode = 200;
-    res.end();
-    return;
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (req.method !== "POST") return reply(res, 405, { ok: false, reason: "Method not allowed." });
+  const headers = req.headers || {};
+  const { origin, host } = headers;
+  // Only the Staff origin can start or complete a production reset.
+  if (origin !== "https://footballscience.xyz" || host !== "footballscience.xyz" ||
+      (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production")) {
+    return reply(res, 403, { ok: false, reason: "Open Football Science to request a code." });
   }
-
-  if (req.method !== "POST") {
-    return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+  if (!/^application\/json(?:;|$)/i.test(headers["content-type"] || "")) {
+    return reply(res, 415, { ok: false, reason: "Invalid request." });
   }
-
-  const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization);
-  if (!actor) {
-    return sendJson(res, 401, { ok: false, reason: "You must be signed in." });
-  }
-
-  const security = guardApiRequest(req, res, {
-    route: "/api/send-reset",
-    moduleId: "admin-users",
-    actor,
-    action: "admin",
-  });
-  if (!security.ok) {
-    return;
-  }
-
-  let body = {};
   try {
-    const chunks = [];
-    for await (const chunk of req) {
-      chunks.push(Buffer.from(chunk));
+    const body = await parseJsonBody(req, { maxBytes: 4096 });
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply(res, 400, { ok: false });
+    if (!Object.hasOwn(body, "action")) return await adminRequest(req, res, body);
+    const allowed = fields.get(body.action);
+    if (!allowed || Object.keys(body).some(key => !allowed.includes(key))) {
+      return reply(res, 400, { ok: false, reason: "Invalid request." });
     }
-    if (chunks.length) {
-      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    }
-  } catch {
-    body = {};
+    if (!guardApiRequest(req, res, { route, moduleId: "auth", action: "write", rateLimitBucket: body.action }).ok) return;
+    const result = await recover(req, body);
+    return reply(res, result.status, result.data);
+  } catch (error) {
+    if (error?.code === "BODY_TOO_LARGE") return reply(res, 413, { ok: false, reason: "Request too large." });
+    console.warn("staff.recovery.unavailable");
+    return reply(res, unavailable.status, unavailable.data);
   }
-
-  const targetId = body?.userId || new URL(req.url, "http://localhost").searchParams.get("userId");
-  if (!targetId) {
-    return sendJson(res, 400, { ok: false, reason: "Missing user id." });
-  }
-
-  if (targetId !== actor.id && !await guardStaffWorkspace(req, res, actor, "staff")) return;
-  const target = await getAuthUserById(targetId);
-  if (!target?.email) {
-    return sendJson(res, 400, { ok: false, reason: "No user email on file." });
-  }
-  if (!canSendPasswordReset(actor, target)) {
-    return sendJson(res, 403, { ok: false, reason: "This user is outside your admin scope." });
-  }
-  const restriction = await getStaffDirectoryRestriction(target);
-  if (restriction) return sendJson(res, restriction.status, { ok: false, reason: restriction.reason });
-
-  const redirectTo = sanitizeRedirectTo(body?.redirectTo || `${new URL(req.url, "http://localhost").origin}/`);
-  const result = await sendPasswordReset(target.email, redirectTo);
-  if (!result.ok) {
-    return sendJson(res, 500, { ok: false, reason: result.reason || "Could not send reset email." });
-  }
-
-  await appendAuditLog(actor, {
-    action: "user.reset_email_sent",
-    target,
-    summary: `Sent password reset to ${target.email}`,
-    details: {
-      redirectTo,
-      targetUserId: target.id,
-    },
-  });
-
-  return sendJson(res, 200, { ok: true, message: `Password reset sent to ${target.email}.` });
 };

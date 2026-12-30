@@ -137,7 +137,10 @@ test("Explicit reassignment replaces old department membership and invalidates a
     const moved = await request(owner, "PATCH", { id, department: "Player  Care", teamId: "team-2", assignStaffDepartment: true });
     expect(moved.user.staffDepartment).toBe(nextKey);
     expect(departmentMatch(reviewed, await actor(id))).toBeUndefined();
-    await request(owner, "PUT", { id, generatePassword: true });
+    const before = methods.length;
+    expect((await request(owner, "PUT", { id, generatePassword: true })).status).toBe(403);
+    expect(methods).toHaveLength(before);
+    await request(owner, "PUT", { id, title: "Assistant coach" });
     expect(methods.at(-1).app_metadata).not.toHaveProperty("fs_staff_department");
     expect((await actor(id)).staffDepartment).toBe(nextKey);
     const removed = await request(owner, "PUT", { id, assignStaffDepartment: true, department: "" });

@@ -1,0 +1,1 @@
+{{ if eq .RedirectTo "https://player.footballscience.xyz/?setup=1" }}Reset Your Password{{ else }}Your Football Science reset code{{ end }}

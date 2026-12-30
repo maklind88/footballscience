@@ -27,31 +27,3 @@ export function stripPlatformPasswordConfirmation(values = {}) {
   delete nextValues.passwordConfirm;
   return nextValues;
 }
-
-export function buildPlatformUserCredentialMessage(user, temporaryPassword = "") {
-  const name = `${user.firstName || ""} ${user.lastName || ""}`.trim() || "there";
-  const lines = [
-    `Hi ${name},`,
-    "",
-    "Here are your Football Science login details:",
-    "Website: https://footballscience.xyz/",
-    `Username: ${user.username}`,
-    `Email: ${user.email}`,
-  ];
-  if (temporaryPassword) {
-    lines.push(`Temporary password: ${temporaryPassword}`);
-    lines.push("");
-    lines.push("Please sign in with this temporary password. You can change it from your profile afterward.");
-  } else {
-    lines.push("");
-    lines.push("If you need a new password, use the Forgot password flow on the login screen.");
-  }
-  lines.push("", "If you have any issues, ask your administrator for a reset.");
-  return lines.join("\n");
-}
-
-export function buildPlatformTemporaryLoginMessage(user, temporaryPassword, copied = false) {
-  return `New temporary login for ${user.email}: username ${user.username}, password ${temporaryPassword}. This replaces any previous password.${
-    copied ? " Copied to clipboard." : ""
-  }`;
-}

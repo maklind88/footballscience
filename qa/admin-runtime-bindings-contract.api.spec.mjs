@@ -58,7 +58,10 @@ function createHarness() {
     createUser: async (values) => ({ ok: true, user: { id: "user-3", username: values.username, email: values.email }, generatedPassword: "temp123" }),
     removeUser: async (userId) => ({ ok: true, userId }),
     sendPasswordReset: async () => ({ ok: true }),
-    updateUser: async (_userId, values) => ({ ok: true, user: { id: "user-2", ...values }, generatedPassword: values.generatePassword ? "temp456" : "" }),
+    updateUser: async (userId, values) => {
+      calls.push(["update", userId, values]);
+      return { ok: true, user: { id: userId, ...values } };
+    },
   };
   const transferRoomState = { accessByTeam: { "team-1": { userIds: ["user-2"] } } };
   const controllers = bindAdminRuntimeBindings({
@@ -76,7 +79,6 @@ function createHarness() {
     },
     actions: {
       buildPlatformAppearanceConfigFromForm: () => ({ theme: "light" }),
-      buildTemporaryLoginMessage: (user, password, copied) => `login:${user.id}:${password}:${copied}`,
       canAdminManageUser: (_admin, _user, _structure, options) => {
         calls.push(["can-manage", options || {}]);
         return true;
@@ -110,7 +112,6 @@ function createHarness() {
         return true;
       },
       normalizeAdminUserSubmissionValues: (values) => values,
-      openCredentialsMailto: async () => ({ copied: true }),
       publishPlatformAppearanceConfig: async (config, message) => calls.push(["appearance", config, message]),
       readPlatformAppearanceState: () => ({ theme: "light" }),
       renderAdminWorkspace: (message) => calls.push(["render", message]),
@@ -207,29 +208,35 @@ test("Admin runtime bindings keep create user modal stable while drafting", asyn
   expect(focused).toBe(true);
 });
 
-test("Admin runtime bindings preserve create, password, and update user behavior", async () => {
+test("Admin keeps creation and profile updates independent from recovery, refusing obsolete login controls", async () => {
   const { calls, mutable, workspaceElement } = createHarness();
   const createUserForm = {
     reset: () => calls.push("create-reset"),
     values: { username: "newcoach", email: "new@example.com", password: "pw", passwordConfirm: "pw" },
   };
-  const userForm = { values: { username: "coach2", email: "coach2@example.com" } };
+  const userForm = { values: { username: "coach2", email: "coach2@example.com", password: "stale", passwordConfirm: "stale", generatePassword: true } };
 
   await workspaceElement.listeners.submit(createEvent(createTarget({ closest: { "#adminCreateUserForm": createUserForm } })));
   expect(mutable.selectedAdminUserId).toBe("user-3");
   expect(mutable.adminCreateUserEditorOpen).toBe(false);
   expect(mutable.adminUserEditorOpen).toBe(true);
   expect(calls).toContain("create-reset");
-  expect(calls).toContainEqual(["render", expect.stringContaining("User created in Supabase. Password: pw.")]);
-
-  await workspaceElement.listeners.click(createEvent(createTarget({
-    closest: { "[data-admin-generate-password]": { dataset: { adminGeneratePassword: "user-2" } } },
-  })));
-  expect(calls).toContainEqual(["render", "Temporary password for coach@example.com: temp456. This replaces any previous password. Copied to clipboard."]);
-  expect(calls).toContainEqual(["can-manage", {}]);
+  expect(calls).toContainEqual(["render", "User created."]);
+  expect(calls.some(call => call[0] === "copy")).toBe(false);
+  expect(JSON.stringify(calls)).not.toContain("temp123");
 
   mutable.selectedAdminUserId = "user-2";
+  const before = calls.length;
+  for (const selector of ["generate-password", "send-credentials", "generate-selected-password", "send-selected", "reset-password"]) {
+    const key = ("admin-" + selector).replace(/-(.)/g, (_, letter) => letter.toUpperCase());
+    await workspaceElement.listeners.click(createEvent(createTarget({
+      closest: { [`[data-admin-${selector}]`]: { dataset: { [key]: "user-2" } } },
+    })));
+  }
+  expect(calls).toHaveLength(before);
   await workspaceElement.listeners.submit(createEvent(createTarget({ closest: { "#adminUserForm": userForm } })));
+  expect(calls).toContainEqual(["can-manage", {}]);
+  expect(calls).toContainEqual(["update", "user-2", { username: "coach2", email: "coach2@example.com" }]);
   expect(calls).toContain("sync-user");
   expect(calls).toContainEqual(["render", "User saved."]);
 });

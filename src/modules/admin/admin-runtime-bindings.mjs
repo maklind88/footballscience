@@ -1,3 +1,4 @@
+import { createAdminPasswordRecovery } from "./admin-password-recovery.mjs";
 import { filterAdminUsers, showAdminSection } from "./admin-workspace-view.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
@@ -85,23 +86,8 @@ export function bindAdminRuntimeBindings(deps = {}) {
       clearCreateUserDraft();
       createUserForm.reset();
       actions.renderWorkspaceChrome?.();
-      const generatedPassword = result.generatedPassword || "";
-      const passwordForMessage = submissionValues.password || generatedPassword;
-      const copied = passwordForMessage
-        ? await actions.maybeCopyToClipboard?.(
-          [
-            "Website: https://footballscience.xyz/",
-            `Username: ${result.user?.username || submissionValues.username}`,
-            `Email: ${result.user?.email || submissionValues.email}`,
-            `Password: ${passwordForMessage}`,
-          ].join("\n")
-        )
-        : false;
-      renderAdmin(
-        passwordForMessage
-          ? `User created in Supabase. Password: ${passwordForMessage}.${copied ? " Copied to clipboard." : ""} Use "Send login" only if you want to replace this password with a fresh temporary one.`
-          : `User created in Supabase. Use "Send login" to create and email a temporary password.`
-      );
+      renderAdmin(submissionValues.password || submissionValues.status === "paused" ? "User created."
+        : "User created. Send a reset code so they can set their password.");
     } catch (error) {
       renderAdmin(error?.message || "User could not be created in Supabase.");
     } finally {
@@ -109,47 +95,19 @@ export function bindAdminRuntimeBindings(deps = {}) {
     }
   }
 
-  async function generateTemporaryPassword(adminUser) {
-    const result = await actions.getPlatformAuthStore?.()?.updateUser?.(adminUser.id, { generatePassword: true });
-    if (!result?.ok) {
-      renderAdmin(result?.reason || "Could not generate a temporary password.");
-      return;
-    }
-    if (!result.generatedPassword) {
-      renderAdmin(`Password generated for ${adminUser.email}, but no password was returned.`);
-      return;
-    }
-    const copied = await actions.maybeCopyToClipboard?.(
-      [
-        "Website: https://footballscience.xyz/",
-        `Username: ${adminUser.username}`,
-        `Email: ${adminUser.email}`,
-        `Temporary password: ${result.generatedPassword}`,
-      ].join("\n")
-    );
-    renderAdmin(`Temporary password for ${adminUser.email}: ${result.generatedPassword}. This replaces any previous password.${copied ? " Copied to clipboard." : ""}`);
-  }
-
-  async function sendTemporaryLogin(adminUser) {
-    if (!adminUser.email) {
-      renderAdmin("No email saved for this user.");
-      return;
-    }
-    const result = await actions.getPlatformAuthStore?.()?.updateUser?.(adminUser.id, { generatePassword: true });
-    if (!result?.ok) {
-      renderAdmin(result?.reason || "Could not create a temporary password.");
-      return;
-    }
-    if (!result.generatedPassword) {
-      renderAdmin(`Temporary password was created for ${adminUser.email}, but no password was returned.`);
-      return;
-    }
-    const nextUser = result.user || adminUser;
-    const sendResult = await actions.openCredentialsMailto?.(nextUser, result.generatedPassword);
-    renderAdmin(actions.buildTemporaryLoginMessage?.(nextUser, result.generatedPassword, Boolean(sendResult?.copied)));
-  }
+  const recovery = createAdminPasswordRecovery({
+    getSelectedUser: () => getUsers(actions).find(user => user.id === getStateValue(state, "SelectedAdminUserId")),
+    canManage: user => actions.isCurrentPlatformUserAdmin?.() &&
+      actions.canAdminManageUser?.(getCurrentUser(actions), user, getStructure(actions)),
+    getStore: () => actions.getPlatformAuthStore?.(),
+  });
 
   const onClick = async (event) => {
+    const recoveryButton = event.target.closest("[data-admin-recovery-action]");
+    if (recoveryButton) {
+      event.preventDefault();
+      return recovery.handle(recoveryButton);
+    }
     if (event.target.closest("[data-admin-open-player-app]")) {
       actions.openPlayerApp?.();
       return;
@@ -243,36 +201,10 @@ export function bindAdminRuntimeBindings(deps = {}) {
       return;
     }
     const removeButton = event.target.closest("[data-admin-remove-user]");
-    const sendButton = event.target.closest("[data-admin-send-credentials]");
-    const sendSelectedButton = event.target.closest("[data-admin-send-selected]");
-    const resetPasswordButton = event.target.closest("[data-admin-reset-password]");
-    const generatePasswordButton = event.target.closest("[data-admin-generate-password]");
-    const generateSelectedPasswordButton = event.target.closest("[data-admin-generate-selected-password]");
-    if (!actions.isCurrentPlatformUserAdmin?.()) return;
-    const actionButton = generatePasswordButton || generateSelectedPasswordButton || resetPasswordButton || sendButton || sendSelectedButton || removeButton;
-    if (!actionButton) return;
-    const userId =
-      generatePasswordButton?.dataset.adminGeneratePassword ||
-      generateSelectedPasswordButton?.dataset.adminGenerateSelectedPassword ||
-      resetPasswordButton?.dataset.adminResetPassword ||
-      sendButton?.dataset.adminSendCredentials ||
-      sendSelectedButton?.dataset.adminSendSelected ||
-      removeButton?.dataset.adminRemoveUser;
+    if (!removeButton || !actions.isCurrentPlatformUserAdmin?.()) return;
+    const userId = removeButton.dataset.adminRemoveUser;
     const adminUser = getUsers(actions).find((user) => user.id === userId);
-    if (!isStaffPlatformAccount(adminUser) || !canRunAdminUserAction(adminUser, removeButton ? { remove: true } : {})) return;
-    if (generatePasswordButton || generateSelectedPasswordButton) {
-      await generateTemporaryPassword(adminUser);
-      return;
-    }
-    if (resetPasswordButton) {
-      const result = await actions.getPlatformAuthStore?.()?.sendPasswordReset?.(adminUser.id);
-      renderAdmin(result?.ok ? `Password reset sent to ${adminUser.email}.` : result?.reason || "Could not send reset email.");
-      return;
-    }
-    if (sendButton || sendSelectedButton) {
-      await sendTemporaryLogin(adminUser);
-      return;
-    }
+    if (recovery.busy(userId) || !isStaffPlatformAccount(adminUser) || !canRunAdminUserAction(adminUser, { remove: true })) return;
     const confirmed = await confirmPlatformAction({
       eyebrow: "Admin",
       title: "Remove user?",
@@ -366,24 +298,22 @@ export function bindAdminRuntimeBindings(deps = {}) {
       return;
     }
     const selectedUser = getUsers(actions).find((user) => user.id === getStateValue(state, "SelectedAdminUserId"));
-    if (!isStaffPlatformAccount(selectedUser)) return;
+    if (!isStaffPlatformAccount(selectedUser) || recovery.busy(selectedUser.id)) return;
     const currentAdminUser = getCurrentUser(actions);
     const structure = getStructure(actions);
     if (!actions.canAdminManageUser?.(currentAdminUser, selectedUser, structure)) {
       renderAdmin("This user is outside your admin scope.");
       return;
     }
-    const values = actions.getPlatformFormValues?.(userForm);
-    const passwordError = actions.getPasswordValidationMessage?.(values);
-    if (passwordError) {
-      renderAdmin(passwordError);
-      return;
-    }
+    const values = { ...actions.getPlatformFormValues?.(userForm) };
+    delete values.password;
+    delete values.passwordConfirm;
+    delete values.generatePassword;
     if (actions.hasUserFieldConflict?.(selectedUser.id, values)) {
       renderAdmin("Username or email already exists.");
       return;
     }
-    const submissionValues = actions.normalizeAdminUserSubmissionValues?.(actions.stripPasswordConfirmation?.(values), currentAdminUser, selectedUser, structure);
+    const submissionValues = actions.normalizeAdminUserSubmissionValues?.(values, currentAdminUser, selectedUser, structure);
     const field = userForm.elements?.namedItem?.("department");
     const teamField = userForm.elements?.namedItem?.("teamId");
     const teamChanged = teamField && !teamField.disabled && teamField.selectedOptions[0]?.defaultSelected === false &&
@@ -410,9 +340,7 @@ export function bindAdminRuntimeBindings(deps = {}) {
       }
       actions.syncPlatformUserFromAuth?.();
       actions.renderWorkspaceChrome?.();
-      const generatedPassword = result.generatedPassword ? ` Temporary password: ${result.generatedPassword}.` : "";
-      const successMessage = submissionValues.password ? "User saved and password updated in Supabase. Only the latest saved or reset password works." : "User saved.";
-      renderAdmin(`${successMessage}${generatedPassword}`);
+      renderAdmin("User saved.");
     } catch (error) {
       renderAdmin(error?.message || "User could not be saved.");
     } finally {

@@ -41,6 +41,21 @@ test("only a platform administrator can opt another NCC staff member into the sh
   }
 });
 
+test("Staff recovery is scoped to manageable accounts, escapes names and disables ineligible recipients", () => {
+  const render = (changes, canManageSelectedUser = true) => renderer.renderWorkspace({
+    currentUser: { id: "a", role: "admin" },
+    selectedUser: { id: "b", role: "coach", email: "qa@example.test", firstName: "<em>A</em>", status: "active", ...changes },
+    adminUserEditorOpen: true, canManageSelectedUser,
+  });
+  expect(render()).toContain("Only &lt;em&gt;A&lt;/em&gt; can choose");
+  for (const html of [render({}, false), render({ staffIdentityUnknown: true }), render({ playerOnly: true })]) {
+    expect(html).not.toContain("data-admin-recovery");
+  }
+  for (const html of [render({ status: "paused" }), render({ email: "" })]) {
+    expect(html).toMatch(/aria-expanded="false" disabled>Send reset code/);
+  }
+});
+
 test("Admin workspace renderer owns admin layout, modals, and platform admin panels", () => {
   const currentUser = { id: "admin-1", firstName: "Mak", lastName: "Lind", role: "admin" };
   const selectedUser = { id: "coach-1", firstName: "Scout", lastName: "One", email: "scout@example.com", username: "scout", role: "scout", status: "active" };

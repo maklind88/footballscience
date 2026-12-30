@@ -249,8 +249,23 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "my-profile");
 });
 
-test("Team opens the canonical login editor for the selected staff account", async ({ page }) => {
+test("Team opens the canonical login editor for the selected staff account", async ({ page, baseURL }) => {
   const id = "qa-staff-login-owner";
+  const resets = [];
+  const origin = new URL(baseURL).origin;
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    return url.origin === origin && route.request().method() === "GET" && !url.pathname.startsWith("/api/")
+      ? route.continue() : route.abort();
+  });
+  await page.route("**/api/send-reset", route => {
+    const request = route.request();
+    expect(new URL(request.url()).origin).toBe(origin);
+    expect(request.method()).toBe("POST");
+    expect(request.headers().authorization).toBe(`Bearer qa-preview-token-${id}`);
+    resets.push(request.postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
   await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true, directory: [
     { id: "qa-staff-coach", role: "coach", status: "active", firstName: "Staff", lastName: "Coach", email: "coach@footballscience.test", username: "staff.coach" },
     { id: "qa-staff-player", role: "guest", status: "active", firstName: "Portal", lastName: "Player", playerOnly: true },
@@ -266,7 +281,15 @@ test("Team opens the canonical login editor for the selected staff account", asy
   const editor = page.getByRole("dialog", { name: "Edit Staff Coach" });
   await expect(editor.getByRole("textbox", { name: "Email", exact: true })).toHaveValue("coach@footballscience.test");
   await expect(editor.getByRole("textbox", { name: "Username", exact: true })).toHaveValue("staff.coach");
-  await expect(editor.locator('input[name="password"]')).toBeEditable();
+  await expect(editor.locator('input[name="password"],input[name="passwordConfirm"]')).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Send reset code", exact: true })).toBeEnabled();
+  await expect(editor.locator('[data-admin-recovery]')).toHaveAttribute("data-recipient", "coach@footballscience.test");
+  await editor.getByRole("button", { name: "Send reset code" }).click();
+  await expect(editor.locator("#adminResetConfirm")).toContainText("coach@footballscience.test");
+  expect(resets).toEqual([]);
+  await editor.getByRole("button", { name: "Send reset code" }).click();
+  await expect(editor.locator(".admin-security-status")).toContainText("Reset code sent");
+  expect(resets).toEqual([{ userId: "qa-staff-coach", expectedEmail: "coach@footballscience.test" }]);
   const admin = page.locator("#adminWorkspace");
   await expect(admin).not.toContainText("Portal Player");
   await expect(admin).not.toContainText("Unverified Guest");

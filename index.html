@@ -192,6 +192,7 @@
     <link id=mm rel=stylesheet href="src/modules/medical/medical-clinical-modal.css">
     <link id=mprofile rel=stylesheet href="src/modules/medical/medical-clinical-profile.css">
     <link id=mp rel=stylesheet href="src/modules/medical/medical-clinical-plan.css">
+    <link rel="stylesheet" href="src/modules/auth/staff-password-recovery.css">
     <script>
       (function () {
         const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
@@ -294,19 +295,61 @@
           </p>
           <button type="submit">Sign in</button>
         </form>
-        <button id="forgotPasswordToggle" type="button" class="login-link-button" aria-expanded="false">
+        <button id="forgotPasswordToggle" type="button" class="login-link-button" aria-expanded="false" aria-controls="forgotPasswordForm" disabled>
           Forgot password?
         </button>
-        <form id="forgotPasswordForm" class="login-forgot-form" hidden>
-          <label>
-            Enter username or email
-            <input id="forgotPasswordIdentifier" name="forgotIdentifier" autocomplete="username" />
-          </label>
-          <p id="forgotPasswordMessage" class="login-message" role="status" hidden></p>
-          <div class="login-form-actions">
-            <button type="submit">Send credentials</button>
-            <button type="button" id="forgotPasswordCancel" class="secondary">Cancel</button>
+        <form id="forgotPasswordForm" class="staff-recovery" aria-labelledby="forgotPasswordTitle" method="post" novalidate hidden>
+          <div class="recovery-brand">
+            <img src="assets/pwa/icon-192.png" alt="" width="36" height="36" loading="lazy">
+            Football Science
           </div>
+          <div id="forgotPasswordSuccess" class="recovery-flag" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          </div>
+          <div id="forgotPasswordExpired" class="recovery-flag" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+          </div>
+          <h2 id="forgotPasswordTitle" tabindex="-1" aria-describedby="forgotPasswordSummary"></h2>
+          <p id="forgotPasswordSummary"></p>
+          <div class="recovery-fields">
+            <div id="forgotPasswordEmailField">
+              <label for="forgotPasswordIdentifier">Email address</label>
+              <input id="forgotPasswordIdentifier" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"
+                aria-describedby="forgotPasswordSummary forgotPasswordMessage" required>
+            </div>
+            <div id="forgotPasswordCodeField" hidden>
+              <label for="forgotPasswordCode">One-time code</label>
+              <div class="recovery-digits">
+                <div aria-hidden="true"></div>
+                <input id="forgotPasswordCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}"
+                  aria-describedby="forgotPasswordSummary forgotPasswordMessage"
+                  spellcheck="false" autocapitalize="none" dir="ltr" required disabled>
+              </div>
+            </div>
+            <div id="forgotPasswordFields" hidden>
+              <label for="forgotPasswordNew">New password</label>
+              <div class="recovery-password">
+                <input id="forgotPasswordNew" type="password" autocomplete="new-password" minlength="12"
+                  aria-describedby="forgotPasswordSummary" autocapitalize="none" spellcheck="false" required disabled>
+                <button type="button" aria-controls="forgotPasswordNew" aria-label="Show new password"></button>
+              </div>
+              <label for="forgotPasswordConfirm">Confirm new password</label>
+              <div class="recovery-password">
+                <input id="forgotPasswordConfirm" type="password" autocomplete="new-password" minlength="12"
+                  aria-describedby="forgotPasswordMatch" autocapitalize="none" spellcheck="false" required disabled>
+                <button type="button" aria-controls="forgotPasswordConfirm" aria-label="Show confirmed password"></button>
+              </div>
+              <p id="forgotPasswordMatch" role="status"></p>
+            </div>
+          </div>
+          <p id="forgotPasswordMessage" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="forgotPasswordSubmit" type="submit"></button>
+          <div id="forgotPasswordOptions">
+            <button type="button" id="forgotPasswordExisting">Already have a code?</button>
+            <button type="button" id="forgotPasswordChange" hidden>Change email</button>
+            <button type="button" id="forgotPasswordResend" hidden>Resend code</button>
+          </div>
+          <button type="button" id="forgotPasswordCancel">Back to sign in</button>
         </form>
         <div id="platformInstallLoginSurface" data-install-app-surface="login" hidden></div>
       </div>

@@ -6,8 +6,6 @@ import { permissionModelFor } from "./admin-permission-editor.mjs";
 export function createAdminRuntimeService(deps = {}) {
   const {
     adminWorkspaceRenderer,
-    buildPlatformTemporaryLoginMessage = () => "",
-    buildPlatformUserCredentialMessage = () => "",
     fetchRef = globalThis.fetch,
     platformDefaultTeamId = "",
     topIconMenuOrder = [],
@@ -36,30 +34,6 @@ export function createAdminRuntimeService(deps = {}) {
   const getStructure = () => call("getPlatformStructureState");
   const renderAdmin = (message = "") => service.renderAdminWorkspace(message);
   const mountReflectionReaders = createAdminReflectionReaders(deps);
-
-  async function openCredentialsMailto(user, temporaryPassword = "") {
-    const body = buildPlatformUserCredentialMessage(user, temporaryPassword);
-    const recipient = (user.email || "").trim();
-    const mailto = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent("Your Football Science login")}&body=${encodeURIComponent(
-      body
-    )}`;
-    const copyText = [
-      "Website: https://footballscience.xyz/",
-      `Username: ${user.username}`,
-      `Email: ${user.email}`,
-      temporaryPassword ? `Temporary password: ${temporaryPassword}` : "",
-    ].filter(Boolean).join("\n");
-    let copied = false;
-    if (win.navigator?.clipboard?.writeText) {
-      try {
-        await win.navigator.clipboard.writeText(copyText);
-        copied = true;
-      } catch {
-      }
-    }
-    win.location.href = mailto;
-    return { copied, copyText };
-  }
 
   function getAdminManagedWorkspaces() {
     const items = topIconMenuOrder
@@ -436,7 +410,6 @@ export function createAdminRuntimeService(deps = {}) {
   }
 
   const service = {
-    buildTemporaryLoginMessage: (user, temporaryPassword, copied = false) => buildPlatformTemporaryLoginMessage(user, temporaryPassword, copied),
     createAdminClubFromForm,
     createAdminTeamFromForm,
     getAdminAuditState,
@@ -449,7 +422,6 @@ export function createAdminRuntimeService(deps = {}) {
     getSelectedAdminUserId: () => state.selectedAdminUserId,
     loadAdminAuditLog,
     loadPlatformReadinessReport,
-    openCredentialsMailto,
     publishPlatformAppearanceConfig,
     renderAdminWorkspace,
     selectUserForEditor,

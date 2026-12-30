@@ -655,13 +655,13 @@ async function getStaffDirectoryRestriction(target) {
   return null;
 }
 
-async function getCurrentActor(authHeader) {
+async function getCurrentActor(authHeader, { fresh = false } = {}) {
   const token = parseBearer(authHeader);
   if (!token) {
     return null;
   }
 
-  const cachedActor = readCurrentActorCache(token);
+  const cachedActor = fresh ? null : readCurrentActorCache(token);
   if (cachedActor) {
     return scopeGuestActor(cachedActor);
   }
@@ -695,7 +695,7 @@ async function getCurrentActor(authHeader) {
     return null;
   }
 
-  const needsLegacyImageMigration = Boolean(findLegacyProfileImageDataUrl(user.user_metadata));
+  const needsLegacyImageMigration = !fresh && Boolean(findLegacyProfileImageDataUrl(user.user_metadata));
   const migratedUser = needsLegacyImageMigration ? await migrateLegacyProfileImageForRawUser(user) : null;
   const actor = normalizePlatformUser(migratedUser || user);
   actor.appMetadataRole = trustedRole(user.app_metadata?.role);
@@ -976,34 +976,6 @@ async function removeAuthUser(id) {
   return { ok: true };
 }
 
-async function sendPasswordReset(email, redirectTo) {
-  const { url, anonKey } = readConfig();
-  if (!url || !anonKey) {
-    return { ok: false, status: 500, reason: "Missing SUPABASE_URL or SUPABASE_ANON_KEY." };
-  }
-
-  const response = await fetch(`${url}/auth/v1/recover`, {
-    method: "POST",
-    headers: buildHeaders(anonKey),
-    body: JSON.stringify({
-      email,
-      type: "recovery",
-      redirect_to: redirectTo,
-    }),
-  });
-
-  const payload = await parseResponseJson(response);
-  if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status,
-      reason: payload?.error_description || payload?.message || "Recovery email could not be sent.",
-    };
-  }
-
-  return { ok: true };
-}
-
 function sendCorsHeaders(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS");
@@ -1065,7 +1037,7 @@ module.exports = {
   updateFsPlayerLibrary,
   updateAuthUser,
   removeAuthUser,
-  sendPasswordReset,
+  getRawAuthUserById,
   sendCorsHeaders,
   sendJson,
   parseJsonBody,

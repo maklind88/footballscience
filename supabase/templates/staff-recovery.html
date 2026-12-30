@@ -1,0 +1,38 @@
+{{ if eq .RedirectTo "https://player.footballscience.xyz/?setup=1" }}<h2>Reset Password</h2>
+
+<p>Follow this link to reset the password for your user:</p>
+<p><a href="{{ .ConfirmationURL }}">Reset Password</a></p>{{ else }}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Football Science | Reset your password</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f3f5f7;color:#14202e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Enter your one-time code in Football Science. Keep this email private.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f5f7">
+    <tr><td align="center" style="padding:32px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:490px;border:1px solid #e6e9ed;border-radius:22px;">
+        <tr><td style="padding:30px 7% 20px;">
+          <table role="presentation" cellpadding="0" cellspacing="0">
+            <tr>
+              <td width="50" valign="middle"><img alt="" width="44" height="44" src="https://footballscience.xyz/assets/pwa/icon-192.png" style="display:block;border:0;border-radius:10px;"></td>
+              <td style="font-size:18px;letter-spacing:-0.55px;font-weight:650;color:#14202e;">Football Science</td>
+            </tr>
+          </table>
+          <h1 style="margin:28px 0 10px;font-size:26px;line-height:32px;letter-spacing:-0.9px;font-weight:650;">Reset your password</h1>
+          <p style="margin:0 0 22px;font-size:16px;line-height:24px;color:#475569;">Enter this code on the Football Science Staff sign-in screen to choose a new password.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f6f7;border-radius:14px;">
+            <tr><td align="center" style="padding:21px 0 6px;color:#102b31;font-size:30px;line-height:36px;letter-spacing:4px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;">{{ .Token }}</td></tr>
+            <tr><td align="center" style="padding:0 4px 20px;font-size:14px;line-height:20px;color:#475569;">Valid in Staff for 15 minutes</td></tr>
+          </table>
+          <p style="margin:22px 0 0;font-size:15px;line-height:23px;color:#475569;">Closed the sign-in screen? <a href="https://footballscience.xyz/?recovery=code" style="color:#055b91;font-weight:550;text-decoration:underline;">Open Football Science</a></p>
+        </td></tr>
+        <tr><td style="padding:0 7% 28px;">
+          <p style="border-top:1px solid #e7ebee;margin:0;padding:18px 0 0;font-size:14px;line-height:21px;color:#526071;">Never share your code, even with an administrator. If you didn’t request a reset, ignore this email. Your password won’t change.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ end }}

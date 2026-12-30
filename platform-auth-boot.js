@@ -498,18 +498,6 @@
     const nextUrl = `https://footballscience.xyz${window.location.pathname || "/"}${window.location.search || ""}${window.location.hash || ""}`;
     window.location.replace(nextUrl);
   }
-  function getPasswordResetRedirectUrl() {
-    const fallback = "https://footballscience.xyz/";
-    try {
-      const host = window.location.hostname || "";
-      if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost")) {
-        return `${window.location.origin}/`;
-      }
-    } catch {
-      return fallback;
-    }
-    return fallback;
-  }
   function purgeLegacyLocalAccountStorage() {
     try {
       window.localStorage.removeItem("mak-coaching-platform-users-v1");
@@ -557,22 +545,6 @@
       };
       window.localStorage.setItem(CLIENT_CONFIG_CACHE_KEY, JSON.stringify(payload));
     } catch {}
-  }
-  function setForgotPasswordMessage(message, isError = false) {
-    const forgotPasswordMessage = document.getElementById("forgotPasswordMessage");
-    if (!forgotPasswordMessage) {
-      return;
-    }
-    if (message) {
-      forgotPasswordMessage.textContent = message;
-      forgotPasswordMessage.hidden = false;
-      forgotPasswordMessage.classList.toggle("login-error", isError);
-      forgotPasswordMessage.classList.toggle("login-success", !isError);
-    } else {
-      forgotPasswordMessage.hidden = true;
-      forgotPasswordMessage.textContent = "";
-      forgotPasswordMessage.classList.remove("login-error", "login-success");
-    }
   }
   function requestWorkspaceOpen(workspaceId) {
     if (!workspaceId) {
@@ -2849,29 +2821,6 @@ async function getActiveAccessToken() {
       return { ok: false, reason: error?.message || "Sign in failed." };
     }
   }
-  async function resetPasswordFor(identifier) {
-    if (authState.devMode) {
-      return { ok: true, localDev: true };
-    }
-    if (!authState.supabase) {
-      return { ok: false, reason: "Authentication is not initialized. Open the app through footballscience.xyz." };
-    }
-    const cleanIdentifier = String(identifier || "").trim().toLowerCase();
-    if (!cleanIdentifier) {
-      return { ok: false, reason: "Enter a username or email." };
-    }
-    const lookup = cleanIdentifier.includes("@") ? { email: cleanIdentifier } : await lookupAuthUser(cleanIdentifier);
-    const email = lookup?.email || cleanIdentifier;
-    if (!email) {
-      return { ok: false, reason: "No matching account found." };
-    }
-    const redirectTo = getPasswordResetRedirectUrl();
-    const result = await authState.supabase.auth.resetPasswordForEmail(email, { redirectTo });
-    if (result.error) {
-      return { ok: false, reason: result.error.message || "We could not send a reset link." };
-    }
-    return { ok: true };
-  }
   async function adminCreateUser(values = {}) {
     if (authState.devMode) {
       const now = new Date().toISOString();
@@ -3084,16 +3033,16 @@ async function getActiveAccessToken() {
     await refreshUserCache();
     return { ok: true };
   }
-  async function adminSendReset(userId) {
+  async function adminSendReset(userId, expectedEmail) {
     if (authState.devMode) {
       return { ok: true, userId };
     }
     const response = await apiRequest(API_SEND_RESET, {
       method: "POST",
-      body: JSON.stringify({ userId, redirectTo: getPasswordResetRedirectUrl() }),
+      body: JSON.stringify({ userId, expectedEmail }),
     });
     if (!response.ok) {
-      return { ok: false, reason: response.payload?.reason || "Reset email could not be sent." };
+      return { ok: false, reason: response.payload?.reason || "Reset code could not be sent." };
     }
     return { ok: true };
   }
@@ -3478,8 +3427,6 @@ async function getActiveAccessToken() {
     const profileMenuButton = document.getElementById("profileMenuButton");
     const profileMenu = document.getElementById("profileMenu");
     const forgotPasswordToggle = document.getElementById("forgotPasswordToggle");
-    const forgotPasswordForm = document.getElementById("forgotPasswordForm");
-    const forgotPasswordIdentifier = document.getElementById("forgotPasswordIdentifier");
     let loginSubmissionPending = false;
     setLoginBusy(true, "Loading...");
     const loginInitSafetyTimer = window.setTimeout(() => {
@@ -3489,44 +3436,14 @@ async function getActiveAccessToken() {
       }
     }, 12000);
     const attachSharedAuthUiHandlers = () => {
-      forgotPasswordToggle?.addEventListener("click", () => {
-        if (!forgotPasswordForm || !forgotPasswordToggle) {
-          return;
-        }
-        forgotPasswordForm.hidden = !forgotPasswordForm.hidden;
-        forgotPasswordToggle.setAttribute("aria-expanded", forgotPasswordForm.hidden ? "false" : "true");
-        if (!forgotPasswordForm.hidden) {
-          forgotPasswordIdentifier?.focus();
-        }
-      });
-      document.getElementById("forgotPasswordCancel")?.addEventListener("click", () => {
-        if (!forgotPasswordForm || !forgotPasswordToggle) {
-          return;
-        }
-        forgotPasswordForm.hidden = true;
-        forgotPasswordToggle.setAttribute("aria-expanded", "false");
-        setForgotPasswordMessage("");
-        if (forgotPasswordIdentifier) {
-          forgotPasswordIdentifier.value = "";
-        }
-      });
-      forgotPasswordForm?.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (!forgotPasswordIdentifier) {
-          return;
-        }
-        const result = await resetPasswordFor(forgotPasswordIdentifier.value);
-        if (!result?.ok) {
-          setForgotPasswordMessage(result.reason || "Could not send reset link.", true);
-          return;
-        }
-        setForgotPasswordMessage(
-          authState.devMode
-            ? "Local dev mode uses mak / courage."
-            : "Password reset link sent. Check inbox for your link."
-        );
-        forgotPasswordIdentifier.value = "";
-      });
+      if (forgotPasswordToggle) {
+        import("./src/modules/auth/staff-password-recovery.mjs")
+          .then(({ mountStaffPasswordRecovery }) => mountStaffPasswordRecovery())
+          .catch(() => {
+            forgotPasswordToggle.disabled = true;
+            forgotPasswordToggle.textContent = "Password reset unavailable. Go online and reload.";
+          });
+      }
       profileMenuButton?.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();

@@ -222,25 +222,102 @@ body.is-dark-mode .admin-edit-user-modal {
   flex: none;
 }
 
-.admin-edit-password-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .375rem 1rem;
+.admin-edit-status {
+  align-self: center;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  color: color-mix(in srgb, var(--fs-success) 74%, var(--fs-text));
+  font-size: .8125rem;
+  font-weight: 650;
 }
 
-.admin-edit-user-modal .admin-edit-password-actions button {
-  min-height: 2rem;
-  padding: .25rem 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--fs-info);
+.admin-security-group {
+  border: 1px solid var(--fs-border);
+  border-radius: .875rem;
+  background: var(--fs-control-bg);
+  padding-inline: 1rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-security-row,
+.admin-security-choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .625rem;
+}
+
+.admin-security-row {
+  padding-block: .875rem;
+  justify-content: space-between;
+}
+
+.admin-security-row + .admin-security-row,
+.admin-security-confirm,
+.admin-security-status:not(:empty) {
+  border-top: 1px solid var(--fs-border);
+}
+
+.admin-security-row > span {
+  color: var(--fs-text-muted);
+}
+
+.admin-security :is([hidden], .admin-security-status:empty) {
+  display: none !important;
+}
+
+.admin-security-row .admin-edit-note {
+  margin-top: .1875rem;
+}
+
+.admin-security-confirm,
+.admin-security-status {
+  margin: 0;
+  padding-block: .875rem;
+  line-height: 1.45;
+}
+
+.admin-security-confirm p {
+  margin: 0 0 .75rem;
+}
+
+.admin-security-choices {
+  justify-content: flex-end;
+}
+
+.admin-edit-user-modal button[data-admin-recovery-action] {
+  padding: .5rem .875rem;
+  min-height: 2.375rem;
+  border-radius: .625rem;
+  background: var(--fs-control-muted);
+  color: var(--fs-text);
+  font-size: .875rem;
+  font-weight: 600;
   box-shadow: none;
-  font-size: .8125rem;
+}
+
+.admin-edit-user-modal button[data-admin-recovery-action="review"] {
+  background: color-mix(in srgb, var(--fs-info) 9%, transparent);
+  color: var(--fs-info);
+}
+
+.admin-edit-user-modal button[data-admin-recovery-action="send"] {
+  background: #0868cf;
+  color: #fff;
+}
+
+.admin-edit-user-modal button[data-admin-recovery-action]:enabled:hover {
+  filter: brightness(.94);
+}
+
+.admin-security-status[data-state="success"] {
+  color: color-mix(in srgb, var(--fs-success) 74%, var(--fs-text));
   font-weight: 600;
 }
 
-.admin-edit-password-actions button:hover {
-  text-decoration: underline;
+.admin-security-status[data-state="error"] {
+  color: var(--fs-danger);
 }
 
 .admin-edit-activity,
@@ -332,6 +409,17 @@ body.is-dark-mode .admin-edit-user-modal {
 
   .admin-edit-user-header {
     padding-block: .875rem;
+    gap: .5rem;
+  }
+
+  .admin-edit-user-identity {
+    gap: .5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-edit-user-modal button[data-admin-recovery-action] {
+    min-height: 2.75rem;
+    flex: 1 0 auto;
   }
 
   .admin-edit-fields {

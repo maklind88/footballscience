@@ -90,7 +90,6 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
     state: actions.getAdminRuntimeBindingState?.(),
     actions: {
       buildPlatformAppearanceConfigFromForm: actions.buildPlatformAppearanceConfigFromForm,
-      buildTemporaryLoginMessage: actions.buildTemporaryLoginMessage,
       canAdminManageUser: actions.canAdminManageUser,
       createAdminClubFromForm: actions.createAdminClubFromForm,
       createAdminTeamFromForm: actions.createAdminTeamFromForm,
@@ -112,9 +111,7 @@ export function bindPlatformWorkspaceRuntimeBindings(deps = {}) {
       isPlatformAdminUser: actions.isPlatformAdminUser,
       loadAdminAuditLog: actions.loadAdminAuditLog,
       loadPlatformReadinessReport: actions.loadPlatformReadinessReport,
-      maybeCopyToClipboard: actions.maybeCopyToClipboard,
       normalizeAdminUserSubmissionValues: actions.normalizeAdminUserSubmissionValues,
-      openCredentialsMailto: actions.openCredentialsMailto,
       openPlayerApp: actions.openPlayerApp,
       publishPlatformAppearanceConfig: actions.publishPlatformAppearanceConfig,
       readPlatformAppearanceState: actions.readPlatformAppearanceState,

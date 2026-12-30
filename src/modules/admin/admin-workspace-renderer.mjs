@@ -1,3 +1,4 @@
+import { renderAdminPasswordRecovery } from "./admin-password-recovery.mjs";
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 
@@ -46,6 +47,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
     const userId = escapeHtml(selectedUser.id);
     const userName = escapeHtml(formatUserName(selectedUser));
     const accessDisabled = selectedUserIsSelf || !canManageSelectedUser ? "disabled" : "";
+    const teamName = structure?.teams?.find(team => team.id === context.selectedUserTeamId)?.name || selectedUser.teamName || "";
     const canAssignDepartment = !accessDisabled && currentUser?.role === "admin" && !selectedUser.playerOnly && !selectedUser.staffIdentityUnknown;
     const canLinkLibrary = !accessDisabled && currentUser?.role === "admin" && !selectedUser.playerOnly
       && ["coach", "analyst"].includes(selectedUser.role) && selectedUser.clubId === "club-north-carolina-courage"
@@ -58,13 +60,15 @@ export function createAdminWorkspaceRenderer(options = {}) {
               ${renderUserAvatar(selectedUser, "admin-edit-user-avatar")}
               <div>
                 <h2>${userName}</h2>
-                <p>${escapeHtml(getRoleLabel(selectedUser.role))}</p>
+                <p>${escapeHtml([getRoleLabel(selectedUser.role), teamName].filter(Boolean).join(" · "))}</p>
               </div>
             </div>
+            ${selectedUser.status === "active" ? '<span class="admin-edit-status">✓ Active</span>' : ""}
             <button type="button" class="admin-edit-close" data-admin-close-user-editor aria-label="Close"><span aria-hidden="true">×</span></button>
           </header>
           <form id="adminUserForm" class="platform-form admin-user-form">
             <div class="admin-edit-user-body">
+              ${canManageSelectedUser ? renderAdminPasswordRecovery(selectedUser, escapeHtml) : ""}
               <section class="admin-edit-section" aria-labelledby="adminEditProfile">
                 <h3 id="adminEditProfile">Profile</h3>
                 <div class="admin-edit-fields">
@@ -92,21 +96,6 @@ export function createAdminWorkspaceRenderer(options = {}) {
                   : ""}
                 ${canAssignDepartment ? '<p class="admin-edit-note">Changing the team or department updates inherited access. Personal exceptions still apply.</p>' : ""}
                 ${selectedUserIsSelf ? '<p class="admin-edit-note">Your own role, status and team scope are protected.</p>' : ""}
-              </section>
-              <section class="admin-edit-section" aria-labelledby="adminEditPassword">
-                <h3 id="adminEditPassword">Password</h3>
-                <div class="admin-edit-fields">
-                  <label><span>New password</span>${renderPasswordRevealInput("password", "Leave blank to keep current")}</label>
-                  <label><span>Confirm password</span>${renderPasswordRevealInput("passwordConfirm", "")}</label>
-                </div>
-                ${canManageSelectedUser ? `
-                  <div class="admin-edit-password-actions">
-                    <button type="button" data-admin-reset-password="${userId}">Send reset email</button>
-                    <button type="button" data-admin-generate-selected-password="${userId}">Generate temporary password</button>
-                    <button type="button" data-admin-send-selected="${userId}">Send temporary login</button>
-                  </div>
-                  <p class="admin-edit-note">Generating or sending a temporary password replaces the current password.</p>
-                ` : ""}
               </section>
               <details class="admin-edit-activity">
                 <summary>Account activity</summary>
@@ -158,7 +147,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
             <label><span>Role</span><select name="role">${createRoleOptions}</select></label>
             <label><span>Status</span><select name="status">${createStatusOptions}</select></label>
             <label><span>Title</span><input name="title" list="adminTitleSuggestions" value="${escapeHtml(getDraftValue("title", "Scout"))}" /></label>
-            <label><span>Password</span>${renderPasswordRevealInput("password", "Optional; leave empty for temporary", "new-password", getDraftValue("password"))}</label>
+            <label><span>Password</span>${renderPasswordRevealInput("password", "Optional, or send a reset code after creation", "new-password", getDraftValue("password"))}</label>
             <label><span>Confirm password</span>${renderPasswordRevealInput("passwordConfirm", "Repeat password", "new-password", getDraftValue("passwordConfirm"))}</label>
             <label><span>Department</span><input name="department" list="adminDepartmentSuggestions" placeholder="No department" value="${escapeHtml(getDraftValue("department"))}" /></label>
             <label class="profile-wide"><span>Team scope</span><select name="teamId">${renderAdminTeamOptions(currentUser, structure, getDraftValue("teamId", createUserTeamId))}</select></label>

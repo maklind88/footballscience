@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 import {
-  buildPlatformTemporaryLoginMessage,
-  buildPlatformUserCredentialMessage,
   getPlatformPasswordValidationMessage,
   readPlatformFormValues,
   stripPlatformPasswordConfirmation,
@@ -51,12 +49,8 @@ test("Platform form helpers remove confirmation-only values", () => {
   });
 });
 
-test("Platform form helpers build stable credential messages", () => {
-  const user = { firstName: "Mak", lastName: "Lind", username: "maklind88", email: "mak@example.com" };
-
-  expect(buildPlatformUserCredentialMessage(user, "abc123")).toContain("Temporary password: abc123");
-  expect(buildPlatformUserCredentialMessage(user)).toContain("Forgot password");
-  expect(buildPlatformTemporaryLoginMessage(user, "abc123", true)).toBe(
-    "New temporary login for mak@example.com: username maklind88, password abc123. This replaces any previous password. Copied to clipboard."
-  );
+test("Platform forms cannot prepare password-bearing emails or status messages", async () => {
+  const helpers = await import("../src/modules/platform/form-helpers.mjs");
+  expect(helpers).not.toHaveProperty("buildPlatformUserCredentialMessage");
+  expect(helpers).not.toHaveProperty("buildPlatformTemporaryLoginMessage");
 });

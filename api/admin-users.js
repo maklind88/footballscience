@@ -339,6 +339,9 @@ module.exports = async (req, res) => {
       if (restriction) return sendJson(res, restriction.status, { ok: false, reason: restriction.reason });
     }
 
+    if (targetId !== actor.id && getPasswordChangeType(body)) {
+      return sendJson(res, 403, { ok: false, reason: "Send a reset code so the user can choose their password." });
+    }
     const change = departmentChange(actor, body, target);
     if (change.status) return sendJson(res, change.status, { ok: false, reason: change.reason });
     const nextPayload = actor.playerOnly && targetId === actor.id

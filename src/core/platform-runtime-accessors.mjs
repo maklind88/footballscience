@@ -156,8 +156,6 @@ export const platformRuntimeAccessorNames = Object.freeze([
   "getScheduleVisibleEvents",
   "getScheduleVisibleMonthEvents",
   "isScheduleSessionEvent",
-  "openCredentialsMailto",
-  "buildTemporaryLoginMessage",
   "getAdminManagedWorkspaces",
   "getAdminAuditState",
   "getReadinessState",
@@ -360,8 +358,6 @@ export function getScheduleSessionSnapshot(...args) { return callAccessorSource(
 export function getScheduleVisibleEvents(...args) { return callAccessorSource("scheduleRuntimeSelectors", "getVisibleEvents", args); }
 export function getScheduleVisibleMonthEvents(...args) { return callAccessorSource("scheduleRuntimeSelectors", "getVisibleMonthEvents", args); }
 export function isScheduleSessionEvent(...args) { return callAccessorSource("scheduleRuntimeSelectors", "isSessionEvent", args); }
-export async function openCredentialsMailto(...args) { return callAccessorSource("adminRuntimeService", "openCredentialsMailto", args); }
-export function buildTemporaryLoginMessage(...args) { return callAccessorSource("adminRuntimeService", "buildTemporaryLoginMessage", args); }
 export function getAdminManagedWorkspaces(...args) { return callAccessorSource("adminRuntimeService", "getAdminManagedWorkspaces", args); }
 export function getAdminAuditState(...args) { return callOptionalAccessorSource("adminRuntimeService", "getAdminAuditState", args, {}); }
 export function getReadinessState(...args) { return callOptionalAccessorSource("adminRuntimeService", "getReadinessState", args, {}); }

@@ -90,7 +90,8 @@ async function call(path, role, workspace, method = "GET", body = {}, source = "
       return Response.json({}, { status: 500 });
     };
     const req = {
-      headers: { authorization: "Bearer policy-fixture-" + role, "x-footballscience-chat-active": "1" },
+      headers: { authorization: "Bearer policy-fixture-" + role, "x-footballscience-chat-active": "1",
+        ...(path === "send-reset" && { host: "footballscience.xyz", origin: "https://footballscience.xyz", "content-type": "application/json" }) },
       url: "/api/" + path, method, async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify(body)); },
     };
     const res = response();

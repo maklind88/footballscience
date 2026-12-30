@@ -42,8 +42,6 @@ function createHarness(overrides = {}) {
         return `<admin>${context.message || ""}</admin>`;
       },
     },
-    buildPlatformTemporaryLoginMessage: (user, password, copied) => `temporary:${user.id}:${password}:${copied}`,
-    buildPlatformUserCredentialMessage: (user, password) => `credentials:${user.email}:${password}`,
     canAdminManageUser: () => true,
     createPlatformStructureId: (prefix, name, usedIds = new Set()) => {
       let candidate = `${prefix}-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
@@ -235,12 +233,9 @@ test("Admin runtime service preserves audit, readiness, mailto, and appearance b
     loadError: "",
   });
 
-  const mailto = await service.openCredentialsMailto(
-    { id: "coach-1", username: "coach", email: "coach@example.com" },
-    "temporary-123"
-  );
-  expect(mailto.copied).toBe(true);
-  expect(clipboardWrites.at(-1)).toContain("Temporary password: temporary-123");
+  expect(service).not.toHaveProperty("openCredentialsMailto");
+  expect(service).not.toHaveProperty("buildTemporaryLoginMessage");
+  expect(clipboardWrites).toEqual([]);
 
   await service.publishPlatformAppearanceConfig({ theme: "dark" }, "Appearance saved.");
   expect(calls).toContainEqual(["appearance", { theme: "dark" }]);

@@ -426,7 +426,9 @@ test("the staff directory classifies native and legacy player identities and rec
     linkedIds.add(staffGuest.id);
     expect((await mutation("DELETE", staffGuest.id)).status).toBe(403);
     expect((await callHandler(sendResetHandler, {
-      method: "POST", url: "/api/send-reset", headers, body: JSON.stringify({ userId: legacy.id }),
+      method: "POST", url: "/api/send-reset",
+      headers: { ...headers, host: "footballscience.xyz", origin: "https://footballscience.xyz", "content-type": "application/json" },
+      body: JSON.stringify({ userId: legacy.id }),
     })).status).toBe(403);
     available = false;
     expect((await directory()).payload.users.find(({ id }) => id === staffGuest.id)).toMatchObject({

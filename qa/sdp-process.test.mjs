@@ -33,7 +33,9 @@ test("calendar math stays in the right month and respects custom cadence and boo
   const custom = adapt({ monthly: { interval: 2 }, quarterly: { interval: 4 } });
   assert.deepEqual(nextMeeting(plan, custom, today), { date: "2026-03-31", templateId: "monthly" });
   const booked = save(plan, meeting("b", "2026-04-20", "quarterly", "scheduled"));
-  assert.deepEqual(nextMeeting(booked, templates, today), { date: "2026-04-20", templateId: "quarterly" });
+  assert.deepEqual(nextMeeting(booked, templates, "2026-04-19"), { date: "2026-04-20", templateId: "quarterly" });
+  assert.deepEqual(nextMeeting(booked, templates, today), { date: "2026-02-28", templateId: "monthly" });
+  assert.equal(booked.meetings.find(item => item.id === "b").status, "scheduled");
   const cancelled = save(booked, { id: "b", status: "cancelled" });
   assert.equal(nextMeeting(cancelled, templates, today).date, "2026-02-28");
 });

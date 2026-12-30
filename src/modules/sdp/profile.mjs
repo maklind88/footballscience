@@ -55,10 +55,10 @@ function snapshot(row) {
 }
 
 function nextAction(model, row) {
-  const { scheduled, staff, suggestion } = row;
-  const today = scheduled.find(m => m.date === model.today);
+  const { nextBooked, staff, suggestion } = row;
+  const today = nextBooked?.date === model.today && nextBooked;
   const overdue = row.attention.filter(i => i.overdue).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const next = today || scheduled[0] || suggestion;
+  const next = nextBooked || suggestion;
   const template = model.library.templates.find(t => t.id === next.templateId);
   const start = ["conversation", "Start conversation", today?.id || "new"];
   const prepare = ["prepare", "Prepare conversation", next.id];

@@ -82,11 +82,11 @@ function directory(model, f) {
     ${teamTools(model)}
     <section class="sd-panel sd-directory">
     <div class="sd-columns sd-labels"><span>Staff member</span><span>Development focus</span><span>Next conversation</span></div>
-    ${visible.map(({ staff, role, areas, scheduled }) =>
+    ${visible.map(({ staff, role, areas, nextBooked }) =>
       `<button type="button" class="sd-columns" data-action="person" data-ref="${e(staff.id)}">
       <span class="sd-person">${avatar(staff)}<span><strong>${e(staff.name)}</strong><small>${e(role)}</small></span></span>
       ${staff.canManage ? `<span data-label="Focus">${e(areas.map(a => a.name).join(" · ") || "—")}</span>
-        <span data-label="Next conversation">${scheduled.length ? displayDate(scheduled[0].date) + " · " + e(scheduled[0].time) : "—"}</span>`
+        <span data-label="Next conversation">${nextBooked ? displayDate(nextBooked.date) + " · " + e(nextBooked.time) : "—"}</span>`
         : "<span>Shared feedback only</span>"}</button>`).join("") || empty("No staff match these filters.")}</section>`;
 }
 
@@ -107,16 +107,18 @@ function meetingRow(model, staff, meeting) {
 function meetings(model, f) {
   const entries = model.managed.flatMap(r => r.plan.meetings.map(m => ({ ...m, staff: r.staff })))
     .filter(m => matches(f, m.staff.name) && (!f.type || f.type === m.templateId) && (!f.status || f.status === m.status));
-  const group = (scheduled) => entries.filter(m => (m.status === "scheduled") === scheduled)
-    .sort((a, b) => (scheduled ? 1 : -1) * (a.date + a.time).localeCompare(b.date + b.time))
+  const group = (match, order = 1) => entries.filter(match)
+    .sort((a, b) => order * (a.date + a.time).localeCompare(b.date + b.time))
     .map(m => meetingRow(model, m.staff, m)).join("");
+  const overdue = group(m => m.status === "scheduled" && m.date < model.today);
   return `<div class="sd-tools sd-filters">${search("Find staff", f)}
     ${filter("type", "Meeting type", model.library.templates.map(t => [t.id, t.name]), f)}
     ${filter("status", "Status", ["scheduled", "completed", "cancelled"], f)}
     ${model.managed.length ? button("meeting", "Schedule meeting", "", "primary") : ""}</div>
     <div class="sd-split"><div class="sd-stack"><section class="sd-panel">${header("Scheduled")}
-      ${group(true) || empty("No scheduled meetings match.")}</section>
-      <section class="sd-panel">${header("Past conversations")}${group(false) || empty("No past conversations match.")}</section></div>
+      ${group(m => m.status === "scheduled" && m.date >= model.today) || empty("No scheduled meetings match.")}</section>
+      ${overdue ? `<section class="sd-panel">${header("Overdue conversations")}${overdue}</section>` : ""}
+      <section class="sd-panel">${header("Past conversations")}${group(m => m.status !== "scheduled", -1) || empty("No past conversations match.")}</section></div>
     <section class="sd-panel">${header("Meeting templates")}${model.library.templates.map(t =>
       `<button type="button" class="sd-row" data-action="template" data-ref="${e(t.id)}"><span>
       <strong>${e(t.name)}</strong><small>${e(t.frequency)} · ${t.duration} min</small></span><small>›</small></button>`).join("")}

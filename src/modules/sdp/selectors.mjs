@@ -1,6 +1,6 @@
 import { asPlan, resolveLibrary } from "./library.mjs";
 import { pendingCheck } from "./retention.mjs";
-import { nextMeeting } from "./process.mjs";
+import { nextMeeting, nextScheduled } from "./process.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 
 export function isMyCommitment(item, staffId, actorId) {
@@ -47,7 +47,8 @@ export function selectStaff(data, today) {
       }
     }
     return {
-      staff, plan, last, scheduled, suggestion, areas, open, attention,
+      staff, plan, last, scheduled, nextBooked: nextScheduled(scheduled, today),
+      suggestion, areas, open, attention,
       department: plan.profile.department || staff.department, role: plan.profile.role || staff.role,
     };
   });

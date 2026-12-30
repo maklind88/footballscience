@@ -61,3 +61,22 @@ test("A late experiment review and a late follow-up observation open different f
   checkAction({ ...plan, experiments: [{ ...trial, status: "completed", reviewedAt: "2026-12-09", retentionDate: "2026-12-14" }] },
     "Follow up", "retention", trial.id);
 });
+
+test("Staff and preparation skip an overdue booking without losing the follow-up", () => {
+  const future = { ...meeting("future", "2027-01-05"), templateId: "quarterly", time: "15:00" };
+  const past = meeting("missed", "2026-12-25");
+  for (const meetings of [[future, past], [past]]) {
+    const staff = [{ id: "coach", name: "QA Assistant", canManage: true }];
+    const model = selectStaff({ actorId: "lead", staff, plans: { coach: { meetings } }, library: {}, privateNotes: {} }, "2026-12-30");
+    const page = person => renderPage(model, { page:"staff", person, filters:{} });
+    assert.equal(model.rows[0].nextBooked?.id, meetings.length === 2 ? "future" : undefined);
+    assert.match(page("coach"), /data-action="meeting" data-ref="missed"[^>]*>Follow up/);
+    assert.doesNotMatch(page(""), /25 Dec 2026/);
+    assert.doesNotMatch(page("coach"), /data-action="prepare" data-ref="missed"/);
+    if (meetings.length === 2) {
+      assert.match(page(""), /5 Jan 2027 · 15:00/);
+      assert.match(page("coach"), /data-action="prepare" data-ref="future"/);
+      assert.equal(model.rows[0].suggestion.templateId, "quarterly");
+    }
+  }
+});

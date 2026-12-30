@@ -37,9 +37,15 @@ function dueDates(completed, templates) {
   });
 }
 
+// Inputs are ordered by local calendar day and start time. Older open
+// appointments remain actionable in Today, never as the next booking.
+export function nextScheduled(meetings, today = "") {
+  return meetings.find(m => m.status === "scheduled" && m.date >= today);
+}
+
 export function nextMeeting(plan, templates = defaults, today) {
   const meetings = [...(plan.meetings || [])].sort(byDate);
-  const scheduled = meetings.find(m => m.status === "scheduled");
+  const scheduled = nextScheduled(meetings, today);
   const completed = meetings.filter(m => m.status === "completed");
   const due = completed.length ? dueDates(completed, templates)
     .sort((a, b) => month(a.date).localeCompare(month(b.date)))[0] : null;

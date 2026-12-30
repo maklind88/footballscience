@@ -269,3 +269,27 @@ test("Mobile search opens a profile with the correct editable observation recipi
   expect(data.plans[data.actorId].version).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("An overdue meeting stays separate from the next conversation in Staff, preparation and Conversations", async ({page}) => {
+  const {root, dialog, data, click, field} = await setup(page);
+  const today = formatScheduleDateValue(new Date());
+  const booked = (id, offset) => ({id,date:later(today, offset),time:offset < 0 ? "10:00" : "14:15",
+    templateId:"monthly",status:"scheduled",duration:25});
+  data.plans[staffId] = {version:1,meetings:[booked("missed",-5),booked("next",6)]};
+  await click("Refresh");
+  await expect(root.locator(".sd-day")).toBeVisible();
+  await click("Staff");
+  const row = root.locator('.sd-directory [data-action=person]').filter({hasText:"QA Assistant"});
+  await expect(row.locator('[data-label="Next conversation"]')).toContainText("14:15");
+  await row.click();
+  await expect(root.locator(".sd-next .primary")).toHaveAttribute("data-ref","missed");
+  await root.getByLabel("More options", {exact:true}).click();
+  await click("Prepare conversation");
+  await expect(field("date")).toHaveValue(later(today,6));
+  await click("Close",dialog);
+  await click("Conversations");
+  for (const [name,id] of [["Scheduled","next"],["Overdue conversations","missed"]]) {
+    const section = root.locator("section.sd-panel").filter({has:page.getByRole("heading",{name,exact:true})});
+    await expect(section.locator("[data-action=meeting]")).toHaveAttribute("data-ref",id);
+  }
+});

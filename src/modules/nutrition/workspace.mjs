@@ -1,5 +1,5 @@
-import { addDays, indexInWeek, validDate } from "./nutrition-dates.mjs";
-import { getContext, labels, level, sections } from "./nutrition-state.mjs";
+import { addDays, indexInWeek, validDate, weekDays } from "./nutrition-dates.mjs";
+import { getContext, hasMeals, labels, level, record, sections } from "./nutrition-state.mjs";
 import { calendarAction, NutritionInputError, prepareChange } from "./nutrition-actions.mjs";
 import { workspaceShell } from "./nutrition-renderer.mjs";
 import { calendarPage } from "./nutrition-calendar.mjs";
@@ -80,9 +80,13 @@ export function mountNutritionWorkspace(root, props) {
   const { signal } = controller;
   const query = selector => root.querySelector(selector);
   const on = (event, handler) => root.addEventListener(event, handler, { signal });
+  let feedbackTimer;
+  signal.addEventListener("abort", () => clearTimeout(feedbackTimer), { once: true });
+  const player = roster.find(p => record(data, p.id, today)?.live) || roster[0];
   const ui = {
-    data, today, roster, schedule, date: today, player: roster[0], tab: "calendar",
-    format: "month", edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
+    data, today, roster, schedule, date: today, player, tab: "calendar",
+    format: weekDays(today).some(day => hasMeals(data.d[day])) ? "week" : "month",
+    edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
   };
   const io = createPersistence({ props, root, ui, query, render, signal });
   const editor = createEditor({ query, on, ui, render, blocked: io.blocked });
@@ -102,6 +106,13 @@ export function mountNutritionWorkspace(root, props) {
       }
     }
     editor.reset();
+    clearTimeout(feedbackTimer);
+    const feedback = query(".nflash");
+    if (ui.message) {
+      feedbackTimer = setTimeout(() => {
+        if (feedback.isConnected && !io.blocked()) feedback.hidden = true;
+      }, 3000);
+    }
   }
 
   function dispatch(action, key = "", submit = false) {
@@ -121,12 +132,27 @@ export function mountNutritionWorkspace(root, props) {
       }
       if (!result) return;
       render(result);
-      if (query(".plan") && root.clientWidth < 811 && (result.view || action === "date")) {
+      if (action === "openSlot") query('[name="title"]')?.focus({ preventScroll: true });
+      const width = root.clientWidth;
+      const stacked = width <= 930 && (width > 620 || ui.format === "month");
+      if (query(".plan") && width <= 930 && (result.view || (stacked && action === "date"))) {
         query("aside")?.scrollIntoView({ block: "start" });
       }
     } catch (error) { io.showError(error); }
   }
 
+  on("input", event => {
+    if (!event.target.matches(".player-search")) return;
+    const needle = event.target.value.trim().toLocaleLowerCase();
+    const list = query(".squadlist");
+    for (const row of list.querySelectorAll(".person")) {
+      const name = row.querySelector("b").textContent;
+      const number = row.querySelector(".avatar").textContent;
+      row.hidden = ![name, number].some(text => text.toLocaleLowerCase().includes(needle));
+    }
+    list.scrollTop = 0;
+    query(".no-match").hidden = !!list.querySelector(".person:not([hidden])");
+  });
   on("click", event => {
     const b = event.target.closest("button[data-act]");
     if (!b) return editor.tools(false);
@@ -178,5 +204,10 @@ function navigation(ctx, action, key, values) {
     return { tab: "plans", view: "create", temp: ctx.temp, player, date: values.target };
   }
   if (ctx.tab === "plans") return plansAction(ctx, action, key);
+  if (ctx.tab === "calendar" && action === "openSlot") {
+    const [date, slot] = key.split("/");
+    if (validDate(date) && /^[0-3]$/.test(slot)) return { date, view: "meal", temp: { slot: Number(slot) } };
+    return;
+  }
   if (ctx.tab === "calendar") return calendarAction(ctx, action, key);
 }

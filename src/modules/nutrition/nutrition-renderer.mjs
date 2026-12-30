@@ -18,7 +18,22 @@ export const checkbox = (label, name, on) =>
 export const select = (label, name, items, value) => `<label>${label}<select name="${name}">${items.map(([id, text]) =>
   `<option value="${clean(id)}" ${id === value ? "selected" : ""}>${clean(text)}</option>`).join("")}</select></label>`;
 export const options = items => items.map((value, i) => [i, value]);
-export const plate = '<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="8.2"/><circle cx="16" cy="16" r="5" stroke-width="1.25"/><path d="M1.7 5v6.4a2.2 2.2 0 0 0 4.4 0V5M3.9 5v22M29.7 27V5c-2.2 1.4-3.2 5.1-3.2 10.7v1.9h3"/></svg>';
+const paths = {
+  left: "M20 12H4m7-7-7 7 7 7",
+  right: "M4 12h16m-7-7 7 7-7 7",
+  down: "m6 9 6 6 6-6",
+  reload: "M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 13-3l2 4M4 14l2 4a8 8 0 0 0 13-3",
+  Breakfast: "M2 18h20M5 21h14M7 15a5 5 0 0 1 10 0M2 14h2m16 0h2M5 7l2 2m10 0 2-2M12 2v5m-3-3 3-3 3 3",
+  Lunch: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  Snack: "M12 8C1 1 1 16 7 21c2 2 3 0 5 0s3 2 5 0c6-5 6-20-5-13ZM12 8Q11 4 8 3m5 3q1-5 6-5-1 5-6 5Z",
+  Dinner: "M21 13a9 9 0 0 1-10-10A9.5 9.5 0 1 0 21 13ZM18 3v5m-2.5-2.5h5",
+  ordered: "M5 12l4 4L19 6",
+  pending: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+  eye: "M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  add: "M12 5v14M5 12h14",
+};
+export const icon = name => `<svg class="n-icon" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor"
+  stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 export const lockIcon = '<svg viewBox="0 0 20 20" width="14" height="14" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V5a4 4 0 0 1 8 0v3M10 12v2.5"/></svg>';
 export const pen = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7q2-2 0-4t-4 0L5 15z"/></svg>';
 
@@ -57,7 +72,7 @@ export function why(data, day, editable = false) {
       ${editable ? button(pen + " Edit", "daynote", "", "ghost") : ""}</div>
     <div class="one">${clean(one || "Add a short message for the team.")}</div>
     ${long ? `<div class="learn">
-      ${button("Learn more ⌄", "learn", "", "ghost", 'aria-expanded="false" aria-controls="fs-why-details"')}
+      ${button("Learn more" + icon("down"), "learn", "", "ghost", 'aria-expanded="false" aria-controls="fs-why-details"')}
       <div id="fs-why-details" class="long" hidden>${clean(long)}</div></div>` : ""}
   </section>`;
 }
@@ -90,9 +105,10 @@ export function workspaceShell(ctx, body) {
   )).join("");
   const isCalendar = tab === "calendar" && view !== "teamPreview";
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition">
-    <header class="between"><div class="brand"><span class="plate">${plate}</span><h2>Nutrition</h2></div>
-      ${button("Refresh", "reload", "", "ghost")}</header>
-    <nav class="ntabs" aria-label="Nutrition sections">${nav}</nav>
+    <div class="nbar">
+      <nav class="ntabs" aria-label="Nutrition sections">${nav}</nav>
+      ${button(icon("reload"), "reload", "", "n-refresh", 'aria-label="Refresh" title="Refresh Nutrition"')}
+    </div>
     <div role="status" class="nflash" ${message ? "" : "hidden"}>${clean(message)}</div>
     <div class="${isCalendar ? "plan" : "nx"}">${body}</div>
   </section>`;

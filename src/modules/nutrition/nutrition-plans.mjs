@@ -1,6 +1,6 @@
 import { active, labels, mealRows, planStatus, record, times } from "./nutrition-state.mjs";
 import { dateNumber, indexInWeek, shortDate, showDate, weekDays, weekName, weekStart, weekday } from "./nutrition-dates.mjs";
-import { area, button, clean, context, form, hint, input, lockIcon, mealInfo, notice, pressed, previewMeals, select, tag, weekStrip, why } from "./nutrition-renderer.mjs";
+import { area, button, clean, context, form, hint, icon, input, lockIcon, mealInfo, notice, pressed, previewMeals, select, tag, weekStrip, why } from "./nutrition-renderer.mjs";
 import { kitForm } from "./nutrition-library.mjs";
 
 function rosterList({ roster, player, shared, data, date }) {
@@ -13,14 +13,15 @@ function rosterList({ roster, player, shared, data, date }) {
       ${plan?.live ? '<span class="onmark">✓</span>' : ""}`, "pick", id, "person", pressed(player.id === id));
   }).join("");
   return `<div class="roster"><div class="between"><h4>Squad</h4><small>${shared} of ${roster.length} shared</small></div>
-    <div class="squadlist">${people}</div><small class="rfoot">Team meals are automatic. Personal plans are optional.</small></div>`;
+    <input class="player-search" type="search" aria-label="Find a player" placeholder="Name or number" autocomplete="off">
+    <div class="squadlist">${people}</div><small class="no-match" role="status" hidden>No players found</small><small class="rfoot">Team meals are automatic. Personal plans are optional.</small></div>`;
 }
 
 function weekNav({ date, today }) {
   return `<div class="pack weeknav">
-    ${button("‹", "move", -7, "arrow", 'aria-label="Previous week"')}
+    ${button(icon("left"), "move", -7, "arrow", 'aria-label="Previous week"')}
     <b>${weekName(date)}</b>
-    ${button("›", "move", 7, "arrow", 'aria-label="Next week"')}
+    ${button(icon("right"), "move", 7, "arrow", 'aria-label="Next week"')}
     ${weekStart(date) !== weekStart(today) ? button("This week", "move", 0, "ghost") : ""}</div>`;
 }
 

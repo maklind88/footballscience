@@ -1,19 +1,49 @@
 import { expect, test } from "@playwright/test";
 import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
 import contract from "../api/_lib/nutrition-contract.js";
+import { weekDays } from "../src/modules/nutrition/nutrition-dates.mjs";
+import { dayDraft, newWeek, publicDay } from "../src/modules/nutrition/nutrition-state.mjs";
 
 const roster = [
   { id: "club/77", name: "QA Player", number: "77" },
   { id: "player-2", name: "Test <Player>", number: "12", linked: false },
 ];
 const key = "club/77/2026-12-28";
+const today = "2026-12-30";
 
-async function setup(page) {
+function populateWeek(data, personal) {
+  const lunches = ["Pesto pasta", "Lentil soup", "Lemon chicken", "Beef tacos", "Salmon bowl", "Chicken penne", "Tofu curry"];
+  const schedule = () => ({ activity: "", away: false, md: false, game: false, c: -1 });
+  weekDays(today).forEach((iso, i) => {
+    const day = dayDraft(data, iso, schedule);
+    day.c = [0, 2, 3, 1, 0, 3, 0][i];
+    day.md = i === 4;
+    day.game = i === 5;
+    day.m = {
+      0: ["07:30", "Club restaurant", "Breakfast buffet", "Oats, eggs, yogurt and fresh fruit", 1],
+      1: ["12:15", "Club restaurant", lunches[i], "Seasonal vegetables and a side salad", 1],
+      2: ["15:30", "Players’ lounge", "Fruit and yogurt", "Pick up at the counter", i > 2 ? 0 : 1],
+      3: ["18:30", "Dining room", "Pasta and vegetables", "Pasta, tomato sauce and roasted vegetables", i === 2 ? 2 : 0],
+    };
+    day.a = ["Check the menu before leaving for training.", "The team meal is served in the club restaurant."];
+    data.d[iso] = day;
+    data.p[iso] = publicDay(data, iso, schedule);
+  });
+  if (personal) {
+    const live = newWeek();
+    live[2][1] = ["12:45", "Reception", "Personal pickup", "Ask at the front desk", "One box", ""];
+    data.plans[key] = { live };
+  }
+  expect(contract.validDocument(data)).toBe(true);
+}
+
+async function setup(page, { populated = false, personal = false } = {}) {
   const { server } = await installSdpAppFixture(page, { role: "admin" });
   const state = {
     data: { d: {}, p: {}, plans: {}, b: null, t: {}, saved: [], foods: [] },
     version: 0, conflict: false, errors: [], writes: 0,
   };
+  if (populated) populateWeek(state.data, personal);
   const scope = { ok: true, actorId: server.actor.id, teamId: "22222222-3333-4444-8555-666666666666" };
   await page.route("**/api/nutrition**", async route => {
     const request = route.request();
@@ -29,7 +59,7 @@ async function setup(page) {
       state.version++;
       state.data = data;
     }
-    return route.fulfill({ json: { ...scope, today: "2026-12-30", version: state.version, roster, data: state.data } });
+    return route.fulfill({ json: { ...scope, today, version: state.version, roster, data: state.data } });
   });
   await page.goto("/?workspace=nutrition");
   await waitForStorageHealthApp(page);
@@ -48,6 +78,7 @@ async function setup(page) {
 test("Nutrition staff calendar separates ordering and sharing, reviews edits and preserves saved menus", async ({ page }) => {
   const { pane, state, click, field, b } = await setup(page);
   await expect(pane.locator(".menurow")).toHaveCount(0);
+  await expect(b("Month")).toHaveAttribute("aria-pressed", "true");
   await click("Next period");
   await expect(pane.locator(".period")).toHaveText("January 2027");
   await click("Today");
@@ -111,6 +142,83 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await click("Add to calendar");
   await expect(b("Edit Lunch")).toBeVisible();
 });
+
+async function inspectCalendar(page, pane, width, mode) {
+  const heading = page.locator("#nutritionWorkspace .workspace-top-card h1");
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveText("Nutrition");
+  await expect(pane.locator(".days." + mode + " button.date")).toHaveCount(mode === "week" ? 7 : 31);
+  await expect(pane.locator('button.date[aria-current="date"]')).toHaveAttribute("data-key", today);
+  await expect(pane.locator('button.date[aria-pressed="true"]')).toHaveAttribute("data-key", today);
+  await expect(pane.locator(".daytitle")).toContainText("Dec 30");
+  await expect(pane.locator(".menurow")).toHaveCount(4);
+  await expect(pane.locator("aside")).toContainText("Lemon chicken");
+  if (mode === "week") {
+    const columns = pane.locator(".calendar .columns");
+    if (width === 390) await expect(columns).toBeHidden();
+    else {
+      await expect(columns).toBeVisible();
+      await expect(pane.locator(".days.week .service")).toHaveCount(28);
+    }
+  }
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => pane.evaluate(root => {
+    const page = document.documentElement;
+    return Math.max(page.scrollWidth - page.clientWidth, root.scrollWidth - root.clientWidth,
+      root.getBoundingClientRect().right - page.clientWidth);
+  })).toBeLessThanOrEqual(1);
+}
+
+for (const width of [1440, 1024, 390]) {
+  test("Nutrition staff populated week and month stay usable at " + width + "px", async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+    const { pane, state, click, b, field } = await setup(page, { populated: true, personal: true });
+    await expect(b("Week")).toHaveAttribute("aria-pressed", "true");
+    await inspectCalendar(page, pane, width, "week");
+    await click("Month");
+    await inspectCalendar(page, pane, width, "month");
+    await click("Week");
+    const selectDay = iso => pane.locator('button.date[data-key="' + iso + '"]');
+    await selectDay("2027-01-01").click();
+    await expect(selectDay("2027-01-01")).toHaveAttribute("aria-pressed", "true");
+    await expect(selectDay(today)).toHaveAttribute("aria-current", "date");
+    await expect(pane.locator(".daytitle")).toContainText("Jan 1");
+    await expect(pane.locator("aside")).toContainText("Salmon bowl");
+    if (width > 620) {
+      await click("Edit lunch · Dec 30 · Lemon chicken · 12:15");
+      await expect(field("title")).toHaveValue("Lemon chicken");
+      await expect(field("title")).toBeFocused();
+      await click("Cancel");
+    }
+    await selectDay(today).click();
+    await click("Preview");
+    await expect(pane.locator(".phone")).toContainText("Lemon chicken");
+    await expect(pane.locator(".phone")).not.toContainText("Personal pickup");
+    await click("Back to planner");
+    await click("Edit Lunch");
+    await expect(field("title")).toHaveValue("Lemon chicken");
+    await field("title").fill("Edited lunch");
+    await click("Save meal");
+    await expect(pane.locator("aside")).toContainText("Edited lunch");
+    expect(state.data.p[today].m[1][2]).toBe("Lemon chicken");
+    expect(state.data.plans[key].live[2][1][2]).toBe("Personal pickup");
+    await click("Player Plans");
+    const heading = page.locator("#nutritionWorkspace .workspace-top-card h1");
+    await expect(heading).toHaveText("Nutrition");
+    const search = pane.getByRole("searchbox", { name: "Find a player" });
+    await search.fill("77");
+    await expect(pane.locator(".person:visible")).toHaveCount(1);
+    await expect(pane.locator(".person:visible")).toContainText("QA Player");
+    await search.fill("nonexistent");
+    await expect(pane.locator(".no-match")).toBeVisible();
+    await search.clear();
+    await expect(pane.locator(".person:visible")).toHaveCount(2);
+    await click("Meal Calendar");
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveText("Nutrition");
+    await expect(pane.locator("aside")).toContainText("Edited lunch");
+  });
+}
 
 test("Nutrition staff shares optional private weeks and preserves changes and feedback on plan end", async ({ page }) => {
   const { pane, state, click, field } = await setup(page);

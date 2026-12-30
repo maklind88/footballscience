@@ -268,7 +268,7 @@ export function createPresentationTextBoxActions(editor) {
     }
     updateTextBoxBounds(target.slideId, target.textBoxId, {
       width, height: Math.min(maxHeight, height),
-    }, editor.selection.getActiveTextStyle().fontSize || box.fontSize || '36');
+    }, editor.decks.getDeckForDate().textFieldStyles?.[target.slideId]?.[target.field]?.fontSize || box.fontSize || '36');
   }
 
   function updateTextBoxBounds(slideId = "", boxId = "", bounds = {}, fontSize = "") {

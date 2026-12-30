@@ -95,6 +95,7 @@ export function createPresentationStageRendering(editor) {
     const copyKey = editor.navigation.slideActionKey(model.slides[model.slideIndex]?.id);
     if (editor.navigation.slideCopyDates.has(copyKey)) model.sendDateValue = editor.navigation.slideCopyDates.get(copyKey);
     const retainedText = editor.text.textEditing.beforeRender();
+    const mediaStatus = !state.presenting && currentRoot.querySelector("[data-presentation-media-status]");
     const retainedNavigation = retainSlideNavigation(currentRoot);
     editor.player.playbackSession.beforeRender(currentRoot, model);
     const slide = model.slides[model.slideIndex];
@@ -106,6 +107,7 @@ export function createPresentationStageRendering(editor) {
     currentRoot.hidden = false;
     try {
       currentRoot.innerHTML = renderer.render(model);
+      if (mediaStatus) currentRoot.append(mediaStatus);
       view.renderedModel = model;
     } finally {
       editor.text.textEditing.afterRender(retainedText);

@@ -90,20 +90,24 @@ test("Team Information quick formatting keeps the draft, caret and actual style 
   await body.fill("09:30 · Film room");
   await body.evaluate(el => el.setSelectionRange(3, 5));
   await tools.getByRole("button", { name: "Blue text" }).click();
-  await expect(body).toHaveCSS("color", "rgb(37, 99, 235)");
-  expect(await body.evaluate(el => [el.selectionStart, el.selectionEnd])).toEqual([3, 5]);
+  const selected = body.locator("[data-presentation-run]");
+  await expect(selected).toHaveText("30");
+  await expect(selected).toHaveCSS("color", "rgb(37, 99, 235)");
+  await expect(body).not.toHaveCSS("color", "rgb(37, 99, 235)");
+  expect(await body.evaluate(() => getSelection().toString())).toBe("30");
   expect(await saved(page)).toBe("09:30 · Film room");
   await tools.getByLabel("Font size").focus();
   await tools.getByLabel("Font size").selectOption("48");
-  expect(await body.evaluate(el => [el.selectionStart, el.selectionEnd])).toEqual([3, 5]);
-  await expect(body).toHaveCSS("font-size", "48px");
+  expect(await body.evaluate(() => getSelection().toString())).toBe("30");
+  await expect(selected).toHaveCSS("font-size", "48px");
   await tools.getByRole("button", { name: "Larger text" }).click();
-  await expect(body).toHaveCSS("font-size", "52px");
+  await expect(selected).toHaveCSS("font-size", "52px");
   await tools.getByRole("button", { name: "Smaller text" }).click();
   await tools.getByRole("button", { name: "Bold" }).click();
   await tools.getByRole("button", { name: /Change alignment/ }).click();
   await expect(body).toHaveCSS("text-align", "center");
-  await expect(body).toHaveCSS("font-weight", "700");
+  await expect(selected).toHaveCSS("font-weight", "700");
+  await expect(body).not.toHaveCSS("font-weight", "700");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(body).not.toHaveCSS("text-align", "center");
   await page.getByRole("button", { name: "Redo", exact: true }).click();
@@ -114,14 +118,17 @@ test("Team Information quick formatting keeps the draft, caret and actual style 
   await tools.getByRole("button", { name: "Finish editing" }).click();
   await expect(tools).toHaveCount(0);
   await openHarness(page);
-  await expect(body).toHaveValue("09:30 · Film room");
-  await expect(body).toHaveCSS("font-size", "48px");
+  await expect(body).toHaveText("09:30 · Film room");
+  await expect(selected).toHaveText("30");
+  await expect(selected).toHaveCSS("font-size", "48px");
   await page.locator("[data-presentation-start]").click();
   await expect(page.locator(".is-presenting")).toBeVisible();
   await expect(tools).toHaveCount(0);
-  await expect(body).toHaveCSS("font-size", "48px");
-  await expect(body).toHaveCSS("font-weight", "700");
-  await expect(body).toHaveCSS("color", "rgb(37, 99, 235)");
+  await expect(selected).toHaveText("30");
+  await expect(selected).toHaveCSS("font-size", "48px");
+  await expect(selected).toHaveCSS("font-weight", "700");
+  await expect(selected).toHaveCSS("color", "rgb(37, 99, 235)");
+  await expect(body).not.toHaveCSS("color", "rgb(37, 99, 235)");
   await expect(body).toHaveCSS("text-align", "center");
 });
 
@@ -136,7 +143,10 @@ test("quick formatting follows a free text box, clears on navigation and stays i
   await tools.getByLabel("Font size").selectOption("36");
   expect(await box.evaluate(() => getSelection().toString())).toBe("ay ");
   await tools.getByRole("button", { name: "Green text" }).click();
-  await expect(box).toHaveCSS("color", "rgb(22, 163, 74)");
+  const selected = box.locator("[data-presentation-run]");
+  expect(await selected.textContent()).toBe("ay ");
+  await expect(selected).toHaveCSS("color", "rgb(22, 163, 74)");
+  await expect(box).not.toHaveCSS("color", "rgb(22, 163, 74)");
   await expect(box).toHaveText("Play forward");
   for (const width of [1418, 820, 375, 320]) {
     await page.setViewportSize({ width, height: 756 });
@@ -150,7 +160,9 @@ test("quick formatting follows a free text box, clears on navigation and stays i
   await expect(tools).toHaveCount(0);
   await openHarness(page, "technical");
   await expect(box).toHaveText("Play forward");
-  await expect(box).toHaveCSS("color", "rgb(22, 163, 74)");
+  expect(await selected.textContent()).toBe("ay ");
+  await expect(selected).toHaveCSS("color", "rgb(22, 163, 74)");
+  await expect(box).not.toHaveCSS("color", "rgb(22, 163, 74)");
 });
 
 test("oversize meeting notes fit during Present and the editor keeps the chosen size", async ({ page }) => {

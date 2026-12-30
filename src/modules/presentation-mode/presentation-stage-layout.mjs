@@ -118,6 +118,7 @@ function fitPresentingTextElement(element) {
   if (chosenSize) element.style.fontSize = chosenSize;
   else element.style.removeProperty("font-size");
   element.style.removeProperty("--presentation-editable-fit-size");
+  element.style.removeProperty("--presentation-run-scale");
   const computed = element.ownerDocument.defaultView.getComputedStyle(element);
   const startingSize = Number.parseFloat(computed?.fontSize || "");
   if (!Number.isFinite(startingSize) || startingSize <= 0) {
@@ -129,6 +130,7 @@ function fitPresentingTextElement(element) {
   for (let index = 0; index < iterations && nextSize > minimumSize && elementOverflows(element); index += 1) {
     nextSize = Math.max(minimumSize, nextSize * 0.92);
     element.style.fontSize = `${Number(nextSize.toFixed(2))}px`;
+    element.style.setProperty("--presentation-run-scale", String(nextSize / startingSize));
   }
 }
 

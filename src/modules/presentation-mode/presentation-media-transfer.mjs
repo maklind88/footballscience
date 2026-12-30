@@ -1,11 +1,19 @@
 import { localMediaKinds, markInfoSlideFieldsUpdatedAt } from "./presentation-deck-defaults.mjs";
 import { isSharedMedia } from "./presentation-shared-media.mjs";
+import { inspectPresentationMedia } from "./presentation-media-import.mjs";
 
-function references(deck, onlySlide) {
+function sameSource(left, right) {
+  return right && ["kind", "mediaName", "mediaSize", "mediaMimeType", "mediaLocal"].every(key => left[key] === right[key]);
+}
+
+function references(deck, onlySlide, visible) {
   const files = new Map();
   function collect(item, kind, slideId) {
     if (!item.mediaId || item.playerId || !localMediaKinds.has(kind) || (onlySlide && slideId !== onlySlide)) return;
-    files.set(item.mediaId, { ...item, kind });
+    const ref = { ...item, kind };
+    const previous = files.get(item.mediaId);
+    if (visible && (!visible.has(slideId) || previous?.skip || (previous && !sameSource(previous, ref)))) ref.skip = true;
+    files.set(item.mediaId, ref);
   }
   for (const slide of deck.infoSlides) collect(slide, slide.mediaKind, slide.id);
   for (const [id, boxes] of Object.entries(deck.textBoxes)) {
@@ -156,24 +164,114 @@ async function prepareFile(editor, item, row) {
   return { input, detail, item, file };
 }
 
-async function shareFile(editor, { item, file }, { ensureCurrent, signal }) {
+async function shareFile(editor, { item, file }, { ensureCurrent, signal, visible }) {
   const { decks, state, sharedMedia } = editor;
   const check = () => {
     ensureCurrent();
-    if (!references(decks.getDeckForDate()).has(item.mediaId)) throw new Error("File changed.");
+    const deck = decks.getDeckForDate();
+    if (!decks.canWrite(deck)) throw new Error("Meeting changed.");
+    const current = references(deck, null, visible).get(item.mediaId);
+    if (!sameSource(item, current) || current.skip) throw new Error("File changed.");
   };
   check();
   const mediaId = await sharedMedia.upload(file, item.kind, check, signal);
   check();
   sharedMedia.remember(mediaId, file, item.kind);
   const changes = new Map([[item.mediaId, { mediaId, mediaLocal: false, mediaMimeType: file.type, mediaSize: file.size }]]);
-  decks.writeDeckForDate(state.dateValue, deck => remapSlideMedia(deck, null, changes));
+  decks.writeDeckForDate(state.dateValue, deck => remapSlideMedia(deck, null, changes), { recordHistory: !visible });
   if (!references(decks.getDeckForDate()).has(mediaId)) throw new Error("File not saved.");
+  // An edit may have started during the upload. Undoing it should never
+  // silently switch the file back to a device-only reference.
+  if (visible) for (const snapshot of [...state.undoStack, ...state.redoStack]) {
+    if (snapshot.dateValue !== state.dateValue || snapshot.meetingType !== state.meetingType) continue;
+    const previous = references(snapshot.deck).get(item.mediaId);
+    if (sameSource(item, previous)) snapshot.deck = remapSlideMedia(snapshot.deck, null, changes);
+  }
+}
+
+// Only look up the actual references in the open deck. Never scan IndexedDB,
+// ask for permission or upload a linked video that was modified after import.
+async function originalFile(editor, item) {
+  if (item.skip || !item.mediaLocal || !item.mediaName || !item.mediaSize || !item.mediaMimeType) return;
+  if (!item.mediaId.startsWith(item.kind + "-") ||
+      !/^(?:image|video)-(?:media|slide-media|paste)-(?:[\da-f-]{36}|\d{13})$/.test(item.mediaId)) return;
+  const record = await editor.localMediaStore.resolve(item.mediaId);
+  const file = record?.file;
+  if (record?.status !== "ready" || !file || record.id !== item.mediaId || record.kind !== item.kind ||
+      record.size !== item.mediaSize || record.mimeType !== item.mediaMimeType ||
+      record.name?.slice(0, 180).trim() !== item.mediaName || file.name?.trim() !== record.name ||
+      file.type !== record.mimeType || file.size !== record.size ||
+      (record.handle && !(file.lastModified <= Date.parse(record.updatedAt)))) return;
+  return file;
+}
+
+function notice({ documentRef, state, view, win }, message) {
+  if (!state.isOpen || state.presenting || !view.root) return;
+  view.root.querySelector("[data-presentation-media-status]")?.remove();
+  const node = documentRef.createElement("div");
+  node.dataset.presentationMediaStatus = "";
+  node.setAttribute("role", "status");
+  node.textContent = message;
+  view.root.append(node);
+  win.setTimeout(() => node.remove(), 6000);
+}
+
+export function shareOnOpen(editor) {
+  const { access, decks, state, view } = editor;
+  if (!editor.sharedMedia || !view.renderedModel?.localMediaCount || !state.isOpen ||
+      state.presenting || access?.viewing() || !access?.canRender()) return;
+  const visible = new Set(view.renderedModel.slides.map(slide => slide.id));
+  const files = [...references(decks.getDeckForDate(), null, visible).values()].filter(item => !isSharedMedia(item.mediaId));
+  if (!files.length) return;
+  const session = view.meetingSession;
+  const job = new AbortController();
+  const { signal } = job;
+  view.automaticMedia = job;
+  const progress = editor.win.setTimeout(() => {
+    if (!signal.aborted && session === view.meetingSession) notice(editor, "Saving local files to this presentation…");
+  }, 800);
+  const current = () => !signal.aborted && state.isOpen && view.meetingSession === session && !access.viewing() && access.canRender();
+  const ensureCurrent = () => {
+    if (!current()) throw new Error("Meeting changed.");
+  };
+  async function save() {
+    let added = 0;
+    for (const item of files) {
+      if (!current()) return;
+      try {
+        const file = await originalFile(editor, item);
+        if (!file || !current()) continue;
+        await inspectPresentationMedia(file, item.kind, editor.win, editor.documentRef);
+        await shareFile(editor, { item, file }, { ensureCurrent, signal, visible });
+        added++;
+      } catch { /* Leave the local reference in place for manual retry. */ }
+    }
+    if (!current()) return;
+    const confirmed = !added || await synced(editor);
+    if (!current()) return;
+    const remaining = [...references(decks.getDeckForDate()).keys()].filter(id => !isSharedMedia(id)).length;
+    // The same file is already rendered. Do not replace the canvas, text
+    // selection or video player just to refresh the More menu.
+    const button = view.root.querySelector("[data-presentation-share-media]");
+    if (!remaining) button?.remove();
+    else if (button) button.querySelector("small").textContent = `${remaining} local ${remaining === 1 ? "file" : "files"} in this meeting`;
+    if (!confirmed) notice(editor, "Files added. Waiting for the presentation to sync.");
+    else if (remaining) notice(editor, "Some files are still local. Check More → Share local files on the original device.");
+    else if (added) notice(editor, added === 1 ? "Local file saved to this presentation." : `${added} local files saved to this presentation.`);
+  }
+  save().catch(() => {
+    if (view.meetingSession === session) notice(editor, "Check More → Share local files to retry.");
+  }).finally(() => {
+    editor.win.clearTimeout(progress);
+    if (view.automaticMedia === job) view.automaticMedia = null;
+  });
 }
 
 export function openMediaSharing(editor) {
   const { documentRef: doc, decks, state } = editor;
   if (!editor.sharedMedia || !state.isOpen || state.presenting || editor.access?.viewing()) return;
+  if (editor.view.automaticMedia) return notice(editor, "Saving local files to this presentation…");
+  editor.view.root?.querySelector("[data-presentation-media-status]")?.remove();
   const files = [...references(decks.getDeckForDate()).values()].filter(item => !isSharedMedia(item.mediaId));
   if (!files.length) return;
   const ui = transferDialog(editor, "Share local files");

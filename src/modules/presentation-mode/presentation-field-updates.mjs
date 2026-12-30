@@ -15,6 +15,14 @@ import {
   normalizeInfoSlide,
 } from "./presentation-deck-normalization.mjs";
 
+function withEditedRuns(deck, { slideId, field, runs }) {
+  if (!Array.isArray(runs)) return deck;
+  const styles = deck.textFieldStyles?.[slideId];
+  return { ...deck, textFieldStyles: normalizeTextFieldStyles({
+    ...deck.textFieldStyles, [slideId]: { ...styles, [field]: { ...styles?.[field], runs } },
+  }) };
+}
+
 export function createPresentationFieldUpdates(editor) {
   const { getSetPiecesState, getPlayerProfilesState, state } = editor;
 
@@ -25,7 +33,7 @@ export function createPresentationFieldUpdates(editor) {
     }
     const updatedAt = new Date().toISOString();
     editor.decks.writeDeckForDate(options.dateValue || state.dateValue, (deck) => ({
-      ...deck,
+      ...withEditedRuns(deck, options),
       infoSlides: deck.infoSlides.map((slide) =>
         slide.id === slideId
           ? normalizeInfoSlide(
@@ -270,7 +278,7 @@ export function createPresentationFieldUpdates(editor) {
       }
       const updatedAt = new Date().toISOString();
       return {
-        ...deck,
+        ...withEditedRuns(deck, options),
         textOverrides: normalizeTextOverrides({
           ...deck.textOverrides,
           [safeSlideId]: {

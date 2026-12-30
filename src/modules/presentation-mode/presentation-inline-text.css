@@ -1,3 +1,17 @@
+.presentation-mode-root .presentation-slide span[data-presentation-run] { all: unset; }
+.presentation-mode-root .presentation-slide div[data-presentation-info-field] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  cursor: text;
+}
+.presentation-mode-root .presentation-slide div[data-presentation-info-field="title"] { white-space: pre; overflow: hidden; }
+.presentation-mode-shell:not(.is-presenting) .presentation-slide [data-presentation-text-field][data-presentation-active-text="true"]::selection,
+.presentation-mode-shell:not(.is-presenting) .presentation-slide [data-presentation-text-field] [data-presentation-run]::selection {
+  color: currentColor;
+  background: #509aff47;
+}
+.presentation-mode-root .presentation-inline-text[data-has-selection] { border-color: #70b8ac; }
 .presentation-mode-root .presentation-inline-text {
   position: fixed;
   z-index: 10;

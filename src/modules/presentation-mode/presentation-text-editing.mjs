@@ -1,10 +1,14 @@
 import { renderPresentationRecovery, renderPresentationTextStatus } from "./presentation-text-recovery.mjs";
+import { readEditableContent, readTextSelection, restoreTextSelection } from "./presentation-text-range.mjs";
+import { shiftTextRuns } from "./presentation-text-runs.mjs";
 
 // Presentation owns this tab-local recovery format. Keep legacy scoped drafts readable.
 export const presentationTextDraftStorageKey = "football-presentation-text-drafts-v1";
 
 export function textValue(element) {
-  const value = typeof element?.value === "string" ? element.value : element?.innerText ?? element?.textContent ?? "";
+  const value = typeof element?.value === "string" ? element.value
+    : element?.isContentEditable && element.querySelector("div,p,br") ? readEditableContent(element).text
+    : element?.innerText ?? element?.textContent ?? "";
   return String(value).replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
 }
 
@@ -14,7 +18,7 @@ function setText(element, value) {
   else element.textContent = value;
 }
 
-export function createPresentationTextEditing({ win, documentRef, getRoot, getContext, readSaved, writeSaved, getScope,
+export function createPresentationTextEditing({ win, documentRef, getRoot, getContext, readSaved, writeSaved, getScope, readRuns,
   getActiveRecordId = () => "", restoreTextBox = () => "" }) {
   const sessions = new WeakMap();
   let drafts = new Map();
@@ -73,6 +77,10 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     if (!context) return null;
     const saved = readSaved(context, textValue(element));
     const session = { context, base: saved.value, dirty: false, status: "", fallback: textValue(element) };
+    if (element.querySelector?.("[data-presentation-run]")) {
+      session.runs = readRuns?.(context);
+      session.previous = saved.value;
+    }
     sessions.set(element, session);
     const draft = drafts.get(key(context));
     if (draft && draft.value !== saved.value) {
@@ -84,6 +92,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     // When a competing version is on screen, typing over it would replace
     // the only recovery copy. Resolve the choice first.
     element.addEventListener?.("beforeinput", event => {
+      if (session.runs?.length) session.selection = readTextSelection(element);
       if (session.status === "conflict" && !session.dirty) {
         event.preventDefault();
         showRecovery();
@@ -92,10 +101,19 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     return session;
   }
 
+  function trackRuns(session, value) {
+    if (!session.runs) return;
+    session.runs = value === session.base ? readRuns?.(session.context)
+      : shiftTextRuns(session.runs, session.previous, value, session.selection);
+    session.previous = value;
+    session.selection = null;
+  }
+
   function record(element) {
     const session = sessions.get(element) || bind(element);
     if (!isCurrent(session) || rendering) return false;
     const value = textValue(element);
+    trackRuns(session, value);
     choice = null;
     if (comparing) { comparing = false; showRecovery(); }
     session.dirty = value !== session.base;
@@ -119,7 +137,8 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
       return false;
     }
     try {
-      if (saved.value !== value) writeSaved(session.context, value);
+      trackRuns(session, value);
+      if (saved.value !== value) writeSaved(session.context, value, session.runs);
       const verified = readSaved(session.context, session.fallback);
       if (verified.exists && verified.value === value) {
         const draft = drafts.get(key(session.context));
@@ -157,6 +176,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     const selection = documentRef.getSelection?.();
     // DOM Ranges track removal. Keep the endpoints on the retained nodes.
     const retained = isCurrent(session) ? { element, session, start: element.selectionStart, end: element.selectionEnd,
+      offsets: readTextSelection(element),
       direction: element.selectionDirection, scrollTop: element.scrollTop, scrollLeft: element.scrollLeft,
       range: selection?.rangeCount ? [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset] : null } : null;
     flush();
@@ -168,7 +188,16 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     let retainedElement = null;
     fields().forEach((element) => {
       const context = getContext(element);
-      if (retained && context && key(context) === key(retained.session.context) && !element.readOnly && isCurrent(retained.session)) {
+      if (retained && context && key(context) === key(retained.session.context) && !element.readOnly &&
+          element.getAttribute("contenteditable") !== "false" && isCurrent(retained.session)) {
+        // The old DOM is authoritative for a draft. After commit, formatting
+        // can split a text node or turn a native input into a rich field.
+        if (!retained.session.dirty && (retained.element.querySelector("[data-presentation-run]") ||
+            element.querySelector("[data-presentation-run]") || retained.element.tagName !== element.tagName)) {
+          bind(element);
+          retainedElement = element;
+          return;
+        }
         retained.element.setAttribute("style", element.getAttribute("style") || "");
         element.replaceWith(retained.element);
         retainedElement = retained.element;
@@ -185,7 +214,8 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     });
     if (retainedElement) {
       retainedElement.focus({ preventScroll: true });
-      if (typeof retained.start === "number") retainedElement.setSelectionRange(retained.start, retained.end, retained.direction);
+      if (retained.element !== retainedElement) restoreTextSelection(retainedElement, retained.offsets);
+      else if (typeof retained.start === "number") retainedElement.setSelectionRange(retained.start, retained.end, retained.direction);
       else if (retained.range && retainedElement.contains(retained.range[0]) && retainedElement.contains(retained.range[2])) {
         documentRef.getSelection().setBaseAndExtent(...retained.range);
       }

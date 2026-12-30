@@ -6,6 +6,9 @@ import {
   clampTextFieldHeight, clampTextFieldWidth, normalizeTextFieldOffset,
 } from "./presentation-canvas-geometry.mjs";
 import { normalizeTextFieldStyles } from "./presentation-deck-normalization.mjs";
+import { changeTextStyle, styleAtRange } from "./presentation-text-runs.mjs";
+import { currentTextSelection, restoreTextSelection } from "./presentation-text-range.mjs";
+import { textValue } from "./presentation-text-editing.mjs";
 
 export function createPresentationObjectSelection(editor) {
   const { documentRef, win, isEditableTarget, state, view } = editor;
@@ -105,7 +108,15 @@ export function createPresentationObjectSelection(editor) {
     if (!target?.slideId || !target.field) {
       return {};
     }
-    return editor.decks.getDeckForDate().textFieldStyles?.[target.slideId]?.[target.field] || {};
+    // Selection changes fire while dragging or typing. Read the rendered slide
+    // rather than loading the full meeting store on every cursor movement.
+    const slide = view.renderedModel?.slides[state.slideIndex];
+    const style = (slide?.id === target.slideId ? slide.textFieldStyles
+      : editor.decks.getDeckForDate().textFieldStyles?.[target.slideId])?.[target.field] || {};
+    const el = getActiveTextElement();
+    const selection = currentTextSelection(el);
+    const effective = styleAtRange(style, selection);
+    return selection?.end > selection?.start ? { ...effective, selected: true } : effective;
   }
 
   function updateActiveTextStyle(field = "", value = "") {
@@ -114,22 +125,28 @@ export function createPresentationObjectSelection(editor) {
     if (!target?.slideId || !target.field || !allowedFields.has(field)) {
       return;
     }
+    const element = getActiveTextElement();
+    if (!element || state.presenting || editor.access?.viewing()) return;
+    const selection = currentTextSelection(element);
+    editor.text.textEditing.leave();
+    if (selection?.invalid || editor.text.textEditing.hasPendingChanges()) throw new Error("Select the text again.");
+    const length = textValue(element).length;
+    const normalized = field === "textColor" ? normalizeHexColor(value, "#f8fafc") : value;
     editor.decks.writeDeckForDate(state.dateValue, (deck) => ({
       ...deck,
       textFieldStyles: normalizeTextFieldStyles({
         ...deck.textFieldStyles,
         [target.slideId]: {
           ...(deck.textFieldStyles?.[target.slideId] || {}),
-          [target.field]: {
-            ...(deck.textFieldStyles?.[target.slideId]?.[target.field] || {}),
-            [field]: field === "textColor" ? normalizeHexColor(value, "#f8fafc") : value,
-            ...(field === "textColor" ? { textColorExplicit: true } : {}),
-          },
+          [target.field]: changeTextStyle(deck.textFieldStyles?.[target.slideId]?.[target.field] || {},
+            selection, field, normalized, length),
         },
       }),
     }));
     editor.stage.render();
     focusActiveTextElement();
+    restoreTextSelection(getActiveTextElement(), selection);
+    syncTextToolbar();
   }
 
   function getActiveTextElement() {

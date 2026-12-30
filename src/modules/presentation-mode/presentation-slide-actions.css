@@ -23,3 +23,10 @@
 
 .presentation-slide-actions .presentation-slide-command > span { color: inherit; text-transform: none; }
 .presentation-slide-actions .presentation-slide-copy input[type="date"]::-webkit-calendar-picker-indicator { opacity: .85; margin: 0; width: 18px; height: 18px; }
+.presentation-mode-root > [data-presentation-media-status] {
+  position: fixed; z-index: 32; left: 50%; bottom: 5rem; transform: translateX(-50%);
+  background: #14252e; color: #e7f8f2; border: 1px solid #41535f; border-radius: 10px;
+  padding: .6rem 1rem; width: max-content; max-width: calc(100vw - 3rem);
+  font: 500 .8125rem/1.4 var(--font-ui, system-ui, sans-serif); pointer-events: none;
+}
+@media print { .presentation-mode-root > [data-presentation-media-status] { display: none; } }

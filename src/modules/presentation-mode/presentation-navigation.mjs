@@ -1,7 +1,7 @@
 import { withPresentationStyles } from "./presentation-styles.mjs";
 import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { copyPresentationSlideToDeck } from "./presentation-slide-transfer.mjs";
-import { copySlideMedia, remapSlideMedia } from "./presentation-media-transfer.mjs";
+import { copySlideMedia, remapSlideMedia, shareOnOpen } from "./presentation-media-transfer.mjs";
 import {
   noop, normalizeDateValue, normalizePresentationMeetingType,
 } from "./presentation-deck-defaults.mjs";
@@ -157,6 +157,9 @@ export function createPresentationNavigation(editor) {
   }
 
   function openVerified({ dateValue, meetingType }, options) {
+    view.automaticMedia?.abort();
+    view.automaticMedia = null;
+    view.root?.querySelector("[data-presentation-media-status]")?.remove();
     view.cancelMediaTransfer?.();
     editor.sharedMedia?.reset?.();
     view.meetingSession = Symbol();
@@ -195,11 +198,13 @@ export function createPresentationNavigation(editor) {
       state.isOpen = true;
       editor.stage.render();
       editor.stage.ensureRoot().querySelector("[data-presentation-stage]")?.focus?.();
+      shareOnOpen(editor);
     });
   }
 
   function close() {
     cancelOpening?.();
+    view.automaticMedia?.abort();
     view.cancelMediaTransfer?.();
     editor.sharedMedia?.reset?.();
     view.slideFinder?.close();

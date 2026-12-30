@@ -20,7 +20,7 @@ function server() {
 
 function grant(state, userId) {
   const version = state.revoked ? "revision-2" : "revision-1";
-  if (userId === "viewer" && state.revoked) return { mode: "blocked", version };
+  if (state.revoked) return { mode: "blocked", version };
   return { mode: userId, version, userId };
 }
 
@@ -50,7 +50,7 @@ async function storage(route, state) {
   return route.fulfill({ headers, contentType: record.mime, body: record.bytes });
 }
 
-function appState(route, state, userId) {
+async function appState(route, state, userId) {
   const request = route.request();
   const params = new URL(request.url()).searchParams;
   const action = params.get("presentationMedia");
@@ -85,6 +85,7 @@ function appState(route, state, userId) {
   const file = state.files.get(body.mediaId);
   if (!file || file.day !== day) return fail();
   if (action === "verify" && file.bytes && body.kind === file.kind && body.mime === file.mime && body.size === file.size) {
+    if (state.holdVerification) await state.holdVerification;
     if (state.failVerification) return reply({ reason: "Not verified" }, 503);
     file.verified = true;
     return reply({});
@@ -297,16 +298,128 @@ test("Replacing an Image layout keeps the saved file if verification fails", asy
   await expect(source).toHaveJSProperty("naturalWidth", 320);
 });
 
-test("Legacy media stays local until explicitly shared, then the copied date receives a separate authorized reference", async ({ page }) => {
+async function legacyImage(page) {
   const state = server();
   await open(page, state, "editor", true);
   await paste(page);
   await expect(image(page)).toHaveJSProperty("naturalWidth", 360);
   state.deck = await deck(page);
-  const before = state.deck.textBoxes.kickoff[0];
-  expect(before.mediaLocal).toBe(true);
+  return state;
+}
+
+test("Opening an editable meeting shares original image and video once, including duplicate references and slide layouts", async ({ page }) => {
+  const state = await legacyImage(page);
+  await insertVideo(page);
+  await expect(slide(page).locator("video")).toHaveJSProperty("videoWidth", 320);
+  state.deck = await deck(page);
+  const [photo, clip] = state.deck.textBoxes.kickoff;
+  state.deck.infoSlides.push({ ...photo, id: "photo", title: "Photo", layout: "media", mediaKind: "image" });
+  await open(page, state);
+  await expect.poll(() => state.files.size).toBe(2);
+  await expect.poll(async () => (await deck(page)).textBoxes.kickoff[1].mediaId).toMatch(/^shared-v1-/);
+  state.deck = await deck(page);
+  const [shared, video] = state.deck.textBoxes.kickoff;
+  expect(shared.mediaId).toEqual(state.deck.infoSlides.find(item => item.id === "photo").mediaId);
+  expect(state.files.get(shared.mediaId)?.verified).toBe(true);
+  expect(state.files.get(video.mediaId)?.verified).toBe(true);
+  expect(state.requests.filter(r => r.action === "upload").map(r => r.day)).toEqual([date, date]);
+  await expect(button(page, "Undo")).toBeDisabled();
+  await expect(page.locator("[data-presentation-share-media]")).toHaveCount(0);
+  expect(await page.evaluate(async ids => {
+    const { createPresentationLocalMediaStore } = await import("/src/modules/presentation-mode/presentation-local-media-store.mjs");
+    const store = createPresentationLocalMediaStore();
+    return Promise.all(ids.map(async id => (await store.resolve(id)).status));
+  }, [photo.mediaId, clip.mediaId])).toEqual(["ready", "ready"]);
   await open(page, state);
   await expect(image(page)).toHaveJSProperty("naturalWidth", 360);
+  await expect(slide(page).locator("video")).toHaveJSProperty("videoWidth", 320);
+  expect(state.files.size).toBe(2);
+});
+
+test("Viewers, missing or changed files and detached slide objects never start an automatic upload", async ({ page }) => {
+  const state = await legacyImage(page);
+  await open(page, state, "viewer");
+  await expect(shell(page)).toHaveClass(/is-presenting/);
+  await page.keyboard.press("ArrowRight");
+  await expect(image(page)).toHaveJSProperty("naturalWidth", 360);
+  expect(state.requests).toEqual([]);
+  const [photo] = state.deck.textBoxes.kickoff;
+  state.deck.textBoxes.kickoff = [{ ...photo, mediaSize: photo.mediaSize + 1 },
+    { ...photo, id: "missing", mediaId: "image-media-" + randomUUID() }];
+  await open(page, state);
+  await expect(page.locator(".presentation-local-media-relink")).toBeVisible();
+  await page.locator("[data-presentation-slide-actions-menu] > summary").click();
+  await page.locator("[data-presentation-share-media]").click();
+  await expect(page.getByRole("dialog", { name: "Share local files" })).toContainText("0 of 2 available");
+  expect(state.requests).toEqual([]);
+  state.deck.textBoxes = { removed: [photo] };
+  await open(page, state);
+  await expect(image(page)).toHaveCount(0);
+  expect(state.requests).toEqual([]);
+});
+
+for (const reason of ["close", "replace", "revocation", "date change"]) {
+  test(`A slow automatic upload cannot overwrite a meeting after ${reason}`, async ({ page }) => {
+    const state = await legacyImage(page);
+    let finish;
+    state.holdVerification = new Promise(resolve => { finish = resolve; });
+    await open(page, state);
+    await expect.poll(() => state.requests.some(r => r.action === "verify")).toBe(true);
+    if (reason === "revocation") state.revoked = true;
+    await page.evaluate(({ reason, date, tomorrow }) => {
+      if (reason === "close") return window.controller.close();
+      if (reason === "revocation") return window.dispatchEvent(new Event("focus"));
+      if (reason === "date change") return window.controller.open(tomorrow, "technical");
+      window.controller.writeDeckForDate(date, deck => ({
+        ...deck, textBoxes: { kickoff: [{ ...deck.textBoxes.kickoff[0], mediaId: "replacement" }] },
+      }));
+    }, { reason, date, tomorrow });
+    if (reason === "close" || reason === "revocation") await expect(shell(page)).not.toBeVisible();
+    if (reason === "date change") await expect(page.locator("[data-presentation-date-input]")).toHaveValue(tomorrow);
+    finish();
+    await expect.poll(() => [...state.files.values()][0]?.verified).toBe(true);
+    if (reason === "replace") await expect(page.locator("[data-presentation-media-status]")).toContainText("still local");
+    const box = (await deck(page)).textBoxes.kickoff[0];
+    expect(box.mediaId).toBe(reason === "replace" ? "replacement" : state.deck.textBoxes.kickoff[0].mediaId);
+    expect((await deck(page, tomorrow)).textBoxes).toEqual({});
+  });
+}
+
+test("Background sync preserves the selected word, keeps the upload through Undo and reports waiting for sync", async ({ page }) => {
+  const state = await legacyImage(page);
+  let finish;
+  state.holdVerification = new Promise(resolve => { finish = resolve; });
+  await open(page, state);
+  await expect.poll(() => state.requests.some(r => r.action === "verify")).toBe(true);
+  await button(page, "Add text box").click();
+  const box = page.getByRole("textbox", { name: "Text box", exact: true });
+  await box.fill("Keep my focus");
+  await box.evaluate(el => {
+    window.pendingSync = true;
+    getSelection().setBaseAndExtent(el.firstChild, 5, el.firstChild, 7);
+  });
+  finish();
+  await expect(page.locator("[data-presentation-media-status]")).toContainText("Waiting");
+  await expect(box).toBeFocused();
+  expect(await page.evaluate(() => getSelection().toString())).toBe("my");
+  const id = (await deck(page)).textBoxes.kickoff[0].mediaId;
+  expect(id).toMatch(/^shared-v1-/);
+  await page.evaluate(() => { window.pendingSync = false; });
+  await box.blur();
+  await button(page, "Undo").click();
+  expect((await deck(page)).textBoxes.kickoff[0].mediaId).toBe(id);
+});
+
+test("A failed automatic transfer leaves the original usable for manual retry and cross-date copy", async ({ page }) => {
+  const state = await legacyImage(page);
+  const before = state.deck.textBoxes.kickoff[0];
+  expect(before.mediaLocal).toBe(true);
+  state.failVerification = true;
+  await open(page, state);
+  await expect(image(page)).toHaveJSProperty("naturalWidth", 360);
+  await expect(page.locator("[data-presentation-media-status]")).toContainText("still local");
+  expect((await deck(page)).textBoxes.kickoff[0].mediaId).toBe(before.mediaId);
+  state.failVerification = false;
   await page.locator("[data-presentation-slide-actions-menu] > summary").click();
   await page.locator("[data-presentation-send-date]").fill(tomorrow);
   await page.locator("[data-presentation-send-slide]").click();
@@ -315,7 +428,7 @@ test("Legacy media stays local until explicitly shared, then the copied date rec
   const panel = page.getByRole("dialog", { name: "Share local files" });
   const select = panel.getByRole("checkbox", { name: /kickoff.png/ });
   await expect(select).not.toBeChecked();
-  expect(state.requests).toHaveLength(0);
+  expect(state.requests.filter(request => request.action === "upload")).toHaveLength(1);
   await select.check();
   await panel.locator("[data-share-selected]").click();
   await expect(panel).toContainText("Added");

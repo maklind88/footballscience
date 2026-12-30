@@ -2,10 +2,14 @@ import { escapeLineupHtml as esc } from './presentation-lineup-board.mjs';
 export const presentationTextColors = [['Black','#111827'],['White','#ffffff'],['Blue','#2563eb'],['Red','#dc2626'],['Green','#16a34a'],['Amber','#d97706']];
 export const presentationTextSizes = [16,18,20,22,24,26,28,30,32,34,36,40,44,48,52,56,60,64,72,80,88,96,104,112,120,128];
 export function renderStylePanel(style) {
+  const weights = [["400", "Regular"], ["500", "Medium"], ["700", "Bold"], ["900", "Heavy"]];
   return `<div class="presentation-style-inspector" role="group" aria-label="Style controls">
     <div class="presentation-style-selection" data-style-selection hidden><span class="presentation-style-selection-icon" data-style-selection-icon aria-hidden="true">Aa</span><div><small data-style-selection-kind>Text</small><strong data-style-selection-name></strong></div></div>
     <section class="presentation-style-type" data-style-text hidden><header><h3>Text size</h3><button type="button" data-style-size="" aria-label="Use automatic text size">Auto</button></header>
       <div class="presentation-style-size-stepper"><button type="button" data-style-size-step="-1" aria-label="Decrease text size">−</button><select data-presentation-active-font-size aria-label="Text size"><option value="">Auto</option>${presentationTextSizes.map(n=>`<option value="${n}">${n} pt</option>`).join('')}</select><button type="button" data-style-size-step="1" aria-label="Increase text size">+</button></div>
+      <div class="presentation-style-weights" role="group" aria-label="Font weight">
+        ${weights.map(([weight, name]) => `<button type="button" data-style-weight="${weight}" style="font-weight:${weight}" aria-pressed="false">${name}</button>`).join("")}
+      </div>
       <div class="presentation-style-text-color"><header><h3>Text color</h3><label class="presentation-style-custom-color"><input type="color" data-presentation-active-text-color aria-label="Text color" value="#111827"><span data-style-text-color-value>#111827</span></label></header>
         <div class="presentation-style-text-swatches" role="group" aria-label="Text color presets">${presentationTextColors.map(([name,color])=>`<button type="button" data-style-text-color="${color}" aria-label="${name} text" aria-pressed="false" style="--text-chip:${color}"></button>`).join('')}</div>
       </div>
@@ -41,7 +45,9 @@ export function createStylePanel({getRoot, getContext, applyStyle}) {
     node.querySelector('[data-style-shape]').hidden = !context.shape;
     node.querySelector('[data-style-selection]').hidden = !context.text && !context.shape;
     node.querySelector('[data-style-selection-name]').textContent = context.name;
-    node.querySelector('[data-style-selection-kind]').textContent = context.shape ? 'Shape' : 'Text';
+    node.querySelector('[data-style-selection-kind]').textContent = context.shape ? 'Shape' : context.selected ? 'Selected text' : 'Text';
+    node.querySelectorAll('[data-style-weight]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.styleWeight === context.weight)));
     node.querySelector('[data-style-selection-icon]').textContent = context.shape ? '◇' : 'Aa';
     if (size.value !== String(context.fontSize || '')) size.value = context.fontSize || '';
     size.disabled = !context.text;
@@ -67,6 +73,7 @@ export function createStylePanel({getRoot, getContext, applyStyle}) {
       if (event.type === 'click') {
         if (event.target.closest('[data-style-slide-toggle]')) { slideExpanded = !slideExpanded; sync(); return true; }
         const button = event.target.closest('button');
+        if (button?.hasAttribute('data-style-weight')) apply('fontWeight',button.dataset.styleWeight,`[data-style-weight="${button.dataset.styleWeight}"]`);
         if (button?.hasAttribute('data-style-text-color')) apply('textColor',button.dataset.styleTextColor,`[data-style-text-color="${button.dataset.styleTextColor}"]`);
         if (button?.hasAttribute('data-style-fit-box')) apply('fitBox','', '[data-presentation-active-font-size]');
         if (button?.hasAttribute('data-style-size')) apply('fontSize',button.dataset.styleSize,`[data-style-size="${button.dataset.styleSize}"]`);

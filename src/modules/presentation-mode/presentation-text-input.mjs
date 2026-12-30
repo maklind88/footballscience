@@ -1,6 +1,7 @@
 import { updateSlideTabTitle } from "./presentation-slide-navigator.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
-import { createPresentationTextEditing } from "./presentation-text-editing.mjs";
+import { createPresentationTextEditing, textValue } from "./presentation-text-editing.mjs";
+import { rememberTextSelection } from "./presentation-text-range.mjs";
 import {
   maxTextOverrideLength, maxTextBoxesPerSlide, normalizeDateValue, getSlideLabel,
 } from "./presentation-deck-defaults.mjs";
@@ -66,7 +67,7 @@ export function createPresentationTextInput(editor) {
       // explicit keyboard commit, never once per character.
       recordPresentationTextDraft(event.target.closest("[data-presentation-text-field]"));
       if (infoField.dataset.presentationInfoField === "title") {
-        updateSlideTabTitle(view.root, infoField, getSlideLabel(infoField.value));
+        updateSlideTabTitle(view.root, infoField, getSlideLabel(textValue(infoField)));
       }
       return;
     }
@@ -122,9 +123,12 @@ export function createPresentationTextInput(editor) {
     win, documentRef, getRoot: () => view.root, getContext: getPresentationTextDraftContext,
     getActiveRecordId: activeDraftRecordId, restoreTextBox,
     getScope: dependencies.getDraftScope, readSaved: readPresentationSavedText,
-    writeSaved: (context, value) => {
-      if (context.infoField) editor.fields.updateInfoSlideField(context.slideId, context.infoField, value, context);
-      else editor.fields.updateTextOverride(context.slideId, context.field, value, context);
+    readRuns: context => editor.decks.getDeckForDate(context.dateValue, context.meetingType)
+      .textFieldStyles?.[context.slideId]?.[context.field]?.runs,
+    writeSaved: (context, value, runs) => {
+      const options = { ...context, runs };
+      if (context.infoField) editor.fields.updateInfoSlideField(context.slideId, context.infoField, value, options);
+      else editor.fields.updateTextOverride(context.slideId, context.field, value, options);
       editor.selection.syncHistoryControls();
     },
   });
@@ -146,11 +150,11 @@ export function createPresentationTextInput(editor) {
     if (event.key !== "Enter" || !target?.closest?.("[data-presentation-text-field]")) {
       return false;
     }
-    return target.tagName === "INPUT" || Boolean(event.metaKey || event.ctrlKey);
+    return target.tagName === "INPUT" || target.dataset.presentationInfoField === "title" || Boolean(event.metaKey || event.ctrlKey);
   }
 
   function handleFocusout(event) {
-    editor.tools.inlineText.rememberSelection(event.target);
+    if (event.target.matches?.("[data-presentation-text-field]")) rememberTextSelection(event.target);
     commitPresentationTextField(event.target);
     textEditing.flush();
   }

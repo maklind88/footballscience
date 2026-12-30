@@ -6,6 +6,7 @@ import {
   isPresentationWriter,
   normalizeStore,
 } from "./presentation-deck-normalization.mjs";
+import { normalizeTextRuns } from "./presentation-text-runs.mjs";
 
 function parsePresentationStoreValue(value) {
   if (value && typeof value === "object") {
@@ -40,7 +41,21 @@ function getTextOverrideFieldUpdatedAt(deck = {}, slideId = "", field = "") {
   return String(deck.textOverrideUpdatedAt?.[slideId]?.[field] || deck.updatedAt || "").trim();
 }
 
-function mergeTextOverrideFieldsPreservingNewest(localDeck = {}, syncedDeck = {}) {
+// Ranges belong to the text they index. Change only the ranges when a field
+// wins over different text in the newer deck. Equal text may have a newer
+// style-only edit, so in that case keep all formatting from the newer deck.
+function carryTextRuns(styles, source, slideId, field, value, previous) {
+  if (value === previous) return;
+  const style = styles[slideId]?.[field];
+  const runs = source.textFieldStyles[slideId]?.[field]?.runs;
+  if (!style?.runs && !runs) return;
+  styles[slideId] = {
+    ...styles[slideId],
+    [field]: { ...style, runs: normalizeTextRuns(runs, value.length) },
+  };
+}
+
+function mergeTextOverrideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck, styles) {
   const textOverrides = {};
   const textOverrideUpdatedAt = {};
   const slideIds = new Set([
@@ -76,6 +91,7 @@ function mergeTextOverrideFieldsPreservingNewest(localDeck = {}, syncedDeck = {}
         ...(textOverrides[slideId] || {}),
         [field]: String(sourceDeck.textOverrides?.[slideId]?.[field] ?? "").slice(0, maxTextOverrideLength),
       };
+      carryTextRuns(styles, sourceDeck, slideId, field, textOverrides[slideId][field], baseDeck.textOverrides[slideId]?.[field]);
       if (sourceTimestamp) {
         textOverrideUpdatedAt[slideId] = {
           ...(textOverrideUpdatedAt[slideId] || {}),
@@ -95,7 +111,7 @@ function getInfoSlideFieldUpdatedAtMs(slide = {}, deck = {}, field = "") {
   return getPresentationTimestampMs(slide.fieldUpdatedAt?.[field] || deck.updatedAt);
 }
 
-function mergeInfoSlideFieldsPreservingNewest(localDeck = {}, syncedDeck = {}, baseDeck = {}, dateValue = "", meetingType = "team") {
+function mergeInfoSlideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck, styles, dateValue, meetingType) {
   const localById = new Map((localDeck.infoSlides || []).map((slide) => [slide.id, slide]));
   const syncedById = new Map((syncedDeck.infoSlides || []).map((slide) => [slide.id, slide]));
 
@@ -114,6 +130,9 @@ function mergeInfoSlideFieldsPreservingNewest(localDeck = {}, syncedDeck = {}, b
         || (localHasTimestamp === syncedHasTimestamp && localUpdatedAt >= syncedUpdatedAt);
       const source = useLocal ? localSlide : syncedSlide;
       merged[field] = clonePlain(source[field]);
+      if (field === "title" || field === "body") {
+        carryTextRuns(styles, useLocal ? localDeck : syncedDeck, baseSlide.id, "info." + field, merged[field], baseSlide[field]);
+      }
       const timestamp = String(source.fieldUpdatedAt?.[field] || "").trim();
       if (timestamp) merged.fieldUpdatedAt[field] = timestamp;
     });
@@ -153,13 +172,15 @@ function mergePresentationDeckBucket(localDecks = {}, syncedDecks = {}, meetingT
     const localUpdatedAt = getPresentationTimestampMs(localDeck.updatedAt);
     const syncedUpdatedAt = getPresentationTimestampMs(syncedDeck.updatedAt);
     const baseDeck = syncedUpdatedAt > localUpdatedAt ? syncedDeck : localDeck;
-    const mergedOverrides = mergeTextOverrideFieldsPreservingNewest(localDeck, syncedDeck);
-    const mergedInfoSlides = mergeInfoSlideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck, dateValue, meetingType);
+    const textFieldStyles = Object.assign(Object.create(null), baseDeck.textFieldStyles);
+    const mergedOverrides = mergeTextOverrideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck, textFieldStyles);
+    const mergedInfoSlides = mergeInfoSlideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck, textFieldStyles, dateValue, meetingType);
 
     decks[dateValue] = normalizeDeck(
       {
         ...baseDeck,
         ...mergedOverrides,
+        textFieldStyles,
         infoSlides: mergedInfoSlides,
       },
       dateValue,

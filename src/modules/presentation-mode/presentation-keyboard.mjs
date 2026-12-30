@@ -22,6 +22,13 @@ export function createPresentationKeyboard(editor) {
       return;
     }
     if (navigateEditingTools(event)) return;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key?.toLowerCase() === "b"
+      && !state.presenting && event.target.matches?.("[data-presentation-text-field]")) {
+      event.preventDefault();
+      const weight = editor.selection.getActiveTextStyle().fontWeight || documentRef.defaultView.getComputedStyle(event.target).fontWeight;
+      editor.selection.updateActiveTextStyle("fontWeight", Number(weight) >= 600 ? "400" : "700");
+      return;
+    }
     // Native controls own activation/navigation keys; Space must not change the
     // slide instead of opening a menu or activating its focused button.
     if (event.target.closest?.(".presentation-control-bar") && [" ", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"].includes(event.key)) {

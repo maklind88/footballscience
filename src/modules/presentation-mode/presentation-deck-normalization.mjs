@@ -7,6 +7,7 @@ import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { normalizeLineupBoard } from "./presentation-lineup-board.mjs";
 import { normalizeBuildUp } from "./presentation-build-up.mjs";
 import { normalizeMotion } from "./presentation-motion.mjs";
+import { normalizeTextRuns, textWeights } from "./presentation-text-runs.mjs";
 import { imageBounds } from "./presentation-image-bounds.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import {
@@ -91,7 +92,8 @@ export function normalizeTextFieldStyles(textFieldStyles = {}) {
       const normalized = {
         motion: normalizeMotion(textStyle.motion),
         fontSize: textStyle.fontSize ? normalizeFontSize(textStyle.fontSize) : "",
-        fontWeight: ["400", "700"].includes(textStyle.fontWeight) ? textStyle.fontWeight : "",
+        fontWeight: textWeights.includes(textStyle.fontWeight) ? textStyle.fontWeight : "",
+        runs: normalizeTextRuns(textStyle.runs),
         textAlign: ["left", "center", "right"].includes(textStyle.textAlign) ? textStyle.textAlign : "",
         textColor: textStyle.textColor ? normalizeHexColor(textStyle.textColor, "") : "",
         textColorExplicit: textStyle.textColorExplicit === true ? true : "",

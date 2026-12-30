@@ -21,10 +21,8 @@ export function createPresentationEditorTools(editor) {
   const inlineText = createInlineTextTools({
     win, getRoot: () => view.root, getField: editor.selection.getActiveTextElement, getStyle: editor.selection.getActiveTextStyle,
     apply: (field, value) => {
-      editor.text.textEditing.leave();
-      if (editor.text.textEditing.hasPendingChanges()) return;
       editor.selection.updateActiveTextStyle(field, value);
-      if (String(editor.selection.getActiveTextStyle()[field] || "") !== String(value)) throw new Error("Style not saved");
+      if (value && String(editor.selection.getActiveTextStyle()[field] || "") !== String(value)) throw new Error("Style not saved");
     },
     done: () => {
       editor.selection.getActiveTextElement()?.blur?.();
@@ -37,13 +35,15 @@ export function createPresentationEditorTools(editor) {
       const element = editor.selection.getActiveTextElement(), shape = editor.selection.getActiveShape();
       const rootSize = parseFloat(win.getComputedStyle?.(documentRef.documentElement).fontSize) || 16;
       const renderedSize = element ? (parseFloat(win.getComputedStyle?.(element).fontSize) || 56) / rootSize * 16 : 56;
+      const style = editor.selection.getActiveTextStyle();
       return { key: `${state.meetingType}:${state.dateValue}:${state.slideIndex}:${state.activeShapeTarget?.shapeId || state.activeTextTarget?.field || ''}`,
-        text: Boolean(element), shape: Boolean(shape), fontSize: editor.selection.getActiveTextStyle().fontSize,
+        text: Boolean(element), shape: Boolean(shape), fontSize: style.fontSize, selected: style.selected,
+        weight: style.fontWeight || (element && win.getComputedStyle(element).fontWeight),
         textOverflow: Boolean(element?.closest('.presentation-free-text-box-shell.is-text') && (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2)),
         renderedSize, name: shape ? assetByType.get(shape.type)?.label || 'Shape' : element?.getAttribute('aria-label') || 'Text' };
     },
     applyStyle: (kind, value) => {
-      if (kind === 'fontSize' || kind === 'textColor') editor.selection.updateActiveTextStyle(kind, value);
+      if (kind === 'fontSize' || kind === 'textColor' || kind === 'fontWeight') editor.selection.updateActiveTextStyle(kind, value);
       else if (kind === 'fitBox') editor.boxes.fitActiveTextBox();
       else if (kind === 'opacity') editor.shapes.updateActiveShapeStyle('opacity', value);
       else editor.fields.updateCurrentSlideStyle(kind, value);

@@ -1,4 +1,5 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
+import { renderTextRuns, textWeights } from "./presentation-text-runs.mjs";
 import { createPresentationBlockRenderer } from "./presentation-block-renderer.mjs";
 import { createPresentationObjectsRenderer } from "./presentation-objects-renderer.mjs";
 import { createPresentationControlsRenderer } from "./presentation-controls-renderer.mjs";
@@ -161,7 +162,7 @@ export function createPresentationModeRenderer(options = {}) {
     if (extraStyle) {
       declarations.push(String(extraStyle).replace(/;+$/g, ""));
     }
-    if (["400", "700"].includes(style.fontWeight)) declarations.push("font-weight: " + style.fontWeight);
+    if (textWeights.includes(style.fontWeight)) declarations.push("font-weight: " + style.fontWeight);
     if (["left", "center", "right"].includes(style.textAlign)) declarations.push("text-align: " + style.textAlign);
     if (style.fontSize) {
       const remSize = `${Number((Number(normalizeFontSize(style.fontSize)) / 16).toFixed(3))}rem`;
@@ -186,7 +187,7 @@ export function createPresentationModeRenderer(options = {}) {
       );
     }
     if (style.width) {
-      declarations.push("display: inline-flex");
+      declarations.push(style.runs?.length ? "display: inline-block" : "display: inline-flex");
       declarations.push("align-items: center");
       declarations.push(`width: calc(var(--presentation-slide-width, 1px) * ${Number(style.width) / 100})`);
       declarations.push("max-width: calc(var(--presentation-slide-width, 1px) * .94)");
@@ -224,7 +225,8 @@ export function createPresentationModeRenderer(options = {}) {
       ? `data-presentation-text-object="${escapeHtml(field)}"`
       : "";
     const mergedAttributes = mergeAttributes(attributes, styleAttribute, objectAttributes, editableAttributes);
-    return `<${tagName}${mergedAttributes ? ` ${mergedAttributes}` : ""}>${escapeHtml(value)}${renderTextFieldControls(model, slide, field, options)}</${tagName}>`;
+    const text = renderTextRuns(value, getTextFieldStyle(slide, field), escapeHtml);
+    return `<${tagName}${mergedAttributes ? ` ${mergedAttributes}` : ""}>${text}${renderTextFieldControls(model, slide, field, options)}</${tagName}>`;
   }
 
   function renderEditableTextArea(model = {}, slide = {}, field = "", fallback = "", attributes = "", options = {}) {
@@ -239,7 +241,8 @@ export function createPresentationModeRenderer(options = {}) {
       ? `data-presentation-text-object="${escapeHtml(field)}"`
       : "";
     const mergedAttributes = mergeAttributes(attributes, styleAttribute, objectAttributes, editableAttributes);
-    return `<div${mergedAttributes ? ` ${mergedAttributes}` : ""}>${escapeHtml(value)}${renderTextFieldControls(model, slide, field, options)}</div>`;
+    const text = renderTextRuns(value, getTextFieldStyle(slide, field), escapeHtml);
+    return `<div${mergedAttributes ? ` ${mergedAttributes}` : ""}>${text}${renderTextFieldControls(model, slide, field, options)}</div>`;
   }
 
   const { renderContextMenu, renderControlBar, renderFooter, renderTextToolbar } =

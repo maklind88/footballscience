@@ -177,6 +177,11 @@ export function createPresentationModeController(dependencies = {}) {
     documentRef.addEventListener("focus", editor.text.handleFocusin, true);
     documentRef.addEventListener("focusin", editor.text.handleFocusin, true);
     documentRef.addEventListener("focusout", editor.text.handleFocusout, true);
+    documentRef.addEventListener("selectionchange", () => {
+      if (state.isOpen && !state.presenting && documentRef.activeElement?.matches?.("[data-presentation-text-field]")) {
+        editor.tools.inlineText.sync();
+      }
+    });
     win?.addEventListener?.("pagehide", editor.text.textEditing.flush);
     win?.addEventListener?.("beforeunload", editor.text.textEditing.beforeUnload);
     documentRef.addEventListener("input", editor.text.handleInput);

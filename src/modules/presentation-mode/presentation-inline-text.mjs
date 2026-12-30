@@ -113,7 +113,8 @@ export function createInlineTextTools({ win, getRoot, getField, getStyle, apply,
     select.options[0].textContent = style.fontSize ? "Auto" : "Auto · " + size;
     current.smaller = [...presentationTextSizes].reverse().find(n => n < size);
     current.larger = presentationTextSizes.find(n => n > size);
-    current.bold = Number(computed.fontWeight) >= 600;
+    current.bold = Number(style.fontWeight || computed.fontWeight) >= 600;
+    bar.toggleAttribute("data-has-selection", Boolean(style.selected));
     current.align = alignments.includes(computed.textAlign) ? computed.textAlign : "left";
     const control = key => bar.querySelector('[data-inline-action="' + key + '"]');
     control("smaller").disabled = !current.smaller;
@@ -146,12 +147,6 @@ export function createInlineTextTools({ win, getRoot, getField, getStyle, apply,
     const selectedSize = select ? event.target.value : "";
     const refocus = bar.contains(field.ownerDocument.activeElement) && button;
     try {
-      // The native size picker takes focus. Return to the same editable node
-      // before rendering so its selection and scroll position can be retained.
-      if (select && bar.contains(field.ownerDocument.activeElement)) {
-        field.focus({ preventScroll: true });
-        current?.restoreSelection?.();
-      }
       if (select) apply("fontSize", selectedSize);
       else if (action === "bold") apply("fontWeight", current.bold ? "400" : "700");
       else if (action === "align") apply("textAlign", alignments[(alignments.indexOf(current.align) + 1) % 3]);
@@ -165,16 +160,5 @@ export function createInlineTextTools({ win, getRoot, getField, getStyle, apply,
     }
     return true;
   }
-  function rememberSelection(field) {
-    if (!current || current.field !== field) return;
-    const selection = field.ownerDocument.getSelection();
-    if (!field.contains(selection?.anchorNode) || !field.contains(selection?.focusNode)) return;
-    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
-    current.restoreSelection = () => {
-      if (field.contains(anchorNode) && field.contains(focusNode)) {
-        selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
-      }
-    };
-  }
-  return { sync, handle, clear, rememberSelection };
+  return { sync, handle, clear };
 }

@@ -1,5 +1,6 @@
 import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { renderBuildUp } from "./presentation-build-up.mjs";
+import { renderTextRuns } from "./presentation-text-runs.mjs";
 import { normalizeBirthdayAge } from "./presentation-birthday-slide.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import {
@@ -198,8 +199,21 @@ export function createPresentationInfoRenderer({
     };
     const titleValue = String(infoSlide.title ?? "");
     const bodyValue = infoSlide.body || "";
+    // Keep native inputs for plain text. Only formatted fields need inline spans.
+    function richField(name, value) {
+      const key = "info." + name;
+      const multiline = name === "body";
+      return `<div class="presentation-info-${name}" data-presentation-info-field="${name}"
+        data-presentation-info-id="${escapeHtml(infoSlide.id)}" data-presentation-slide-id="${escapeHtml(frameSlide.id)}"
+        data-presentation-motion-field="${key}" data-presentation-text-field="${key}"
+        ${multiline ? 'data-presentation-text-multiline="true" aria-multiline="true"' : ""}
+        ${getActiveTextAttribute(model, frameSlide, key)} ${getTextFieldStyleAttribute(frameSlide, key)}
+        ${readonly ? 'contenteditable="false" readonly' : 'role="textbox" contenteditable="true" spellcheck="true"'}
+        aria-label="Info slide ${multiline ? "content" : "title"}">${renderTextRuns(value, slide.textFieldStyles[key], escapeHtml)}</div>`;
+    }
     const titleMarkup = systemSlide
       ? `<h1 class="presentation-info-title">${escapeHtml(titleValue)}</h1>`
+      : slide.textFieldStyles?.["info.title"]?.runs?.length ? richField("title", titleValue)
       : `<input
             class="presentation-info-title"
             value="${escapeHtml(titleValue)}"
@@ -215,6 +229,7 @@ export function createPresentationInfoRenderer({
           />`;
     const bodyMarkup = systemSlide
       ? `<p class="presentation-info-body">${escapeHtml(bodyValue).replaceAll("\n", "<br>")}</p>`
+      : slide.textFieldStyles?.["info.body"]?.runs?.length ? richField("body", bodyValue)
       : `<textarea
             class="presentation-info-body"
             data-presentation-info-field="body"

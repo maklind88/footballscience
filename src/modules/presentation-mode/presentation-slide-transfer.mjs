@@ -4,6 +4,7 @@ import { normalizeSlideOrder } from "./presentation-deck-normalization.mjs";
 const slideScopedFields = [
   "shapes",
   "slideStyles",
+  "slideTransitions",
   "textBoxes",
   "textFieldStyles",
   "textOverrides",
@@ -96,6 +97,7 @@ export function removePresentationSlides(deck, keys) {
   };
   for (const field of slideScopedFields) {
     next[field] = Object.fromEntries(Object.entries(getDataObject(deck[field])).filter(([id]) => !keys.has(id)));
+    if (field === "slideTransitions" && !Object.keys(next[field]).length) delete next[field];
   }
   return next;
 }

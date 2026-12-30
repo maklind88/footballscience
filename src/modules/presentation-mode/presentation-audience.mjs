@@ -1,6 +1,7 @@
 import { displayFragment } from "./presentation-display-fragment.mjs";
 import { sizePresentationStage, fitPresentationText } from "./presentation-stage-layout.mjs";
 import { createMotionPlayback } from "./presentation-motion.mjs";
+import { playTransition, snapshotSlide } from "./presentation-transition-visuals.mjs";
 import { updateBuildUp } from "./presentation-build-up.mjs";
 import { bindAudienceVideo } from "./presentation-display-video.mjs";
 import { applyAudienceTactics, fitAudienceTactics } from "./presentation-display-tactics.mjs";
@@ -13,7 +14,8 @@ const fullscreen = document.querySelector("[data-audience-fullscreen]");
 const external = document.querySelector("[data-audience-external]");
 const playback = createMotionPlayback(window, { follower: true });
 const id = location.hash.slice(1);
-let channel, revision, video, buildUp, step, watchdog, lastSeen, observer;
+let channel, revision, video, buildUp, step, watchdog, lastSeen, observer, stopTransition;
+let transitionSource, transitionStart;
 const isFullscreen = () => Boolean(document.fullscreenElement);
 
 function send(kind, extra = {}) {
@@ -33,6 +35,8 @@ function end(reason, close = false) {
   channel = null;
   clearInterval(watchdog);
   observer?.disconnect();
+  stopTransition?.();
+  stopTransition = transitionSource = transitionStart = null;
   video?.stop();
   playback.stop();
   stage.replaceChildren();
@@ -59,6 +63,12 @@ function show(data) {
     end("Slide unavailable. Reconnect from Presenter Display.");
     return;
   }
+  stopTransition?.();
+  if (!data.transition) transitionSource = null;
+  else if (transitionStart !== data.transition.startedAt) {
+    transitionSource = snapshotSlide(stage, data.transition.type);
+  }
+  transitionStart = data.transition?.startedAt;
   video?.stop();
   playback.stop();
   shell.classList.toggle("is-paths-hidden", !data.paths);
@@ -78,6 +88,10 @@ function show(data) {
     if (!document.fullscreenEnabled) manualControls();
   }
   resize();
+  stopTransition = playTransition(stage, transitionSource, data.transition, () => {
+    stopTransition = transitionSource = null;
+  });
+  if (!stopTransition) transitionSource = null;
 }
 
 function receive({ data }) {

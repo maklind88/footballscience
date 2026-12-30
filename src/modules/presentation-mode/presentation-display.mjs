@@ -40,11 +40,11 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     detachTactics = null;
   }
 
-  function publish() {
+  function publish(transition) {
     detach();
     if (!frame || !active || !["connected", "fullscreen"].includes(status)) return;
     revision++;
-    send("slide", { ...frame, ...position });
+    send("slide", { ...frame, ...position, ...(transition && { transition }) });
     video = bindDisplayVideo(active, payload => send("video", payload));
     detachTactics = bindDisplayTactics(active, payload => send("tactics", payload));
   }
@@ -105,7 +105,7 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     }
   }
 
-  function mount(root, model, settings, nextIndex, step, cursor, startedAt) {
+  function mount(root, model, settings, nextIndex, step, cursor, startedAt, transition) {
     active = root.querySelector("[data-presentation-stage] > .presentation-slide");
     position = { step, cursor, startedAt };
     frame = frameFor(model, settings, renderSlide);
@@ -114,7 +114,7 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
       status, settings, nextLabel: next?.infoSlide?.title || next?.label || "",
       preview: next ? renderSlide({ ...model, presenter: false, dualDisplay: false, buildStep: 0, slideIndex: nextIndex }) : "",
     });
-    publish();
+    publish(transition);
   }
 
   function sync(step, cursor, startedAt) {

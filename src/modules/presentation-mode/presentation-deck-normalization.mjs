@@ -7,6 +7,7 @@ import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { normalizeLineupBoard } from "./presentation-lineup-board.mjs";
 import { normalizeBuildUp } from "./presentation-build-up.mjs";
 import { normalizeMotion } from "./presentation-motion.mjs";
+import { transitionFields } from "./presentation-transition-settings.mjs";
 import { normalizeTextRuns, textWeights } from "./presentation-text-runs.mjs";
 import { imageBounds } from "./presentation-image-bounds.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
@@ -240,6 +241,7 @@ export function normalizeDeck(deck = {}, dateValue = "", meetingType = "team") {
     slideOrder: normalizeSlideOrder(deck.slideOrder),
     shapes: normalizeShapes(deck.shapes),
     slideStyles: normalizeSlideStyles(deck.slideStyles),
+    ...transitionFields(deck.slideTransitions),
     textBoxes: normalizeTextBoxes(deck.textBoxes),
     textFieldStyles: normalizeTextFieldStyles(deck.textFieldStyles),
     textOverrides: normalizeTextOverrides(deck.textOverrides),

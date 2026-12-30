@@ -1,4 +1,50 @@
 @import url("./presentation-motion-sort.css");
+@import url("./presentation-transition-panel.css");
+
+.presentation-stage:has([data-transition-preview-stage]),
+.presentation-stage[data-transition-running] {
+  position: relative;
+  isolation: isolate;
+}
+.presentation-stage[data-transition-running] {
+  clip-path: inset(max(0px, (100% - var(--presentation-slide-height)) / 2) max(0px, (100% - var(--presentation-slide-width)) / 2));
+}
+.presentation-transition-layer,
+[data-transition-preview-stage] {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--presentation-slide-width);
+  height: var(--presentation-slide-height);
+  overflow: hidden;
+}
+.presentation-stage > .presentation-transition-layer { z-index: -1; pointer-events: none; }
+[data-transition-preview-stage] { z-index: 50; border-radius: 8px; cursor: pointer; }
+[data-transition-preview-stage] > .presentation-transition-layer { width: 100%; height: 100%; }
+
+.presentation-control-bar .presentation-motion-panel .presentation-motion-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: #0b161f;
+  border-radius: 10px;
+  padding: 4px;
+}
+.presentation-control-bar .presentation-motion-panel .presentation-motion-tabs button {
+  min-height: 33px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #b4c8d4;
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.presentation-control-bar .presentation-motion-panel .presentation-motion-tabs [aria-pressed="true"] {
+  color: #e5fff2;
+  background: #285347;
+}
 
 .presentation-control-bar.is-organized [data-presentation-motion-menu] > .presentation-menu-panel { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); }
 @media (min-width: 761px) and (max-width: 1200px) {

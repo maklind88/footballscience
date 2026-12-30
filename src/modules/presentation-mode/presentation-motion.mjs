@@ -142,7 +142,7 @@ export function createMotionPlayback(win = {}, { follower = false, onTick = () =
   return {
     status() { return { preview, ...clock.status() }; },
     seek: clock.seek,
-    mount(nextRoot, model) {
+    mount(nextRoot, model, readyAt = 0) {
       clearTargets();
       root = nextRoot;
       lastSlide = model.slideIndex >= model.slides.length - 1; firstSlide = model.slideIndex === 0;
@@ -152,7 +152,7 @@ export function createMotionPlayback(win = {}, { follower = false, onTick = () =
       if (restart) preview = false;
       key = nextKey;
       bindTargets(model.presenting || preview ? motionTimeline(slide?.textFieldStyles) : []);
-      clock.mount(timeline, restart, model.presenting && !follower);
+      clock.mount(timeline, restart, model.presenting && !follower, readyAt);
     },
     step(direction = 1) { return clock.step(direction); },
     preview(nextRoot, model) {

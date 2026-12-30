@@ -2,15 +2,15 @@ import { bindMotionSort } from "./presentation-motion-sort.mjs";
 import { maxMotionTime, minMotionTime } from "./presentation-motion-timing.mjs";
 import { motionTimeline } from "./presentation-motion.mjs";
 
-function bindSeconds(input, minimum, commit) {
+export function bindSeconds(input, minimum, commit, maximum = maxMotionTime) {
   let previous = input.value;
   input.oninput = () => input.setCustomValidity("");
   input.onchange = () => {
     const raw = input.value.trim().replace(",", ".");
     const ms = Math.round(Number(raw) * 1000);
-    if (!/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(raw) || ms < minimum || ms > maxMotionTime) {
+    if (!/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(raw) || ms < minimum || ms > maximum) {
       input.value = previous;
-      input.setCustomValidity(`Enter ${minimum / 1000}–${maxMotionTime / 1000} seconds, up to 3 decimals.`);
+      input.setCustomValidity(`Enter ${minimum / 1000}–${maximum / 1000} seconds, up to 3 decimals.`);
       input.reportValidity();
       return;
     }

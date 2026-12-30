@@ -21,7 +21,7 @@ export function renderObjectTools(model, popover) {
   return popover('Players', renderPlayerLibrary(players), 'data-presentation-players-menu', { icon: 'players' })
     + popover('Animate', '<div data-presentation-motion-panel class="presentation-motion-panel"></div>', 'data-presentation-motion-menu', { icon: 'animate' });
 }
-export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, saveStyles, insertPlayer, playback, render }) {
+export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, saveStyles, insertPlayer, playback, render, transitionEditor }) {
   let pending = null, drag = null;
   let selectedDuration = 600, scope = "", chosen = null;
   function context() { const model = getModel(); const slide = model.slides[model.slideIndex]; return { model, slide, styles: slide?.textFieldStyles || {} }; }
@@ -38,6 +38,12 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
     const root = getRoot(), panel = root?.querySelector('[data-presentation-motion-panel]'); if (!panel) return;
     const { model, slide, styles } = context(); if (model.presenting) return;
     if (pending && (pending.slideId !== slide.id || pending.dateValue !== model.dateValue)) { pending = null; drag = null; }
+    const tabs = transitionEditor.tabs(panel, slide, playback.status().preview || pending);
+    panel.parentElement.classList.toggle("is-motion-preview", playback.status().preview);
+    if (tabs && panel.dataset.tab === "transition") {
+      transitionEditor.mount(panel, tabs, model);
+      return;
+    }
     const target = getTarget(); const steps = motionTimeline(styles);
     const elements = new Map();
     for (const el of root.querySelectorAll('[data-presentation-motion-field]')) {
@@ -67,8 +73,7 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       return "“" + labels.get(step.field).slice(step.range.start, step.range.end).trim() + "”";
     };
     const focusPreview = playback.status().preview && panel.contains(panel.ownerDocument.activeElement);
-    panel.parentElement.classList.toggle("is-motion-preview", playback.status().preview);
-    panel.innerHTML = renderMotionPanel({ targets, selected: el ? target.field : '', steps, name, text, scope,
+    panel.innerHTML = tabs + renderMotionPanel({ targets, selected: el ? target.field : '', steps, name, text, scope,
       duration: selectedDuration, pending, atLimit, playback: playback.status() });
     if (!playback.status().preview) {
       bindMotionControls(panel, { slide, model, steps, context, saveSteps, sync,
@@ -109,6 +114,14 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
         return false;
       }
       const button = event.target.closest('button'); if (!button) return false;
+      if (button.hasAttribute("data-motion-tab")) {
+        const panel = button.closest("[data-presentation-motion-panel]");
+        panel.dataset.tab = button.dataset.motionTab;
+        sync();
+        panel.parentElement.scrollTop = 0;
+        panel.querySelector('[data-motion-tab][aria-pressed="true"]')?.focus({ preventScroll: true });
+        return true;
+      }
       if (button.hasAttribute('data-presentation-insert-player')) { this.cancel(); playback.stop(); insertPlayer(button.dataset.presentationInsertPlayer); return true; }
       const { model, styles } = context();
       if (model.presenting) return false;

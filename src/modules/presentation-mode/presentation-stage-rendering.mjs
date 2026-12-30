@@ -122,7 +122,7 @@ export function createPresentationStageRendering(editor) {
     observeStageMetrics();
     schedulePresentingTextFit();
     editor.leaderboard.scheduleLeaderboardRefresh(model);
-    editor.tools.motionPlayback.mount(currentRoot, model);
+    editor.tools.motionPlayback.mount(currentRoot, model, editor.player.playbackSession.readyAt());
     editor.player.playbackSession.mount(currentRoot, model);
     restoreSlideNavigation(currentRoot, retainedNavigation);
     editor.player.thumbnails.mount(currentRoot, model);

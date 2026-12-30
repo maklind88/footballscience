@@ -33,6 +33,7 @@ export function motionGroups(steps) {
 // the reached position and the start time, including on reconnection.
 export function createMotionClock(win, paint, onTick) {
   let groups = [], cursor = 0, group = 0, startedAt = null, timer = null;
+  let steps = [], endsAt = 0;
   const now = () => (win.Date || Date).now();
   const current = () => groups[group - 1];
   const pending = () => cursor < (current()?.end ?? 0);
@@ -42,7 +43,7 @@ export function createMotionClock(win, paint, onTick) {
   }
   function status() {
     return { cursor, total: groups.at(-1)?.end || 0, group, groups: groups.length,
-      pending: pending(), startedAt, automatic: Boolean(groups[0]?.automatic) };
+      pending: pending(), startedAt, endsAt, automatic: Boolean(groups[0]?.automatic) };
   }
   function due(index) {
     return startedAt + current().offsets[index - current().start];
@@ -50,7 +51,11 @@ export function createMotionClock(win, paint, onTick) {
   function advance(reset = false) {
     const previous = cursor;
     const time = now();
-    while (pending() && due(cursor) <= time) cursor++;
+    while (pending() && due(cursor) <= time) {
+      // The last step to start is not necessarily the last one to finish.
+      endsAt = Math.max(endsAt, due(cursor) + steps[cursor].duration);
+      cursor++;
+    }
     paint(previous, reset);
     if (!pending()) return;
     timer = win.setTimeout(() => {
@@ -59,25 +64,27 @@ export function createMotionClock(win, paint, onTick) {
       onTick();
     }, Math.max(0, due(cursor) - now()));
   }
-  function begin(reset = false) {
+  function begin(reset = false, readyAt = 0) {
     group++;
-    startedAt = now();
+    startedAt = Math.max(now(), readyAt);
     advance(reset);
   }
   function settle(index) {
     cancel();
     group = index;
     startedAt = null;
+    endsAt = 0;
     cursor = current()?.end || 0;
     paint(0, true);
   }
-  function mount(steps, restart, autoplay) {
+  function mount(nextSteps, restart, autoplay, readyAt = 0) {
     cancel();
+    steps = nextSteps;
     groups = motionGroups(steps);
     if (restart) {
-      cursor = group = 0;
+      cursor = group = endsAt = 0;
       startedAt = null;
-      if (autoplay && groups[0]?.automatic) return begin(true);
+      if (autoplay && groups[0]?.automatic) return begin(true, readyAt);
     }
     if (!current() || startedAt === null) return settle(Math.min(group, groups.length));
     // Repainting the same slide must not restart a delay or lose a running fade.
@@ -109,5 +116,5 @@ export function createMotionClock(win, paint, onTick) {
     if (startedAt === null || !current() || index < current().start || index >= cursor) return Infinity;
     return Math.max(0, now() - due(index));
   }
-  return { mount, step, seek, elapsed, status, stop() { cancel(); groups = []; group = cursor = 0; startedAt = null; } };
+  return { mount, step, seek, elapsed, status, stop() { cancel(); groups = []; steps = []; group = cursor = endsAt = 0; startedAt = null; } };
 }

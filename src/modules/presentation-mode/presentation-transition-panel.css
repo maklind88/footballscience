@@ -1,0 +1,151 @@
+.presentation-control-bar .presentation-transition-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  color: #e5eef2;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.presentation-transition-panel .presentation-transition-destination,
+.presentation-control-bar .presentation-transition-panel .presentation-transition-seconds {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  color: #b5c8d2;
+  white-space: nowrap;
+}
+.presentation-transition-panel .presentation-transition-destination strong {
+  color: #e5eef2;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.presentation-transition-effects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.presentation-control-bar .presentation-transition-panel button {
+  padding: 6px;
+  min-width: 0;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  background: transparent;
+  color: #cedce3;
+}
+.presentation-control-bar .presentation-transition-effects button[data-transition-effect] {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 9px 2px 7px;
+  background: #1c2d37;
+  border-color: #344750;
+  border-radius: 10px;
+}
+.presentation-control-bar .presentation-transition-effects [data-transition-effect] > svg {
+  width: 56px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  stroke: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.presentation-transition-start {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 10px;
+  background: #0b161f;
+  padding: 3px;
+}
+.presentation-control-bar .presentation-transition-panel button[aria-pressed="true"] {
+  color: #a5efc9;
+  background: #21413a;
+  border-color: #65c99c;
+}
+.presentation-control-bar .presentation-transition-effects button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 4px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: solid #a5efc9;
+  border-width: 0 2px 2px 0;
+}
+.presentation-control-bar .presentation-transition-panel button:not(:disabled):hover {
+  background: #2a404b;
+  border-color: #7fabbc;
+}
+.presentation-control-bar .presentation-transition-panel .presentation-transition-time {
+  position: relative;
+  display: block;
+  width: 98px;
+}
+.presentation-control-bar .presentation-transition-time input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid #3b505d;
+  border-radius: 7px;
+  background: #0e1c26;
+  color: #eef5fa;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding: 0 26px 0 6px;
+}
+.presentation-transition-time > span {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9db3be;
+  pointer-events: none;
+}
+.presentation-transition-seconds:has(input:disabled) { opacity: .58; }
+.presentation-transition-panel [data-transition-error] { color: #ffb7a8; white-space: normal; }
+.presentation-transition-panel [data-transition-error]:empty { display: none; }
+.presentation-control-bar .presentation-transition-panel button[data-transition-preview] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  color: #e2f2f7;
+  background: #233a43;
+  border-color: #3c5862;
+}
+.presentation-control-bar .presentation-transition-panel [data-transition-preview] svg {
+  width: 15px;
+  height: 15px;
+  fill: #a5efc9;
+  stroke: none;
+}
+@media (max-width: 380px) {
+  .presentation-control-bar .presentation-transition-panel button { font-size: 11px; }
+  .presentation-control-bar .presentation-transition-effects [data-transition-effect] > svg { width: 46px; }
+  .presentation-control-bar .presentation-transition-effects button[aria-pressed="true"]::after { right: 6px; }
+}
+@media (max-height: 760px) {
+  .presentation-control-bar .presentation-transition-panel { gap: 8px; }
+}

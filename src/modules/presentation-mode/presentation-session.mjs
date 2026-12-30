@@ -1,6 +1,7 @@
 import { bindBuildUpDrag, buildUpLabels, updateBuildUp } from "./presentation-build-up.mjs";
 import { createCoachNotes } from "./presentation-coach-notes.mjs";
 import { createPresenterDisplay } from "./presentation-display.mjs";
+import { createSlideTransitions } from "./presentation-transition-playback.mjs";
 import { openSessionCheck, sessionCheck, skipVideo } from "./presentation-session-check.mjs";
 
 const last = buildUpLabels.length - 1;
@@ -13,8 +14,12 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
   let presenter = false, step = 0, key = "", missing = new Set(), settings = defaults;
   const slide = () => model?.slides[model.slideIndex];
   const tactical = () => slide()?.infoSlide?.layout === "build-up";
+  const transitions = createSlideTransitions(win, () => {
+    if (model?.presenting && root?.isConnected) advance(1);
+  });
 
   function reset() {
+    transitions.reset();
     display?.reset();
     display = null;
     detach?.();
@@ -41,6 +46,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     }
     const current = next.slides[next.slideIndex];
     const id = JSON.stringify([next.dateValue, next.meetingType, current?.id, next.presenting]);
+    transitions.beforeRender(next, key !== id);
     if (key !== id) step = 0;
     key = id;
     next.presenter = presenter;
@@ -72,11 +78,13 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
 
   function sync(timed = false) {
     if (!model?.presenting) return;
-    const { cursor, total, group, groups, startedAt, pending, automatic } = motion.status();
+    const { cursor, total, group, groups, startedAt, endsAt, pending, automatic } = motion.status();
     display?.sync(step, cursor, startedAt);
     const build = tactical();
     const more = build && step < last;
     const next = model.slides[findSlide(1)];
+    transitions.sync(slide(), Boolean(next) && !more && cursor === total, endsAt,
+      build && !more ? root.querySelector("[data-presentation-stage] .presentation-build-up") : null);
     const nextTitle = next?.infoSlide?.layout === "build-up" ? "Build-up · " + buildUpLabels[0] : next?.infoSlide?.title || next?.label;
     const nextLabel = more ? buildUpLabels[step + 1] : pending ? "Automatic · Step " + (cursor + 1)
       : group < groups ? "Click " + (group + 1 - Number(automatic && group > 0)) : nextTitle;
@@ -134,7 +142,8 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
         },
       });
     }
-    display?.mount(root, model, settings, findSlide(1), step, motion.status().cursor, motion.status().startedAt);
+    const transition = transitions.mount(root);
+    display?.mount(root, model, settings, findSlide(1), step, motion.status().cursor, motion.status().startedAt, transition);
     sync();
   }
 
@@ -155,6 +164,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     if (model.presenting && direction > 0 && motion.step()) return sync();
     const next = findSlide(direction);
     if (next >= 0) {
+      if (model.presenting) transitions.prepare(root, slide(), model.slides[next], direction);
       go(next);
       if (direction < 0 && model.presenting && tactical()) setStep(last);
     }
@@ -204,5 +214,5 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     });
   }
 
-  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary, syncTiming: () => sync(true) };
+  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary, syncTiming: () => sync(true), readyAt: transitions.readyAt };
 }

@@ -4,6 +4,7 @@ import { isTrainingDay } from "../periodization/periodization-reuse.mjs";
 import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { presentationPlayers } from "./presentation-object-tools.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
+import { normalizeTransition } from "./presentation-transition-settings.mjs";
 import {
   getSetPiecePresentationCatalog, resolveSetPiecePresentationVariant,
 } from "../set-pieces-room/presentation-adapter.mjs";
@@ -226,6 +227,7 @@ export function createPresentationSlideModel(editor) {
       ...slide,
       accentColor: style.accentColor,
       style,
+      transition: normalizeTransition(readOnly ? undefined : deck.slideTransitions?.[slide.id]),
       shapes: readOnly ? [] : deck.shapes?.[slide.id] || [],
       textBoxes: readOnly ? [] : hydrateTextBoxesForRender(deck.textBoxes?.[slide.id] || []),
       textFieldStyles: readOnly ? {} : deck.textFieldStyles?.[slide.id] || {},

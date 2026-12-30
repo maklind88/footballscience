@@ -10,6 +10,7 @@ import { presentationPlayers, createObjectTools } from "./presentation-object-to
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import { maxTextBoxesPerSlide } from "./presentation-deck-defaults.mjs";
 import { normalizeTextBoxes } from "./presentation-deck-normalization.mjs";
+import { createTransitionEditor } from "./presentation-transition-editor.mjs";
 
 export function createPresentationEditorTools(editor) {
   const { documentRef, win, getPlayerProfilesState, state, view } = editor;
@@ -69,6 +70,7 @@ export function createPresentationEditorTools(editor) {
     },
   });
   const objectTools = createObjectTools({
+    transitionEditor: createTransitionEditor(editor),
     getRoot: () => view.root, getModel: editor.model.buildModel,
     getTarget: () => state.activeShapeTarget
       ? { ...state.activeShapeTarget, field: `shape.${state.activeShapeTarget.shapeId}` }

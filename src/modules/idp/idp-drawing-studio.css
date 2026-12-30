@@ -271,11 +271,14 @@
   }
 }
 
-@media (min-width: 860px) and (max-height: 705px) {
+@media (min-width: 860px) and (max-height: 760px) {
   .idp-drawing-studio.idp-board-editor .session-tacticalboard-toolbox { padding: 6px 8px; gap: 5px; }
   .idp-drawing-studio .idp-board-tool-panels,
   .idp-board-editor.idp-drawing-studio #idp-tools-draw { gap: 5px; }
   .idp-drawing-studio .idp-board-quick-actions { padding-bottom: 4px; }
+}
+
+@media (min-width: 860px) and (max-height: 705px) {
   .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-button {
     min-height: 35px;
     gap: 1px;
@@ -286,4 +289,8 @@
     height: 17px;
     width: 17px;
   }
+}
+
+@media (min-width: 860px) and (max-height: 650px) {
+  .idp-drawing-studio .idp-drawing-hint { display: none; }
 }

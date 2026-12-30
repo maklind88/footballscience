@@ -89,6 +89,12 @@ for (const { width, height } of [
         await expect(modal.locator(`[data-idp-board-tool-panel="${group}"]`)).toBeVisible();
       }
       await page.screenshot({ path: testInfo.outputPath(`toolbox-wide-${width}.png`) });
+      if (height > 720) {
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect(modal.locator(".idp-drawing-hint")).toBeInViewport({ ratio: 1 });
+        await expect(modal.locator("[data-idp-board-snap]")).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width, height });
+      }
     }
     await expect(settingsMenu).toHaveJSProperty("open", false);
     await settingsToggle.click();

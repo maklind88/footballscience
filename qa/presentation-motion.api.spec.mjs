@@ -8,6 +8,18 @@ test('motion accepts only supported bounded steps and orders objects together', 
   expect(motionTimeline({a:{motion:[{effect:'fade-in',order:2}]},b:{motion:[{effect:'fade-out',order:1}]}}).map(s=>s.field)).toEqual(['b','a']);
 });
 
+test('invalid selections cannot silently turn into a whole-object click', () => {
+  const range = { start: 3, end: 8, text: 'not stored' };
+  const steps = normalizeMotion([
+    { effect: 'fade-in', range, order: 1 },
+    { effect: 'fade-out', range, order: 2 },
+    { effect: 'move', range },
+    ...[null, {}, { start: 4, end: 4 }, { start: -1, end: 3 }, { start: 0.5, end: 2 }, { start: 0, end: 5001 }]
+      .map(invalid => ({ effect: 'fade-out', range: invalid })),
+  ]);
+  expect(steps.map(step => step.range)).toEqual([{ start: 3, end: 8 }, { start: 3, end: 8 }]);
+});
+
 test('player picker reads squad portraits including uploaded image data without accepting executable URLs', () => {
   const state = {players:[
     {id:'uploaded',name:'Uploaded',photoUrl:'data:image/webp;base64,abc'},

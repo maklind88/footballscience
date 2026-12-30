@@ -1,5 +1,6 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderTextRuns, textWeights } from "./presentation-text-runs.mjs";
+import { usesInlineText } from "./presentation-motion-text.mjs";
 import { createPresentationBlockRenderer } from "./presentation-block-renderer.mjs";
 import { createPresentationObjectsRenderer } from "./presentation-objects-renderer.mjs";
 import { createPresentationControlsRenderer } from "./presentation-controls-renderer.mjs";
@@ -187,7 +188,7 @@ export function createPresentationModeRenderer(options = {}) {
       );
     }
     if (style.width) {
-      declarations.push(style.runs?.length ? "display: inline-block" : "display: inline-flex");
+      declarations.push(usesInlineText(style) ? "display: inline-block" : "display: inline-flex");
       declarations.push("align-items: center");
       declarations.push(`width: calc(var(--presentation-slide-width, 1px) * ${Number(style.width) / 100})`);
       declarations.push("max-width: calc(var(--presentation-slide-width, 1px) * .94)");

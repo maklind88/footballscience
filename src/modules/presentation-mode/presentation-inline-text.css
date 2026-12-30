@@ -1,4 +1,5 @@
-.presentation-mode-root .presentation-slide span[data-presentation-run] { all: unset; }
+.presentation-mode-root .presentation-slide span[data-presentation-run],
+.presentation-mode-root .presentation-slide span[data-motion-fragment] { all: unset; }
 .presentation-mode-root .presentation-slide div[data-presentation-info-field] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

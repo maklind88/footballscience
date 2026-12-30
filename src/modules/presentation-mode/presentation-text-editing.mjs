@@ -1,13 +1,13 @@
 import { renderPresentationRecovery, renderPresentationTextStatus } from "./presentation-text-recovery.mjs";
 import { readEditableContent, readTextSelection, restoreTextSelection } from "./presentation-text-range.mjs";
-import { shiftTextRuns } from "./presentation-text-runs.mjs";
+import { shiftTextRuns, textEdit } from "./presentation-text-runs.mjs";
 
 // Presentation owns this tab-local recovery format. Keep legacy scoped drafts readable.
 export const presentationTextDraftStorageKey = "football-presentation-text-drafts-v1";
 
 export function textValue(element) {
   const value = typeof element?.value === "string" ? element.value
-    : element?.isContentEditable && element.querySelector("div,p,br") ? readEditableContent(element).text
+    : element?.isContentEditable && element.querySelector("div,p,br,[data-motion-fragment]") ? readEditableContent(element).text
     : element?.innerText ?? element?.textContent ?? "";
   return String(value).replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
 }
@@ -69,6 +69,12 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     return true;
   }
 
+  function resetEdits(session, saved) {
+    session.base = session.previous = saved.value;
+    session.edits = saved.hasTextMotion ? [] : null;
+    session.selection = null;
+  }
+
   function bind(element) {
     if (!element) return null;
     if (sessions.has(element)) return sessions.get(element);
@@ -76,10 +82,10 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     const context = getContext(element);
     if (!context) return null;
     const saved = readSaved(context, textValue(element));
-    const session = { context, base: saved.value, dirty: false, status: "", fallback: textValue(element) };
+    const session = { context, dirty: false, status: "", fallback: textValue(element) };
+    resetEdits(session, saved);
     if (element.querySelector?.("[data-presentation-run]")) {
       session.runs = readRuns?.(context);
-      session.previous = saved.value;
     }
     sessions.set(element, session);
     const draft = drafts.get(key(context));
@@ -92,7 +98,10 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     // When a competing version is on screen, typing over it would replace
     // the only recovery copy. Resolve the choice first.
     element.addEventListener?.("beforeinput", event => {
-      if (session.runs?.length) session.selection = readTextSelection(element);
+      if (session.runs?.length || session.edits) {
+        session.selection = readTextSelection(element);
+        if (session.selection) session.selection.inputType = event.inputType;
+      }
       if (session.status === "conflict" && !session.dirty) {
         event.preventDefault();
         showRecovery();
@@ -101,10 +110,16 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     return session;
   }
 
-  function trackRuns(session, value) {
-    if (!session.runs) return;
-    session.runs = value === session.base ? readRuns?.(session.context)
-      : shiftTextRuns(session.runs, session.previous, value, session.selection);
+  function trackTextEdits(session, value) {
+    if (!session.runs && !session.edits) return;
+    if (value === session.base) {
+      if (session.runs) session.runs = readRuns?.(session.context);
+      if (session.edits) session.edits.length = 0;
+    } else if (value !== session.previous) {
+      const edit = textEdit(session.previous, value, session.selection);
+      if (session.runs) session.runs = shiftTextRuns(session.runs, session.previous, value, session.selection, edit);
+      session.edits?.push(edit);
+    }
     session.previous = value;
     session.selection = null;
   }
@@ -113,7 +128,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     const session = sessions.get(element) || bind(element);
     if (!isCurrent(session) || rendering) return false;
     const value = textValue(element);
-    trackRuns(session, value);
+    trackTextEdits(session, value);
     choice = null;
     if (comparing) { comparing = false; showRecovery(); }
     session.dirty = value !== session.base;
@@ -137,8 +152,8 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
       return false;
     }
     try {
-      trackRuns(session, value);
-      if (saved.value !== value) writeSaved(session.context, value, session.runs);
+      trackTextEdits(session, value);
+      if (saved.value !== value) writeSaved(session.context, value, session.runs, session.base, session.edits);
       const verified = readSaved(session.context, session.fallback);
       if (verified.exists && verified.value === value) {
         const draft = drafts.get(key(session.context));
@@ -147,7 +162,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
           draftsChanged = true;
           flush();
         }
-        session.base = value;
+        resetEdits(session, verified);
         session.dirty = false;
         session.status = "";
       } else session.status = "unsaved";
@@ -205,7 +220,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
         if (!retained.session.dirty) {
           const draft = drafts.get(key(context));
           setText(retainedElement, saved.value);
-          retained.session.base = saved.value;
+          resetEdits(retained.session, saved);
           retained.session.status = draft && draft.value !== saved.value ? "conflict" : "";
         } else if (!saved.exists || (saved.value !== retained.session.base && saved.value !== textValue(retainedElement))) {
           retained.session.status = "conflict";
@@ -297,7 +312,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
       return;
     }
     if (action === "use" || action === "previous") {
-      session.base = saved.value;
+      resetEdits(session, saved);
       setText(element, action === "previous" ? draft.baseValue : draft.value);
       session.dirty = true;
       commit(element);
@@ -314,7 +329,7 @@ export function createPresentationTextEditing({ win, documentRef, getRoot, getCo
     }
     if (session) {
       setText(element, saved.value);
-      session.base = saved.value;
+      resetEdits(session, saved);
       session.dirty = false;
       session.status = "";
     }

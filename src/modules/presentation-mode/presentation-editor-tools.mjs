@@ -5,6 +5,7 @@ import { createColorPanel } from "./presentation-color-panel.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { createLineupBoardEditor } from "./presentation-lineup-board-editor.mjs";
 import { createMotionPlayback } from "./presentation-motion.mjs";
+import { restoreTextSelection } from "./presentation-text-range.mjs";
 import { presentationPlayers, createObjectTools } from "./presentation-object-tools.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import { maxTextBoxesPerSlide } from "./presentation-deck-defaults.mjs";
@@ -74,13 +75,18 @@ export function createPresentationEditorTools(editor) {
       if (element.matches('[data-presentation-shape]')) editor.selection.setActiveShapeTargetFromElement(element);
       else editor.selection.setActiveTextTargetFromElement(element);
     },
-    saveStyles: (styles) => {
+    saveStyles: (styles, range) => {
       motionPlayback.stop();
       editor.text.textEditing.leave();
       const slide = editor.model.buildModel().slides[state.slideIndex];
-      if (!slide || slide.readOnly || state.presenting) return;
+      if (!slide || slide.readOnly || state.presenting || editor.access?.viewing() || editor.text.textEditing.hasPendingChanges()) return;
       editor.decks.writeDeckForDate(state.dateValue, deck => ({ ...deck, textFieldStyles: { ...deck.textFieldStyles, [slide.id]: styles } }));
       editor.stage.render();
+      if (range) {
+        const field = editor.selection.getActiveTextElement();
+        field?.focus({ preventScroll: true });
+        restoreTextSelection(field, range);
+      }
     },
     insertPlayer: (id) => {
       const player = presentationPlayers(getPlayerProfilesState()).find(p => p.id === id);

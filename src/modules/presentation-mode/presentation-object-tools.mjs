@@ -3,6 +3,7 @@ import { renderMotionPanel } from "./presentation-motion-panel.mjs";
 import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-library.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { normalizeMotion, motionTimeline } from './presentation-motion.mjs';
+import { motionText } from "./presentation-motion-text.mjs";
 export function presentationPlayers(state = {}) {
   return (Array.isArray(state.players) ? state.players : []).filter(p => p?.id && !p.archivedAt && p.countsInSquad !== false && (!p.rosterType || p.rosterType === 'squad'))
     .map(p => {
@@ -21,28 +22,52 @@ export function renderObjectTools(model, popover) {
 }
 export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, saveStyles, insertPlayer, playback, render }) {
   let pending = null, drag = null;
-  let selectedDuration = 600;
+  let selectedDuration = 600, scope = "", chosen = null;
   function context() { const model = getModel(); const slide = model.slides[model.slideIndex]; return { model, slide, styles: slide?.textFieldStyles || {} }; }
-  function add(field, effect, duration, point = {}) {
+  function add(field, effect, duration, point = {}, ranges = []) {
     const { styles } = context();
-    if (normalizeMotion(styles[field]?.motion).length >= 24) return;
+    const motion = normalizeMotion(styles[field]?.motion);
+    if (motion.length + (ranges.length || 1) > 24) return;
     const order = Math.max(0, ...motionTimeline(styles).map(s => s.order)) + 1;
-    saveStyles({ ...styles, [field]: { ...styles[field], motion: [...normalizeMotion(styles[field]?.motion), { effect, duration, order, ...point }] } });
+    if (ranges.length) ranges.forEach((range, i) => motion.push({ effect, duration, order: order + i, range }));
+    else motion.push({ effect, duration, order, ...point });
+    saveStyles({ ...styles, [field]: { ...styles[field], motion } }, scope === "selection" ? ranges[0] : null);
   }
   function sync() {
     const root = getRoot(), panel = root?.querySelector('[data-presentation-motion-panel]'); if (!panel) return;
     const { model, slide, styles } = context(); if (model.presenting) return;
     if (pending && (pending.slideId !== slide.id || pending.dateValue !== model.dateValue)) { pending = null; drag = null; }
     const target = getTarget(); const steps = motionTimeline(styles);
-    const atLimit = normalizeMotion(styles[target?.field]?.motion).length >= 24;
+    const elements = new Map();
+    for (const el of root.querySelectorAll('[data-presentation-motion-field]')) {
+      const key = el.dataset.presentationMotionField;
+      if (!elements.has(key)) elements.set(key, el);
+    }
+    const el = elements.get(target?.field);
+    const text = motionText(el);
+    // Newly inserted boxes select their entire placeholder. Default those
+    // to the existing object effects, including Move, Slide and Zoom.
+    const partial = text?.range && (text.range.start > 0 || text.range.end < text.text.length);
+    if (chosen?.el !== el || !scope) scope = partial || text?.invalid ? "selection" : "whole";
+    const ranges = scope === "lines" ? text?.lines : scope === "selection" && text?.range ? [text.range] : [];
+    chosen = { el, text, ranges };
+    const atLimit = normalizeMotion(styles[target?.field]?.motion).length + (ranges?.length || 1) > 24;
     const objectName = field => {
       const shape = slide.shapes?.find(shape => `shape.${shape.id}` === field);
       if (shape) return assetByType.get(shape.type)?.label || "Shape";
       const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
       return String(box?.mediaName || box?.text || ({ 'cover.title': 'Cover title', 'cover.dateLabel': 'Cover date', 'footer.teamName': 'Team name', 'footer.dateLabel': 'Footer date', 'info.title': 'Title', 'info.body': 'Body', 'info.media': 'Image' })[field] || [...root.querySelectorAll('[data-presentation-motion-field]')].find(el => el.dataset.presentationMotionField === field)?.getAttribute('aria-label') || 'Object').slice(0, 40);
     };
-    const targets = [...root.querySelectorAll('[data-presentation-motion-field]')].map(el => ({ field: el.dataset.presentationMotionField, name: objectName(el.dataset.presentationMotionField) }));
-    panel.innerHTML = renderMotionPanel({ targets, selected: targets.some(t => t.field === target?.field) ? target.field : '', steps, name: objectName, duration: selectedDuration, pending, atLimit, playback: playback.status() });
+    const targets = [...elements.keys()].map(field => ({ field, name: objectName(field) }));
+    const labels = new Map();
+    const name = step => {
+      if (!step.range) return objectName(step.field);
+      if (!labels.has(step.field)) labels.set(step.field, motionText(elements.get(step.field))?.text || "");
+      return "“" + labels.get(step.field).slice(step.range.start, step.range.end).trim() + "”";
+    };
+    panel.parentElement.classList.toggle("is-motion-preview", playback.status().preview);
+    panel.innerHTML = renderMotionPanel({ targets, selected: el ? target.field : '', steps, name, text, scope,
+      duration: selectedDuration, pending, atLimit, playback: playback.status() });
     let hint = root.querySelector('[data-motion-destination-hint]'); hint?.remove();
     if (pending) { hint = root.ownerDocument.createElement('div'); hint.dataset.motionDestinationHint = ''; hint.className = 'presentation-motion-destination-hint'; hint.textContent = 'Drag selected object to set destination · Esc to cancel'; root.appendChild(hint); }
   }
@@ -51,6 +76,11 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
     steps.forEach((s, i) => next[s.field].motion.push({ ...s, order: i + 1 }));
     saveStyles(next);
   }
+  function previewNext(menu) {
+    playback.step();
+    sync();
+    (menu.querySelector("[data-motion-next]:enabled") || menu.querySelector("[data-motion-stop]"))?.focus({ preventScroll: true });
+  }
   return {
     sync,
     cancel() { pending = null; if (drag) drag.el.style.translate = drag.previous; drag = null; },
@@ -58,7 +88,7 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       if (event.target.matches('[data-motion-duration]')) selectedDuration = Number(event.target.value) || 600;
       if (event.target.matches('[data-presentation-player-search]')) filterPlayerLibrary(event.target);
       if (event.target.matches('[data-motion-target]')) {
-        this.cancel(); playback.stop(); selectTarget(event.target.value); sync();
+        this.cancel(); playback.stop(); scope = "whole"; chosen = null; selectTarget(event.target.value); sync();
       }
       if (event.target.matches('[data-motion-step-duration]')) {
         const { styles } = context(); const steps = motionTimeline(styles);
@@ -67,22 +97,55 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       }
     },
     click(event) {
+      if (event.target.closest('[data-presentation-motion-menu] > summary')) {
+        scope = "";
+        sync();
+        const menu = event.target.closest("details");
+        const box = chosen?.text && chosen.el.getBoundingClientRect();
+        const positionRight = box && box.left + box.width / 2 <= menu.ownerDocument.documentElement.clientWidth / 2 + 1;
+        menu.querySelector(".presentation-menu-panel").classList.toggle("is-motion-right", Boolean(positionRight));
+        return false;
+      }
       const button = event.target.closest('button'); if (!button) return false;
       if (button.hasAttribute('data-presentation-insert-player')) { this.cancel(); playback.stop(); insertPlayer(button.dataset.presentationInsertPlayer); return true; }
       const { model, styles } = context();
       if (model.presenting) return false;
       const target = getTarget();
+      if (button.hasAttribute("data-motion-scope")) {
+        scope = button.dataset.motionScope;
+        sync();
+        getRoot().querySelector(`[data-motion-scope="${scope}"]`)?.focus({ preventScroll: true });
+        return true;
+      }
       if (button.hasAttribute('data-motion-add') && target?.field) {
         this.cancel(); playback.stop();
         const duration = Number(getRoot().querySelector('[data-motion-duration]')?.value) || 600;
         const effect = button.dataset.motionAdd;
+        if (scope !== "whole") {
+          if (chosen?.ranges?.length && chosen.el?.dataset.presentationMotionField === target.field &&
+              chosen.text.text === motionText(chosen.el)?.text && ["fade-in", "fade-out"].includes(effect)) {
+            add(target.field, effect, duration, {}, chosen.ranges);
+          }
+          return true;
+        }
         if (effect === 'move') { pending = { ...target, duration, dateValue: model.dateValue }; getRoot().querySelector('[data-presentation-motion-menu]')?.removeAttribute('open'); sync(); }
         else add(target.field, effect, duration);
         return true;
       }
       if (button.hasAttribute('data-motion-cancel')) { this.cancel(); sync(); return true; }
-      if (button.hasAttribute('data-motion-preview')) { playback.preview(getRoot(), model); playback.step(); sync(); return true; }
-      if (button.hasAttribute('data-motion-next')) { playback.step(); sync(); return true; }
+      if (button.hasAttribute('data-motion-preview')) {
+        const menu = button.closest("details");
+        playback.preview(getRoot(), model);
+        previewNext(menu);
+        menu.ontoggle = () => {
+          if (!menu.open && menu.isConnected && playback.status().preview) {
+            playback.stop();
+            sync();
+          }
+        };
+        return true;
+      }
+      if (button.hasAttribute('data-motion-next')) { previewNext(button.closest("details")); return true; }
       if (button.hasAttribute('data-motion-stop')) { playback.stop(); render(); return true; }
       const steps = motionTimeline(styles);
       if (button.hasAttribute('data-motion-delete') || button.hasAttribute('data-motion-up') || button.hasAttribute('data-motion-down')) {

@@ -56,19 +56,30 @@ export function changeTextStyle(base, selection, key, value, length) {
   return { ...base, runs: out };
 }
 
-// Move styles with the original characters, including repeated words. The
-// selection before input disambiguates inserts such as "go" → "go go".
-export function shiftTextRuns(runs, before, after, selection) {
-  if (!runs?.length || before === after) return runs || [];
+// Both styles and animations use the same UTF-16 offsets. The selection before
+// input disambiguates edits within repeated words, e.g. "go" → "go go".
+export function textEdit(before, after, selection) {
   const delta = after.length - before.length;
-  let start = 0, end = before.length;
-  const exact = selection && selection.end + delta >= selection.start &&
-    after.startsWith(before.slice(0, selection.start)) && after.endsWith(before.slice(selection.end));
-  if (exact) ({ start, end } = selection);
-  else {
-    while (start < Math.min(before.length, after.length) && before[start] === after[start]) start++;
-    while (end > start && end + delta > start && before[end - 1] === after[end + delta - 1]) end--;
+  if (selection && !selection.invalid) {
+    let { start, end } = selection;
+    if (start === end && delta < 0) {
+      if (selection.inputType?.endsWith("Backward")) start += delta;
+      else if (selection.inputType?.endsWith("Forward")) end -= delta;
+    }
+    if (start >= 0 && end <= before.length && end + delta >= start &&
+        after.startsWith(before.slice(0, start)) && after.endsWith(before.slice(end))) {
+      return { start, end, delta };
+    }
   }
+  let start = 0, end = before.length;
+  while (start < Math.min(before.length, after.length) && before[start] === after[start]) start++;
+  while (end > start && end + delta > start && before[end - 1] === after[end + delta - 1]) end--;
+  return { start, end, delta };
+}
+
+export function shiftTextRuns(runs, before, after, selection, edit) {
+  if (!runs?.length || before === after) return runs || [];
+  const { start, end, delta } = edit || textEdit(before, after, selection);
   const out = [];
   for (const run of runs) {
     append(out, run.start, Math.min(run.end, start), run);

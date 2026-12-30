@@ -14,12 +14,21 @@ import {
   normalizeTextOverrides, markTextOverrideUpdatedAt, normalizeTextFieldStyles,
   normalizeInfoSlide,
 } from "./presentation-deck-normalization.mjs";
+import { shiftTextMotion } from "./presentation-text-motion-edits.mjs";
+import { shiftTextRuns } from "./presentation-text-runs.mjs";
 
-function withEditedRuns(deck, { slideId, field, runs }) {
-  if (!Array.isArray(runs)) return deck;
+function withEditedRanges(deck, { slideId, field, runs, baseValue, edits }, value) {
   const styles = deck.textFieldStyles?.[slideId];
+  const style = styles?.[field];
+  let motion = typeof baseValue === "string" ? shiftTextMotion(style?.motion, baseValue, value, edits) : style?.motion;
+  if (!Array.isArray(runs) && motion === style?.motion) return deck;
+  // Title normalization removes leading spaces, unlike body and box text.
+  if (field === "info.title" && value !== value.trimStart()) {
+    motion = shiftTextMotion(motion, value, value.trimStart());
+    runs = shiftTextRuns(runs ?? style?.runs, value, value.trimStart());
+  }
   return { ...deck, textFieldStyles: normalizeTextFieldStyles({
-    ...deck.textFieldStyles, [slideId]: { ...styles, [field]: { ...styles?.[field], runs } },
+    ...deck.textFieldStyles, [slideId]: { ...styles, [field]: { ...style, motion, runs: runs ?? style?.runs } },
   }) };
 }
 
@@ -33,7 +42,7 @@ export function createPresentationFieldUpdates(editor) {
     }
     const updatedAt = new Date().toISOString();
     editor.decks.writeDeckForDate(options.dateValue || state.dateValue, (deck) => ({
-      ...withEditedRuns(deck, options),
+      ...withEditedRanges(deck, options, value),
       infoSlides: deck.infoSlides.map((slide) =>
         slide.id === slideId
           ? normalizeInfoSlide(
@@ -278,7 +287,7 @@ export function createPresentationFieldUpdates(editor) {
       }
       const updatedAt = new Date().toISOString();
       return {
-        ...withEditedRuns(deck, options),
+        ...withEditedRanges(deck, options, nextValue),
         textOverrides: normalizeTextOverrides({
           ...deck.textOverrides,
           [safeSlideId]: {

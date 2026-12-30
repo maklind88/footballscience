@@ -4,7 +4,7 @@ const remembered = new WeakMap();
 
 // Walk the browser's editing DOM once for both the stored string and range
 // offsets. A <div><br></div> is one empty line, not two line breaks.
-export function readEditableContent(field, selection) {
+export function readEditableContent(field, selection, onText) {
   let text = "", anchor, focus;
   function mark(node, offset) {
     if (node === selection?.anchorNode && offset === selection.anchorOffset) anchor = text.length;
@@ -12,6 +12,7 @@ export function readEditableContent(field, selection) {
   }
   function visit(node) {
     if (node.nodeType === 3) {
+      onText?.(node, text.length);
       if (node === selection?.anchorNode) anchor = text.length + selection.anchorOffset;
       if (node === selection?.focusNode) focus = text.length + selection.focusOffset;
       text += node.data;

@@ -11,7 +11,7 @@ export function createPresentationPointerInput(editor) {
     if (!state.isOpen || !view.root?.contains(event.target)) {
       return;
     }
-    if (event.target.closest?.("[data-presentation-color-menu] > summary, [data-presentation-style-menu] > summary")) {
+    if (event.target.closest?.("[data-presentation-color-menu] > summary, [data-presentation-style-menu] > summary, [data-presentation-motion-menu] > summary")) {
       editor.selection.syncTextToolbar();
     }
     if (editor.tools.inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;

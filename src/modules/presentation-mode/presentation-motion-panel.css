@@ -4,6 +4,43 @@
 .presentation-control-bar .presentation-motion-panel h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #b9ccd5; }
 .presentation-control-bar .presentation-motion-panel select { min-width: 0; height: 36px; padding: 0 8px; color: #e6f0f4; background: #101d25; border: 1px solid #3b4c55; border-radius: 8px; font-size: 12px; }
 .presentation-control-bar .presentation-motion-panel .presentation-motion-object { display: grid; gap: 8px; }
+.presentation-control-bar .presentation-motion-text { display: grid; gap: 10px; min-width: 0; }
+.presentation-control-bar .presentation-motion-scope {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  border-radius: 10px;
+  background: #0b161f;
+}
+.presentation-control-bar .presentation-motion-scope button {
+  padding: 6px 2px;
+  min-width: 0;
+  min-height: 34px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #c2d3dc;
+}
+.presentation-control-bar .presentation-motion-scope [aria-pressed="true"] {
+  color: #a5efc9;
+  background: #21413a;
+  border-color: #478165;
+}
+.presentation-control-bar .presentation-motion-excerpt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: #a5efc9;
+}
 .presentation-control-bar .presentation-motion-panel label > span { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
 .presentation-control-bar .presentation-motion-group { display: grid; gap: 8px; }
 .presentation-control-bar .presentation-motion-effect-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -35,6 +72,45 @@
 .presentation-control-bar .presentation-motion-preview-controls { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -20px; padding: 12px 0; background: #162027; z-index: 1; }
 .presentation-control-bar .presentation-motion-preview-controls button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; font-size: 12px; font-weight: 600; border-radius: 8px; background: #233a43; border: 1px solid #3c5862; color: #e2f2f7; }
 .presentation-control-bar .presentation-motion-preview-controls svg { width: 15px; height: 15px; }
+/* Keep the slide clear during playback, including on a small laptop. */
+.presentation-control-bar.is-organized:has(.is-motion-preview) { backdrop-filter: none; }
+.presentation-control-bar.is-organized [data-presentation-motion-menu] > .presentation-menu-panel.is-motion-preview {
+  position: fixed;
+  inset: auto 0 12px;
+  margin-inline: auto;
+  width: min(480px, calc(100vw - 24px));
+  border-radius: 12px;
+  padding: 8px;
+}
+.presentation-control-bar .is-motion-preview .presentation-menu-header,
+.presentation-control-bar .is-motion-preview .presentation-motion-panel > :not(.presentation-motion-preview-controls) { display: none; }
+.presentation-control-bar .is-motion-preview .presentation-motion-preview-controls {
+  position: static;
+  align-items: center;
+  padding: 0;
+}
+.presentation-control-bar .is-motion-preview .presentation-motion-progress {
+  flex: 1;
+  text-align: center;
+}
+.presentation-control-bar .is-motion-preview .presentation-motion-preview-controls button {
+  min-width: 0;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.presentation-control-bar .is-motion-preview [data-motion-next]:enabled {
+  color: #103427;
+  background: #92ebbb;
+}
+@media (min-width: 761px) {
+  .presentation-control-bar.is-organized [data-presentation-motion-menu] > .presentation-menu-panel.is-motion-right:not(.is-motion-preview) {
+    right: 0;
+    left: auto;
+  }
+}
+@media (max-width: 440px) {
+  .presentation-control-bar .is-motion-preview .presentation-motion-progress { flex: 1 0 100%; }
+}
 .presentation-control-bar .presentation-motion-progress { flex-basis: 100%; font-size: 12px; color: #9be4b9; }
 .presentation-control-bar .presentation-motion-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; white-space: normal; }
 @media (max-width: 600px) {

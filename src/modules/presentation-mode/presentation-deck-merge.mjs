@@ -44,14 +44,16 @@ function getTextOverrideFieldUpdatedAt(deck = {}, slideId = "", field = "") {
 // Ranges belong to the text they index. Change only the ranges when a field
 // wins over different text in the newer deck. Equal text may have a newer
 // style-only edit, so in that case keep all formatting from the newer deck.
-function carryTextRuns(styles, source, slideId, field, value, previous) {
+function carryTextRanges(styles, source, slideId, field, value, previous) {
   if (value === previous) return;
   const style = styles[slideId]?.[field];
-  const runs = source.textFieldStyles[slideId]?.[field]?.runs;
-  if (!style?.runs && !runs) return;
+  const incoming = source.textFieldStyles[slideId]?.[field];
+  const ranges = incoming?.motion?.filter(step => step.range && step.range.end <= value.length) || [];
+  if (!style?.runs && !incoming?.runs && !ranges.length && !style?.motion?.some(step => step.range)) return;
+  const whole = style?.motion?.filter(step => !step.range) || [];
   styles[slideId] = {
     ...styles[slideId],
-    [field]: { ...style, runs: normalizeTextRuns(runs, value.length) },
+    [field]: { ...style, runs: normalizeTextRuns(incoming?.runs, value.length), motion: [...whole, ...ranges] },
   };
 }
 
@@ -91,7 +93,7 @@ function mergeTextOverrideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck
         ...(textOverrides[slideId] || {}),
         [field]: String(sourceDeck.textOverrides?.[slideId]?.[field] ?? "").slice(0, maxTextOverrideLength),
       };
-      carryTextRuns(styles, sourceDeck, slideId, field, textOverrides[slideId][field], baseDeck.textOverrides[slideId]?.[field]);
+      carryTextRanges(styles, sourceDeck, slideId, field, textOverrides[slideId][field], baseDeck.textOverrides[slideId]?.[field]);
       if (sourceTimestamp) {
         textOverrideUpdatedAt[slideId] = {
           ...(textOverrideUpdatedAt[slideId] || {}),
@@ -131,7 +133,7 @@ function mergeInfoSlideFieldsPreservingNewest(localDeck, syncedDeck, baseDeck, s
       const source = useLocal ? localSlide : syncedSlide;
       merged[field] = clonePlain(source[field]);
       if (field === "title" || field === "body") {
-        carryTextRuns(styles, useLocal ? localDeck : syncedDeck, baseSlide.id, "info." + field, merged[field], baseSlide[field]);
+        carryTextRanges(styles, useLocal ? localDeck : syncedDeck, baseSlide.id, "info." + field, merged[field], baseSlide[field]);
       }
       const timestamp = String(source.fieldUpdatedAt?.[field] || "").trim();
       if (timestamp) merged.fieldUpdatedAt[field] = timestamp;

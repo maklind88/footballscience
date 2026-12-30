@@ -1,6 +1,7 @@
 import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { renderBuildUp } from "./presentation-build-up.mjs";
 import { renderTextRuns } from "./presentation-text-runs.mjs";
+import { usesInlineText } from "./presentation-motion-text.mjs";
 import { normalizeBirthdayAge } from "./presentation-birthday-slide.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import {
@@ -199,7 +200,7 @@ export function createPresentationInfoRenderer({
     };
     const titleValue = String(infoSlide.title ?? "");
     const bodyValue = infoSlide.body || "";
-    // Keep native inputs for plain text. Only formatted fields need inline spans.
+    // Native input/textarea cannot render individual styled or animated words.
     function richField(name, value) {
       const key = "info." + name;
       const multiline = name === "body";
@@ -213,7 +214,7 @@ export function createPresentationInfoRenderer({
     }
     const titleMarkup = systemSlide
       ? `<h1 class="presentation-info-title">${escapeHtml(titleValue)}</h1>`
-      : slide.textFieldStyles?.["info.title"]?.runs?.length ? richField("title", titleValue)
+      : usesInlineText(slide.textFieldStyles?.["info.title"]) ? richField("title", titleValue)
       : `<input
             class="presentation-info-title"
             value="${escapeHtml(titleValue)}"
@@ -229,7 +230,7 @@ export function createPresentationInfoRenderer({
           />`;
     const bodyMarkup = systemSlide
       ? `<p class="presentation-info-body">${escapeHtml(bodyValue).replaceAll("\n", "<br>")}</p>`
-      : slide.textFieldStyles?.["info.body"]?.runs?.length ? richField("body", bodyValue)
+      : usesInlineText(slide.textFieldStyles?.["info.body"]) ? richField("body", bodyValue)
       : `<textarea
             class="presentation-info-body"
             data-presentation-info-field="body"

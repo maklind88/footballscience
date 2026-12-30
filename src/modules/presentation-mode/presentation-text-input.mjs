@@ -94,13 +94,14 @@ export function createPresentationTextInput(editor) {
 
   function readPresentationSavedText(context, fallback = "") {
     const deck = editor.decks.getDeckForDate(context.dateValue, context.meetingType);
+    const hasTextMotion = deck.textFieldStyles?.[context.slideId]?.[context.field]?.motion?.some(step => step.range);
     if (context.infoField) {
       const slide = deck.infoSlides.find((item) => item.id === context.slideId);
-      return { exists: Boolean(slide), value: String(slide?.[context.infoField] ?? "") };
+      return { hasTextMotion, exists: Boolean(slide), value: String(slide?.[context.infoField] ?? "") };
     }
     const textBoxId = context.field.startsWith("textbox.") ? context.field.split(".")[1] : "";
     const exists = !textBoxId || Boolean(deck.textBoxes?.[context.slideId]?.some((box) => box.id === textBoxId));
-    return { exists, value: String(deck.textOverrides?.[context.slideId]?.[context.field] ?? fallback) };
+    return { hasTextMotion, exists, value: String(deck.textOverrides?.[context.slideId]?.[context.field] ?? fallback) };
   }
 
   function activeDraftRecordId() {
@@ -125,8 +126,8 @@ export function createPresentationTextInput(editor) {
     getScope: dependencies.getDraftScope, readSaved: readPresentationSavedText,
     readRuns: context => editor.decks.getDeckForDate(context.dateValue, context.meetingType)
       .textFieldStyles?.[context.slideId]?.[context.field]?.runs,
-    writeSaved: (context, value, runs) => {
-      const options = { ...context, runs };
+    writeSaved: (context, value, runs, baseValue, edits) => {
+      const options = { ...context, runs, baseValue, edits };
       if (context.infoField) editor.fields.updateInfoSlideField(context.slideId, context.infoField, value, options);
       else editor.fields.updateTextOverride(context.slideId, context.field, value, options);
       editor.selection.syncHistoryControls();

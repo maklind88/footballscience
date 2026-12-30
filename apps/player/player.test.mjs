@@ -54,20 +54,20 @@ test("player session relay requires the server secret and sends only an allowlis
   assert.equal(calls[0].options.headers["X-Football-Science-Session-Relay"], undefined);
 });
 
-test("the built player project only ships the standalone UI and four player functions", async () => {
+test("the built player project only ships the standalone UI and five player functions", async () => {
   const root = new URL("./.vercel/output/", import.meta.url);
   const html = await readFile(new URL("static/index.html", root), "utf8");
   assert.match(html, /data-player-app="standalone"/);
   assert.match(html, /src="\/player\.js"/);
-  assert.deepEqual((await readdir(new URL("static/", root))).sort(), ["assets", "index.html", "player.css", "player.js"]);
+  assert.deepEqual((await readdir(new URL("static/", root))).sort(), ["assets", "index.html", "player-nutrition.css", "player.css", "player.js"]);
   assert.deepEqual((await readdir(new URL("static/assets/", root))).sort(), ["football-science-mark.png"]);
   assert.deepEqual((await readdir(new URL("functions/api/", root))).sort(),
-    ["account.func", "checkins.func", "photo.func", "session.func"]);
+    ["account.func", "checkins.func", "nutrition.func", "photo.func", "session.func"]);
   const { version, routes } = JSON.parse(await readFile(new URL("config.json", root), "utf8"));
   assert.equal(version, 3);
   assert.equal(routes.find((route) => route.src === "/").dest, "/index.html");
   assert.equal(routes[0].headers["Cache-Control"], "no-store");
-  for (const name of ["session", "checkins", "account", "photo"]) {
+  for (const name of ["session", "checkins", "account", "photo", "nutrition"]) {
     const path = new URL(`functions/api/${name}.func/`, root);
     const settings = JSON.parse(await readFile(new URL(".vc-config.json", path), "utf8"));
     assert.equal(settings.runtime, "nodejs24.x");

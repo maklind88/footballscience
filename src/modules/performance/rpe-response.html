@@ -31,6 +31,7 @@
       <nav class="player-nav" aria-label="Player profile">
         <button type="button" data-view="development" aria-controls="development-view" aria-pressed="true">My Development</button>
         <button type="button" data-view="performance" aria-controls="performance-view" aria-pressed="false">My Performance</button>
+        <button type="button" data-view="nutrition" aria-controls="nutrition-view" aria-pressed="false" hidden>Nutrition</button>
         <button type="button" data-view="profile" aria-controls="profile-view" aria-pressed="false">My Profile</button>
       </nav>
       <div class="portal-grid">
@@ -55,6 +56,7 @@
             <section class="player-panel" aria-labelledby="rpe-history-title"><h2 id="rpe-history-title">RPE history</h2><div id="rpe-history"></div></section>
           </div>
         </div>
+        <section id="nutrition-view" aria-label="Nutrition" hidden></section>
         <section id="profile-view" class="player-panel" aria-labelledby="profile-title" hidden>
           <h2 id="profile-title">My Profile</h2>
           <p id="profile-email"></p>

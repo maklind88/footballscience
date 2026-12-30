@@ -5,6 +5,7 @@ import { createScheduleWorkspaceController } from "../modules/schedule/schedule-
 import { createScheduleRuntimeSelectors } from "../modules/schedule/schedule-runtime-selectors.mjs";
 import { configurePlatformConfirmIdentity } from "./platform-confirm-dialog.mjs";
 import { createPlatformStructureRuntimeService } from "../modules/platform/platform-structure-runtime-service.mjs";
+import { createNutritionRuntime } from "../modules/platform/nutrition-runtime.mjs";
 import { createPerformanceSurfaceRuntime } from "../modules/performance/performance-surface-runtime.mjs";
 import { createTransferRoomRuntime } from "../../transfer-room-runtime.js";
 import { platformModules } from "./platform-contracts.mjs";
@@ -176,7 +177,31 @@ export function createPlatformRuntimeServices(deps = {}) {
 
   configurePlatformConfirmIdentity(win, getCurrentClubIdentity);
 
+  const nutritionRuntime = createNutritionRuntime({
+    root: ui.nutritionWorkspace, win, loader: platformModuleLoader, assetVersion: platformAssetVersion,
+    getCurrentUser: getCurrentPlatformUser, getActiveTeam: platformStructureRuntimeService.getActivePlatformTeam,
+    defaultTeamId: platformDefaultTeamId, getAuthToken: getPlatformApiAccessToken, getHubState,
+    getSources() {
+      const bridge = win.footballScienceCentralState;
+      const scope = bridge?.getReadScope?.();
+      const status = bridge?.getStatus?.();
+      if (!scope || !bridge.isHydrated?.() || status?.lastFetchedScope !== scope) return {};
+      // Use the server-backed rows. Schedule's editing clone drops participant,
+      // cancellation and privacy flags, and can also synthesize missing dates.
+      function read(id, key) {
+        if (!status.metadata?.[key] || workspaceAccessRuntimeService.getSafeWorkspaceId(id) !== id) return null;
+        const cached = bridge.getCachedValueInfo?.(key);
+        if (!cached?.serverBacked || (cached.readScope && cached.readScope !== scope)) return null;
+        try { return JSON.parse(cached.value); } catch { return null; }
+      }
+      return {
+        schedule: read("schedule", scheduleStorageKey),
+        periodization: read("periodization", periodizationStorageKey),
+      };
+    },
+  });
   const workspaceAccessRuntimeService = createWorkspaceAccessRuntimeService({
+    canAccessNutrition: nutritionRuntime.allowed,
     window: win,
     isAcademyRestricted: () => deps.getPlayerProfilesState?.()?.academyRestricted === true,
     defaultHubState,
@@ -570,5 +595,6 @@ export function createPlatformRuntimeServices(deps = {}) {
     workspaceModuleRuntimeController,
     renderScheduleWorkspace: () => scheduleWorkspaceController.render(),
     renderPerformanceWorkspace: performance.render,
+    nutritionRuntime,
   };
 }

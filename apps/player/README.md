@@ -40,3 +40,25 @@ npm test
 
 The standalone build used by these tests writes `.vercel/output`. Its browser
 code and the Sites app share the Courage player profile.
+
+## Nutrition
+
+Use the existing player bearer token. Get the published menu and any private
+plan with `GET /api/player-app?operation=nutrition&week=YYYY-MM-DD`. The week
+starts on Monday in the club calendar. Send an acknowledgement, question or
+adjustment with `POST /api/player-app?operation=nutrition` and a JSON body
+containing `week` and `change`. The change has `action` (`ack`, `question` or
+`adjustment`), `version` from the published plan, and `date` within that week.
+Include `text` for a private message. Both methods return the current week.
+Player, organization and team are derived from the active player binding.
+Practice accounts are excluded. A week with no personal plan has `plan: null`.
+The standalone build exposes the same operations at `/api/nutrition`.
+
+The player UI is a dependency-free ES module and matching stylesheet in
+`src/modules/performance/player-nutrition.{mjs,css}`. Call
+`mountPlayerNutrition(element, { loadWeek, onUnauthorized })` only after sign-in.
+The shell supplies `loadWeek({ week, change, signal })`, returning the parsed
+response on success and throwing an error with its HTTP `status` on failure.
+Omit the change for a read. The callback `onUnauthorized(error)` lets the shell
+end an invalid session. Invoke the returned cleanup function on navigation,
+account change or sign-out to abort the request and discard private content.

@@ -1,4 +1,5 @@
 const paths = {
+nutrition: '<g transform="scale(.75)" stroke-width="1.7"><circle cx="16" cy="16" r="8.2"/><circle cx="16" cy="16" r="5" stroke-width="1.25"/><path d="M1.7 5v6.4a2.2 2.2 0 0 0 4.4 0V5M3.9 5v22M29.7 27V5c-2.2 1.4-3.2 5.1-3.2 10.7v1.9h3"/></g>',
 home: '<path d="M3 11.2 12 3l9 8.2M5.5 10.4V21h4.2v-5.6h4.6V21h4.2V10.4"/>',
 "game-simulator": '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.5L2 14.3a3 3 0 0 0 5.1 2.4L9.8 14h4.4l2.7 2.7a3 3 0 0 0 5.1-2.4l-.7-5.8a4 4 0 0 0-4-3.5Z"/>',
 schedule: '<path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',

@@ -175,6 +175,14 @@ const platformPermissionMatrix = Object.freeze([
   }, {
     routes: ["/api/game-model"],
   }),
+  // Both the explicit server assignment and current membership are required.
+  moduleContract("nutrition", "Nutrition", "team", {
+    read: ["admin", "performance"], write: ["admin", "performance"],
+    // Base matrix roles only. The assignment gate rejects all unsupported actions.
+    delete: ["admin"], export: ["admin"], restore: ["admin"], admin: ["admin"], observe: ["admin"],
+  }, {
+    routes: ["/api/nutrition"],
+  }),
   // Only GET and POST exist. The API also requires the verified owner and a private team binding.
   moduleContract("season-review", "Season Review", "team", {
     read: ["admin"], write: ["admin"], delete: ["admin"], export: ["admin"],
@@ -498,6 +506,12 @@ const apiRouteSecurity = Object.freeze({
     rateLimits: Object.freeze({ read: 90, write: 30 }),
     enforcePermission: true,
   }),
+  "/api/nutrition": Object.freeze({
+    moduleId: "nutrition",
+    actions: Object.freeze({ GET: "read", POST: "write" }),
+    rateLimits: Object.freeze({ read: 90, write: 45 }),
+    enforcePermission: true,
+  }),
   "/api/season-review": Object.freeze({
     moduleId: "season-review",
     actions: Object.freeze({ GET: "read", POST: "write" }),
@@ -722,6 +736,8 @@ function hasModulePermission(actor, moduleId, action) {
   if (!role) {
     return false;
   }
+  if (moduleId === "nutrition" && (actor.nutritionAssigned !== true || actor.playerOnly ||
+      actor.status !== "active" || actor.appMetadataRole !== role || !["read", "write"].includes(action))) return false;
   if (moduleId === "season-review" && (actor.canPreviewWorkspaces !== true ||
       actor.appMetadataRole !== "admin" || actor.status !== "active" || !["read", "write"].includes(action))) return false;
   const contract = getModulePermissionContract(moduleId);

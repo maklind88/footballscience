@@ -7,7 +7,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const output = join(here, ".vercel/output");
 const staticPath = join(output, "static");
-const functions = ["session", "checkins", "account", "photo"];
+const functions = ["session", "checkins", "account", "photo", "nutrition"];
 const source = "src/modules/performance/";
 
 await rm(output, { force: true, recursive: true });
@@ -17,6 +17,7 @@ await writeFile(join(staticPath, "index.html"), html.replace('<html lang="en">',
   .replaceAll(`/${source}rpe-response.`, "/player.")
   .replace("/player.mjs", "/player.js"));
 await cp(join(root, source, "rpe-response.css"), join(staticPath, "player.css"));
+await cp(join(root, source, "player-nutrition.css"), join(staticPath, "player-nutrition.css"));
 await cp(join(root, "assets/football-science-mark.png"), join(staticPath, "assets/football-science-mark.png"));
 await build({
   entryPoints: [join(root, source, "rpe-response.mjs")],

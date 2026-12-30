@@ -20,6 +20,8 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
   expect(defaultHubState.workspaces.map((workspace) => workspace.id)).not.toContain("game-simulator");
   expect(topIconMenuOrder[0]).toBe("schedule");
   expect(topIconMenuOrder).toContain("idp");
+  expect(topIconMenuOrder).toContain("nutrition");
+  expect(workspaceIds).not.toContain("nutrition"); // Assigned by the Nutrition API, never a shared hub setting.
   expect(topIconMenuOrder).not.toContain("leaderboard");
   expect(topIconMenuOrder).not.toContain("game-simulator");
   expect(platformSidebarPrimaryOrder).toEqual([
@@ -28,6 +30,7 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
     "schedule",
     "periodization",
     "medical-team",
+    "nutrition",
     "session-planner",
     "set-pieces-room",
     "idp",

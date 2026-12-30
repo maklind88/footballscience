@@ -3277,6 +3277,7 @@ mountSessionPlayerAppFocus: workspaceModuleRuntimeController.mountSessionPlayerA
 renderIdpWorkspace,
 renderMedicalTeamWorkspace,
 renderPerformanceWorkspace: platformRuntimeServices.renderPerformanceWorkspace,
+nutritionRuntime: platformRuntimeServices.nutritionRuntime,
 renderPeriodizationWorkspace,
 renderAcademyWorkspace,
 renderPlayerProfilesWorkspace,

@@ -20,6 +20,7 @@ export function createWorkspaceShellController(deps = {}) {
     getWorkspaceViewId = (workspaceId) => workspaceId,
     hydrateWorkspaceModuleState = () => {},
     markDashboardHomeSeenForCurrentUser = () => {},
+    nutritionRuntime,
     onLeavePlayerProfiles = () => {},
     onLeaveStaff = () => {},
     pauseSimulatorForWorkspaceSwitch = () => {},
@@ -132,6 +133,14 @@ export function createWorkspaceShellController(deps = {}) {
     };
     // A sign-in can announce preliminary claims before the verified team
     // arrives. Keep that initial link only for the same signing-in user.
+    if (pendingLink.workspaceId === "nutrition") {
+      if (pendingLink.userId && pendingLink.userId !== currentUser?.id) return stayHere();
+      if (!currentUser?.id) return false;
+      pendingLink.userId = currentUser.id;
+      if (nutritionRuntime?.pending()) return false;
+      if (!getSafeWorkspaceId("nutrition", hubState)) return stayHere();
+      return setActiveWorkspace("nutrition", { replaceHistory: true, resume: true });
+    }
     if (!pendingLink.scope) {
       if (pendingLink.userId && pendingLink.userId !== currentUser?.id) return stayHere();
       if (!currentUser?.id) return false;
@@ -153,6 +162,16 @@ export function createWorkspaceShellController(deps = {}) {
     if (!hubState) return;
     const ui = getUi();
     const currentUser = syncPlatformUserFromAuth();
+    nutritionRuntime?.observe(changed => {
+      if (pendingLink?.workspaceId === "nutrition" || getHubState()?.activeWorkspaceId === "nutrition") {
+        renderWorkspaceChrome();
+      } else if (changed) {
+        // Preserve the user's open editor while revealing a newly verified menu item.
+        platformNavigationController.renderWorkspaceList?.();
+        platformNavigationController.renderTopIconMenu?.();
+        platformNavigationController.renderWorkspaceQuickSwitch?.(getHubState()?.activeWorkspaceId);
+      }
+    });
     hubState = repairWorkspaceState(hubState);
     setHubState(hubState);
     if (resumeLink(hubState, currentUser)) return;
@@ -177,6 +196,7 @@ export function createWorkspaceShellController(deps = {}) {
       rememberActiveWorkspaceId(activeWorkspace.id);
     }
     const activeViewId = getWorkspaceViewId(activeWorkspace.id);
+    nutritionRuntime?.sync(activeViewId);
     if (activeViewId !== "staff") onLeaveStaff();
     hydrateWorkspaceModuleState(activeWorkspace.id);
     syncPlatformAutosaveStatusVisibility(activeWorkspace.id);
@@ -316,6 +336,9 @@ export function createWorkspaceShellController(deps = {}) {
     pendingLink = !pendingWorkspaceId && knownLink &&
       (waitingForLogin || (!safeUrlWorkspaceId && scope && bridge.isHydrated?.() === false))
       ? { workspaceId: urlWorkspaceId, scope } : null;
+    if (!pendingWorkspaceId && urlWorkspaceId === "nutrition" && !safeUrlWorkspaceId && nutritionRuntime) {
+      pendingLink = { workspaceId: urlWorkspaceId, userId: currentUser?.id };
+    }
     if (pendingWorkspaceId) cancelWorkspaceReload(win);
     const rememberedWorkspaceId = readRememberedWorkspaceId();
     const safeRememberedWorkspaceId = getSafeWorkspaceId(rememberedWorkspaceId, nextHubState);

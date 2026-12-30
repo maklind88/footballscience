@@ -95,6 +95,7 @@ export function explicitWorkspaceLevel(id, entry, user) {
 }
 
 export function workspaceRoleLevel(id, entry, role) {
+  if (id === "nutrition") return "none";
   if (id === "academy") return academyAccessLevel({ role }, entry);
   if (role === "admin") return "edit";
   if (id === "admin" || id === "season-review" || id === "sdp") return "none";
@@ -110,7 +111,7 @@ export function workspaceRoleLevel(id, entry, role) {
 }
 
 export function workspaceLevel(id, entry, user) {
-  if (id === "sdp") return "none"; // No staff grant. The shell checks the verified owner separately.
+  if (id === "sdp" || id === "nutrition") return "none"; // These grants are checked separately by the shell.
   if (id === "academy") return academyAccessLevel(user, entry);
   return workspacePersonalLevel(id, entry, user) ?? departmentLevel(id, entry, user) ?? workspaceRoleLevel(id, entry, user?.role);
 }

@@ -1,5 +1,6 @@
 import { dateLabel, isValidDate, shiftDate, weekDates } from "./performance-overview.mjs";
 import { element, renderDevelopment, renderGps, renderIdentity, renderWellness } from "../profile/player-profile-renderer.mjs";
+import { mountPlayerNutrition } from "./player-nutrition.mjs";
 import { createProfileImageDataUrl } from "../profile/profile-image-helpers.mjs";
 
 const byId = (id) => document.getElementById(id);
@@ -19,10 +20,21 @@ let busyForm;
 let loginAttempt = 0;
 let account;
 let profileMutation;
+let closeNutrition;
+const nutritionTab = document.querySelector('[data-view="nutrition"]');
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 const profileForms = ["profile-form", "photo-form", "password-form"].map(byId);
 
 function showView(name) {
+  if (name === "nutrition" && !closeNutrition && !nutritionTab.hidden && accessToken) {
+    closeNutrition = mountPlayerNutrition(byId("nutrition-view"), {
+      loadWeek: requestNutrition,
+      onUnauthorized: error => clearSession(error.message),
+    });
+  } else if (name !== "nutrition") {
+    closeNutrition?.();
+    closeNutrition = undefined;
+  }
   for (const button of viewButtons) {
     const selected = button.dataset.view === name;
     button.setAttribute("aria-pressed", String(selected));
@@ -108,6 +120,7 @@ function clearSession(message = "") {
   signout.hidden = true;
   retry.hidden = true;
   portal.hidden = true;
+  nutritionTab.hidden = true;
   for (const id of ["rpe", "rpe-history", "wellness", "development", "gps"]) byId(id).replaceChildren();
   for (const form of profileForms) form.reset();
   renderAccount(undefined, { fillFields: true });
@@ -126,6 +139,17 @@ async function request(url, options) {
     throw error;
   }
   return data;
+}
+
+function requestNutrition({ week, change, signal }) {
+  const endpoint = standalone ? "/api/nutrition" : "/api/player-app?operation=nutrition";
+  const query = change ? "" : (standalone ? "?" : "&") + "week=" + encodeURIComponent(week);
+  return request(endpoint + query, {
+    method: change ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${accessToken}`, ...(change && { "Content-Type": "application/json" }) },
+    body: change ? JSON.stringify({ week, change }) : undefined,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
+  });
 }
 
 function playerRequest(week, data, signal) {
@@ -160,6 +184,8 @@ async function load(confirmation = "") {
     byId("gps").replaceChildren(...renderGps(data.gps || [], data.modulesUnavailable));
     retry.hidden = !data.modulesUnavailable;
     if (!account) renderAccount(data.profile, { fillFields: true });
+    nutritionTab.hidden = Boolean(data.demo);
+    if (data.demo && closeNutrition) showView("development");
     portal.hidden = false;
     status.textContent = data.demo
       ? [confirmation, "Practice account · responses are separate from team data."].filter(Boolean).join(" ")

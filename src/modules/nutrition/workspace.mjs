@@ -1,0 +1,182 @@
+import { addDays, indexInWeek, validDate } from "./nutrition-dates.mjs";
+import { getContext, labels, level, sections } from "./nutrition-state.mjs";
+import { calendarAction, NutritionInputError, prepareChange } from "./nutrition-actions.mjs";
+import { workspaceShell } from "./nutrition-renderer.mjs";
+import { calendarPage } from "./nutrition-calendar.mjs";
+import { educationPage, templatesPage } from "./nutrition-library.mjs";
+import { plansPage } from "./nutrition-plans.mjs";
+import { fields, createEditor } from "./nutrition-editor.mjs";
+
+const pages = { calendar: calendarPage, plans: plansPage, templates: templatesPage, education: educationPage };
+
+function createPersistence({ props, root, ui, query, render, signal }) {
+  let saving = false, conflict = false;
+  function problem(message) {
+    const area = query(".nflash");
+    if (!area) return;
+    area.classList.add("problem");
+    area.setAttribute("role", "alert");
+    area.hidden = false;
+    area.textContent = message;
+    area.scrollIntoView({ block: "nearest" });
+  }
+
+  function showConflict() {
+    problem("A newer version was saved. Copy any unsaved edits, then refresh Nutrition before you continue.");
+    root.querySelectorAll('button:not([data-act="reload"])').forEach(b => { b.disabled = true; });
+  }
+
+  function showError(error) {
+    if (error instanceof NutritionInputError) {
+      const field = query(".editor .error");
+      if (field) {
+        field.textContent = error.message;
+        field.scrollIntoView({ block: "nearest" });
+      } else problem(error.message);
+      return;
+    }
+    if (error?.code === "conflict" || error?.status === 409) conflict = true;
+    if (conflict) showConflict();
+    else problem(error?.code === "unavailable" ? error.message : "Could not reach Nutrition. Check your connection and try again.");
+  }
+
+  async function exchange(change) {
+    if (saving || signal.aborted || (change && conflict)) return;
+    saving = true;
+    const suite = query("#fs-nutrition-suite");
+    suite.inert = true;
+    suite.setAttribute("aria-busy", "true");
+    const status = query(".nflash");
+    status.classList.remove("problem");
+    status.textContent = change ? "Saving…" : "Refreshing…";
+    status.hidden = false;
+    try {
+      const updated = change ? await props.save(change.next) : await props.reload();
+      if (signal.aborted) return;
+      const next = change?.ui || { message: "Nutrition refreshed" };
+      const players = props.getRoster?.() || ui.roster;
+      const selected = players.find(row => row.id === ui.player?.id);
+      conflict = false;
+      render({
+        ...next, data: updated, roster: players, player: selected || players[0],
+        today: props.getToday?.() || ui.today, schedule: props.getSchedule?.() || ui.schedule,
+        view: selected || ui.tab !== "plans" ? next.view || "" : "",
+      });
+    } catch (error) {
+      if (!signal.aborted) showError(error);
+    } finally {
+      saving = false;
+      suite.inert = false;
+      suite.removeAttribute("aria-busy");
+    }
+  }
+
+  return { showError, exchange, blocked: () => saving || conflict };
+}
+
+export function mountNutritionWorkspace(root, props) {
+  const { data, today, roster, schedule } = props;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const query = selector => root.querySelector(selector);
+  const on = (event, handler) => root.addEventListener(event, handler, { signal });
+  const ui = {
+    data, today, roster, schedule, date: today, player: roster[0], tab: "calendar",
+    format: "month", edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
+  };
+  const io = createPersistence({ props, root, ui, query, render, signal });
+  const editor = createEditor({ query, on, ui, render, blocked: io.blocked });
+
+  function render(state = {}) {
+    if (signal.aborted) return;
+    const scroll = query(".squadlist")?.scrollTop || 0;
+    Object.assign(ui, { view: "", temp: {}, message: "", wide: false }, state);
+    const ctx = getContext(ui);
+    root.innerHTML = workspaceShell(ctx, pages[ctx.tab](ctx));
+    const list = query(".squadlist");
+    if (list) {
+      list.scrollTop = scroll;
+      const active = list.querySelector('[aria-pressed="true"]');
+      if (active && active.offsetTop - list.offsetTop > scroll + list.clientHeight) {
+        list.scrollTop = active.offsetTop - list.offsetTop;
+      }
+    }
+    editor.reset();
+  }
+
+  function dispatch(action, key = "", submit = false) {
+    if (signal.aborted || (io.blocked() && action !== "reload")) return;
+    if (action === "tools") return editor.tools(query(".toolpop").hidden);
+    editor.tools(false);
+    const values = fields(query("form"));
+    if (editor.localControl(action, key, values)) return;
+    if (!submit && !["close", "removeMeal", "remove"].includes(action) && !editor.confirmLeave()) return;
+    if (action === "reload") return io.exchange();
+    const ctx = getContext(ui);
+    try {
+      const result = navigation(ctx, action, key, values);
+      if (result?.write || (submit && !result)) {
+        const change = prepareChange({ ...ctx, temp: result?.temp || ctx.temp }, result?.write || action, values);
+        return io.exchange(change);
+      }
+      if (!result) return;
+      render(result);
+      if (query(".plan") && root.clientWidth < 811 && (result.view || action === "date")) {
+        query("aside")?.scrollIntoView({ block: "start" });
+      }
+    } catch (error) { io.showError(error); }
+  }
+
+  on("click", event => {
+    const b = event.target.closest("button[data-act]");
+    if (!b) return editor.tools(false);
+    if (!b.disabled) dispatch(b.dataset.act, b.dataset.key);
+  });
+  on("submit", event => {
+    event.preventDefault();
+    if (event.target.dataset.submit) dispatch(event.target.dataset.submit, "", true);
+  });
+  render();
+  return () => { controller.abort(); root.replaceChildren(); };
+}
+
+function plansAction(ctx, action, key) {
+  if (action === "pick") return { player: ctx.roster.find(row => row.id === key) };
+  if (action === "pickDay" && validDate(key)) {
+    return { view: ["livePreview", "previewPlan"].includes(ctx.view) ? ctx.view : "day", date: key, wide: false };
+  }
+  if (action === "move") return { date: Number(key) ? addDays(ctx.date, Number(key)) : ctx.today };
+  if (action === "phoneMode") return { view: ctx.view, wide: key === "week" };
+  if (["previewPlan", "livePreview"].includes(action)) return { view: action, wide: action === "previewPlan" };
+  if (action === "create") return { view: action, temp: { k: ctx.week ? 0 : -1 } };
+  if (action === "meal" || action === "removeMeal") return { view: action, temp: { slot: Number(key) } };
+  if (action === "newMeal") {
+    const personal = ctx.week[indexInWeek(ctx.date)];
+    const slot = labels.findIndex((_, i) => !personal[i] && !ctx.published?.m[i]);
+    return slot < 0 ? { view: "day", message: "All slots are filled. Select a meal to edit." } : { view: "meal", temp: { slot } };
+  }
+  if (action === "review") return { view: action, date: ctx.plan.alerts[0] };
+  if (action === "chat" && ctx.plan.pending) return { write: "readChat" };
+  if (["day", "saveWeek", "chat", "reviewShare", "discard", "end"].includes(action)) return { view: action };
+}
+
+function navigation(ctx, action, key, values) {
+  if (action === "tab" && Object.hasOwn(sections, key)) {
+    const ui = { tab: key };
+    if (key === "education") ui.edu = Math.max(0, level(ctx.day));
+    return ui;
+  }
+  if (action === "close") return {};
+  if (action === "reviewRoster") return { tab: "plans", player: ctx.alerts[0] };
+  if (action === "edu") return { edu: Number(key) };
+  if (action === "openDay") return { tab: "calendar", ...calendarAction(ctx, "daynote") };
+  if (action === "lib") return { library: key };
+  if (["useKit", "useFood", "addFood"].includes(action)) return { view: action, temp: { k: Number(key) } };
+  if (action === "targetPlan") {
+    const player = ctx.roster.find(row => row.id === values.recipient);
+    if (!player || !validDate(values.target)) throw new NutritionInputError("Choose a player and date.");
+    return { tab: "plans", view: "create", temp: ctx.temp, player, date: values.target };
+  }
+  if (ctx.tab === "plans") return plansAction(ctx, action, key);
+  if (ctx.tab === "calendar") return calendarAction(ctx, action, key);
+}

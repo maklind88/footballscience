@@ -350,6 +350,7 @@ export function createWorkspaceRuntimeComposition(deps = {}) {
   deps.configurePlayerProfileRuntimeAccessors(() => playerProfileRuntimeFacade);
 
   const workspaceShellController = createWorkspaceShellController({
+    nutritionRuntime: deps.nutritionRuntime,
     applyUserAvatar: deps.applyUserAvatar,
     closeDashboardModal: deps.closeDashboardModal,
     defaultHubState: deps.defaultHubState,

@@ -432,3 +432,47 @@ for (const conversation of [false, true]) {
     assert.equal(last.at(-1), input.at(-1));
   });
 }
+
+for (const conversation of [false, true]) {
+  const name = conversation ? "SDP" : "Season Review";
+  test(name + " retries a short Mac phrase once on a pause without looping in silence", async () => {
+    const windows = [], shown = [];
+    const { speech, feed } = await fixture({ live: {
+      conversation, native: () => true, ready: () => true,
+      preview: async input => { windows.push(input); return windows.length > 1 ? "full phrase" : ""; },
+      onText: (_, stable, draft) => shown.push([stable, draft]),
+    } });
+    feed(16, .04);
+    await tick();
+    feed(8, .0625);
+    feed(7, 0);
+    await tick();
+    feed(65, 0);
+    await tick();
+    assert.equal(windows.length, 2);
+    assert.equal(windows[1].at(-4000), .0625);
+    assert.deepEqual(shown, [["", "full phrase"]]);
+    speech.cancel();
+  });
+
+  test(name + " prioritises a confirmed pause over an unfinished native preview", async () => {
+    let release, cancelled = 0;
+    const { events, speech, feed, decoded, capture } = await fixture({ live: {
+      conversation, native: () => true, ready: () => true,
+      preview: () => new Promise(resolve => { release = resolve; }),
+      stopPreview: () => { cancelled++; release("obsolete"); },
+    } });
+    feed(168, .04);
+    await tick();
+    feed(12, .06);
+    feed(7, 0);
+    await tick();
+    assert.equal(cancelled, 1);
+    assert.equal(events.windows.length, 1);
+    feed(8, .1);
+    await capture.stop();
+    assert.equal(await speech.finish(decoded()), "part 1 part 2");
+    assert.equal(events.windows.at(-1).at(-1), Math.fround(.1));
+    assert.equal(cancelled, 1);
+  });
+}

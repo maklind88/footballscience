@@ -44,13 +44,14 @@ function alignedEnd(decoded, expected, levels) {
 
 // Each independently playable clip has its own sample clock. Short previews
 // may change. Only a pause matched against the encoded clip can commit text.
-export function speechPhrases({ transcribe, preview, onText, conversation, signal, ready, native, waitForPreview }, offset) {
+export function speechPhrases({ transcribe, preview, stopPreview, onText, conversation, signal, ready, native, waitForPreview }, offset) {
   const maxSamples = (conversation ? 90 : 120) * rate;
   let pcm = new Float32Array(rate * 28);
   const pieces = [];
   let start = 0, length = 0, voiced = 0, quiet = 0, gap = false;
   let boundary = 0, levels, finished, closed = false, failed = false;
   let pending = Promise.resolve(), active = 0, generation = 0, nextPreview = firstDraft;
+  let previewing = false, lastVoice = 0, shortWindow = false;
   const current = () => !failed && !signal.aborted;
   const publish = (draft = "") => {
     if (!closed && current()) onText?.(pieces.join(" "), draft);
@@ -58,6 +59,9 @@ export function speechPhrases({ transcribe, preview, onText, conversation, signa
 
   function submit(samples, end) {
     generation++;
+    if (previewing && native?.()) stopPreview?.();
+    lastVoice = 0;
+    shortWindow = false;
     boundary = offset + end;
     levels = envelope(samples.subarray(-4 * rate));
     active++;
@@ -75,7 +79,12 @@ export function speechPhrases({ transcribe, preview, onText, conversation, signa
   // Drop superseded previews instead of queueing inference faster than the
   // device can keep up. A preview is replaced, never appended to final text.
   function draft() {
-    if (!preview || active || length < nextPreview || voiced < .18 * rate) return;
+    if (!preview || active || voiced < .18 * rate) return;
+    // Capture a short phrase's last words once when the speaker pauses
+    // before the next regular update. Silence alone never queues retries.
+    const atPause = native?.() && lastVoice > 0 && quiet >= .48 * rate && voiced - lastVoice >= .3 * rate;
+    if (!atPause && length < nextPreview) return;
+    if (native?.() && lastVoice === voiced && quiet >= .48 * rate) return;
     const version = generation;
     const valid = () => !closed && current() && version === generation;
     active++;
@@ -90,10 +99,20 @@ export function speechPhrases({ transcribe, preview, onText, conversation, signa
       if (!valid()) return;
       const end = length - Math.max(0, quiet - .24 * rate);
       if (end < .18 * rate) return;
-      const samples = pcm.slice(Math.max(0, end - 10 * rate), end);
+      const window = shortWindow ? 5 : 10;
+      const samples = pcm.slice(Math.max(0, end - window * rate), end);
       nextPreview = length + 2.6 * rate;
-      const text = await preview(samples, line => { if (valid()) publish(line); }, valid);
-      if (valid() && text) publish(text);
+      lastVoice = voiced;
+      previewing = true;
+      try {
+        const text = await preview(samples, line => { if (valid()) publish(line); }, valid);
+        if (!valid()) return;
+        if (text) publish(text);
+        // After a missed preview limit only the next speculative pass.
+        shortWindow = native?.() && !text;
+      } finally {
+        previewing = false;
+      }
     }).catch(() => {}).finally(() => active--);
   }
 
@@ -159,7 +178,7 @@ export function speechPhrases({ transcribe, preview, onText, conversation, signa
       voiced = 0;
       nextPreview = firstDraft;
     }
-    if (quiet < rate * .6 || (nextPreview === firstDraft && quiet < 7 * rate)) draft();
+    if (quiet < rate * .6 || (quiet < 7 * rate && (nextPreview === firstDraft || native?.()))) draft();
   }
 
   function seal() {

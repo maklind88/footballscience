@@ -68,6 +68,7 @@ export function withMacVoice(view, web) {
 
   function release() {
     if (session) send(session, "close").catch(() => {});
+    pendingPreview?.controller.abort();
     pendingPreview = session = null;
   }
 
@@ -121,18 +122,24 @@ export function withMacVoice(view, web) {
 
   async function preview(samples, signal, onText) {
     if (!session) return web.preview(samples, signal, onText);
-    const job = pendingPreview = { stopped: false, id: session };
+    signal.throwIfAborted();
+    const controller = new AbortController();
+    const job = pendingPreview = { controller, id: session };
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort, { once: true });
     try {
-      const line = await recognize(samples, signal, true);
-      if (job.stopped) return "";
+      const line = await recognize(samples, controller.signal, true);
+      signal.throwIfAborted();
+      if (controller.signal.aborted || job !== pendingPreview) return "";
       if (line) onText?.(line);
       return line;
     } catch {
-      if (job.id === session && !job.stopped) send(session, "cancel").catch(() => {});
+      if (job.id === session && job === pendingPreview) send(session, "cancel").catch(() => {});
       signal.throwIfAborted();
       // A speculative timeout must not discard the accurate engine.
       return "";
     } finally {
+      signal.removeEventListener("abort", abort);
       if (pendingPreview === job) pendingPreview = null;
     }
   }
@@ -159,7 +166,10 @@ export function withMacVoice(view, web) {
     stopPreview() {
       if (!session) return web.stopPreview();
       if (!pendingPreview) return;
-      pendingPreview.stopped = true;
+      // Release the JS queue immediately, even when the Mac is still
+      // unwinding inference. Its serial worker receives cancel before run.
+      pendingPreview.controller.abort();
+      pendingPreview = null;
       send(session, "cancel").catch(() => {});
     },
     clear() { release(); disabled = false; web.clear(); },

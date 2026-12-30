@@ -86,10 +86,15 @@ test("A cancelled preview cannot return a late partial or interfere with the las
   const pending = engine.preview(new Float32Array(16000), signal, () => assert.fail("late text"));
   await new Promise(resolve => setImmediate(resolve));
   engine.stopPreview();
-  release({ text: "Late" });
-  assert.equal(await pending, "");
+  engine.stopPreview();
+  const nextTick = new Promise(resolve => setImmediate(() => resolve("blocked")));
+  assert.equal(await Promise.race([pending, nextTick]), "");
+  assert.equal(calls.filter(m => m.action === "cancel").length, 1);
   assert.equal(calls.at(-1).action, "cancel");
   assert.equal(await engine.transcribe(new Float32Array(16000).fill(.05), signal), "vår build-up och mid block");
+  release({ text: "Late" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.at(-1).action, "run");
 });
 
 test("Closing or revoking access suppresses late local results and makes no fallback requests", async () => {

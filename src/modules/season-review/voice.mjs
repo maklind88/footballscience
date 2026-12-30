@@ -179,6 +179,7 @@ export function bindVoice(dialog, conversation) {
       signal: task.signal, conversation: Boolean(conversation),
       ready: () => task.ready && current(task),
       native: () => engine.native,
+      stopPreview: () => engine.stopPreview(),
       transcribe: samples => run(task, () => transcribe(task, samples)),
       waitForPreview: () => warmup?.ready,
       preview: (samples, update, valid) => run(task, () =>

@@ -70,28 +70,36 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     if (index >= 0) go(index);
   }
 
-  function sync() {
-    if (!model.presenting) return;
-    const { cursor, total } = motion.status();
-    display?.sync(step, cursor);
+  function sync(timed = false) {
+    if (!model?.presenting) return;
+    const { cursor, total, group, groups, startedAt, pending, automatic } = motion.status();
+    display?.sync(step, cursor, startedAt);
     const build = tactical();
     const more = build && step < last;
     const next = model.slides[findSlide(1)];
     const nextTitle = next?.infoSlide?.layout === "build-up" ? "Build-up · " + buildUpLabels[0] : next?.infoSlide?.title || next?.label;
-    const nextLabel = more ? buildUpLabels[step + 1] : cursor < total ? "Click " + (cursor + 1) : nextTitle;
+    const nextLabel = more ? buildUpLabels[step + 1] : pending ? "Automatic · Step " + (cursor + 1)
+      : group < groups ? "Click " + (group + 1 - Number(automatic && group > 0)) : nextTitle;
     const progress = root.querySelector("[data-session-progress]");
     if (progress) progress.textContent = build ? `${buildUpLabels[step]} · ${step + 1}/${last + 1}` : "";
     const replay = root.querySelector("[data-session-replay]");
     if (replay) replay.hidden = !build || step === 0;
     const prev = root.querySelector("[data-presentation-prev]");
     const forward = root.querySelector("[data-presentation-next]");
-    if (prev) prev.disabled = !cursor && !step && findSlide(-1) < 0;
+    if (prev) prev.disabled = !group && !step && findSlide(-1) < 0;
     if (forward) forward.disabled = !more && cursor === total && !next;
     if (build && forward) forward.title = more ? "Next click · " + nextLabel : "Next slide";
     if (build && prev) prev.title = step > 0 ? "Previous step" : "Previous slide";
+    // A timed step belongs to the current click. Keep the coach's note
+    // and its focus intact when the next member starts.
+    if (timed) {
+      const label = root.querySelector("[data-coach-note-next]");
+      if (label) label.textContent = nextLabel || "End of meeting";
+      return;
+    }
     if (presenter) notes.mount(root, {
       dateValue: model.dateValue, meetingType: model.meetingType, slideId: slide()?.id,
-      step: cursor ? `${step}.click-${cursor}` : step, next: nextLabel,
+      step: group ? `${step}.click-${group}` : step, next: nextLabel,
     });
   }
 
@@ -126,7 +134,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
         },
       });
     }
-    display?.mount(root, model, settings, findSlide(1), step, motion.status().cursor);
+    display?.mount(root, model, settings, findSlide(1), step, motion.status().cursor, motion.status().startedAt);
     sync();
   }
 
@@ -142,6 +150,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
 
   function advance(direction, keyboard = false) {
     if (model.presenting && direction < 0 && motion.step(-1)) return sync();
+    if (model.presenting && direction > 0 && motion.status().pending && motion.step()) return sync();
     if ((model.presenting || keyboard) && setStep(step + direction)) return;
     if (model.presenting && direction > 0 && motion.step()) return sync();
     const next = findSlide(direction);
@@ -195,5 +204,5 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     });
   }
 
-  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary };
+  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary, syncTiming: () => sync(true) };
 }

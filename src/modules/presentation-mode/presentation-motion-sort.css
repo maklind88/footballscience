@@ -1,0 +1,52 @@
+.presentation-control-bar .presentation-motion-sequence button[data-motion-drag] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  min-width: 24px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: #a9bcc9;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.presentation-control-bar .presentation-motion-sequence [data-motion-drag] svg {
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.presentation-control-bar .presentation-motion-sequence li.is-motion-dragging {
+  border-color: #91edb6;
+  background: #203e38;
+  user-select: none;
+}
+.presentation-control-bar .presentation-motion-sequence .is-motion-dragging button[data-motion-drag] {
+  cursor: grabbing;
+  color: #91edb6;
+}
+.presentation-motion-sequence li[data-motion-drop] {
+  position: relative;
+}
+.presentation-motion-sequence li[data-motion-drop]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #91edb6;
+  pointer-events: none;
+}
+.presentation-motion-sequence li[data-motion-drop="before"]::before { top: -5px; }
+.presentation-motion-sequence li[data-motion-drop="after"]::before { bottom: -5px; }
+@media (pointer: coarse) {
+  .presentation-control-bar .presentation-motion-sequence button[data-motion-drag] {
+    min-width: 30px;
+    min-height: 40px;
+  }
+}

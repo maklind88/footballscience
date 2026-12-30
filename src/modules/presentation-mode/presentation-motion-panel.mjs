@@ -9,7 +9,45 @@ const paths = {
   play: '<path d="m8 5 11 7-11 7z"/>', up: '<path d="m6 14 6-6 6 6"/>', down: '<path d="m6 10 6 6 6-6"/>', remove: '<path d="m6 6 12 12M6 18 18 6"/>',
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ''}</svg>`;
-const durationOptions = value => [...new Set([300, 600, 1000, value])].sort((a,b) => a-b).map(n => `<option value="${n}" ${value === n ? 'selected' : ''}>${n/1000}s</option>`).join('');
+function secondsInput(attribute, label, ms, disabled) {
+  return `<span class="presentation-motion-seconds"><input type="text" inputmode="decimal" autocomplete="off" ${attribute} aria-label="${label}" value="${ms / 1000}" ${disabled ? "disabled" : ""}><span aria-hidden="true">s</span></span>`;
+}
+
+function renderStep(step, i, count, name, running) {
+  const order = i + 1;
+  const options = [["click", "On click"], ...(i
+    ? [["with", "With previous"], ["after", "After previous"]]
+    : [[step.trigger || "after", "On slide open"]])];
+  const trigger = step.trigger || "click";
+  const grip = '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.5"/>';
+  return `<li data-motion-step="${i}">
+    <div class="presentation-motion-step-head">
+      <button type="button" data-motion-drag="${i}" aria-label="Reorder animation ${order}" title="Drag to reorder · Alt + ↑ / ↓" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" ${running || count < 2 ? "disabled" : ""}>
+        <svg aria-hidden="true" viewBox="0 0 24 24">${grip}</svg>
+      </button>
+      <span class="presentation-motion-step-number">${order}</span>
+      <div class="presentation-motion-step-copy"><strong>${esc(motionLabels[step.effect])}</strong><span title="${esc(name)}">${esc(name)}</span></div>
+      <div class="presentation-motion-step-actions">
+        <button type="button" data-motion-up="${i}" aria-label="Move animation ${order} earlier" ${i && !running ? '' : 'disabled'}>${icon('up')}</button>
+        <button type="button" data-motion-down="${i}" aria-label="Move animation ${order} later" ${i < count-1 && !running ? '' : 'disabled'}>${icon('down')}</button>
+        <button type="button" data-motion-delete="${i}" aria-label="Remove animation ${order}" ${running ? 'disabled' : ''}>${icon('remove')}</button>
+      </div>
+    </div>
+    <div class="presentation-motion-timing">
+      <label><span>Start</span><select data-motion-trigger="${i}" aria-label="Start for animation ${order}" ${running ? 'disabled' : ''}>
+        ${options.map(([id,label]) => `<option value="${id}" ${id === trigger ? "selected" : ""}>${label}</option>`).join("")}
+      </select></label>
+      <label><span>Delay</span>${secondsInput(`data-motion-step-delay="${i}"`, `Delay for animation ${order}`, step.delay || 0, running)}</label>
+      <label><span>Duration</span>${secondsInput(`data-motion-step-duration="${i}"`, `Duration for animation ${order}`, step.duration, running)}</label>
+    </div>
+  </li>`;
+}
+
+function progress(state) {
+  if (state.pending) return `Waiting for step ${state.cursor + 1}`;
+  if (state.cursor >= state.total) return 'Preview complete';
+  return `${state.groups === state.total ? 'Click' : 'Step'} ${state.cursor} of ${state.total}`;
+}
 function renderTextScope(text, scope, running) {
   if (!text || running) return "";
   const button = (id, label, enabled) => `<button type="button" data-motion-scope="${id}" aria-pressed="${scope === id}" ${enabled ? "" : "disabled"}>${label}</button>`;
@@ -33,12 +71,14 @@ export function renderMotionPanel({ targets, selected, steps, name, duration, pe
   return `<label class="presentation-motion-object"><span>Object</span><select data-motion-target aria-label="Animation object" ${running ? 'disabled' : ''}><option value="">Choose an object</option>${targets.map(target => `<option value="${esc(target.field)}" ${target.field === selected ? 'selected' : ''}>${esc(target.name)}</option>`).join('')}</select></label>
     ${renderTextScope(text, scope, running)}
     ${pending ? '<div class="presentation-motion-notice" role="status">Drag to set the destination.<button type="button" data-motion-cancel>Cancel</button></div>' : atLimit ? '<p role="status">Maximum 24 steps per object.</p>' : ''}
-    ${partial ? `<section class="presentation-motion-group"><h3>On click</h3><div class="presentation-motion-effect-grid is-pair">${effects(['fade-in','fade-out'])}</div></section>` : `
-    <section class="presentation-motion-group"><h3>Appear</h3><div class="presentation-motion-effect-grid">${effects(['fade-in','slide-in','zoom-in'])}</div></section>
-    <section class="presentation-motion-group"><h3>Action & exit</h3><div class="presentation-motion-effect-grid is-pair">${effects(['move','fade-out'])}</div></section>`}
-    <label class="presentation-motion-duration"><span>Duration</span><select data-motion-duration aria-label="Animation duration" ${running ? 'disabled' : ''}>${durationOptions(duration)}</select></label>
-    <section class="presentation-motion-sequence"><header><h3>Click order</h3><span>${steps.length} ${steps.length === 1 ? 'step' : 'steps'}</span></header>
-      ${steps.length ? `<ol>${steps.map((s,i) => `<li class="${running && i === playback.cursor-1 ? 'is-current' : ''}"><span class="presentation-motion-step-number">${i+1}</span><div class="presentation-motion-step-copy"><strong>${esc(motionLabels[s.effect])}</strong><span>${esc(name(s))}</span></div><select data-motion-step-duration="${i}" aria-label="Duration for animation ${i+1}" ${running ? 'disabled' : ''}>${durationOptions(s.duration)}</select><div class="presentation-motion-step-actions"><button type="button" data-motion-up="${i}" aria-label="Move animation ${i+1} earlier" ${i && !running ? '' : 'disabled'}>${icon('up')}</button><button type="button" data-motion-down="${i}" aria-label="Move animation ${i+1} later" ${i < steps.length-1 && !running ? '' : 'disabled'}>${icon('down')}</button><button type="button" data-motion-delete="${i}" aria-label="Remove animation ${i+1}" ${running ? 'disabled' : ''}>${icon('remove')}</button></div></li>`).join('')}</ol>` : '<div class="presentation-motion-empty">No animations yet</div>'}
+    <section class="presentation-motion-group">
+      <label class="presentation-motion-duration"><span>New effect duration</span>${secondsInput("data-motion-duration", "Animation duration", duration, running)}</label>
+      <div class="presentation-motion-effect-grid ${partial ? 'is-pair' : ''}">
+        ${effects(partial ? ['fade-in','fade-out'] : ['fade-in','slide-in','zoom-in','move','fade-out'])}
+      </div>
     </section>
-    <footer class="presentation-motion-preview-controls">${running ? `<div role="status" class="presentation-motion-progress">${playback.cursor >= playback.total ? 'Preview complete' : `Click ${playback.cursor} of ${playback.total}`}</div><button type="button" data-motion-stop>Stop preview</button><button type="button" data-motion-next ${playback.cursor >= playback.total ? 'disabled' : ''}>Next click →</button>` : `<button type="button" data-motion-preview ${steps.length && !pending ? '' : 'disabled'}>${icon('play')} Preview</button>`}</footer>`;
+    <section class="presentation-motion-sequence"><header><h3>Build order</h3><span>${steps.length} ${steps.length === 1 ? 'step' : 'steps'}</span></header>
+      ${steps.length ? `<ol>${steps.map((step,i) => renderStep(step,i,steps.length,name(step),running)).join('')}</ol>` : '<div class="presentation-motion-empty">No animations yet</div>'}
+    </section>
+    <footer class="presentation-motion-preview-controls">${running ? `<div role="status" class="presentation-motion-progress">${progress(playback)}</div><button type="button" data-motion-stop>Stop preview</button><button type="button" data-motion-next ${playback.cursor >= playback.total ? 'disabled' : ''}>${playback.pending ? "Finish group" : "Next click →"}</button>` : `<button type="button" data-motion-preview ${steps.length && !pending ? '' : 'disabled'}>${icon('play')} Preview</button>`}</footer>`;
 }

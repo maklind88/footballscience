@@ -62,7 +62,12 @@ export function createPresentationEditorTools(editor) {
       else editor.fields.updateCurrentSlideStyle('backgroundColor', value);
     },
   });
-  const motionPlayback = createMotionPlayback(win);
+  const motionPlayback = createMotionPlayback(win, {
+    onTick() {
+      if (state.presenting) editor.player.playbackSession.syncTiming();
+      else if (motionPlayback.status().preview) objectTools.sync();
+    },
+  });
   const objectTools = createObjectTools({
     getRoot: () => view.root, getModel: editor.model.buildModel,
     getTarget: () => state.activeShapeTarget
@@ -75,12 +80,16 @@ export function createPresentationEditorTools(editor) {
       if (element.matches('[data-presentation-shape]')) editor.selection.setActiveShapeTargetFromElement(element);
       else editor.selection.setActiveTextTargetFromElement(element);
     },
-    saveStyles: (styles, range) => {
+    saveStyles: (styles, range, timingOnly = false) => {
       motionPlayback.stop();
       editor.text.textEditing.leave();
       const slide = editor.model.buildModel().slides[state.slideIndex];
       if (!slide || slide.readOnly || state.presenting || editor.access?.viewing() || editor.text.textEditing.hasPendingChanges()) return;
       editor.decks.writeDeckForDate(state.dateValue, deck => ({ ...deck, textFieldStyles: { ...deck.textFieldStyles, [slide.id]: styles } }));
+      if (timingOnly) {
+        editor.selection.syncHistoryControls();
+        return true;
+      }
       editor.stage.render();
       if (range) {
         const field = editor.selection.getActiveTextElement();

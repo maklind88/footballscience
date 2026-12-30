@@ -1,9 +1,26 @@
 import { test, expect } from '@playwright/test';
 import { normalizeMotion, motionTimeline } from '../src/modules/presentation-mode/presentation-motion.mjs';
 import { presentationPlayers } from '../src/modules/presentation-mode/presentation-object-tools.mjs';
+import { motionGroups } from '../src/modules/presentation-mode/presentation-motion-timing.mjs';
+
+test("legacy clicks remain manual and delays use the previous actual start or end", () => {
+  const steps = normalizeMotion([
+    { effect: "fade-in", trigger: "unknown", delay: -1 },
+    { effect: "move", duration: 780, delay: 130, trigger: "with" },
+    { effect: "fade-out", delay: 110, trigger: "after" },
+    { effect: "zoom-in", trigger: "click", delay: 80000, duration: 1 },
+  ]);
+  expect(steps[0]).not.toHaveProperty("trigger");
+  expect(steps[0]).not.toHaveProperty("delay");
+  expect(steps[3].duration).toBe(100);
+  expect(motionGroups(steps)).toEqual([
+    { start: 0, end: 3, automatic: false, offsets: [0, 130, 1020] },
+    { start: 3, end: 4, automatic: false, offsets: [60000] },
+  ]);
+});
 
 test('motion accepts only supported bounded steps and orders objects together', () => {
-  expect(normalizeMotion([{effect:'execute',duration:500},{effect:'move',duration:90000,x:Infinity,y:-9000}])).toEqual([{effect:'move',order:1,duration:5000,x:200,y:-200}]);
+  expect(normalizeMotion([{effect:'execute',duration:500},{effect:'move',duration:90000,x:Infinity,y:-9000}])).toEqual([{effect:'move',order:1,duration:60000,x:200,y:-200}]);
   expect(normalizeMotion(null)).toEqual([]);
   expect(motionTimeline({a:{motion:[{effect:'fade-in',order:2}]},b:{motion:[{effect:'fade-out',order:1}]}}).map(s=>s.field)).toEqual(['b','a']);
 });

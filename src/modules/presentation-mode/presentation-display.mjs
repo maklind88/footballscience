@@ -105,9 +105,9 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     }
   }
 
-  function mount(root, model, settings, nextIndex, step, cursor) {
+  function mount(root, model, settings, nextIndex, step, cursor, startedAt) {
     active = root.querySelector("[data-presentation-stage] > .presentation-slide");
-    position = { step, cursor };
+    position = { step, cursor, startedAt };
     frame = frameFor(model, settings, renderSlide);
     const next = model.slides[nextIndex];
     desk.mount(root, {
@@ -117,9 +117,9 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     publish();
   }
 
-  function sync(step, cursor) {
+  function sync(step, cursor, startedAt) {
     if (position?.step === step && position.cursor === cursor) return;
-    position = { step, cursor };
+    position = { step, cursor, startedAt };
     send("position", position);
   }
 

@@ -1,5 +1,6 @@
 import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { renderMotionPanel } from "./presentation-motion-panel.mjs";
+import { bindMotionControls } from "./presentation-motion-controls.mjs";
 import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-library.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { normalizeMotion, motionTimeline } from './presentation-motion.mjs';
@@ -65,16 +66,23 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       if (!labels.has(step.field)) labels.set(step.field, motionText(elements.get(step.field))?.text || "");
       return "“" + labels.get(step.field).slice(step.range.start, step.range.end).trim() + "”";
     };
+    const focusPreview = playback.status().preview && panel.contains(panel.ownerDocument.activeElement);
     panel.parentElement.classList.toggle("is-motion-preview", playback.status().preview);
     panel.innerHTML = renderMotionPanel({ targets, selected: el ? target.field : '', steps, name, text, scope,
       duration: selectedDuration, pending, atLimit, playback: playback.status() });
+    if (!playback.status().preview) {
+      bindMotionControls(panel, { slide, model, steps, context, saveSteps, sync,
+        setDuration(ms) { selectedDuration = ms; return true; } });
+    } else if (focusPreview) {
+      (panel.querySelector("[data-motion-next]:enabled") || panel.querySelector("[data-motion-stop]"))?.focus({ preventScroll: true });
+    }
     let hint = root.querySelector('[data-motion-destination-hint]'); hint?.remove();
     if (pending) { hint = root.ownerDocument.createElement('div'); hint.dataset.motionDestinationHint = ''; hint.className = 'presentation-motion-destination-hint'; hint.textContent = 'Drag selected object to set destination · Esc to cancel'; root.appendChild(hint); }
   }
-  function saveSteps(steps, styles) {
+  function saveSteps(steps, styles, timingOnly = false) {
     const next = Object.fromEntries(Object.entries(styles).map(([field, style]) => [field, { ...style, motion: [] }]));
     steps.forEach((s, i) => next[s.field].motion.push({ ...s, order: i + 1 }));
-    saveStyles(next);
+    return saveStyles(next, null, timingOnly);
   }
   function previewNext(menu) {
     playback.step();
@@ -85,15 +93,9 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
     sync,
     cancel() { pending = null; if (drag) drag.el.style.translate = drag.previous; drag = null; },
     input(event) {
-      if (event.target.matches('[data-motion-duration]')) selectedDuration = Number(event.target.value) || 600;
       if (event.target.matches('[data-presentation-player-search]')) filterPlayerLibrary(event.target);
       if (event.target.matches('[data-motion-target]')) {
         this.cancel(); playback.stop(); scope = "whole"; chosen = null; selectTarget(event.target.value); sync();
-      }
-      if (event.target.matches('[data-motion-step-duration]')) {
-        const { styles } = context(); const steps = motionTimeline(styles);
-        const step = steps[Number(event.target.dataset.motionStepDuration)];
-        if (step) { step.duration = Number(event.target.value) || 600; saveSteps(steps, styles); }
       }
     },
     click(event) {
@@ -119,7 +121,7 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       }
       if (button.hasAttribute('data-motion-add') && target?.field) {
         this.cancel(); playback.stop();
-        const duration = Number(getRoot().querySelector('[data-motion-duration]')?.value) || 600;
+        const duration = selectedDuration;
         const effect = button.dataset.motionAdd;
         if (scope !== "whole") {
           if (chosen?.ranges?.length && chosen.el?.dataset.presentationMotionField === target.field &&
@@ -147,12 +149,9 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       }
       if (button.hasAttribute('data-motion-next')) { previewNext(button.closest("details")); return true; }
       if (button.hasAttribute('data-motion-stop')) { playback.stop(); render(); return true; }
-      const steps = motionTimeline(styles);
-      if (button.hasAttribute('data-motion-delete') || button.hasAttribute('data-motion-up') || button.hasAttribute('data-motion-down')) {
-        const i = Number(button.dataset.motionDelete ?? button.dataset.motionUp ?? button.dataset.motionDown);
-        if (button.hasAttribute('data-motion-delete')) steps.splice(i, 1);
-        else if (button.hasAttribute('data-motion-down') && i < steps.length-1) [steps[i],steps[i+1]] = [steps[i+1],steps[i]];
-        else if (button.hasAttribute('data-motion-up') && i > 0) [steps[i-1],steps[i]] = [steps[i],steps[i-1]];
+      if (button.hasAttribute('data-motion-delete')) {
+        const steps = motionTimeline(styles);
+        steps.splice(Number(button.dataset.motionDelete), 1);
         saveSteps(steps, styles); return true;
       }
       return false;

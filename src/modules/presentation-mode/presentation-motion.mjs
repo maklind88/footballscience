@@ -1,5 +1,6 @@
 import { mountTextFragments, unmountTextFragments } from "./presentation-motion-text.mjs";
 import { maxTextOverrideLength } from "./presentation-deck-defaults.mjs";
+import { createMotionClock, normalizedTiming } from "./presentation-motion-timing.mjs";
 
 const effects = new Set(['fade-in', 'slide-in', 'zoom-in', 'fade-out', 'move']);
 function validStep(step) {
@@ -14,7 +15,7 @@ export function normalizeMotion(value) {
   return (Array.isArray(value) ? value : []).slice(0, 24).filter(validStep).map((s, i) => ({
     ...(s.range && { range: { start: s.range.start, end: s.range.end } }),
     effect: s.effect, order: Math.max(1, Math.min(999, Number(s.order) || i + 1)),
-    duration: Math.max(100, Math.min(5000, Number(s.duration) || 500)),
+    ...normalizedTiming(s),
     x: Math.max(-200, Math.min(200, Number(s.x) || 0)), y: Math.max(-200, Math.min(200, Number(s.y) || 0)),
   }));
 }
@@ -22,13 +23,20 @@ export function motionTimeline(styles = {}) {
   return Object.entries(styles).flatMap(([field, style]) => normalizeMotion(style.motion).map((step, index) => ({ ...step, field, index })))
     .sort((a, b) => a.order - b.order || a.field.localeCompare(b.field) || a.index - b.index);
 }
-export function createMotionPlayback(win = {}) {
-  let key = '', cursor = 0, root, timeline = [], active = [], preview = false, lastSlide = false, firstSlide = false;
+export function createMotionPlayback(win = {}, { follower = false, onTick = () => {} } = {}) {
+  let key = '', root, timeline = [], preview = false, lastSlide = false, firstSlide = false;
   const touched = new Map();
   let targets = [];
-  const cancel = () => { active.forEach(a => a.cancel()); active = []; };
+  const clock = createMotionClock(win, paint, onTick);
+  function cancel(target, channel) {
+    target[channel]?.cancel();
+    target[channel] = null;
+  }
   function restore() {
-    cancel();
+    for (const target of targets) {
+      cancel(target, "move");
+      cancel(target, "fade");
+    }
     touched.forEach((style, el) => Object.assign(el.style, style));
     touched.clear();
   }
@@ -63,76 +71,100 @@ export function createMotionPlayback(win = {}) {
     });
     return state;
   }
-  function frame(state, fragment) {
-    if (fragment) return { opacity: state.opacity };
-    const rect = root.querySelector('.presentation-slide')?.getBoundingClientRect() || { width: 0, height: 0 };
-    return { opacity: state.opacity, translate: `${state.x * rect.width / 100}px ${state.y * rect.height / 100}px` };
+  function setPosition(el, state) {
+    el.style.translate = `calc(var(--presentation-slide-width, 1px) * ${state.x / 100}) calc(var(--presentation-slide-height, 1px) * ${state.y / 100})`;
   }
-  function apply() {
-    restore();
-    targets.forEach(target => {
+  function setVisibility(el, opacity) {
+    el.style.opacity = opacity;
+    el.style.visibility = opacity ? '' : 'hidden';
+    el.style.pointerEvents = opacity ? '' : 'none';
+  }
+  function animate(target, step, state, elapsed) {
+    const { el } = target;
+    const moving = step.effect === "move";
+    const channel = moving ? "move" : "fade";
+    cancel(target, channel);
+    if (moving) setPosition(el, state);
+    else setVisibility(el, state.opacity);
+    if (elapsed >= step.duration || !el.animate || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const before = stateAt(target, step.position);
+    let from = { opacity: before.opacity }, to = { opacity: state.opacity };
+    if (moving || step.effect === "slide-in") {
+      const rect = root.querySelector('.presentation-slide').getBoundingClientRect();
+      const translate = (point, offset = 0) => `${point.x * rect.width / 100 + offset}px ${point.y * rect.height / 100}px`;
+      if (moving) {
+        from = { translate: translate(before) };
+        to = { translate: translate(state) };
+      } else {
+        from.translate = translate(state, -40);
+        to.translate = translate(state);
+      }
+    }
+    if (step.effect === 'zoom-in') { from.scale = '.8'; to.scale = '1'; }
+    if (!moving) { el.style.visibility = ''; el.style.pointerEvents = 'none'; }
+    const animation = el.animate([from, to], { duration: step.duration, delay: -elapsed, easing: 'ease-out' });
+    target[channel] = animation;
+    animation.finished.then(() => {
+      if (target[channel] !== animation) return;
+      target[channel] = null;
+      if (!moving) setVisibility(el, state.opacity);
+    }).catch(() => {});
+  }
+  function paint(previous, reset) {
+    const { cursor, group } = clock.status();
+    if (reset) restore();
+    for (const target of targets) {
       const { el } = target;
-      touched.set(el, Object.fromEntries(['opacity', 'translate', 'visibility', 'pointerEvents'].map(name => [name, el.style[name]])));
-      const state = stateAt(target, cursor);
-      // Destination coordinates follow the slide through fullscreen and viewport resizing.
-      el.style.opacity = state.opacity;
-      if (!target.fragment) el.style.translate = `calc(var(--presentation-slide-width, 1px) * ${state.x / 100}) calc(var(--presentation-slide-height, 1px) * ${state.y / 100})`;
-      el.style.visibility = state.opacity ? '' : 'hidden';
-      el.style.pointerEvents = state.opacity ? '' : 'none';
-    });
+      if (reset) {
+        touched.set(el, Object.fromEntries(['opacity', 'translate', 'visibility', 'pointerEvents'].map(k => [k, el.style[k]])));
+        const state = stateAt(target, cursor);
+        setVisibility(el, state.opacity);
+        if (!target.fragment) setPosition(el, state);
+      }
+      // A redraw may fall inside an earlier fade that a shorter exit already
+      // superseded. Only resume the last movement and visibility per target.
+      const channels = new Map();
+      for (const step of target.steps) {
+        if (step.position < cursor && (reset || step.position >= previous)) {
+          channels.set(step.effect === "move" ? "move" : "fade", step);
+        }
+      }
+      for (const step of channels.values()) {
+        const elapsed = clock.elapsed(step.position);
+        if (!reset || elapsed < step.duration) animate(target, step, stateAt(target, step.position + 1), elapsed);
+      }
+    }
     const next = root?.querySelector('[data-presentation-next]');
     if (next) next.disabled = lastSlide && cursor >= timeline.length;
     const prev = root?.querySelector("[data-presentation-prev]");
-    if (prev) prev.disabled = firstSlide && cursor === 0;
+    if (prev) prev.disabled = firstSlide && !group;
   }
   return {
-    status() { return { preview, cursor, total: timeline.length }; },
-    seek(index) {
-      cursor = Math.min(timeline.length, Math.max(0, Math.trunc(index) || 0));
-      apply();
-    },
+    status() { return { preview, ...clock.status() }; },
+    seek: clock.seek,
     mount(nextRoot, model) {
       clearTargets();
       root = nextRoot;
       lastSlide = model.slideIndex >= model.slides.length - 1; firstSlide = model.slideIndex === 0;
       const slide = model.slides?.[model.slideIndex];
       const nextKey = `${model.dateValue}:${model.meetingType}:${slide?.id}:${model.presenting}`;
-      if (nextKey !== key || (preview && !root?.querySelector('[data-presentation-motion-menu][open]'))) {
-        cursor = 0; preview = false; key = nextKey;
-      }
+      const restart = nextKey !== key || (preview && !root?.querySelector('[data-presentation-motion-menu][open]'));
+      if (restart) preview = false;
+      key = nextKey;
       bindTargets(model.presenting || preview ? motionTimeline(slide?.textFieldStyles) : []);
-      cursor = Math.min(cursor, timeline.length); apply();
+      clock.mount(timeline, restart, model.presenting && !follower);
     },
-    step(direction = 1) {
-      if (direction < 0) { if (!cursor) return false; cursor--; apply(); return true; }
-      if (cursor >= timeline.length) return false;
-      const step = timeline[cursor++];
-      apply();
-      if (win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
-      for (const target of targets) {
-        const { el } = target;
-        if (!target.steps.includes(step) || !el.animate) continue;
-        const before = frame(stateAt(target, cursor - 1), target.fragment);
-        const after = frame(stateAt(target, cursor), target.fragment);
-        el.style.visibility = ''; el.style.pointerEvents = 'none';
-        const from = { ...before };
-        if (step.effect === 'slide-in') {
-          const [x, y] = after.translate.split(' ');
-          from.translate = `${parseFloat(x) - 40}px ${y}`;
-        }
-        if (step.effect === 'zoom-in') from.scale = '.8';
-        const animation = el.animate([from, target.fragment ? after : { ...after, scale: '1' }], { duration: step.duration, easing: 'ease-out' });
-        if (animation) { active.push(animation); animation.finished.then(() => {
-          if (!active.includes(animation)) return;
-          el.style.visibility = Number(after.opacity) ? '' : 'hidden'; el.style.pointerEvents = Number(after.opacity) ? '' : 'none';
-        }).catch(() => {}); }
-      }
-      return true;
+    step(direction = 1) { return clock.step(direction); },
+    preview(nextRoot, model) {
+      clock.stop();
+      preview = true;
+      key = `${model.dateValue}:${model.meetingType}:${model.slides[model.slideIndex]?.id}:${model.presenting}`;
+      this.mount(nextRoot, model);
     },
-    preview(nextRoot, model) { preview = true; cursor = 0; key = `${model.dateValue}:${model.meetingType}:${model.slides[model.slideIndex]?.id}:${model.presenting}`; this.mount(nextRoot, model); },
     stop() {
-      clearTargets(); timeline = []; key = ''; cursor = 0;
-      if (preview) apply();
+      clock.stop();
+      clearTargets(); timeline = []; key = '';
+      if (preview) paint(0, true);
       preview = false;
     },
   };

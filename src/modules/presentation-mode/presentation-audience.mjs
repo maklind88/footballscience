@@ -11,7 +11,7 @@ const hint = document.querySelector("[data-audience-hint]");
 const controls = document.querySelector(".audience-controls");
 const fullscreen = document.querySelector("[data-audience-fullscreen]");
 const external = document.querySelector("[data-audience-external]");
-const playback = createMotionPlayback(window);
+const playback = createMotionPlayback(window, { follower: true });
 const id = location.hash.slice(1);
 let channel, revision, video, buildUp, step, watchdog, lastSeen, observer;
 const isFullscreen = () => Boolean(document.fullscreenElement);
@@ -49,8 +49,7 @@ function position(data, initial = false) {
     step = data.step;
   }
   const previous = playback.status().cursor;
-  if (!initial && data.cursor === previous + 1) playback.step();
-  else if (previous !== data.cursor) playback.seek(data.cursor);
+  if (previous !== data.cursor) playback.seek(data.cursor, data.startedAt);
 }
 
 function show(data) {

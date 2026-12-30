@@ -5,6 +5,12 @@ import { qaCoach } from "./helpers/set-pieces-central-fixture.mjs";
 // The real Admin workspace and dialog run in an isolated synthetic Staff session.
 // Trap the auth-store methods to model pending/failed sends without delivering mail.
 async function openRecovery(page, baseURL) {
+  // Safari may ask about installation on a new profile before the editor opens.
+  const later = page.getByRole("button", { name: "Remind later", exact: true });
+  await page.addLocatorHandler(later, async () => {
+    await later.click();
+    await expect(later).toBeHidden();
+  }, { times: 1 });
   const refresh = await openDialogWorkspace(page, baseURL, "admin");
   await page.evaluate(() => {
     const store = window.platformAuthStore;

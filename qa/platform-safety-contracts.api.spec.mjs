@@ -418,6 +418,7 @@ test("modular core skeleton exposes only explicitly approved production assets",
     "src/modules/medical/medical-clinical-modal.css",
     "src/modules/medical/medical-clinical-profile.css",
     "src/modules/medical/medical-clinical-plan.css",
+    "src/modules/auth/staff-password-recovery.css",
   ]);
 });
 

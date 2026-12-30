@@ -6,6 +6,7 @@ const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const grip = icon('<path stroke-width="3" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>');
 const lock = icon('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>');
 const grid = icon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>');
+const transition = icon('<rect x="2" y="4" width="13" height="11" rx="2"/><path d="M9 15v3a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-5M6 9.5h5m-2-2 2 2-2 2"/>');
 
 function renderTab(slide, index, active, escape) {
   const title = slide.systemKind ? slide.label : slide.infoSlide?.title?.trim() || slide.label;
@@ -97,13 +98,15 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   dialog.setAttribute("aria-label", "All slides");
   dialog.innerHTML = `<header>${grid}<h2>All slides</h2><span class="presentation-slide-count" aria-live="polite"></span>
     <label class="presentation-slide-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}
-      <input type="search" aria-label="Find a slide" placeholder="Slide name or number" autocomplete="off" autofocus>
+      <input type="search" aria-label="Find a slide" placeholder="Name or #" autocomplete="off" autofocus>
     </label>
-    <button type="button" class="presentation-slide-select" title="Move, duplicate or delete slides" aria-pressed="false">Select</button>
+    <button type="button" data-batch-transition aria-haspopup="dialog">${transition}Transition</button>
+    <button type="button" class="presentation-slide-select" title="Select slides to move, edit transitions, duplicate or delete" aria-pressed="false">Select</button>
     <button type="button" data-close-finder aria-label="Close slide list">×</button></header>
     <div class="presentation-slide-results"></div>
     <p role="status" hidden>No matching slides</p>
-    <div role="alert" hidden></div>`;
+    <div role="alert" hidden></div>
+    <div data-transition-notice role="status" hidden></div>`;
   const list = dialog.querySelector(".presentation-slide-results");
   const search = dialog.querySelector("input");
   const count = dialog.querySelector(".presentation-slide-count");
@@ -117,7 +120,23 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
     focus?.focus({ preventScroll: true });
     focus?.scrollIntoView({ block: "nearest" });
   });
-  const selection = createSlideSelection(list, dialog.querySelector(".presentation-slide-select"), count, batch.update);
+  const transitions = dialog.querySelector("[data-batch-transition]");
+  const notice = dialog.querySelector("[data-transition-notice]");
+  const selection = createSlideSelection(list, dialog.querySelector(".presentation-slide-select"), count, (active, keys) => {
+    notice.hidden = true;
+    batch.update(active, keys);
+  });
+  let closeTransition;
+  transitions.onclick = () => {
+    if (list.classList.contains("is-reordering")) return;
+    batch.cancelDelete();
+    dialog.querySelector("[role=alert]").hidden = notice.hidden = true;
+    transitions.focus({ preventScroll: true });
+    closeTransition = order.transition(selection.keys(), quantity => {
+      notice.textContent = `Transition applied to ${quantity} slide${quantity === 1 ? "" : "s"}.`;
+      notice.hidden = false;
+    });
+  };
   const cancelDrag = bindFinderReorder(list, order, dialog.querySelector("[role=alert]"), selection);
   const empty = dialog.querySelector("p");
   const choices = () => [...list.querySelectorAll("button:not([hidden])")];
@@ -148,6 +167,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   function refresh() {
     const nav = strip(root);
     if (!nav) return close();
+    transitions.hidden = !order?.canTransition?.();
     const focusedKey = doc.activeElement?.dataset.slideKey;
     const top = list.scrollTop;
     const rows = [...nav.children].map(tab => {
@@ -182,6 +202,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   }
 
   function close() {
+    closeTransition?.();
     cancelDrag();
     sizing.disconnect();
     thumbnails?.observeList(null);

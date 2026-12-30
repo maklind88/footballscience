@@ -1,0 +1,126 @@
+.presentation-slide-finder header [data-batch-transition]:not([hidden]) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  padding: 0 12px;
+  border-color: #49606e;
+  color: #e4eef2;
+  font: 600 13px/1 system-ui;
+}
+.presentation-slide-finder [data-batch-transition] svg { width: 19px; color: #91edb6; }
+.presentation-slide-finder [data-transition-notice] {
+  padding: 10px 22px;
+  border-top: 1px solid #b4d5e421;
+  color: #99edbb;
+}
+.presentation-slide-finder header :is(h2, .presentation-slide-count) { white-space: nowrap; }
+.presentation-slide-finder header .presentation-slide-search { flex: 0 1 290px; }
+@media (max-width: 640px) {
+  .presentation-slide-finder header .presentation-slide-search { flex-basis: 100%; }
+  .presentation-slide-finder header [data-batch-transition]:not([hidden]) { padding: 0 8px; }
+}
+@media (max-width: 466px) {
+  .presentation-slide-finder header [data-batch-transition]:not([hidden]),
+  .presentation-slide-finder header .presentation-slide-select {
+    flex: 1;
+    order: 2;
+  }
+}
+
+dialog.presentation-batch-transition {
+  box-sizing: border-box;
+  color-scheme: dark;
+  width: min(400px, 100vw - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 18px 20px;
+  background: #13212b;
+  color: #edf4f6;
+  border: 1px solid #40555f;
+  border-radius: 16px;
+  box-shadow: 0 24px 80px #0008;
+  font: 500 13px/1.4 system-ui;
+}
+.presentation-batch-transition::backdrop { background: #02080da6; }
+.presentation-batch-transition form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 0; }
+.presentation-batch-transition :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.presentation-batch-transition header h2 {
+  margin: 0;
+  font: 650 19px/1.25 system-ui;
+  color: inherit;
+  letter-spacing: -.02em;
+}
+.presentation-batch-transition button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #c9dce4;
+  font: 600 13px/1.2 system-ui;
+  cursor: pointer;
+  transform: none;
+  box-shadow: none;
+}
+.presentation-batch-transition button:hover:enabled { background: #253a47; }
+.presentation-batch-transition :is(button,input):focus-visible { outline: 2px solid #a8eccc; outline-offset: 2px; }
+.presentation-batch-transition button[data-dismiss] { padding: 0; width: 36px; font-size: 23px; }
+.presentation-batch-transition .presentation-transition-targets {
+  display: flex;
+  padding: 4px;
+  background: #0b161f;
+  border-radius: 10px;
+  gap: 4px;
+}
+.presentation-batch-transition button[data-scope] {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 5px;
+}
+.presentation-batch-transition [data-scope] span {
+  background: #e1fff21a;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.presentation-batch-transition button[data-scope][aria-pressed=true] { background: #2a424c; color: #f3fcff; }
+.presentation-batch-transition button[data-scope]:only-child {
+  justify-content: space-between;
+  padding-inline: 10px;
+  min-height: 30px;
+  opacity: 1;
+  background: none;
+  cursor: default;
+}
+.presentation-batch-transition [data-transition-summary] { font-size: 12px; color: #b5c8d2; margin-top: -4px; }
+.presentation-batch-transition [data-transition-summary]:empty { display: none; }
+.presentation-batch-transition footer {
+  border-top: 1px solid #344750;
+  padding-top: 14px;
+}
+.presentation-batch-transition button[data-apply-transition] {
+  background: #91edb6;
+  color: #0f2c22;
+  min-height: 40px;
+  padding: 0 16px;
+}
+.presentation-batch-transition button[data-apply-transition]:hover:enabled { background: #a4f5c4; }
+@media (max-height: 640px), (max-width: 380px) {
+  dialog.presentation-batch-transition { padding: 12px; }
+  .presentation-batch-transition form { gap: 9px; }
+  .presentation-batch-transition footer { padding-top: 9px; }
+}

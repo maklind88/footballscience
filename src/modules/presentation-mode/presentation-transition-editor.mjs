@@ -1,6 +1,7 @@
 import { normalizeTransition, withSlideTransition } from "./presentation-transition-settings.mjs";
 import { renderTransitionPanel, bindTransitionPanel } from "./presentation-transition-panel.mjs";
 import { previewTransition } from "./presentation-transition-visuals.mjs";
+import { openTransitionBatch } from "./presentation-transition-batch.mjs";
 
 export function createTransitionEditor(editor) {
   const { view, state } = editor;
@@ -23,6 +24,12 @@ export function createTransitionEditor(editor) {
     const matches = () => state.isOpen && !state.presenting && !editor.access?.viewing() &&
       view.meetingSession === session && state.dateValue === model.dateValue && state.meetingType === model.meetingType &&
       editor.model.buildModel().slides[state.slideIndex]?.id === slide.id;
+    panel.querySelector("[data-transition-all]").onclick = () => {
+      panel.querySelector("input:focus")?.blur();
+      const invalid = panel.querySelector("input:invalid");
+      if (invalid) invalid.reportValidity();
+      else if (matches()) openTransitionBatch(editor);
+    };
     bindTransitionPanel(panel, {
       settings,
       save(value) {

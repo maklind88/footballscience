@@ -91,5 +91,5 @@ export function createSlideSelection(list, toggle, count, onChange) {
     refresh();
   });
 
-  return { refresh, replace, clear, click, dragKeys };
+  return { refresh, replace, clear, click, dragKeys, keys: () => new Set(selected) };
 }

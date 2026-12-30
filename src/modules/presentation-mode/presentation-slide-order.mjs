@@ -4,6 +4,7 @@ import {
   duplicatePresentationSlides, removePresentationSlides,
 } from "./presentation-slide-transfer.mjs";
 import { normalizeSlideOrder } from "./presentation-deck-normalization.mjs";
+import { openTransitionBatch } from "./presentation-transition-batch.mjs";
 
 export function createPresentationSlideOrder(editor) {
   const { documentRef, renderer, state, view } = editor;
@@ -81,6 +82,8 @@ export function createPresentationSlideOrder(editor) {
   // the entire deck, even when a search shows only a few of the slides.
   const finderOrder = {
     prepareBatch: prepareSlideBatch,
+    canTransition: () => state.isOpen && !state.presenting && !editor.access?.viewing(),
+    transition: (keys, onApplied) => openTransitionBatch(editor, keys, onApplied),
     begin(key) {
       if (!state.isOpen || state.presenting || state.dragSlideIndex !== null) return false;
       const index = view.renderedModel?.slides.findIndex(slide => slide.id === key && !slide.readOnly) ?? -1;

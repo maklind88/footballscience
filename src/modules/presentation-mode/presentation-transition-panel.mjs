@@ -37,13 +37,13 @@ function seconds(field, label, value, disabled) {
   </label>`;
 }
 
-export function renderTransitionPanel({ settings, nextLabel }) {
+export function renderTransitionPanel({ settings, nextLabel, batch = false }) {
   const value = normalizeTransition(settings);
   const target = nextLabel ? esc(nextLabel) : "End of presentation";
   return `<section class="presentation-transition-panel" aria-label="Slide transition">
-    <div class="presentation-transition-destination">
+    ${batch ? "" : `<div class="presentation-transition-destination">
       <span>Next slide</span><strong title="${target}">${target}</strong>
-    </div>
+    </div>`}
     <div class="presentation-transition-effects" role="group" aria-label="Transition effect">
       ${effects.map(([id, label]) => `<button type="button" data-transition-effect="${id}" aria-pressed="${value.effect === id}">
         <svg viewBox="0 0 64 36" aria-hidden="true">${thumbnail(id)}</svg>${label}
@@ -55,9 +55,10 @@ export function renderTransitionPanel({ settings, nextLabel }) {
     </div>
     ${seconds("delay", "Delay", value.delay, value.trigger !== "auto")}
     <div data-transition-error role="alert"></div>
-    <button type="button" data-transition-preview ${nextLabel ? "" : "disabled"}>
+    ${batch ? "" : `<button type="button" data-transition-preview ${nextLabel ? "" : "disabled"}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6Z"/></svg>Preview transition
     </button>
+    <button type="button" data-transition-all aria-haspopup="dialog">Apply to all slides…</button>`}
   </section>`;
 }
 
@@ -92,5 +93,5 @@ export function bindTransitionPanel(panel, { settings, save, preview }) {
   bindChoice("trigger", "transitionTrigger");
   bindSeconds(duration, 100, ms => update("duration", ms), 10000);
   bindSeconds(delay, 0, ms => update("delay", ms));
-  panel.querySelector("[data-transition-preview]").onclick = () => preview(current);
+  if (preview) panel.querySelector("[data-transition-preview]").onclick = () => preview(current);
 }

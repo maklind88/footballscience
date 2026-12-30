@@ -207,6 +207,29 @@ test("an invited editor can change content and reopen it but cannot manage acces
   await expect(await editNotes(page)).toHaveValue(changed);
 });
 
+test("an editor can apply transitions while losing access dismisses a pending batch", async ({ page }) => {
+  const server = await openMeeting(page, "staff");
+  await page.locator("[data-slide-jump]").click();
+  const transition = page.locator("[data-batch-transition]");
+  const batch = page.locator(".presentation-batch-transition");
+  await transition.click();
+  await batch.locator('[data-transition-effect="wipe"]').click();
+  await batch.locator("[data-apply-transition]").click();
+  await expect(batch).toHaveCount(0);
+  const saved = await page.evaluate(() => window.accessHarness.controller.getDeckForDate());
+  expect(saved.access).toEqual({ mode: "editor", userId: "staff", version: "grant-3" });
+  expect(Object.keys(saved.slideTransitions).sort()).toEqual(["cover", "note", "overview"]);
+  await transition.click();
+  await batch.locator('[data-transition-effect="zoom"]').click();
+  server.editorIds = [];
+  server.viewerIds.push("staff");
+  server.revision++;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(alert(page)).toContainText("Access changed");
+  await expect(batch).toHaveCount(0);
+  await expect(transition).toHaveCount(0);
+});
+
 test("downgrading a typing editor closes the editor and preserves the text only as a scoped draft", async ({ page }) => {
   const server = await openMeeting(page, "staff");
   const draft = "Still typing when access changes";

@@ -30,7 +30,7 @@ export function createSlideBatchControls(dialog, list, order, onComplete) {
     if (removable.size !== duplicable.size && !request) {
       status.textContent = `${removable.size} removable · ${duplicable.size} can be copied`;
     } else if (protectedCount) {
-      status.textContent = `${removable.size} editable · ${protectedCount} protected`;
+      status.textContent = `${removable.size} removable · ${protectedCount} protected from deletion`;
     } else if (request) {
       status.textContent = "Remove from this meeting?";
     } else {

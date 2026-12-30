@@ -115,6 +115,21 @@ for (const scenario of ["lost", "concurrent", "denied", "quota"]) {
         expect(await page.evaluate(() => window.__rejectedReceipt)).toBe(true);
         expect((await snapshot(page)).revision).toBe(before.revision);
         await expect(page.locator("#platformSaveWarning")).toContainText("Local storage is full");
+        // A queued ready event can retry the local receipt but never POST it again.
+        await page.evaluate(() => {
+          window.__rejectedReceipt = false;
+          window.dispatchEvent(new CustomEvent("footballscience:central-state-ready"));
+        });
+        await expect.poll(async () => counts.writes > 1 ? "replayed" :
+          await page.evaluate(() => window.__rejectedReceipt)).toBe(true);
+        expect(await snapshot(page)).toMatchObject({ pending: true, local: true, code: "quota" });
+        await page.evaluate(() => {
+          window.__blockReceipt = false;
+          window.dispatchEvent(new CustomEvent("footballscience:central-state-ready"));
+        });
+        await expect.poll(() => snapshot(page)).toMatchObject({
+          pending: false, local: true, revision: 8, writes: before.generation, failed: false,
+        });
       }
       if (scenario === "denied") {
         const warning = page.locator("#platformSaveWarning");

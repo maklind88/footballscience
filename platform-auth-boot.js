@@ -2500,14 +2500,26 @@ async function getActiveAccessToken() {
           method: "GET", timeoutMs: 4000, headers: { "x-footballscience-fresh-state": "1" },
           isCurrent: () => isCurrent() && valid() && !isReadOnlyView(),
         }));
-        const storageFailure = kind => {
-          response.diagnosis = kind;
-          response.payload = { reason: "Central version found. Local confirmation could not be saved. Keep this tab open." };
-        };
-        if (proof && isCurrent() && !isReadOnlyView() && proof.accept(storageFailure)) {
-          response = { ok: true, status: 200, payload: {
-            ok: true, key, value, metadata: proof.metadata, revision: proof.metadata.revision, verifiedByRead: true,
-          } };
+        if (proof && isCurrent() && !isReadOnlyView()) {
+          // The server already has this generation. Even when local storage
+          // fills up, the only remaining operation is a guarded local receipt.
+          function persistReceipt() {
+            const reason = "Central version found. Local confirmation could not be saved. Keep this tab open.";
+            if (!isCurrent() || isReadOnlyView()) return { ok: false, reason };
+            let diagnosis = "unverified";
+            if (!proof.accept(kind => { diagnosis = kind; })) {
+              noteWrite(reason, diagnosis);
+              return { ok: false, reason, persistReceipt };
+            }
+            if (key === PERIODIZATION_STATE_KEY) centralState.periodReview = null;
+            noteWrite("");
+            centralState.metadata = { ...centralState.metadata, [key]: proof.metadata };
+            centralState.lastSyncedAt = new Date().toISOString();
+            centralState.lastSavedAt = centralState.lastSyncedAt;
+            centralState.lastSavedScope = writeScope;
+            return { ok: true, key, metadata: proof.metadata, revision: proof.metadata.revision, verifiedByRead: true };
+          }
+          return persistReceipt();
         }
       }
       if (seen && response.status === 409 && isCurrent() && !isReadOnlyView()) {

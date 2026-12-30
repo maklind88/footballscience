@@ -824,6 +824,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
         if (confirmPending) write.requireSameDraft = true;
         result = !staged.ok ? staged : !retryReadOk
           ? { ok: false, reason: "Central deletion could not be verified. Local changes were retained." }
+          : write.persistReceipt ? write.persistReceipt()
           : await bridge.syncKey(write.key, write.value, {
           removed: write.removed,
           baseRevision: getCentralStateWriteBaseRevision(write),
@@ -955,6 +956,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
         }
         // Retain this failed generation, but let other verified modules finish.
         // A failed pass must not schedule itself again; external recovery can retry.
+        if (write.requireSameDraft && typeof result?.persistReceipt === "function")
+          write.persistReceipt = result.persistReceipt;
         const supersededSessionWrite = write.key === sessionPlannerStorageKey && result?.durablePending && !isLatestSessionWrite(write, bridge);
         write.retryAfterFailure = true;
         if (!centralStateWriteQueue.has(write.key)) centralStateWriteQueue.set(write.key, write);

@@ -21,6 +21,7 @@ async function draft(page, example) {
 
 test("Swedish discussion becomes reviewed notes, approved decision, assigned step and follow-up only", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(today + "T11:00:00"));
   const { click, dialog, field, save, data, errors, root } = await draft(page,
     "Hur gick passet? Spelarna ledde genomgången. Vi bestämde att behålla upplägget. Jag skickar klippen om 2 dagar. " +
     "Vi kanske ska flytta passet. Vi ska boka planen i morgon. Vi ses den " + date + " klockan 14:30.");
@@ -83,6 +84,8 @@ test("Swedish discussion becomes reviewed notes, approved decision, assigned ste
   await expect(recap).toContainText("14:30");
   await expect(recap).not.toContainText(/Keep this written note|Spelarna ledde|boka planen/);
   await click("Back to Today");
+  // The next conversation starts after the saved one, never in the same minute.
+  await page.clock.setFixedTime(new Date(today + "T11:15:00"));
   await root.getByRole("searchbox", { name: "Find staff" }).fill("QA Assistant");
   await click("Start conversation with QA Assistant");
   await expect(dialog.locator(".sd-live-question")).toContainText("Skicka klippen");
@@ -223,5 +226,49 @@ test("Uncertain revisions appear beside the affected step and booking and do not
   expect(plan.meetings).toHaveLength(1);
   expect(plan.meetings[0]).toMatchObject({nextDate:"", decisions:"", notes:"Keep this written note."});
   expect(plan.commitments).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("A correction after Bra clears the earlier slot and requires a fresh choice", async ({page})=>{
+  const spoken = "Vi ses om två veckor kl. 15.";
+  const {click,dialog,field,save,data,errors}=await draft(page, spoken);
+  const book=dialog.locator("[data-book-next]");
+  await expect(dialog.locator("[data-book-label]")).toContainText("15:00");
+  await book.check();
+  await expect(field("nextDate")).toHaveValue(date);
+  await click("Back to notes",dialog);
+  await dialog.getByLabel("Temporary transcript").fill(spoken+" Bra. Nej, det blir torsdag istället.");
+  await click("Finish conversation",dialog);
+  await expect(dialog.locator(".sd-booking-correction")).toContainText("torsdag istället");
+  await expect(dialog.locator("[data-book-label]")).not.toContainText("15:00");
+  await expect(dialog.getByLabel("Suggested summary")).toHaveValue("");
+  await expect(book).not.toBeChecked();
+  await expect(field("nextDate")).toHaveValue("");
+  await book.check();
+  await expect(field("nextDate")).toHaveValue("");
+  await expect(field("nextTime")).toHaveValue("");
+  await click("Approve & save",dialog);
+  await expect(dialog).toBeVisible();
+  await field("nextDate").fill(due);
+  await field("nextTime").fill("15:45");
+  await click("Back to notes",dialog);
+  await dialog.getByLabel("Temporary transcript").fill(spoken+" Bra. Nej, det blir torsdag istället. Alla spelare deltog.");
+  await click("Finish conversation",dialog);
+  await expect(field("nextDate")).toHaveValue(due);
+  await expect(field("nextTime")).toHaveValue("15:45");
+  await save("Approve & save");
+  expect(data.plans[staffId].meetings.filter(m=>m.status==="scheduled")).toEqual([
+    expect.objectContaining({date:due,time:"15:45"})
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("Monday corrected to Thursday is flagged, never silently booked or saved as notes",async({page})=>{
+  const {dialog,field,save,data,errors}=await draft(page,"Vi ses på måndag klockan 15:00. Bra. Nej, det blir torsdag istället.");
+  await expect(dialog.locator(".sd-booking-correction")).toContainText("torsdag");
+  await expect(dialog.locator("[data-book-label]")).not.toContainText("15:00");
+  await expect(field("nextDate")).toHaveValue("");
+  await save("Approve & save");
+  expect(data.plans[staffId].meetings).toEqual([expect.objectContaining({status:"completed",nextDate:"",notes:"Keep this written note."})]);
   expect(errors).toEqual([]);
 });

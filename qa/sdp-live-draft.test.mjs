@@ -85,3 +85,36 @@ test("An explicit hour is usable with a spoken date, while alternatives and inva
   const reply = conversationDraft("sv-SE").read("Hur gick passet? Det gick fint. Vi fick äntligen med de yngre.", context);
   assert.equal(reply.questions[0].reply, "Det gick fint. Vi fick äntligen med de yngre.");
 });
+
+test("Clock variants preserve the quoted weekday without guessing dates with other numbers", () => {
+  const parse = source => conversationDraft("sv-SE").read(source, context).result.bookings[0];
+  for (const when of ["klockan 15","klockan 15:00","kl. 15","kl.15","kl 15.00","klockan 15.00"]) {
+    const quote = "Vi ses på måndag " + when + ".";
+    assert.deepEqual(parse(quote), {date:"2026-12-28", time:"15:00", quote});
+  }
+  assert.equal(parse("Vi ses nästa måndag klockan 15.").date,"");
+  assert.equal(parse("Vi ses på måndag den 14 klockan 15.").date,"");
+  assert.equal(parse("Vi ses på måndag klockan 25.").time,"");
+  assert.equal(parse("Vi ses på måndag klockan 15 eller 16.").time,"");
+  assert.equal(parse("We meet on Monday at 3 pm.").date,"2026-12-28");
+});
+
+test("Corrections bridge short acknowledgements but not questions or a new topic", () => {
+  const read = source => conversationDraft("sv-SE").read(source,context);
+  const start = "Vi ses på måndag klockan 15. ";
+  for (const reply of ["Bra. Nej, det blir torsdag istället.", "Japp. Okej! Nej. Torsdag i stället."]) {
+    const draft=read(start+reply);
+    assert.equal(draft.suggested,"");
+    assert.match(draft.result.flagged.get(start.trim()), /[Tt]orsdag/);
+  }
+  assert.equal(read(start+"Bra. Nej, vi stryker mötet.").result.bookings.length,0);
+  assert.equal(read("Jo will send it. OK. Scratch that.").result.actions.length,0);
+  const unclear = read("Jo will send it and Lee will play it. Good. Cancel that task.");
+  assert.equal(unclear.result.actions.length,2);
+  assert.equal(unclear.result.flagged.size,2);
+  for (const boundary of ["Bra jobbat på träningen.", "Var det bra?", "Bra. Ja. Okej."]) {
+    const draft = read(start+boundary+" Vi stryker mötet.");
+    assert.equal(draft.result.bookings.length,1);
+    assert.equal(draft.result.flagged.size,0);
+  }
+});

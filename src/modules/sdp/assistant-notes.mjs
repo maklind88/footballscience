@@ -61,7 +61,11 @@ export function readConversation(transcript, language) {
   for (const part of transcript.split(/\n+/)) {
     const text = part.replace(/\s+/g, " ").trim();
     if (!text) continue;
-    const segments = segmenter ? Array.from(segmenter.segment(text), s => s.segment.trim()) : [text];
+    // Swedish "kl. 15" belongs to the same sentence. Mask the full stop
+    // for segmentation only and slice the original text at the same offsets.
+    const marked = text.replace(/\bkl\.(?=\s*\d{1,2}\b)/giu, "kl ");
+    const segments = segmenter ? Array.from(segmenter.segment(marked),
+      s => text.slice(s.index, s.index + s.segment.length).trim()) : [text];
     for (const line of segments) lines.push(...line.split(/(?<=[?!])\s+/u));
   }
   const questions = [], statements = [], turns = [];

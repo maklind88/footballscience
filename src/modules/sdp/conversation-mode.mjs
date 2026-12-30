@@ -155,10 +155,11 @@ function bindBooking(editor) {
       offer ? (saved ? "Use existing booking" : "Next conversation") + " · " + displayDate(slot.date) + " · " + (saved?.time || slot.time) :
       editor.listener?.reviewing ? "Next conversation" : "Book the next conversation";
     const time = f.nextTime;
+    const corrected = el.querySelector(".sd-booking-correction");
     time.disabled = !book.checked || Boolean(existing);
     // Keep a hand-picked time when toggling booking or passing through an occupied date.
     if (changed === time) time.dataset.chosen = time.value;
-    else time.value = existing?.time ?? time.dataset.chosen ?? f.time.value;
+    else time.value = existing?.time ?? time.dataset.chosen ?? (corrected ? "" : f.time.value);
     finish.textContent = editor.listener?.reviewing ? "Approve & save" : book.checked ? "Complete conversation" : "Complete without booking";
     if (!book.checked) {
       hint.textContent = editor.row.scheduled.some(m => m.id !== ref) ? "Existing bookings stay unchanged." : "";
@@ -177,7 +178,8 @@ function bindBooking(editor) {
         delete target.dataset.previous;
         delete target.form.elements.nextTime.dataset.chosen;
       }
-      editor.assistantSlot = false;
+      // Editing only the hour does not confirm a suggested day after a correction.
+      if (target.name !== "nextTime") editor.assistantSlot = false;
       editor.customNext = true;
     }
     if (target.matches("[data-book-next]") || ["theirStep", "myStep", "nextDate", "nextTime", "areaId", "time"].includes(target.name)) {

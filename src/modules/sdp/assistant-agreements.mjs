@@ -50,7 +50,12 @@ function spokenDay(text, today) {
     text.split(/[^\p{L}]+/u).includes(name)) ? [index] : []);
   if (days.length > 1) return "";
   const weekday = date => new Date(date + "T12:00:00Z").getUTCDay();
-  if (!values.length && days.length && !/\b(?:next|nästa|last|förra)\b|\d/.test(text.replace(/\d\d?:\d\d/g, ""))) {
+  // A validated time can accompany a weekday. Other numbers may denote
+  // a different date, so they must still block the weekday shortcut.
+  const dateWords = days.length && clock(text)
+    ? markHours(text).replace(/\b\d{1,2}(?:[:.]\d\d\s*(?:am|pm)?|\s*(?:am|pm))\b/gu, "")
+    : text;
+  if (!values.length && days.length && !/\b(?:next|nästa|last|förra)\b|\d/.test(dateWords)) {
     const distance = (days[0] + 7 - weekday(today)) % 7;
     if (distance) values.push(later(today, distance));
   }
@@ -60,12 +65,16 @@ function spokenDay(text, today) {
   return Number.isFinite(+checked) && checked.toISOString().startsWith(date) ? date : "";
 }
 
-function clock(text) {
-  if (/\b(?:eller|or|mellan|between)\b|\d\s*[-–]\s*\d{1,2}\b(?!-)/u.test(text.replace(/\b\d{4}-\d\d-\d\d\b/g, ""))) return "";
+function markHours(text) {
   // Only fill in minutes with an explicit clock marker. Bare numbers
   // can be dates, counts or durations. Leave ambiguous English hours open.
-  const marked = text.replace(/\b(klockan|kl\.?|at)\s+(\d{1,2})\b(?![:.]\d|\s*(?:am|pm)\b|\s+\d|\s+(?:min|minutes?|minuter|hours?|timmar)\b)/gu,
+  return text.replace(/\bkl\.(?=\d)/gu, "kl. ").replace(/\b(klockan|kl\.?|at)\s+(\d{1,2})\b(?![:.]\d|\s*(?:am|pm)\b|\s+\d|\s+(?:min|minutes?|minuter|hours?|timmar)\b)/gu,
     (all, marker, hour) => marker === "at" && Number(hour) <= 12 ? all : all + ":00");
+}
+
+function clock(text) {
+  if (/\b(?:eller|or|mellan|between)\b|\d\s*[-–]\s*\d{1,2}\b(?!-)/u.test(text.replace(/\b\d{4}-\d\d-\d\d\b/g, ""))) return "";
+  const marked = markHours(text);
   const times = [...marked.matchAll(/\b(\d{1,2})(?:[:.](\d\d)\s*(am|pm)?|\s*(am|pm))\b/g)];
   if (times.length !== 1) return "";
   const [, hour, minute = "00", a, b] = times[0];
@@ -106,17 +115,34 @@ function actor(text, staff, manager) {
 
 const withdrawn = /^(?:(?:nej|no)[, ]+)?(?:vi stryker det|stryk det|glöm det|vi tar tillbaka det|jag tar tillbaka det|scratch that|cancel that|forget that|i take that back)[.!…]*$/u;
 const specific = /^(?:(?:nej|no)[, ]+)?(?:(?:vi stryker|stryk|vi tar bort|ta bort|vi tar tillbaka) (?:den |det )?(uppgiften|åtagandet|beslutet|mötet|bokningen|samtalet)|(?:cancel|scratch|drop) (?:that|the) (task|action|decision|booking|meeting))[.!…]*$/u;
-const revision = /^(?:nej[ ,]+|no[ ,]+|rättelse\b|correction\b|vi (?:ändrar|stryker|avbokar|flyttar|ställer in)\b|(?:reschedule|cancel|change) (?:the|that)\b)|\b(?:istället|i stället|instead)\b/u;
+const acknowledgement = /^(?:bra|ja|okej|ok|fint|precis|absolut|japp|mm|yes|good|okay|right|great|sure|sounds good)[.!…]*$/u;
+const revision = /^(?:(?:nej|no)(?:[ ,]+|[.!…]*$)|rättelse\b|correction\b|vi (?:ändrar|stryker|avbokar|flyttar|ställer in)\b|(?:reschedule|cancel|change) (?:the|that)\b)|\b(?:istället|i stället|instead)\b/u;
 
 export function agreements(statements, { today, staff, manager }) {
   const actions = [], decisions = [], bookings = [], discussion = [], corrections = [];
   const seen = new Set(), flagged = new Map(), separate = [];
-  let previous = [];
-  for (const quote of statements) {
+  let previous = [], replies = 0;
+  for (let index = 0; index < statements.length; index++) {
+    let quote = statements[index];
+    let text = quote ? speechText(quote) : "";
+    // Only brief acknowledgements may sit between a proposal and its
+    // correction. Never search earlier topics for an assumed target.
+    if (previous.length && replies < 2 && acknowledgement.test(text)) {
+      replies++;
+      continue;
+    }
+    // Dictation may put a sentence boundary after "Nej" or "No".
+    const following = statements[index + 1];
+    if (previous.length && /^(?:nej|no)[.!…]*$/u.test(text) && following &&
+        (revision.test(speechText(following)) || specific.test(speechText(following)) || withdrawn.test(speechText(following)))) {
+      quote += " " + following;
+      text = speechText(following);
+      index++;
+    }
     const prior = previous;
     previous = [];
+    replies = 0;
     if (!quote || quote.includes("?")) continue;
-    const text = speechText(quote);
     const match = specific.exec(text);
     const noun = match && (match[1] || match[2]);
     const target = !noun ? null : /beslutet|decision/.test(noun) ? decisions :

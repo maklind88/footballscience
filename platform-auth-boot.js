@@ -420,6 +420,7 @@
       title: String(meta.title || user.title || "Coach").trim(),
       // Include undefined so merging a refreshed profile cannot retain an earlier account's assignment.
       staffDepartment,
+      departmentSuggestionMissing: user.departmentSuggestionMissing === true,
       department: staffDepartment === "" ? "" : String(meta.department || user.department || "Football").trim(),
       clubId: String(meta.clubId || meta.club_id || user.clubId || user.club_id || DEFAULT_CLUB_ID).trim(),
       clubName: String(meta.clubName || meta.club_name || user.clubName || user.club_name || "North Carolina Courage").trim(),

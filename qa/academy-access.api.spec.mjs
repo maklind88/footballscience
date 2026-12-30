@@ -193,6 +193,28 @@ test("the real Squad API persists Academy, protects membership and preserves the
   });
 });
 
+test("An Academy roster extension preserves a previously approved inactive ID without granting it access", async () => {
+  await exercise(async ({ db, members, call, store }) => {
+    const group = JSON.stringify(["", "club-ncc", "team-ncc-first", "analysis"]);
+    const save = (ids, level = "view") => call(owner, "", {
+      key: hub, baseRevision: db.hub?.revision || 0, value: JSON.stringify({ workspaceAccess: { academy: {
+        version: 1, view: [], edit: [], users: { [owner]: "edit" }, departments: { [group]: { level, members: ids } },
+      } } }),
+    });
+    expect((await save([viewer])).status).toBe(200);
+    members.find(row => row.user_id === viewer).status = "paused";
+    for (const id of [player, other, former]) expect((await save([viewer, id])).status).toBe(400);
+    expect((await save([viewer, editor])).status).toBe(200);
+    expect((await save([viewer, editor], "edit")).status).toBe(400);
+    const rule = JSON.parse((await call(owner, "keys=" + hub)).data.entries[hub]).workspaceAccess.academy.departments[group];
+    expect(rule).toEqual({ level: "view", members: [viewer, editor] });
+    const academy = { members: [{ playerId: "player", from: "2027-01-10", days: {} }] };
+    expect((await call(owner, "", update({ ...await store(owner), academy }, 7))).status).toBe(200);
+    expect((await store(viewer)).academy).toBeUndefined();
+    expect((await store(editor)).academy).toEqual(academy);
+  });
+});
+
 test("Academy departments respect team scope, user denials and saves from the original panel", async () => {
   await exercise(async ({ db, call, store }) => {
     const save = (user, academy) => call(user, "", {

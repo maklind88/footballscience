@@ -327,6 +327,16 @@ test("No staff department is preselected in Admin or Team when creating an accou
   }
 });
 
+test("Admin directory preserves the server's missing department hint alongside the usual display labels", async ({ page }) => {
+  const id = "qa-directory-hint";
+  const staff = { id: "31000000-1000-4000-8000-000000000003", role: "coach", status: "active",
+    department: "Football", clubId: "club-ncc", teamId: "team-ncc-first", departmentSuggestionMissing: true };
+  await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true, directory: [staff] });
+  await openAsFixture(page, "/?workspace=admin", id);
+  await expect.poll(() => page.evaluate(target =>
+    window.platformAuthStore.getUsers().find(user => user.id === target), staff.id)).toMatchObject(staff);
+});
+
 test("Admin can confirm an existing department or move staff without treating a profile-only edit as approval", async ({ page }) => {
   const id = "qa-scope-admin";
   const staff = { id: "31000000-1000-4000-8000-000000000002", role: "coach", status: "active",

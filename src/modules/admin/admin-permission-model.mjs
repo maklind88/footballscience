@@ -31,8 +31,12 @@ function directoryScope(config) {
       }
     }
   }
-  return person => person.staffDepartment === undefined && confirmed.has(person.id)
-    ? confirmed.get(person.id) : departmentKey(person);
+  return person => {
+    if (person.staffDepartment !== undefined) return departmentKey(person);
+    if (confirmed.has(person.id)) return confirmed.get(person.id);
+    // Defaults used for displaying incomplete profiles are not membership evidence.
+    return person.departmentSuggestionMissing ? "" : departmentKey(person);
+  };
 }
 
 // Use the trusted scope, even if a profile has a different free-text label.
@@ -152,7 +156,8 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
   const staff = users.filter(user => isPermissionTarget(user) && user.id !== ownerId)
     .map(user => ({ id: user.id, role: user.role, name: fullName(user), department: department(user), status: user.status,
       email: user.email || user.username || "", clubId: user.clubId || user.club_id, teamId: user.teamId || user.team_id,
-      team: user.teamName || "", organizationId: user.organizationId || user.organization_id, staffDepartment: user.staffDepartment }))
+      team: user.teamName || "", organizationId: user.organizationId || user.organization_id, staffDepartment: user.staffDepartment,
+      departmentSuggestionMissing: user.departmentSuggestionMissing === true }))
     .sort((a,b) => a.name.localeCompare(b.name));
   const byId = new Map(staff.map(person => [person.id, person]));
   const scope = directoryScope(config);
@@ -216,9 +221,59 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
     return ruleWorkspaces.includes(id) ? ["default", ...levels] : levels;
   }
 
+  function approvedRosters(recipient) {
+    return workspaces.filter(({ id }) => config[id]?.departments?.[recipient.departmentKey]
+      && choicesFor(id, recipient, config).length)
+      .map(({ id }) => new Set(config[id].departments[recipient.departmentKey].members));
+  }
+
   function needsConfirmation(workspace, recipient, access) {
     const saved = access[workspace]?.departments?.[recipient.departmentKey];
-    return Boolean(saved && !sameMembers(saved.members, recipient.members));
+    return Boolean(saved && recipient.members.some(id => !saved.members.includes(id)));
+  }
+
+  function pendingModules(recipient, access) {
+    return workspaces.filter(({ id }) => needsConfirmation(id, recipient, access)
+      && choicesFor(id, recipient, access).length).map(({ id }) => id);
+  }
+
+  // Extend only this rule's existing roster. An inactive or temporarily missing
+  // account must not be dropped, or added to a different module by association.
+  function includedIds(entry, key, activeIds) {
+    return [...new Set([...(entry?.departments?.[key]?.members ?? []), ...activeIds])].sort();
+  }
+
+  function stage(workspace, target, level, linked = false) {
+    const entry = config[workspace];
+    const recipient = target.departmentKey && level !== "inherit"
+      ? { ...target, members: includedIds(entry, target.departmentKey, target.members) } : target;
+    draft.changes.set(keyFor(workspace, target), { workspace, recipient, level, linked,
+      original: permissionSetting(workspace, entry, target), mode: draft.mode, base: signature(entry) });
+  }
+
+  // A department is one roster across its configured modules. Only a deliberate
+  // department edit may expand it. Never derive grants while reading a profile.
+  function linkMemberships(target) {
+    const sameGroup = change => change.recipient.departmentKey === target.departmentKey;
+    const active = [...draft.changes.values()].some(change =>
+      sameGroup(change) && !change.linked && change.level !== "inherit");
+    if (!active) {
+      for (const [key, change] of draft.changes) {
+        if (sameGroup(change) && change.linked) draft.changes.delete(key);
+      }
+      return;
+    }
+    for (const id of pendingModules(target, config)) {
+      if (!draft.changes.has(keyFor(id, target))) stage(id, target, permissionSetting(id, config[id], target), true);
+    }
+  }
+
+  function undo(key) {
+    const change = draft.changes.get(key);
+    if (!change || change.linked) return;
+    draft.changes.delete(key);
+    const group = groups.get(change.recipient.departmentKey);
+    if (group) linkMemberships(group.recipient);
   }
 
   function record(workspace, level, confirmMembers = false) {
@@ -229,8 +284,8 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
       const key = keyFor(workspace, recipient);
       const original = permissionSetting(workspace, config[workspace], recipient);
       if (original === level && !(confirmMembers && needsConfirmation(workspace, recipient, config))) draft.changes.delete(key);
-      else draft.changes.set(key, { workspace, recipient, original, level, mode: draft.mode,
-        base: signature(config[workspace]) });
+      else stage(workspace, recipient, level);
+      if (recipient.departmentKey) linkMemberships(recipient);
     }
   }
 
@@ -245,7 +300,9 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
       if (recipient.departmentKey) {
         const members = directory.filter(person => isPermissionTarget(person) && person.id !== ownerId
           && currentScope(person) === recipient.departmentKey);
-        if (recipient.roster !== roster(members) || !sameMembers(memberIds(members), recipient.members)) {
+        const ids = memberIds(members);
+        const expected = level === "inherit" ? ids : includedIds(current[workspace], recipient.departmentKey, ids);
+        if (recipient.roster !== roster(members) || !sameMembers(expected, recipient.members)) {
           return "Department membership changed. Discard your draft and review the current members.";
         }
         if (!validDepartmentMap(access[workspace].departments)) {
@@ -260,7 +317,6 @@ export function createPermissionModel({ users, roles, config, workspaces, label,
     }
     return "";
   }
-  const previousMembers = (id, recipient) => config[id]?.departments?.[recipient.departmentKey]?.members ?? [];
-  return { draft, choices, staff, groups, scope, workspaces, label, audience, validate, record, needsConfirmation, previousMembers, renderIcon,
+  return { draft, choices, staff, groups, scope, workspaces, label, audience, validate, record, undo, pendingModules, approvedRosters, renderIcon,
     preview, choicesFor, effective, before: (id, user) => effective(id, user, config) };
 }

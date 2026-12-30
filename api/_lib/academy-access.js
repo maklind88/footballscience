@@ -63,15 +63,25 @@ async function allowed(...args) {
 // satisfy the same team and staff checks as individual Academy assignments.
 function changedGroupMembers(ctx, current, next) {
   const members = new Set();
+  let size = 0;
   for (const [key, rule] of Object.entries(next.departments || {})) {
-    if (equal(rule, current.departments?.[key])) continue;
+    const previous = current.departments?.[key];
+    if (equal(rule, previous)) continue;
     const [org, club, team] = JSON.parse(key);
     if (org && org !== ctx.team.organizationId) return null;
     if (club && club !== "club-ncc" && club !== ctx.team.clubId) return null;
     if (team !== "team-ncc-first" && team !== ctx.team.id) return null;
-    for (const id of rule.members) members.add(id);
+    size += rule.members.length;
+    if (size > 500) return null;
+    // Only an additive update at the same level may retain an old ID without
+    // reassigning it. Reads still require active team membership on every request.
+    const ids = new Set(rule.members);
+    if (previous?.level === rule.level && previous.members.every(id => ids.has(id))) {
+      for (const id of previous.members) ids.delete(id);
+    }
+    for (const id of ids) members.add(id);
   }
-  return members.size <= 500 ? members : null;
+  return members;
 }
 
 // Old admin panels know version 1 but omit departments. A standalone group

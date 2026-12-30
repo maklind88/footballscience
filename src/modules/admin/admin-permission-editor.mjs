@@ -36,14 +36,24 @@ function audiencePicker(model) {
   if (mode === "department") {
     const group = groups.get(value);
     if (group) {
+      const preview = model.preview();
+      const pending = model.pendingModules(group.recipient, preview);
+      const approved = model.approvedRosters(group.recipient);
+      const status = user => {
+        const automatic = user.staffDepartment !== undefined || (approved.length && approved.every(ids => ids.has(user.id)));
+        const exceptions = model.workspaces.filter(({ id }) => permissionSetting(id, preview[id], user) !== "inherit");
+        return [automatic ? "Automatic" : "Confirm on save", exceptions.length && count(exceptions.length, "exception")]
+          .filter(Boolean).join(" · ");
+      };
       const rows = group.members.map(user => `<button type="button" data-permission-member="${esc(user.id)}">
         <span>${esc(user.name)}<small>${esc([label(user.role), user.email].filter(Boolean).join(" · "))}</small>
           ${model.scope(user) !== departmentKey(user) ? "<small>Profile differs. Update in Staff accounts.</small>" : ""}</span>
-        <small>${user.staffDepartment === undefined ? "Confirm on save" : "Automatic"}</small>
+        <small>${esc(status(user))}</small>
       </button>`).join("");
       if (rows) members = `<div class="permission-members" role="group" aria-label="Department members">${rows}</div>`;
-      description = count(group.members.length, "active member") + " · New verified members join automatically. Personal settings take priority."
-        + (group.recipient.members.length ? " Saving a rule also confirms the accounts marked below for that module." : "");
+      description = count(group.members.length, "active member")
+        + " · Save once to include everyone listed in this department’s configured modules. New members join automatically. Personal settings take priority.";
+      if (pending.length) members += `<button type="button" data-permission-confirm="${esc(pending[0])}">Include existing staff in ${count(pending.length, "module")}</button>`;
     } else description = "No active staff accounts with a department.";
   } else if (mode === "person") {
     const user = staff.find(u => u.id === value);
@@ -149,10 +159,8 @@ function controls(model, workspace, config, target) {
   }).join("") : "";
   const effectiveLabel = `<span class="permission-effective" data-level="${actual}">${levels[actual]}</span>`;
   const academy = id === "academy" ? '<button type="button" data-permission-academy>Team settings ›</button>' : "";
-  const refresh = target.departmentKey && options.length && model.needsConfirmation(id, target, config)
-    ? `<button type="button" data-permission-confirm="${esc(id)}">Update member list</button>` : "";
   return `<div class="permission-row" data-permission-row="${esc(id)}">
-    <div class="permission-subject">${iconFor(model, id)}<span>${esc(titleFor(workspace))}<small>${esc(source)}</small>${refresh}${academy}</span></div>
+    <div class="permission-subject">${iconFor(model, id)}<span>${esc(titleFor(workspace))}<small>${esc(source)}</small>${academy}</span></div>
     ${canInspect ? `<button type="button" data-permission-inspect="${esc(id)}" aria-expanded="${expanded}" aria-label="${esc(titleFor(workspace))} · ${levels[actual]} · Show staff">${effectiveLabel}<span aria-hidden="true">›</span></button>` : effectiveLabel}
     ${input}
   </div>${detail ? `<ul class="permission-breakdown">${detail}</ul>` : ""}`;
@@ -194,15 +202,12 @@ function review(model) {
     const description = (choice, actual) => choiceLabel(choice, recipient) + (!actual || actual === choice ? "" : " (" + levels[actual] + ")");
     const group = model.groups.get(recipient.departmentKey);
     const names = group?.members.filter(member => recipient.members.includes(member.id)).map(member => member.name);
-    const previous = model.previousMembers(change.workspace, recipient);
-    const removed = previous.filter(id => !recipient.members.includes(id));
-    const released = removed.map(id => model.staff.find(user => user.id === id)?.name || "Inactive account");
-    const note = group && change.level !== "inherit"
-      ? (names.length ? `<small>Confirm on save · ${esc(names.join(", "))}</small>` : "")
-        + (removed.length ? `<small>Remove from list · ${esc(released.join(", "))}</small>` : "") : "";
+    const note = names?.length && change.level !== "inherit" && !change.linked
+      ? `<small>Confirm on save · ${esc(names.join(", "))}</small>` : "";
     return `<li><span>${group ? "Department · " : ""}${esc(recipient.name)}${recipient.id && recipient.email ? " · " + esc(recipient.email) : ""} · ${esc(title)}${note}</span>
-      <span>${description(change.original, model.before(change.workspace, recipient))} → ${description(change.level, model.effective(change.workspace, recipient, preview))}</span>
-      <button type="button" data-permission-undo="${esc(key)}" aria-label="Undo ${esc(title)} for ${esc(recipient.name)}">Undo</button></li>`;
+      <span>${change.original === change.level ? "Include existing staff · " : description(change.original, model.before(change.workspace, recipient)) + " → "}${description(change.level, model.effective(change.workspace, recipient, preview))}</span>
+      ${change.linked ? "<small>Included with department</small>" :
+        `<button type="button" data-permission-undo="${esc(key)}" aria-label="Undo ${esc(title)} for ${esc(recipient.name)}">Undo</button>`}</li>`;
   }).join("");
   return `<div class="permission-bar">
     <div role="status" data-permission-feedback></div>
@@ -273,7 +278,7 @@ function mount(form, model) {
       draft.mode = "person";
       draft.expanded = "";
     } else if (button.hasAttribute("data-permission-review")) draft.review = !draft.review;
-    else if (button.dataset.permissionUndo) draft.changes.delete(button.dataset.permissionUndo);
+    else if (button.dataset.permissionUndo) model.undo(button.dataset.permissionUndo);
     else if (button.hasAttribute("data-permission-discard")) draft.changes.clear();
     else return;
     if (!draft.changes.size) draft.review = false;

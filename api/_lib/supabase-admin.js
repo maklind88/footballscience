@@ -247,6 +247,10 @@ function normalizePlatformUser(user) {
   const role = trustedRole(appMetadata.role);
   const legacyRole = normalizeRole(metadata.role || user?.role);
   const unverifiedManager = !role && !isPlayerPortal && legacyManagementLabel(legacyRole);
+  // Display defaults do not establish the department or team of a legacy account.
+  const missingSuggestion = !isPlayerPortal && (!role || (!Object.hasOwn(appMetadata, "fs_staff_department") &&
+    [metadata.department, metadata.clubId || metadata.club_id, metadata.teamId || metadata.team_id]
+      .some(value => typeof value !== "string" || !value.trim() || value.trim().length > MAX_METADATA_FIELD_LENGTH)));
   const display = {
     department: normalizeProfileValue(metadata?.department || "Football", MAX_METADATA_FIELD_LENGTH),
     clubId: normalizeProfileValue(metadata?.clubId || metadata?.club_id || DEFAULT_CLUB_ID, MAX_METADATA_FIELD_LENGTH),
@@ -268,6 +272,7 @@ function normalizePlatformUser(user) {
     }),
     title: normalizeProfileValue(metadata?.title || "Coach", MAX_METADATA_FIELD_LENGTH),
     ...display,
+    ...(missingSuggestion && { departmentSuggestionMissing: true }),
     ...(role && staffDepartmentFields(appMetadata, display)),
     clubName: normalizeProfileValue(metadata?.clubName || metadata?.club_name || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),
     teamName: normalizeProfileValue(metadata?.teamName || metadata?.team_name || metadata?.team || "North Carolina Courage", MAX_METADATA_FIELD_LENGTH),

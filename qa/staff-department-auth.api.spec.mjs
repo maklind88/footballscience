@@ -73,6 +73,32 @@ async function fixture(run) {
   }
 }
 
+test("Directory defaults never suggest membership and cannot erase an approved assignment", () =>
+  fixture(async ({ owner, person, request, accounts }) => {
+    const partial = [{}, { ...scope, teamId: undefined }, { ...scope, clubId: undefined }, { ...scope, department: undefined },
+      { ...scope, department: " " }, { ...scope, teamId: 42 }, { ...scope, clubId: " " }];
+    const missing = partial.map(profile => {
+      const id = person("coach");
+      accounts.get(id).user_metadata = profile;
+      return id;
+    });
+    const unverified = person("");
+    accounts.get(unverified).user_metadata.role = "coach";
+    missing.push(unverified);
+    const explicit = person("coach");
+    const alternate = person("coach");
+    accounts.get(alternate).user_metadata = { department: "Football", team_id: scope.teamId, club_id: scope.clubId };
+    const assigned = person("coach", { fs_staff_department: nextKey });
+    accounts.get(assigned).user_metadata = {};
+    const directory = await request(owner, "GET");
+    const user = id => directory.users.find(row => row.id === id);
+    expect(user(missing[0])).toMatchObject(scope);
+    for (const id of missing) expect(user(id).departmentSuggestionMissing).toBe(true);
+    for (const id of [explicit, alternate, assigned]) expect(user(id).departmentSuggestionMissing).toBeUndefined();
+    expect(user(assigned).staffDepartment).toBe(nextKey);
+    expect(departmentMatch({ departments: { [key]: { level: "view", members: [missing[0]] } } }, user(missing[0]))?.[0]).toBe(key);
+  }));
+
 test("Both staff forms assign a canonical department on platform-admin creation and expose it to actor and directory", () =>
   fixture(async ({ owner, methods, actor, request }) => {
     for (const ids of [{}, aliases]) {

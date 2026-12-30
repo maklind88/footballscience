@@ -1,3 +1,4 @@
+import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { plannerTitle } from "./session-planner-training.mjs";
 import { mountCoachSheet } from "./session-planner-print-fit.mjs";
 import { createSessionPlannerLeaderboardAwardAction } from "./session-planner-leaderboard-award.mjs";
@@ -21,6 +22,36 @@ export function createSessionPlannerWorkspaceView({
     sessionPlannerWorkspaceRenderer, ui, win,
   } = deps;
 
+  let pendingBlock;
+  function restoreSelection() {
+    const previous = bindReloadView(win, "session-planner", () => {
+      const session = getSessionPlannerSelectedSession();
+      return { date: session.date, blockId: session.selectedBlockId,
+        mode: goalkeeperPlan.getMode(), gkId: goalkeeperPlan.selectedBlockId(session) };
+    });
+    const state = local.sessionPlannerState;
+    if (previous && /^\d{4}-\d{2}-\d{2}$/.test(previous.date)) {
+      const date = new Date(previous.date + "T12:00:00Z");
+      if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === previous.date) {
+        state.selectedDate = previous.date;
+        goalkeeperPlan.restoreView?.(state.sessions?.[previous.date], previous);
+        pendingBlock = { ...previous, scope: win.footballScienceCentralState.getReadScope() };
+      }
+    }
+    if (!pendingBlock) return;
+    const bridge = win.footballScienceCentralState;
+    const session = state.sessions?.[pendingBlock.date];
+    if (pendingBlock.scope === bridge?.getReadScope?.() && state.selectedDate === pendingBlock.date &&
+        goalkeeperPlan.getMode() === pendingBlock.mode) {
+      if (session?.blocks?.some(block => block.id === pendingBlock.blockId)) {
+        session.selectedBlockId = pendingBlock.blockId;
+      }
+      if (!session && !bridge.isHydrated?.()) return;
+      if (session && !previous) goalkeeperPlan.restoreView?.(session, pendingBlock);
+    }
+    pendingBlock = null;
+  }
+
   function renderSessionPlannerWorkspace(options = {}) {
     if (!ui.sessionPlannerWorkspace) {
       return;
@@ -28,6 +59,7 @@ export function createSessionPlannerWorkspaceView({
     if (!local.sessionPlannerState) {
       local.sessionPlannerState = readSessionPlannerState();
     }
+    restoreSelection();
     const retainedTacticalOverlay = local.sessionPlannerTacticalboardOpen ? tacticalPlaybackController.retainOverlay() : null;
     if (!retainedTacticalOverlay) tacticalPlaybackController.stop();
     const retainedTacticalFocus = retainedTacticalOverlay?.contains(document.activeElement) ? document.activeElement : null;

@@ -1,3 +1,4 @@
+import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { filterAdminUsers } from "./admin-workspace-view.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { createAdminReflectionReaders } from "./admin-reflection-readers.mjs";
@@ -336,7 +337,9 @@ export function createAdminRuntimeService(deps = {}) {
     const search = workspace.querySelector?.("[data-admin-user-search-input]");
     const adminSearchQuery = search?.value ?? "";
     const searchHadFocus = search?.matches(":focus");
-    const adminSection = workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection;
+    const selectedSection = () => workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection;
+    const previous = bindReloadView(workspace.ownerDocument?.defaultView, "admin", () => ({ section: selectedSection() }));
+    const adminSection = selectedSection() ?? previous?.section;
     const permissionBinding = {
       ownerId: currentUser?.id,
       previous: permissionModelFor(workspace.querySelector?.("#adminAccessForm"))?.draft,

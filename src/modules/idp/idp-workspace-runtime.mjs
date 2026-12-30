@@ -1,3 +1,4 @@
+import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { trainingState } from "./idp-training-controller.mjs";
 import { syncArchive } from "./idp-archive.mjs";
 import { getDocument } from "./idp-view-helpers.mjs";
@@ -355,15 +356,28 @@ function focusRoutedProfile(activeRuntime, actionMode, detail) {
 async function boot(activeRuntime) {
   if (activeRuntime.initialized) return;
   activeRuntime.initialized = true;
-  const route = getIdpPlayerRoute(activeRuntime.context.win.location?.search);
+  const { win } = activeRuntime.context;
+  const scope = win.footballScienceCentralState?.getReadScope?.();
+  const previous = bindReloadView(win, "idp", () => {
+    const { selectedPlayerId, profileView } = activeRuntime.store.getState().ui;
+    return { playerId: selectedPlayerId, profileView };
+  });
+  // A reload reopens only a permitted profile, never a deep link's edit dialog.
+  const profileViews = ["development", "player-profile", "clip-bank", "player-board", "goals", "history"];
+  const route = previous
+    ? { playerId: previous.playerId, profileView: profileViews.includes(previous.profileView) ? previous.profileView : "development" }
+    : getIdpPlayerRoute(win.location?.search);
   await activeRuntime.actions.loadDashboard();
+  const stillHere = () => scope === win.footballScienceCentralState?.getReadScope?.() &&
+    (!previous || win.document.body.dataset.activeWorkspace === "idp");
+  if (!stillHere()) return;
   const state = activeRuntime.store.getState();
   const routedPlayer = route && state.dashboardPlayers.find((entry) => entry.profile.playerId === route.playerId);
   // An early click on a Squad row already started its own player request.
   if (routedPlayer && !state.ui.selectedPlayerId) {
-    const actionMode = !state.ui.error && routedPlayer.overallStatus === route.status ? route.actionMode : "";
+    const actionMode = !previous && !state.ui.error && routedPlayer.overallStatus === route.status ? route.actionMode : "";
     const detail = await activeRuntime.actions.selectPlayer(route.playerId, { profileView: route.profileView });
-    if (activeRuntime.store.getState().ui.selectedPlayerId === route.playerId) {
+    if (stillHere() && activeRuntime.store.getState().ui.selectedPlayerId === route.playerId) {
       scrollWorkspaceTop(activeRuntime);
       focusRoutedProfile(activeRuntime, actionMode, detail?.profile?.playerId === route.playerId ? detail : null);
     }

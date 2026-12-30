@@ -1,3 +1,4 @@
+import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { formatPlatformUserName } from "../platform/display-helpers.mjs";
 import { createPlayerAccountRequestsInbox } from "../staff/player-account-requests-inbox.mjs";
@@ -76,6 +77,8 @@ export function createProfileStaffWorkspaceController(deps = {}) {
       accountViewScope = scope;
       accountView = "staff";
     }
+    const previous = bindReloadView(win, "staff", () => ({ accountView }));
+    if (["player", "archive"].includes(previous?.accountView)) accountView = previous.accountView;
     const staffActive = getActiveWorkspaceId() === "staff";
     const canViewPlayerApp = staffActive && canManagePlayerApp();
     const canViewArchive = staffActive && Boolean(teamArchivedPlayersWorkspace) && canViewArchivedPlayers();

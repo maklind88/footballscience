@@ -25,6 +25,30 @@ function read(relativePath) {
   return fs.readFileSync(path.join(rootDir, relativePath), "utf8");
 }
 
+test("IDP navigation discards late dashboard and player responses after the team or account changes", async () => {
+  for (const action of ["dashboard", "player"]) {
+    for (const failed of [false, true]) {
+      let scope = "first";
+      const store = createIdpStore();
+      const response = Promise.withResolvers();
+      const actions = createIdpActions({
+        store,
+        context: { win: { footballScienceCentralState: { getReadScope: () => scope } } },
+        api: { loadDashboard: () => response.promise, loadPlayer: () => response.promise },
+      });
+      const request = action === "dashboard" ? actions.loadDashboard() : actions.selectPlayer("p1");
+      scope = "second";
+      store.setState({ playerDetail: null, ui: { loading: false, selectedPlayerId: "p1", error: "New scope" } });
+      const changed = structuredClone(store.getState());
+      const profile = { playerId: "p1", playerName: "First scope" };
+      if (failed) response.reject(new Error("Old scope"));
+      else response.resolve({ profile, players: [{ profile }] });
+      await request;
+      expect(store.getState()).toEqual(changed);
+    }
+  }
+});
+
 test("idp module keeps the required isolated file structure", () => {
   for (const relativePath of [
     "src/modules/idp/index.mjs",

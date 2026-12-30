@@ -1,3 +1,4 @@
+import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { createScheduleWorkspaceRenderer } from "./schedule-renderer.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { createScheduleEventSelection } from "./schedule-selection.mjs";
@@ -200,6 +201,8 @@ export function createScheduleWorkspaceController(options = {}) {
   }
 
   function render() {
+    const previous = bindReloadView(win, "schedule", () => ({ week: viewState.weekOpen }));
+    if (previous && ui.scheduleWeek) viewState.weekOpen = previous.week === true;
     // Both layout changes and delayed reads can rebuild the grid after
     // a menu or note has returned focus. Follow the date across that render.
     const focused = doc?.activeElement;

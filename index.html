@@ -1316,6 +1316,7 @@
             if (runningBuild) {
               const url = new URL(location.href);
               url.searchParams.set("_build", latest);
+              dispatchEvent(new CustomEvent("footballscience:before-build-update", { detail: { build: latest } }));
               location.replace(url);
             }
             runningBuild = latest;

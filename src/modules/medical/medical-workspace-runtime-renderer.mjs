@@ -1,3 +1,4 @@
+import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { captureMedicalExerciseForms, restoreMedicalExerciseForms } from "./medical-exercise-form-drafts.mjs";
 import { mountMedicalProgramPicker, mountProgramFilters } from "./medical-rtp-program-resources-renderer.mjs";
@@ -55,7 +56,11 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
       message = message ?? recommendationFeedback?.message ?? "";
       const teamName = getHeroTeamName();
       const teamLogoUrl = getHeroTeamLogoUrl();
-      const operationsTab = normalizeOperationsTab(getOperationsTab());
+      const previous = bindReloadView(workspace.ownerDocument?.defaultView, "medical-team", () => ({
+        tab: canViewPrivateDetails() ? getOperationsTab() : "availability",
+      }));
+      const operationsTab = normalizeOperationsTab(previous?.tab && canViewPrivateDetails()
+        ? previous.tab : getOperationsTab());
       setOperationsTab(operationsTab);
       const showAvailabilityWorkspace = !canViewPrivateDetails() || operationsTab === "availability";
       const showRecoveryWorkspace = canViewPrivateDetails() && operationsTab === "recovery";

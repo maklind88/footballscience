@@ -353,5 +353,12 @@ export function bindSessionGoalkeeperPlan({
   workspace?.addEventListener("keydown", handleKeydown);
   workspace?.addEventListener("change", handleChange);
   workspace?.addEventListener("submit", handleSubmit);
-  return { getMode: () => mode, selectedBlockId };
+  function restoreView(session, view) {
+    if (view.mode !== "gk") return;
+    mode = "gk";
+    if (session?.goalkeeperPlan?.blocks?.some(block => block.id === view.gkId)) {
+      selection = { date: session.date, id: view.gkId };
+    }
+  }
+  return { getMode: () => mode, selectedBlockId, restoreView };
 }

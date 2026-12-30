@@ -299,6 +299,12 @@ test("a retained Period conflict after restart requires matching team and newer 
   await page.clock.install();
   await start(page, baseURL, "coach", { workspace: "home" });
   await page.clock.fastForward(16000);
+  // The first Home news acknowledgement clears the global sync error on success.
+  // Let it settle before simulating the retained conflict.
+  await page.waitForFunction(() => {
+    const manifest = JSON.parse(localStorage.getItem("football-data-safety-v1") || "{}");
+    return manifest.entries?.["football-dashboard-news-seen-v1"]?.pendingCentralSync === false;
+  });
   const seed = async (owner, revision) => page.evaluate(([owner, revision]) => {
     const key = "football-periodization-v2", bridge = window.footballScienceCentralState;
     const scope = bridge.getReadScope();

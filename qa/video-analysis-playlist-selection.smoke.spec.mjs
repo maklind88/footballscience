@@ -147,15 +147,23 @@ test("XML preview matches existing clips, validates times and seeks without savi
   const entry = row("Build &amp; Go", "2.4", 3, "<label><group>Player</group><text>&lt;img src=x&gt;</text></label>");
   await load(`<file><ALL_INSTANCES>${row("High Press",1,1.6)}${entry}${entry}${row("A",3,2)}${row("B",5,7)}</ALL_INSTANCES></file>`);
   await expect(modal.locator("output")).toHaveText("1 new · 2 duplicates · 2 invalid");
+  await modal.getByRole("button", { name: "Events 1" }).click();
+  const entryLabel = modal.locator("label").filter({
+    has: page.getByRole("checkbox", { name: /^Select row \d+: Build & Go$/ }),
+  });
+  await expect(entryLabel).toContainText("<img src=x>");
   await expect(modal.locator("img")).toHaveCount(0);
-  await expect(modal.getByTitle("Go to event")).toContainText("<img src=x>");
-  await modal.getByLabel("Player label").selectOption("");
-  await expect(modal.getByTitle("Go to event")).not.toContainText("img");
-  await modal.getByLabel("Code",{exact:true}).selectOption("phase");
+  await modal.getByRole("button", { name: "Import options" }).click();
+  await modal.getByLabel("Player names in notes").selectOption("");
+  await modal.getByRole("button", { name: "Events 1" }).click();
+  await expect(entryLabel).toHaveText("Build & Go");
+  await modal.getByLabel("When names match").selectOption("phase");
   await expect(modal.locator("output")).toHaveText("2 new · 1 duplicate · 2 invalid");
+  await modal.getByRole("button", { name: "Events 2" }).click();
   await page.setViewportSize({width:320,height:720});
   expect(await modal.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
-  await modal.getByTitle("Go to event").last().click();
+  await modal.getByRole("button", { name: "Close preview and go to event: Build & Go", exact: true }).click();
+  await expect(modal).toHaveCount(0);
   await expect.poll(()=>page.locator("[data-video-analysis-video]").evaluate(v=>v.currentTime)).toBeCloseTo(2.4);
   expect(await saves()).toEqual(before);
 });
@@ -169,7 +177,7 @@ test("XML preview rejects invalid, unsupported and oversized files", async ({pag
     ["<!DOCTYPE file><file/>","plain event XML"],["x".repeat(5242881),"Maximum file size"]]) {
     await modal.locator("input[type=file]").setInputFiles({name:"events.xml",mimeType:"application/xml",buffer:Buffer.from(xml)});
     await expect(modal.locator("output")).toContainText(expected);
-    await expect(modal.getByTitle("Go to event")).toHaveCount(0);
+    await expect(modal.getByRole("button", { name: /^Close preview and go to event:/ })).toHaveCount(0);
   }
 });
 

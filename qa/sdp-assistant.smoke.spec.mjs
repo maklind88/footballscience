@@ -203,3 +203,21 @@ test("A spoken correction stays reviewable without preselecting a replacement or
   await expect(dialog.locator("[data-book-label]")).toContainText("15:00");
   await expect(dialog.locator("[data-book-next]")).not.toBeChecked();
 });
+
+test("Uncertain revisions appear beside the affected step and booking and do not create records", async ({page}) => {
+  const {dialog, field, save, data, errors} = await draft(page,
+    "Jag skickar klippen på fredag. Nej, det blir på torsdag istället. Vi ses om två veckor klockan 15. Nej, vi flyttar mötet.");
+  const step = dialog.locator("[data-suggested-step]");
+  await expect(step.locator(".sd-correction")).toContainText("torsdag istället");
+  await expect(step.locator("[data-accept-step]")).not.toBeChecked();
+  await expect(dialog.locator(".sd-booking-correction")).toContainText("flyttar mötet");
+  await expect(dialog.locator("[data-book-label]")).not.toContainText("15:00");
+  await expect(dialog.locator("[data-book-next]")).not.toBeChecked();
+  await expect(field("nextDate")).toHaveValue("");
+  await save("Approve & save");
+  const plan = data.plans[staffId];
+  expect(plan.meetings).toHaveLength(1);
+  expect(plan.meetings[0]).toMatchObject({nextDate:"", decisions:"", notes:"Keep this written note."});
+  expect(plan.commitments).toEqual([]);
+  expect(errors).toEqual([]);
+});

@@ -56,3 +56,32 @@ test("A short reply keeps the following insight in the original words", () => {
   assert.equal(draft.questions[0].reply, words.split("? ")[1]);
   assert.equal(draft.suggested, "Det viktigaste är att vi får med de yngre.");
 });
+
+test("A named withdrawal affects only its adjacent target and flags ambiguous choices in place", () => {
+  const read = words => conversationDraft("sv-SE").read(words, context);
+  const single = read("Jo ska skicka klippen på fredag. Vi stryker den uppgiften.");
+  assert.equal(single.result.actions.length, 0);
+  assert.equal(single.suggested, "");
+  const both = read("Jo ska skicka klippen och vi ses om två veckor klockan 15. Vi stryker den uppgiften.");
+  assert.equal(both.result.actions.length, 0);
+  assert.equal(both.result.bookings[0].time, "15:00");
+  const changed = read("Lee will send it and Jo will review it. Cancel that task.");
+  assert.equal(changed.result.actions.length, 2);
+  assert.equal(changed.result.flagged.size, 2);
+  assert.equal(changed.suggested, "");
+  assert.equal(read("Vi bestämde att vila. Vi stryker det beslutet.").result.decisions.length, 0);
+  assert.equal(read("Vi ses i morgon. Vi stryker mötet.").result.bookings.length, 0);
+});
+
+test("An explicit hour is usable with a spoken date, while alternatives and invalid times stay open", () => {
+  const meeting = words => conversationDraft("sv-SE").read(words, context).result.bookings[0];
+  const when = meeting("Vi ska träffas om två veckor klockan 15.");
+  assert.equal(when.date, "2027-01-06");
+  assert.equal(when.time, "15:00");
+  assert.equal(meeting("Vi ses i morgon klockan 15 eller 16.").time, "");
+  assert.equal(meeting("Vi ses i morgon klockan 25.").time, "");
+  assert.equal(meeting("We will meet tomorrow at 4.").time, "");
+  assert.equal(meeting("We will meet tomorrow at 4 pm.").time, "16:00");
+  const reply = conversationDraft("sv-SE").read("Hur gick passet? Det gick fint. Vi fick äntligen med de yngre.", context);
+  assert.equal(reply.questions[0].reply, "Det gick fint. Vi fick äntligen med de yngre.");
+});

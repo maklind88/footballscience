@@ -14,15 +14,21 @@ function sources(questions, source) {
   `;
 }
 
-function actionList({ actions, decisions }, owners) {
+function correction(words) {
+  return words ? `<small class="sd-correction"><strong>Check correction</strong> · “${e(words)}”</small>` : "";
+}
+
+function actionList({ actions, decisions, flagged }, owners) {
   if (!actions.length && !decisions.length) return "";
   return `<div class="sd-check-steps">
     <small>Tick only the decisions and steps you agreed on.</small>
     ${decisions.map((line, i) => `<div class="sd-review-item" data-suggested-decision>
+      ${correction(flagged.get(line))}
       <label><input type="checkbox" data-decision aria-label="Include decision ${i+1}">Decision</label>
       <textarea rows="1" maxlength="4000" aria-label="Decision ${i+1}">${e(line)}</textarea>
     </div>`).join("")}
     ${actions.map((item, i) => `<div class="sd-review-item" data-suggested-step>
+      ${correction(flagged.get(item.quote))}
       <div class="sd-step-owner">
         <input type="checkbox" data-accept-step aria-label="Include step ${i+1}">
         <select aria-label="Responsible" ${!item.owner ? "data-missing" : ""}>
@@ -118,7 +124,8 @@ export function renderReview(editor, model, source, language, warning, previous,
   };
   const { bookings } = result;
   const slot = bookings.length === 1 && bookings[0];
-  const usable = slot && slot.date > f.date.value && slot.time;
+  const changedBookings = bookings.filter(b => result.flagged.has(b.quote));
+  const usable = slot && !changedBookings.length && slot.date > f.date.value && slot.time;
   const reference = form.ownerDocument.createElement("details");
   reference.className = "sd-review-source";
   reference.hidden = !source;
@@ -129,14 +136,19 @@ export function renderReview(editor, model, source, language, warning, previous,
   panel.innerHTML = `
     ${warning ? `<p role="alert">${e(warning)}</p>` : ""}
     ${previous ? "<small>Draft updated. Check the suggestions again.</small>" : ""}
-    ${result.corrections.length ? '<details><summary>Check a possible correction</summary>' +
-      result.corrections.map(words => "<p>" + e(words) + "</p>").join("") + "</details>" : ""}
+    ${result.separate.length ? '<details><summary>Check a possible correction</summary>' +
+      result.separate.map(words => "<p>" + e(words) + "</p>").join("") + "</details>" : ""}
     <label class="sd-review-summary">Summary<textarea aria-label="Suggested summary" rows="2" maxlength="12000"
       placeholder="Add a takeaway, or leave blank"></textarea></label>
     <div data-manual hidden><small>Your written notes</small><p></p></div>
     ${actionList(result, owners)}
-    ${bookings.length && !usable ? "<small>Check the next meeting date and time against the transcript.</small>" : ""}`;
+    ${bookings.length && !usable && !changedBookings.length ? "<small>Check the next meeting date and time against the transcript.</small>" : ""}`;
   form.querySelector("#sd-agreement-title").textContent = "What we agreed";
+  const bookingNotice = form.ownerDocument.createElement("div");
+  if (changedBookings.length) {
+    bookingNotice.className = "sd-booking-correction";
+    bookingNotice.innerHTML = changedBookings.map(b => correction(b.quote + " " + result.flagged.get(b.quote))).join("");
+  }
   const field = get("textarea");
   const updateNotes = () => {
     get("[data-manual]").hidden = !f.notes.value.trim();
@@ -145,6 +157,7 @@ export function renderReview(editor, model, source, language, warning, previous,
   updateNotes();
   field.value = previous?.edited() ?? suggested;
   previous?.remove();
+  if (changedBookings.length) form.querySelector("[data-book-next]").closest("label").before(bookingNotice);
   form.querySelector(".sd-close-heading").after(panel);
   form.querySelector("[data-more-outcome]").before(reference);
   // Keep the existing quick fields available, but don't ask for the same action twice.
@@ -171,6 +184,7 @@ export function renderReview(editor, model, source, language, warning, previous,
   return {
     source, context, updateNotes, slot: usable ? slot : null,
     remove() {
+      bookingNotice.remove();
       reference.remove();
       panel.remove();
       const extra = grid.closest("[data-manual-steps]");

@@ -4,7 +4,7 @@ const stopWords = new Set(("these those their there about could would should wil
   "eller inte också från våra deras finns skulle kommer detta blev efter hade bara till lite mycket något själv alla vill göra").split(" "));
 
 const insight = /^(?:det viktigaste|viktigast|min viktigaste lärdom|the most important|the (?:main|key) takeaway|what matters most)\s/iu;
-const generic = /^(?:det (?:blev|gick|var) bra|bra|it went well|very well|good|that was good)[.!]*$/iu;
+const generic = /^(?:det (?:blev|gick|var) (?:bra|fint)|bra|fint|it went well|very well|good|that was good)[.!]*$/iu;
 
 export function summary(lines) {
   const candidates = [...new Set(lines.filter(line => line.length >= 12 && line.length <= 650))];
@@ -76,7 +76,10 @@ export function readConversation(transcript, language) {
       statements.push(line);
       turns.push(line);
       if (pending?.reply) {
-        if (insight.test(line)) pending.reply += " " + line;
+        if (insight.test(line) || (line.length >= 12 && !generic.test(line) &&
+            !/^(?:nej|no|vi stryker|stryk|scratch|talare |speaker |coach:|ledare:|manager:|staff:|medarbetare:)/iu.test(line))) {
+          pending.reply += " " + line;
+        }
         pending = null;
       } else if (pending) {
         pending.reply = line;

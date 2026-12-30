@@ -259,6 +259,11 @@
 .sdp .sd-step-owner select { appearance: auto; cursor: pointer; }
 .sdp .sd-assistant-review textarea:is(:hover,:focus) { border-color: var(--sd-border); }
 .sdp .sd-check-steps > small { margin-bottom: .45rem; }
+.sdp .sd-correction {
+  display: block; margin-block: .35rem; padding: .4rem .6rem; color: var(--sd-ink);
+  border-left: .18rem solid var(--sd-accent); background: var(--sd-soft); overflow-wrap: anywhere;
+}
+.sdp dialog:not(.sd-closing) .sd-booking-correction { display: none; }
 .sdp .sd-review-item { border-block: 1px solid var(--sd-border); padding-block: .15rem .55rem; }
 .sdp .sd-review-item + .sd-review-item { border-top: 0; }
 .sdp .sd-review-item label { display: flex; align-items: center; min-height: 2.6rem; cursor: pointer; }

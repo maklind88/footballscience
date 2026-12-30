@@ -9,7 +9,7 @@ const speechText = line => line.trim().normalize("NFC").toLowerCase().replace(/�
 const tentative = /(?:^|\s)(?:suggest(?:ed|ion|ing)?|propos(?:e|ed|al)|should|let's|imagine|consider|probably|cancel(?:led|ed)?|föreslår|föreslog|borde|vore|troligen|ej|ingen|inget|inga|om jag|om ni|avbryter|ställer in)\b/iu;
 const noDecision = /(?:^|\s)(?:not|no|never|cannot|can't|won't|would|might|maybe|perhaps|could|if|possibly|instead|unless|inte|nej|aldrig|kanske|om vi|om du|skulle|förslag|eventuellt|istället|avbryt|inställt)\b|n['’]t\b/iu;
 const proposals = /(?:^|\s)(?:we agreed|we have agreed|we decided|we've decided|we both|agreed|promise|commit to|next step|action point|will|i'll|we'll|going to|vi bestämde|vi har bestämt|vi är överens|överens om|överenskommelse|kom överens|nästa steg|ska|lovar|ansvarar för|tar ansvar för|kommer att|jag skickar|jag bokar|jag tar fram|jag följer upp)\b/iu;
-const booking = /(?:next (?:meeting|conversation|check[- ]?in)|meet again|we meet|see you (?:on|at|next)|nästa (?:möte|samtal|avstämning)|vi (?:ses|träffas)|vi bokar (?:in )?(?:ett )?(?:möte|samtal))/iu;
+const booking = /(?:next (?:meeting|conversation|check[- ]?in)|meet again|we (?:will )?meet\b|we'll meet\b|see you (?:on|at|next)|nästa (?:möte|samtal|avstämning)|vi (?:ska |kommer att )?(?:ses|träffas)\b|vi bokar (?:in )?(?:ett )?(?:möte|samtal))/iu;
 const decision = /(?:we (?:have )?(?:agreed|decided)|vi (?:är överens|bestämde|kom överens|har bestämt)|beslut(?:ade)? att)/iu;
 
 // Compare wording without rewriting what was actually said. Keep numbers
@@ -61,7 +61,12 @@ function spokenDay(text, today) {
 }
 
 function clock(text) {
-  const times = [...text.matchAll(/\b(\d{1,2})(?:[:.](\d\d)\s*(am|pm)?|\s*(am|pm))\b/g)];
+  if (/\b(?:eller|or|mellan|between)\b|\d\s*[-–]\s*\d{1,2}\b(?!-)/u.test(text.replace(/\b\d{4}-\d\d-\d\d\b/g, ""))) return "";
+  // Only fill in minutes with an explicit clock marker. Bare numbers
+  // can be dates, counts or durations. Leave ambiguous English hours open.
+  const marked = text.replace(/\b(klockan|kl\.?|at)\s+(\d{1,2})\b(?![:.]\d|\s*(?:am|pm)\b|\s+\d|\s+(?:min|minutes?|minuter|hours?|timmar)\b)/gu,
+    (all, marker, hour) => marker === "at" && Number(hour) <= 12 ? all : all + ":00");
+  const times = [...marked.matchAll(/\b(\d{1,2})(?:[:.](\d\d)\s*(am|pm)?|\s*(am|pm))\b/g)];
   if (times.length !== 1) return "";
   const [, hour, minute = "00", a, b] = times[0];
   const suffix = a || b;
@@ -71,7 +76,7 @@ function clock(text) {
 
 // Split two promises, but never split a compound subject ("Alex and Robin will …").
 function actionClauses(quote) {
-  const boundary = /\s+(?:and|och)\s+(?=(?:[\p{L}'’-]+(?:\s+[\p{L}'’-]+){0,2}\s+(?:will|ska|lovar|ansvarar|kommer att)|i['’]ll|we['’]ll|vi (?:ses|träffas|bokar)|we meet|see you|next (?:meeting|conversation)|nästa (?:möte|samtal)|jag (?:skickar|bokar|tar fram|följer upp))\s)/giu;
+  const boundary = /\s+(?:and|och)\s+(?=(?:[\p{L}'’-]+(?:\s+[\p{L}'’-]+){0,2}\s+(?:will|ska|lovar|ansvarar|kommer att)|i['’]ll|we['’]ll|vi (?:ska |kommer att )?(?:ses|träffas|bokar)|we (?:will )?meet|see you|next (?:meeting|conversation)|nästa (?:möte|samtal)|jag (?:skickar|bokar|tar fram|följer upp))\s)/giu;
   const clauses = [];
   let start = 0;
   for (const match of quote.matchAll(boundary)) {
@@ -100,24 +105,38 @@ function actor(text, staff, manager) {
 }
 
 const withdrawn = /^(?:(?:nej|no)[, ]+)?(?:vi stryker det|stryk det|glöm det|vi tar tillbaka det|jag tar tillbaka det|scratch that|cancel that|forget that|i take that back)[.!…]*$/u;
-const revision = /^(?:nej[ ,]+|no[ ,]+|rättelse\b|correction\b)|\b(?:istället|i stället|instead)\b/u;
+const specific = /^(?:(?:nej|no)[, ]+)?(?:(?:vi stryker|stryk|vi tar bort|ta bort|vi tar tillbaka) (?:den |det )?(uppgiften|åtagandet|beslutet|mötet|bokningen|samtalet)|(?:cancel|scratch|drop) (?:that|the) (task|action|decision|booking|meeting))[.!…]*$/u;
+const revision = /^(?:nej[ ,]+|no[ ,]+|rättelse\b|correction\b|vi (?:ändrar|stryker|avbokar|flyttar|ställer in)\b|(?:reschedule|cancel|change) (?:the|that)\b)|\b(?:istället|i stället|instead)\b/u;
 
 export function agreements(statements, { today, staff, manager }) {
   const actions = [], decisions = [], bookings = [], discussion = [], corrections = [];
-  const seen = new Set();
-  let previous;
+  const seen = new Set(), flagged = new Map(), separate = [];
+  let previous = [];
   for (const quote of statements) {
     const prior = previous;
-    previous = null;
+    previous = [];
     if (!quote || quote.includes("?")) continue;
     const text = speechText(quote);
-    // Only retract a single, immediately preceding suggestion. Keep the source
-    // available for review even when a correction has no unambiguous target.
-    if (withdrawn.test(text) || (prior && revision.test(text))) {
-      corrections.push([prior?.quote, quote].filter(Boolean).join(" "));
-      if (prior?.list && withdrawn.test(text)) {
-        prior.list.pop();
-        seen.delete(prior.key);
+    const match = specific.exec(text);
+    const noun = match && (match[1] || match[2]);
+    const target = !noun ? null : /beslutet|decision/.test(noun) ? decisions :
+      /mötet|bokningen|samtalet|booking|meeting/.test(noun) ? bookings : actions;
+    const retract = Boolean(target) || withdrawn.test(text);
+    if (retract || (prior.length && revision.test(text))) {
+      // Only an unambiguous withdrawal can remove a suggestion. A question
+      // or another statement breaks adjacency. Never edit a saved record.
+      const candidates = prior.filter(item => !target || item.list === target);
+      const words = [...candidates.map(item => item.line), quote].join(" ");
+      corrections.push(words);
+      if (retract && candidates.length === 1) {
+        const [{ list, key }] = candidates;
+        list.pop(); // The sole match is the last entry of this kind.
+        seen.delete(key);
+        separate.push(words);
+      } else if (!candidates.length) {
+        separate.push(words);
+      } else {
+        for (const item of candidates) flagged.set(item.line, quote);
       }
       continue;
     }
@@ -142,8 +161,8 @@ export function agreements(statements, { today, staff, manager }) {
         list.push({ quote: line, owner: actor(phrase, staff, manager), dueDate: spokenDay(phrase, today) });
       } else continue;
       seen.add(key);
-      previous = parts.length === 1 ? { list, key, quote } : { quote };
+      previous.push({ list, key, line });
     }
   }
-  return { actions, decisions, bookings, discussion, corrections };
+  return { actions, decisions, bookings, discussion, corrections, flagged, separate };
 }

@@ -109,6 +109,14 @@ for (const role of ["team-admin", "admin"]) {
   });
 }
 
+async function expectWarningActions(warning, review = false) {
+  const names = ["Dismiss warning", "Copy report"];
+  if (review) names.push("Review changes");
+  await expect(warning.locator("a, input, [data-settings-action], [aria-controls='profileBackupOptions']")).toHaveCount(0);
+  await expect(warning.locator("button")).toHaveCount(names.length);
+  for (const name of names) await expect(warning.getByRole("button", { name, exact: true })).toBeVisible();
+}
+
 test("a staff account gets only a safe warning for failed saves and sync, and none after recovery", async ({ page, baseURL }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, baseURL, "coach");
@@ -124,10 +132,22 @@ test("a staff account gets only a safe warning for failed saves and sync, and no
   await expect(warning).toBeInViewport({ ratio: 1 });
   await expect(warning).toContainText("Sync failed");
   await expect(warning).not.toContainText(/private|storage/i);
-  await expect(warning.locator("a,button")).toHaveCount(0);
+  await expectWarningActions(warning);
   await expect(page.locator("#dataSafetyStatus")).not.toHaveAttribute("title", /private|storage/i);
-  await page.evaluate(() => { window.qaSyncError = ""; window.footballScienceDataSafety.refreshStatus(); });
+  const toggle = page.locator("#platformSaveWarningToggle");
+  await warning.getByRole("button", { name: "Dismiss warning" }).click();
   await expect(warning).toBeHidden();
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => { window.qaSyncError = ""; window.footballScienceDataSafety.refreshStatus(); });
+  await expect(toggle).toBeHidden();
+  await expect(warning).toBeHidden();
+  await page.evaluate(() => { window.qaSyncError = "new issue"; window.footballScienceDataSafety.refreshStatus(); });
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Dismiss warning" }).press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.press("Enter");
+  await expect(warning.getByRole("button", { name: "Dismiss warning" })).toBeFocused();
+  await page.evaluate(() => { window.qaSyncError = ""; window.footballScienceDataSafety.refreshStatus(); });
   await page.evaluate(() => window.footballScienceDataSafety.reportSaveIssue("football-schedule-v1", "private draft"));
   await expect(warning).toContainText("Could not save");
   await expect(warning).not.toContainText(/private|storage/i);
@@ -135,8 +155,74 @@ test("a staff account gets only a safe warning for failed saves and sync, and no
   const bounds = await warning.boundingBox();
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(rail.y);
   await page.screenshot({ path: info.outputPath("save-warning.png") });
+  await warning.getByRole("button", { name: "Dismiss warning" }).click();
+  await expect(toggle).toBeVisible();
   await page.evaluate(() => window.platformAuthStore.clearCurrentUser());
   await expect(warning).toHaveText("");
+  await expect(toggle).toHaveAttribute("hidden", "");
+});
+
+test("Schedule can dismiss a sync warning, copy a safe support report and see a new failure", async ({ page, baseURL }, info) => {
+  await page.clock.install();
+  await start(page, baseURL, "coach", { workspace: "schedule" });
+  await page.evaluate(() => {
+    const bridge = window.footballScienceCentralState;
+    const original = bridge.getStatus;
+    bridge.getStatus = () => ({ ...original(), lastWriteError: window.qaSyncError });
+    window.qaSyncError = "private details: sample@example.test";
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async text => { window.qaCopiedReport = text; },
+    } });
+    window.footballScienceDataSafety.refreshStatus();
+  });
+  await page.clock.runFor(220);
+  const warning = page.locator("#platformSaveWarning");
+  const toggle = page.locator("#platformSaveWarningToggle");
+  const dismiss = warning.getByRole("button", { name: "Dismiss warning" });
+  const copy = warning.getByRole("button", { name: "Copy report" });
+  await expectWarningActions(warning);
+  await expect(warning).toContainText(/support/i);
+  await warning.screenshot({ path: info.outputPath("sync-warning.png") });
+  await copy.click();
+  await expect(warning).toContainText("Report copied");
+  const report = await page.evaluate(() => window.qaCopiedReport);
+  expect(report).toContain("Football Science");
+  expect(report).toContain("Sync failed");
+  expect(report).toMatch(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/);
+  expect(report).not.toMatch(/private|@|set-pieces|team-ncc|club-ncc|https?:|workspace=|token/i);
+  await dismiss.click();
+  await page.evaluate(() => {
+    window.qaSyncError = "another private detail";
+    window.footballScienceDataSafety.refreshStatus();
+  });
+  await page.clock.runFor(220);
+  await expect(warning).toBeHidden();
+  await expect(toggle).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 680 });
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#homeNotifications")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("sync-minimized.png") });
+  await page.getByRole("combobox", { name: "Schedule view" }).selectOption("week");
+  await expect(page.locator("#scheduleWeek")).toBeVisible();
+  await toggle.click();
+  await expect(warning).toContainText("Sync failed");
+  await expect(warning).not.toContainText("Report copied");
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("QA denied", "NotAllowedError"); };
+  });
+  await copy.click();
+  const fallback = warning.locator("textarea[readonly]");
+  await expect(fallback).toBeVisible();
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  await expect(fallback).toHaveValue(/Sync failed/);
+  await expect(fallback).not.toHaveValue(/private|@|set-pieces|team-ncc|club-ncc|https?:|workspace=|token/i);
+  await dismiss.click();
+  await expect(warning).toBeHidden();
+  await page.evaluate(() => window.footballScienceDataSafety.reportSaveIssue("football-schedule-v1", "private draft"));
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText(/sav/i);
+  await expect(warning).not.toContainText(/private|draft/);
+  await expect(page.locator("#scheduleWeek")).toBeVisible();
 });
 
 for (const workspace of ["home", "performance-room"]) {
@@ -203,6 +289,13 @@ test(`a retained library conflict is identified outside Sessions without replay 
   await otherFailure(true);
   await expect(warning).toContainText("Sync failed");
   await expect(warning).not.toContainText("private");
+  await expectWarningActions(warning, true);
+  await warning.getByRole("button", { name: "Dismiss warning" }).click();
+  await expect(warning).toBeHidden();
+  await page.locator("#platformSaveWarningToggle").click();
+  await expect(review).toBeVisible();
+  expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
+  expect(attempts).toBe(1);
   const firstReads = freshReads;
   await review.click();
   await expect(dialog).toContainText("On this device · local");
@@ -273,7 +366,7 @@ test(`a retained library conflict is identified outside Sessions without replay 
   await close.click();
   await expect(warning).not.toContainText("Exercise Library");
   await expect(warning).toContainText("Sync failed");
-  await expect(warning.locator("button")).toHaveCount(0);
+  await expectWarningActions(warning);
   await expect(page.locator("#profileLibraryReview")).toBeHidden();
   await otherFailure(false);
   await expect(warning).toBeHidden();
@@ -329,7 +422,7 @@ test("a retained Period conflict after restart requires matching team and newer 
   await expect(warning).not.toContainText("Period has a newer team version");
   await update(true, 10);
   await expect(warning).toContainText("Period has a newer team version");
-  await expect(warning.locator("button")).toHaveCount(0);
+  await expectWarningActions(warning);
 });
 
 test("library conflict review from Account is scoped and closes if the team changes", async ({ page, baseURL }) => {

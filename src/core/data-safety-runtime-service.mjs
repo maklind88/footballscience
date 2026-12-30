@@ -760,8 +760,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
       ui.profileLibraryReview.onclick = review;
     }
     renderSaveWarning(ui.platformSaveWarning, {
-      save: warn && error && !cacheNotice,
-      sync: warn && (syncError || libraryReadError || libraryReadDenied),
+      toggle: ui.platformSaveWarningToggle,
+      owner,
+      save: Boolean(warn && error && !cacheNotice),
+      saveKeys: warn && error && !cacheNotice ? saveIssues.summaries(manifest).map(issue => issue.key) : [],
+      sync: Boolean(warn && (syncError || libraryReadError || libraryReadDenied)),
       libraryReview: warn && libraryReview,
       review,
       periodReview: warn && periodReview,

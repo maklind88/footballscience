@@ -9,7 +9,7 @@ function bindTacticalToolTaps(workspace) {
 
   function start(event) {
     cancel();
-    const button = event.target.closest?.("[data-session-tactical-tool]");
+    const button = event.target.closest?.("[data-session-tactical-tool], [data-session-delete-tactical-selected]");
     if (!button || button.disabled || event.touches.length !== 1) return;
     const first = event.touches[0];
     const withinTap = point => point?.identifier === first.identifier

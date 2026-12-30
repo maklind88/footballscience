@@ -99,6 +99,34 @@ for (const touch of [false, true]) {
   });
 }
 
+test.describe("touch after a pitch drag", () => {
+  test.use({ hasTouch: true });
+  test("Delete selected ignores swipes and activates once even without a browser click", async ({ page }) => {
+    const board = await openPitch(page);
+    await dragGoal(page, board.locator(".session-pitch-goal-top"), true, 105, 180);
+    const moved = board.locator('.session-tactical-big-goal.is-selected');
+    await expect(moved).toHaveCount(1);
+    const remove = board.locator("[data-session-delete-tactical-selected]");
+    const taps = await page.evaluateHandle(() => {
+      const activations = [];
+      document.addEventListener("click", event => {
+        if (event.target.closest("[data-session-delete-tactical-selected]")) activations.push("delete");
+      }, true);
+      return activations;
+    });
+    await dragGoal(page, remove, true, 0, -55);
+    await expect(moved).toHaveCount(1);
+    expect(await taps.jsonValue()).toEqual([]);
+    // Simulate a browser suppressing the compatibility click after the pitch gesture.
+    await remove.evaluate(button => button.addEventListener("touchend", event => event.preventDefault(),
+      { once: true, passive: false }));
+    await remove.tap();
+    await expect(board.locator(".session-pitch-goal-top")).toBeVisible();
+    expect(await taps.jsonValue()).toEqual(["delete"]);
+    await expect(board.locator('[data-session-tactical-element-id="extra"]')).toBeVisible();
+  });
+});
+
 test("the right goal on a wide pitch keeps its orientation and restores independently", async ({ page }) => {
   const board = await openPitch(page, "full-wide");
   const right = board.locator(".session-pitch-goal-bottom");

@@ -25,7 +25,7 @@ export function inspectPresentationMedia(file, kind, win, documentRef) {
   });
 }
 
-export function createPresentationMediaImport({ win, documentRef, getContext, isCurrent, apply, onDone = () => {} }) {
+export function createPresentationMediaImport({ win, documentRef, getContext, isCurrent, apply, sharing = () => false, onDone = () => {} }) {
   let busy = false;
   function pickInput(kind) {
     return new Promise(resolve => {
@@ -71,7 +71,8 @@ export function createPresentationMediaImport({ win, documentRef, getContext, is
     dialog.addEventListener('keydown', event => event.stopPropagation());
     let cancelled = false;
     let running = false;
-    const close = () => { cancelled = true; dialog.close(); dialog.remove(); busy = false; };
+    const controller = new AbortController();
+    const close = () => { cancelled = true; controller.abort(); dialog.close(); dialog.remove(); busy = false; };
     dialog.querySelector('[data-cancel]').onclick = close;
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     const run = async () => {
@@ -81,7 +82,7 @@ export function createPresentationMediaImport({ win, documentRef, getContext, is
       dialog.querySelector('[role="alert"]').textContent = '';
       const ensureCurrent = () => {
         if (cancelled) throw new Error('Import cancelled.');
-        if (!isCurrent(context)) throw new Error('The slide changed. Return to the original slide and try again.');
+        if (!isCurrent(context, selections[index]?.attached)) throw new Error('The slide changed. Return to the original slide and try again.');
       };
       try {
         // Retry only the failed file and keep the original slide for the entire paste.
@@ -92,15 +93,18 @@ export function createPresentationMediaImport({ win, documentRef, getContext, is
           ensureCurrent();
           const dimensions = await inspectPresentationMedia(selection.file, selection.kind, win, documentRef);
           ensureCurrent();
-          dialog.querySelector('[role="status"]').textContent = 'Saving on this device…';
+          const status = dialog.querySelector('[role="status"]');
+          status.textContent = sharing() ? 'Uploading to this presentation…' : 'Saving on this device…';
           const offset = (index % 2 ? 1 : -1) * Math.ceil(index / 2) * 2.5;
-          await apply(selection.kind, selection, { ...options, dimensions, offset }, ensureCurrent);
+          await apply(selection.kind, selection, { ...options, dimensions, offset, signal: controller.signal, status }, ensureCurrent);
+          if (cancelled) return;
         }
         close();
         onDone();
       } catch (error) {
         if (!cancelled) {
-          dialog.querySelector('[role="status"]').textContent = index
+          dialog.querySelector('[role="status"]').textContent = selections[index]?.attached
+            ? 'Added to this slide. Sharing has not been confirmed.' : index
             ? `${index} of ${selections.length} files added.` : 'Nothing has been added or replaced.';
           dialog.querySelector('[role="alert"]').textContent = error?.message || 'The file could not be saved. Try again.';
           dialog.querySelector('[data-retry]').hidden = false;

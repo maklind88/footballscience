@@ -1,6 +1,7 @@
 import { withPresentationStyles } from "./presentation-styles.mjs";
 import { getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { copyPresentationSlideToDeck } from "./presentation-slide-transfer.mjs";
+import { copySlideMedia, remapSlideMedia } from "./presentation-media-transfer.mjs";
 import {
   noop, normalizeDateValue, normalizePresentationMeetingType,
 } from "./presentation-deck-defaults.mjs";
@@ -98,6 +99,15 @@ export function createPresentationNavigation(editor) {
       return { copiedSlideId: "", dateValue: targetDate, ok: false };
     }
 
+    const saveCopy = media => saveSlideCopy(sourceDate, meetingType, sourceSlideId, targetDate, media);
+    if (editor.sharedMedia) {
+      return copySlideMedia(editor, sourceSlideId, targetDate, saveCopy, open);
+    }
+    return saveCopy();
+  }
+
+  function saveSlideCopy(sourceDate, meetingType, sourceSlideId, targetDate, media) {
+    // An asynchronous media copy must not overwrite unrelated edits made while it ran.
     const store = editor.decks.readStore();
     const sourceDeck = editor.decks.getDeckFromStore(store, sourceDate, meetingType);
     const targetDeck = editor.decks.getDeckFromStore(store, targetDate, meetingType);
@@ -114,6 +124,7 @@ export function createPresentationNavigation(editor) {
     if (!copied.copiedSlideId) {
       return { copiedSlideId: "", dateValue: targetDate, ok: false };
     }
+    if (media) copied.deck = remapSlideMedia(copied.deck, copied.copiedSlideId, media);
 
     editor.decks.writeStore(
       editor.decks.writeDeckToStore(
@@ -130,7 +141,7 @@ export function createPresentationNavigation(editor) {
         meetingType
       )
     );
-    open(targetDate, meetingType, { slideId: copied.copiedSlideId });
+    if (!media) open(targetDate, meetingType, { slideId: copied.copiedSlideId });
     return { copiedSlideId: copied.copiedSlideId, dateValue: targetDate, ok: true };
   }
 
@@ -146,6 +157,8 @@ export function createPresentationNavigation(editor) {
   }
 
   function openVerified({ dateValue, meetingType }, options) {
+    view.cancelMediaTransfer?.();
+    editor.sharedMedia?.reset?.();
     view.meetingSession = Symbol();
     view.slideFinder?.close();
     view.cancelDatePicker?.();
@@ -187,6 +200,8 @@ export function createPresentationNavigation(editor) {
 
   function close() {
     cancelOpening?.();
+    view.cancelMediaTransfer?.();
+    editor.sharedMedia?.reset?.();
     view.slideFinder?.close();
     view.cancelDatePicker?.();
     editor.player.playbackSession.reset();

@@ -76,23 +76,38 @@ function belongsTo(acl, ctx) {
   return ctx && acl.teamId === ctx.team.id && acl.organizationId === ctx.team.organizationId;
 }
 
+function meetingAccess(actor, verified, acl) {
+  if (!verified) return null;
+  if (!acl) return { mode: "open", version: "" };
+  const { ctx, people } = verified;
+  const blocked = { mode: "blocked", version: acl.version };
+  if (!belongsTo(acl, ctx)) return blocked;
+  const owner = actor.id === acl.ownerId && isOwner(actor);
+  const grant = acl.grants.find(g => g.id === actor.id);
+  if (!owner && (!grant || !matches(grant, people.get(actor.id)))) return blocked;
+  // Existing grants predate the permission field and are always view-only.
+  const mode = owner ? "owner" : grant.permission === "editor" ? "editor" : "viewer";
+  return { mode, userId: actor.id, version: acl.version };
+}
+
 // Request-local only. Revalidate membership and grant stamps on each request.
 function resolveAccess(actor) {
   let membership;
-  return async acl => {
-    const verified = await (membership ??= verifiedStaff(actor));
-    if (!verified) return null;
-    if (!acl) return { mode: "open", version: "" };
-    const { ctx, people } = verified;
-    const blocked = { mode: "blocked", version: acl.version };
-    if (!belongsTo(acl, ctx)) return blocked;
-    const owner = actor.id === acl.ownerId && isOwner(actor);
-    const grant = acl.grants.find(g => g.id === actor.id);
-    if (!owner && (!grant || !matches(grant, people.get(actor.id)))) return blocked;
-    // Existing grants predate the permission field and are always view-only.
-    const mode = owner ? "owner" : grant.permission === "editor" ? "editor" : "viewer";
-    return { mode, userId: actor.id, version: acl.version };
-  };
+  return async acl => meetingAccess(actor, await (membership ??= verifiedStaff(actor)), acl);
+}
+
+// Media belongs to the same meeting as its deck. Check both dates of a copy
+// against the same authoritative snapshot, including dates with no deck yet.
+async function mediaScope(actor, { type, date, targetDate, write }, readStateObject) {
+  const verified = await verifiedStaff(actor);
+  if (!verified) return null;
+  const bucket = decks(savedStore(await readStateObject(key, { fresh: true })), type);
+  for (const when of targetDate ? [date, targetDate] : [date]) {
+    const { mode } = meetingAccess(actor, verified, readPolicy(bucket[when]));
+    if (mode !== "open" && !writable(mode) && (mode !== "viewer" || write)) return null;
+  }
+  const { id: teamId, organizationId } = verified.ctx.team;
+  return { teamId, organizationId, type, date, deck: bucket[date] || {} };
 }
 
 // Never sync viewer content to the shared cache. The checked single-date GET
@@ -248,4 +263,4 @@ async function serve(req, res, actor, params, deps) {
   }
 }
 
-module.exports = { key, project, protect, resolveAccess, serve };
+module.exports = { key, project, protect, resolveAccess, serve, day, mediaScope };

@@ -2,6 +2,7 @@ import { openPresentationDatePicker } from "./presentation-date-picker.mjs";
 import { openSlideFinder } from "./presentation-slide-navigator.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { normalizeDateValue } from "./presentation-deck-defaults.mjs";
+import { openMediaSharing } from "./presentation-media-transfer.mjs";
 
 export function createPresentationClicks(editor) {
   const { documentRef, getTodayValue, state, view } = editor;
@@ -14,6 +15,14 @@ export function createPresentationClicks(editor) {
     if (accessButton) {
       accessButton.closest("details")?.removeAttribute("open");
       editor.access?.manage();
+      return;
+    }
+    const shareButton = event.target.closest("[data-presentation-share-media]");
+    if (shareButton) {
+      editor.navigation.runSlideAction(() => {
+        shareButton.closest("details")?.removeAttribute("open");
+        openMediaSharing(editor);
+      });
       return;
     }
     if (editor.tools.inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;

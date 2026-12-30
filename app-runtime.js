@@ -756,6 +756,7 @@ renderDashboardCards();
 },
 getDraftScope: () => getCurrentPlatformUser?.()?.id || "",
 accessServices: win.platformAuthStore?.isDevMode?.() ? null : {
+  mediaOrigin: () => win.platformAuthStore?.getSupabaseClient?.()?.supabaseUrl,
   getUser: () => win.platformAuthStore?.getCurrentUser?.(),
   canManage: user => win.platformAuthStore?.canPreviewWorkspaces?.(user) === true,
   getTeamId: user => getUserTeamId(user) || getPlatformTeamDisplayTeam()?.id || "",

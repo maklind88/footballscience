@@ -26,7 +26,7 @@ export const slideTemplateOptions = [
   {
     value: "media",
     label: "Image",
-    description: "Local image with notes",
+    description: "Image with notes",
     preview: ["media", "short"],
   },
   {
@@ -38,7 +38,7 @@ export const slideTemplateOptions = [
   {
     value: "video",
     label: "Video",
-    description: "Local clip with controls",
+    description: "Clip with controls",
     preview: ["screen", "line", "line"],
   },
   {

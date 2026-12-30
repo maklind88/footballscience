@@ -20,7 +20,8 @@ export function createPresentationObjectsRenderer({
             const mediaName = String(box.mediaName || box.text || (kind === "video" ? "Local video" : "Local image")).trim();
             const mediaStatus = String(box.mediaStatus || "").trim();
             const hasMediaReference = Boolean(String(box.mediaId || box.playerId || "").trim());
-            const missingLabel = box.playerId ? "Player photo unavailable" : `${kind === "video" ? "Video" : "Image"} file missing`;
+            const shared = box.mediaId?.startsWith("shared-v1-");
+            const missingLabel = box.playerId ? "Player photo unavailable" : shared ? "File unavailable" : `${kind === "video" ? "Video" : "Image"} file missing`;
             const isMediaLoading = hasMediaReference && !mediaSrc && mediaStatus === "loading";
             const isMediaMissing = hasMediaReference && !mediaSrc && !isMediaLoading;
             const isActive =
@@ -57,11 +58,11 @@ export function createPresentationObjectsRenderer({
                       class="presentation-local-media-box is-${escapeHtml(kind)} ${isMediaMissing ? "is-missing" : "is-loading"}"
                       data-presentation-drag-text-box="${escapeHtml(box.id)}"
                       data-presentation-slide-id="${escapeHtml(slide.id)}"
-                      aria-label="${escapeHtml(isMediaMissing ? missingLabel : `Loading local ${kind}`)}"
+                      aria-label="${escapeHtml(isMediaMissing ? missingLabel : `Loading ${kind}`)}"
                     >
                       <span class="presentation-local-media-missing">
-                        <strong>${escapeHtml(isMediaMissing ? missingLabel : `Loading local ${kind}`)}</strong>
-                        ${isMediaMissing && !model.presenting ? `<small>${box.playerId ? "Update the photo in the player profile." : "Choose the file again to reconnect it."}</small>` : ""}
+                        <strong>${escapeHtml(isMediaMissing ? missingLabel : `Loading ${kind}`)}</strong>
+                        ${isMediaMissing && !model.presenting ? `<small>${box.playerId ? "Update the photo in the player profile." : shared ? "Reopen the meeting to retry." : "Choose the file again to reconnect it."}</small>` : ""}
                       </span>
                       ${
                         isMediaMissing && !model.presenting && !box.playerId

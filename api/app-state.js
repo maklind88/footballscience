@@ -21,6 +21,7 @@ const { operationIdentity, findSessionReceipt, commitSessionReceipt, sessionEven
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { homeTasksStorageKey, homeTaskPolicyUnavailable, protectHomeTaskWrite, projectHomeTaskEntry } = require("./_lib/home-task-authorization.js");
 const presentation = require("./_lib/presentation-access.js");
+const { servePresentationMedia } = require("./_lib/presentation-media.js");
 const { protectGameplanStateWrite } = require("./_lib/gameplan-state-authorization.js");
 const { protectSetPiecesStateWrite } = require("./_lib/set-pieces-state-authorization.js");
 const { hasSquadArchiveHistory, reconcileSquadArchive } = require("./_lib/squad-roster-archive.js");
@@ -3912,7 +3913,7 @@ module.exports = async (req, res) => {
   }
 
   const params = new URL(req.url || "/", "http://localhost").searchParams;
-  if (params.has("presentationAccess") || params.has("presentationGate")) {
+  if (params.has("presentationAccess") || params.has("presentationGate") || params.has("presentationMedia")) {
     if (!workspacePeople.accessAdmin(actor)) {
       try {
         if (deniedWorkspace(actor, presentation.key, await readWorkspaceAccessConfig(), req.method !== "GET")) {
@@ -3921,6 +3922,9 @@ module.exports = async (req, res) => {
       } catch {
         return sendJson(res, 503, { ok: false, reason: "Home access could not be verified." });
       }
+    }
+    if (params.has("presentationMedia")) {
+      return servePresentationMedia(req, res, actor, params, { databaseEnabled: isAppStateDatabaseEnabled(), readStateObject });
     }
     return presentation.serve(req, res, actor, params, {
       databaseEnabled: isAppStateDatabaseEnabled(), readStateObject, normalizeStateEntry,

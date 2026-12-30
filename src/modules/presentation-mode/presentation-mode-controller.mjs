@@ -1,5 +1,6 @@
 import { revealActiveSlide } from "./presentation-slide-navigator.mjs";
 import { createPresentationLocalMediaStore } from "./presentation-local-media-store.mjs";
+import { createPresentationSharedMedia } from "./presentation-shared-media.mjs";
 import { presentationTextDraftStorageKey } from "./presentation-text-editing.mjs";
 import { createPresentationPlayerModels } from "./presentation-player-models.mjs";
 import {
@@ -147,6 +148,7 @@ export function createPresentationModeController(dependencies = {}) {
   editor.order = createPresentationSlideOrder(editor);
   editor.text = createPresentationTextInput(editor);
   editor.access = createPresentationAccess(editor);
+  editor.sharedMedia = createPresentationSharedMedia(editor);
   editor.pointer = createPresentationPointerInput(editor);
 
   function bindInteractions() {

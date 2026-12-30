@@ -44,7 +44,8 @@ export function createPresentationInfoRenderer({
     const isMissing = hasMediaReference && !hasMedia && !isLoading;
     const chooseLabel = `${isMissing ? "Relink" : hasMedia ? "Replace" : "Choose"} ${mediaKind === "video" ? "Video" : "Image"}`;
     const emptyLabel = isLoading
-      ? `Loading local ${mediaKind}`
+      ? `Loading ${mediaKind}`
+      : isMissing && infoSlide.mediaId.startsWith("shared-v1-") ? "File unavailable · Reopen to retry"
       : isMissing
         ? `${mediaKind === "video" ? "Video" : "Image"} file missing`
         : mediaKind === "video"

@@ -8,6 +8,9 @@ export function renderSlideActionsContent(model, slide, escapeHtml) {
     </button>`;
   return `<div class="presentation-slide-actions">
     ${model.canManageAccess ? action('Presentation access', model.restrictedAccess ? 'Manage viewers and editors' : 'Who can view and edit', 'lock', 'data-presentation-access aria-haspopup="dialog"') : ''}
+    ${model.sharedMediaEnabled && model.localMediaCount > 0 && !model.viewOnly && !model.presenting
+      ? action('Share local files', `${Number(model.localMediaCount)} local ${model.localMediaCount === 1 ? 'file' : 'files'} in this meeting`, 'send', 'data-presentation-share-media aria-haspopup="dialog"')
+      : ''}
     ${editable ? `
       ${action('Duplicate slide', 'Add a copy after this slide', 'duplicate', `data-presentation-duplicate-info="${escapeHtml(slide.infoSlide.id)}"`)}
       <section class="presentation-slide-copy" aria-label="Copy to another meeting">

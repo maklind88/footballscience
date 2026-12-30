@@ -33,7 +33,7 @@ export function sessionCheck(model) {
       const loading = video.mediaStatus === "loading";
       (loading ? pending : missing).add(video.mediaId);
       rows.push({ name: loading ? "Checking video" : "Video unavailable", warning: true,
-        detail: (video.mediaName || slide.label) + (loading ? " · Loading" : " · Missing on this device") });
+        detail: (video.mediaName || slide.label) + (loading ? " · Loading" : video.mediaId.startsWith("shared-v1-") ? " · Reopen to retry" : " · Missing on this device") });
     }
   }
   return { rows, missing, pending, special, lineups, build };

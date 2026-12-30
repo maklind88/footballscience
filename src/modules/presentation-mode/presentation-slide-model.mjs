@@ -15,6 +15,7 @@ import {
   getPresentationMeetingConfig,
 } from "./presentation-deck-defaults.mjs";
 import { normalizeSlideOrder } from "./presentation-deck-normalization.mjs";
+import { isSharedMedia } from "./presentation-shared-media.mjs";
 
 export function createPresentationSlideModel(editor) {
   const {
@@ -123,21 +124,23 @@ export function createPresentationSlideModel(editor) {
     const references = [];
     (deck.infoSlides || []).forEach((slide) => {
       if (localMediaKinds.has(slide.mediaKind) && slide.mediaId) {
-        references.push({ id: slide.mediaId, kind: slide.mediaKind });
+        references.push({ id: slide.mediaId, kind: slide.mediaKind, size: slide.mediaSize, mime: slide.mediaMimeType, name: slide.mediaName });
       }
     });
     Object.values(deck.textBoxes || {}).forEach((boxes) => {
       (boxes || []).forEach((box) => {
-        if (localMediaKinds.has(box.kind) && box.mediaId) {
-          references.push({ id: box.mediaId, kind: box.kind });
+        if (localMediaKinds.has(box.kind) && box.mediaId && !box.playerId) {
+          references.push({ id: box.mediaId, kind: box.kind, size: box.mediaSize, mime: box.mediaMimeType, name: box.mediaName });
         }
       });
     });
     return references;
   }
 
-  function scheduleLocalMediaHydration(deck = {}) {
-    getDeckLocalMediaReferences(deck).forEach(({ id, kind }) => {
+  function scheduleMediaHydration(references) {
+    references.forEach(ref => {
+      const { id, kind } = ref;
+      if (isSharedMedia(id)) return editor.sharedMedia?.hydrate(ref);
       if (localMediaAttachments.has(id) || localMediaHydrationIds.has(id)) return;
       localMediaHydrationIds.add(id);
       Promise.resolve(localMediaStore.resolve(id))
@@ -358,7 +361,8 @@ export function createPresentationSlideModel(editor) {
     const meetingConfig = getPresentationMeetingConfig(state.meetingType);
     const session = getSessionForDate(dateValue) || { blocks: [] };
     const deck = editor.decks.getDeckForDate(dateValue);
-    scheduleLocalMediaHydration(deck);
+    const media = getDeckLocalMediaReferences(deck);
+    scheduleMediaHydration(media);
     const events = getScheduleEventsForDate(dateValue);
     const event = getScheduleMainEvent(events) || null;
     const periodization = getPeriodizationDay(dateValue) || {};
@@ -397,6 +401,8 @@ export function createPresentationSlideModel(editor) {
       matchContext,
       meetingLabel: meetingConfig.label,
       viewOnly: Boolean(editor.access?.viewing()),
+      sharedMediaEnabled: Boolean(editor.sharedMedia),
+      localMediaCount: new Set(media.filter(ref => !isSharedMedia(ref.id)).map(ref => ref.id)).size,
       canManageAccess: Boolean(editor.access?.canManage()) && !state.presenting,
       restrictedAccess: Boolean(deck.access),
       meetingType: meetingConfig.id,

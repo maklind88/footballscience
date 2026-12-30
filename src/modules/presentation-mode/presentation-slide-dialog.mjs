@@ -38,7 +38,7 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
         <div class="presentation-chooser-source" data-source hidden><label>Routine<select name="routine" aria-label="Routine"><option value="">Choose a routine…</option>${catalog.map(play => `<option value="${escape(play.id)}">${escape(play.title)}</option>`).join('')}</select></label><label>Variant<select name="variant" aria-label="Variant"></select></label><p data-source-hint></p></div>
         <div class="presentation-chooser-preview" data-preview inert aria-hidden="true"><iframe title="Slide preview" tabindex="-1" sandbox="allow-same-origin" scrolling="no"></iframe><span data-preview-loading hidden>Loading preview…</span><span data-preview-empty hidden>Select a routine to preview it</span></div>
         <span class="presentation-chooser-preview-caption">Slide preview · Current theme</span>
-        <p class="presentation-chooser-media-note" data-media-note hidden>Choose the file on the slide. Files are saved on this device.</p>
+        <p class="presentation-chooser-media-note" data-media-note hidden>Choose a file on the slide after adding it.</p>
         <p class="presentation-chooser-error" role="alert" data-error></p>
       </section>
     </div>

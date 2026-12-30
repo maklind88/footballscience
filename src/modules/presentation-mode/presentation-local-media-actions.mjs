@@ -1,4 +1,5 @@
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
+import { isSharedMedia } from "./presentation-shared-media.mjs";
 import { markInfoSlideFieldsUpdatedAt, maxTextBoxesPerSlide } from "./presentation-deck-defaults.mjs";
 import {
   normalizeTextOverrides, markTextOverrideUpdatedAt, normalizeTextBoxes, normalizeInfoSlide,
@@ -7,7 +8,7 @@ import {
 function localMediaFields(file, mediaId, mediaName) {
   return {
     mediaId,
-    mediaLocal: true,
+    mediaLocal: !isSharedMedia(mediaId),
     mediaMimeType: String(file.type || "").trim(),
     mediaName,
     mediaSize: Math.max(0, Number(file.size) || 0),
@@ -116,16 +117,16 @@ export function createPresentationLocalMediaActions(editor) {
     });
   }
 
-  async function attachLocalMediaToInfoSlide(slideId = "", kind = "image", file = null, handle = null, ensureCurrent = () => {}) {
+  async function attachLocalMediaToInfoSlide(slideId = "", kind = "image", file = null, handle = null, ensureCurrent = () => {}, sharedId = "") {
     const safeSlideId = String(slideId || "").trim();
     const safeKind = kind === "video" ? "video" : "image";
     if (!safeSlideId || !file) {
       return;
     }
     const mediaName = getLocalMediaFileLabel(file, safeKind);
-    const mediaId = createLocalMediaId(safeKind, "slide-media", file);
+    const mediaId = sharedId || createLocalMediaId(safeKind, "slide-media", file);
     const updatedAt = new Date().toISOString();
-    await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
+    if (!sharedId) await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
     editor.decks.writeDeckForDate(state.dateValue, (deck) => ({
       ...deck,
       infoSlides: deck.infoSlides.map((slide) =>
@@ -147,7 +148,7 @@ export function createPresentationLocalMediaActions(editor) {
     editor.stage.render();
   }
 
-  async function attachLocalMediaToTextBox(slideId = "", boxId = "", kind = "image", file = null, handle = null, ensureCurrent = () => {}) {
+  async function attachLocalMediaToTextBox(slideId = "", boxId = "", kind = "image", file = null, handle = null, ensureCurrent = () => {}, sharedId = "") {
     const safeSlideId = String(slideId || "").trim();
     const safeBoxId = String(boxId || "").trim();
     const safeKind = kind === "video" ? "video" : "image";
@@ -156,10 +157,10 @@ export function createPresentationLocalMediaActions(editor) {
       return;
     }
     const mediaName = getLocalMediaFileLabel(file, safeKind);
-    const mediaId = createLocalMediaId(safeKind, "media", file);
+    const mediaId = sharedId || createLocalMediaId(safeKind, "media", file);
     const field = editor.selection.getTextBoxField(safeBoxId);
     const updatedAt = new Date().toISOString();
-    await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
+    if (!sharedId) await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
     editor.decks.writeDeckForDate(state.dateValue, (deck) => ({
       ...deck,
       textBoxes: normalizeTextBoxes({
@@ -190,6 +191,30 @@ export function createPresentationLocalMediaActions(editor) {
   async function usePickedLocalMedia(safeKind = "image", selection = {}, options = {}, ensureCurrent = () => {}) {
     const file = selection?.file || null;
     if (!file) return;
+    if (editor.sharedMedia) {
+      const media = editor.sharedMedia;
+      // A retry after a sync interruption must not upload or insert a second copy.
+      if (!selection.uploadedId) selection.uploadedId = await media.upload(file, safeKind, ensureCurrent, options.signal);
+      ensureCurrent();
+      const id = selection.uploadedId;
+      if (!selection.attached) {
+        media.remember(id, file, safeKind);
+        if (options.infoSlideId) {
+          await attachLocalMediaToInfoSlide(options.infoSlideId, safeKind, file, null, ensureCurrent, id);
+        } else if (options.slideId && options.textBoxId) {
+          await attachLocalMediaToTextBox(options.slideId, options.textBoxId, safeKind, file, null, ensureCurrent, id);
+        } else insertMediaBox(safeKind, file, id, getLocalMediaFileLabel(file, safeKind), options);
+      }
+      const deck = editor.decks.getDeckForDate();
+      selection.attached = deck.infoSlides.some(slide => slide.mediaId === id) ||
+        Object.values(deck.textBoxes).some(boxes => boxes.some(box => box.mediaId === id));
+      if (!selection.attached) throw new Error("The file could not be attached. Check available storage and try again.");
+      options.status.textContent = "Syncing presentation…";
+      const services = editor.dependencies.accessServices;
+      await services.flush();
+      if (services.pending()) throw new Error("The presentation is waiting to sync. Check your connection and try again.");
+      return;
+    }
     if (options?.infoSlideId) {
       return attachLocalMediaToInfoSlide(options.infoSlideId, safeKind, file, selection.handle || null, ensureCurrent);
     }
@@ -205,22 +230,33 @@ export function createPresentationLocalMediaActions(editor) {
     return slide && !slide.readOnly ? slide : null;
   }
 
+  function mediaBeingReplaced(slide, target) {
+    if (target.infoSlideId) return slide.infoSlide?.id === target.infoSlideId ? slide.infoSlide.mediaId || "" : null;
+    if (target.textBoxId) {
+      const box = slide.textBoxes.find(item => item.id === target.textBoxId);
+      return box ? box.mediaId || "" : null;
+    }
+    return "";
+  }
+
   const mediaImport = createPresentationMediaImport({
     win, documentRef,
+    sharing: () => Boolean(editor.sharedMedia),
     getContext: options => {
       const slide = editableSlide();
-      return slide ? { date: state.dateValue, meeting: state.meetingType, slideId: slide.id, session: view.meetingSession, ...options } : null;
+      return slide ? { date: state.dateValue, meeting: state.meetingType, slideId: slide.id, session: view.meetingSession,
+        originalMedia: mediaBeingReplaced(slide, options), ...options } : null;
     },
-    isCurrent: context => {
+    isCurrent: (context, attached) => {
       const slide = editableSlide();
       if (!slide || context.session !== view.meetingSession || context.date !== state.dateValue ||
           context.meeting !== state.meetingType || slide.id !== context.slideId) return false;
-      if (!context.infoSlideId && !context.textBoxId && slide.textBoxes.length >= maxTextBoxesPerSlide) {
+      if (!attached && !context.infoSlideId && !context.textBoxId && slide.textBoxes.length >= maxTextBoxesPerSlide) {
         throw new Error(`This slide already has ${maxTextBoxesPerSlide} objects. Remove one or use another slide.`);
       }
-      return (
-        !context.textBoxId || editor.decks.getDeckForDate().textBoxes?.[context.slideId]?.some(box => box.id === context.textBoxId)
-      );
+      // Do not overwrite a replacement made by another editor while uploading.
+      const current = mediaBeingReplaced(slide, context);
+      return current !== null && (attached || context.originalMedia === current);
     },
     apply: usePickedLocalMedia,
     onDone: editor.selection.focusActiveTextElement,

@@ -2,7 +2,7 @@ export function renderMenuHeader(title, escapeHtml) {
   return `<header class="presentation-menu-header"><div><strong>${escapeHtml(title)}</strong></div><button type="button" data-presentation-close-menu aria-label="${escapeHtml(`Close ${title} menu`)}">×</button></header>`;
 }
 
-export function renderInsertGallery({ escapeHtml }) {
+export function renderInsertGallery({ escapeHtml, shared }) {
   const icons = {
     text: '<path d="M6 5h20M16 5v22M11 27h10"/>',
     image: '<rect x="3" y="5" width="26" height="22" rx="4"/><circle cx="11" cy="12" r="2"/><path d="m4 23 7-7 5 4 5-7 8 10"/>',
@@ -20,6 +20,6 @@ export function renderInsertGallery({ escapeHtml }) {
         <span class="presentation-insert-content-label"><strong>${label}</strong></span>
       </button>`).join('')}
     </div>
-    <p class="presentation-insert-local-note">Paste directly on the slide with ⌘V or Ctrl+V.<br>Images and videos stay on this device.</p>
+    <p class="presentation-insert-local-note">Paste directly on the slide with ⌘V or Ctrl+V.<br>${shared ? "Files up to 50 MB are shared with everyone who can view this presentation." : "Images and videos stay on this device."}</p>
   </div>`;
 }

@@ -1,5 +1,6 @@
 const { createHash } = require("node:crypto");
 const { matchBench } = require("./video-analysis-bench.js");
+const { importEvents } = require("./video-analysis-event-import.js");
 const { playlistSharing } = require("./video-analysis-playlist-sharing.js");
 const { localPlaybackTicket } = require("./video-analysis-local-playback.js");
 const { parseJsonBody, sendJson } = require("./supabase-admin.js");
@@ -641,8 +642,8 @@ const clipRelations = clip => ({
   players: clip.players, tags: clip.tags, labels: clip.labels, descriptors: clip.descriptors, note: clip.note,
 });
 
-async function saveClip(payload, actor, { autoPhase = false } = {}) {
-  const clip = normalizeClipPayload(payload, actor);
+async function saveClip(payload, actor, { autoPhase = false, importClip } = {}) {
+  const clip = importClip || normalizeClipPayload(payload, actor);
   if (payload.retryViewer) {
     const key = normalizeUuid(clip.metadata.recoveryKey);
     if (!key || clip.id || payload.retryViewer !== clip.actorId) return { ok:false, status:403, reason:"Reopen the original staff account." };
@@ -738,6 +739,7 @@ async function saveClip(payload, actor, { autoPhase = false } = {}) {
   }
   const saved = result.payload?.clip;
   if (!saved?.id) return { ok: false, status: 500, reason: "The saved clip could not be verified. Reload before retrying." };
+  if (importClip) return { ok: true, payload: { clip: saved } };
   const withRelations = attachClipSharingState({ ...saved, ...clipSourceMetadata(saved,
     new Map([[saved.match_id, result.payload.match]]), new Map([[saved.video_id, result.payload.video]])) });
   if (result.payload.reused) return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, clip: withRelations } };
@@ -1080,6 +1082,11 @@ async function handleVideoAnalysisRequest(req, res, actor) {
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
   const action = normalizeText(body.action || url.searchParams.get("action"), 60);
+  if (action === "import-events") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await importEvents(body, actor, normalizeClipPayload, saveClip);
+    return sendJson(res, result.ok ? 200 : result.status, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
   if (action === "add-presentation-clip") {
     if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
     const clip = await findClipById(actorScope(actor), body.clipId);

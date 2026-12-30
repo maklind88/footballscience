@@ -30,8 +30,8 @@ test.beforeAll(() => {
 });
 test.afterAll(() => { if (mediaPath) rmSync(path.dirname(mediaPath), { recursive: true, force: true }); });
 
-async function setup(page, { media = false, canEdit = true } = {}) {
-  await page.addInitScript(({ matchId, videoId, canEdit, sourceIdentifier }) => {
+async function setup(page, { media = false, canEdit = true, durationMs = 6000 } = {}) {
+  await page.addInitScript(({ matchId, videoId, canEdit, sourceIdentifier, durationMs }) => {
     window.__videoAnalysisSmokeClips = [1, 2, 3, 4].map(index => ({
       id: `36c70a43-5ee1-43f7-9e56-8e1c1be3a72${index}`, revision: 3, match_id: matchId, video_id: videoId,
       video_source_identifier: sourceIdentifier,
@@ -42,10 +42,10 @@ async function setup(page, { media = false, canEdit = true } = {}) {
     window.__videoAnalysisInitialState = {
       view: "workspace", canEdit, activeAnalysisRoomTab: "fs-player",
       match: { id: matchId, title: "Playlist test" }, video: { id: videoId, match_id: matchId },
-      source: { id: "source-1", match_id: matchId, video_id: videoId }, videoRef: { durationMs: 6000 },
+      source: { id: "source-1", match_id: matchId, video_id: videoId }, videoRef: { durationMs },
       timeline: { laneMode: "all", selectedClipIds: [], history: [] },
     };
-  }, { matchId, videoId, canEdit, sourceIdentifier: registeredMp4Source(mediaPath) });
+  }, { matchId, videoId, canEdit, durationMs, sourceIdentifier: registeredMp4Source(mediaPath) });
   await page.goto("/qa/video-analysis-browser-smoke.html?playlist-selection=1");
   await expect(row(page, "High Press")).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__videoAnalysisRequests.some(request => request.action === "timelines"))).toBe(true);
@@ -235,6 +235,68 @@ test("XML import saves only selected rows, supports editing the original timelin
   await expect(dialog.locator("output")).toHaveText("1 new · 3 duplicates · 1 invalid");
   await dialog.getByRole("button",{name:"Cancel"}).click();
   expect(await xmlWrites(page)).toHaveLength(3);
+});
+
+test("XML import groups codes, waits for the rate guard and resumes a partial batch without duplicate writes", async ({ page }, testInfo) => {
+  await setup(page, { durationMs: 6_600_000 });
+  const codes = ["OP | Defensive Sequences", "IP.1 | Building F/ Goalkeeper", "IP | Offensive Sequences",
+    "IP.3 | Creating", "IP.4 | Finishing", "IP.4 | Goal Attempts", "Custom"];
+  const rows = Array.from({ length: 669 }, (_, i) => [codes[i % codes.length], i + 1, i + 6]);
+  const modal = await previewXml(page, [...rows, ...rows.slice(0, 79)]);
+  await expect(modal.locator("output")).toHaveText("669 new · 79 duplicates · 0 invalid");
+  await expect(modal.locator("[data-save]")).toBeDisabled();
+  await expect(modal.getByLabel("Phase for OP | Defensive Sequences")).toHaveValue("Out of Possession");
+  await modal.getByLabel("Phase for IP.4 | Goal Attempts").selectOption("Set Pieces");
+  await modal.getByLabel("Phase for custom tags").selectOption("Offensive Transition");
+  await modal.screenshot({ path: testInfo.outputPath("codes.png") });
+  await modal.getByLabel("Search preview").fill("creating");
+  await modal.getByLabel("Select all matching events").uncheck();
+  await expect(modal.locator("[data-selection]")).toHaveText("573 of 669 selected");
+  await modal.getByLabel("Select all matching events").check();
+  await modal.getByLabel("Search preview").clear();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(modal.locator("[data-save]")).toBeInViewport();
+  expect(await modal.evaluate(node => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight)).toBe(true);
+  await modal.screenshot({ path: testInfo.outputPath("codes-mobile.png") });
+  await page.setViewportSize({ width: 1470, height: 753 });
+  await modal.getByRole("button", { name: "Events 669" }).click();
+  await modal.getByRole("button", { name: "Next page" }).click();
+  await expect(modal.locator("[data-page]")).toHaveText("51 - 100 of 669");
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.batches = [];
+    window.fetch = async (url, options) => {
+      if (!String(url).includes("action=import-events")) return original(url, options);
+      const { clips, viewerId } = JSON.parse(options.body);
+      if (viewerId !== window.xmlViewer) throw new Error("Account mismatch");
+      const n = window.batches.push(clips.length);
+      if (n === 1) return Response.json({ ok: false }, { status: 429, headers: { "Retry-After": "1" } });
+      const savedIds = [];
+      for (const clip of n === 3 ? clips.slice(0, 30) : clips) {
+        const result = await original("/api/video-analysis?action=save-clip", {
+          method: "POST", body: JSON.stringify({ action: "save-clip", clip }),
+        });
+        savedIds.push((await result.json()).clip.id);
+      }
+      return Response.json({ savedIds, failure: n === 3 ? "Partial import" : undefined });
+    };
+  });
+  await modal.locator("[data-save]").click();
+  await expect(modal.locator("[data-selection]")).toContainText("Resuming in");
+  await expect(modal.getByRole("alert")).toContainText("62 of 669 saved");
+  await modal.getByRole("button", { name: "Save 607 to timeline" }).click();
+  await expect(modal).toHaveCount(0);
+  const batches = await page.evaluate(() => window.batches);
+  expect(batches.length).toBe(22); // 1 rejected + 2 accepted + 19 remaining
+  expect(Math.max(...batches)).toBe(32);
+  const saved = await xmlWrites(page);
+  expect(saved.length).toBe(669);
+  expect(new Set(saved.map(item => item.startMs)).size).toBe(669);
+  expect(saved[0]).toMatchObject({ phase: "Out of Possession", tags: [codes[0]] });
+  expect(saved[1]).toMatchObject({ phase: "In Possession", tags: [codes[1]] });
+  expect(saved.at(-1)).toMatchObject({ phase: "In Possession" });
+  expect(saved[5].phase).toBe("Set Pieces");
+  expect(saved[6].phase).toBe("Offensive Transition");
 });
 
 test("XML import refuses to write when another staff account becomes active", async ({ page }) => {

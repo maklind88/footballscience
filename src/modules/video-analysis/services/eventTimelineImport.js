@@ -25,6 +25,23 @@ function eventPayload(state, event, tagPhase) {
   });
 }
 
+// Keep each request below the API's 128 KiB limit, including session and collaboration metadata.
+function* batches(payloads) {
+  const encoder = new TextEncoder();
+  let group = [], size = 0;
+  for (const payload of payloads) {
+    const bytes = encoder.encode(JSON.stringify(payload)).length;
+    if (group.length && (group.length === 32 || size + bytes > 88 * 1024)) {
+      yield group;
+      group = [];
+      size = 0;
+    }
+    group.push(payload);
+    size += bytes;
+  }
+  if (group.length) yield group;
+}
+
 export async function saveEventRows({ store, repository, reload, current, stopped, progress }, rows, mapping, selected) {
   async function refresh() {
     await reload();
@@ -47,16 +64,51 @@ export async function saveEventRows({ store, repository, reload, current, stoppe
   if (events.length !== selected.size) throw new Error("Timeline changed. Check the remaining events before saving.");
   if (events.length + state.clips.length > timelineClipLimit) throw new Error("Selection exceeds the timeline limit.");
   const ids = new Set();
+  const payloads = events.map(event => eventPayload(state, event, mapping.phases?.get(event.code) || mapping.tagPhase));
+  const viewer = state.staff?.viewerId;
+  const running = () => current() && !stopped();
+  let attempted = false;
+  async function send(group) {
+    for (let attempt = 0; running(); attempt++) {
+      try {
+        attempted = true;
+        return await repository.importEvents(group, viewer);
+      } catch (error) {
+        // Only the pre-write rate guard authorizes a retry. Never replay a timed-out write.
+        if (error.status !== 429 || !error.retryAfter || attempt >= 2) throw error;
+        for (let left = error.retryAfter; left && running(); left--) {
+          progress(ids.size, left);
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+        progress(ids.size);
+      }
+    }
+  }
   try {
-    for (const event of events) {
-      if (!current() || stopped()) break;
-      const result = await repository.save(eventPayload(state, event, mapping.tagPhase));
-      if (!result?.clip?.id) throw new Error(`Could not confirm row ${event.row}.`);
-      ids.add(result.clip.id);
-      progress(ids.size);
+    if (events.length > 2 && viewer && repository.importEvents) {
+      for (const group of batches(payloads)) {
+        if (!running()) break;
+        const result = await send(group);
+        if (!result && !running()) break;
+        const confirmed = result?.savedIds;
+        if (!Array.isArray(confirmed) || confirmed.some(id => !id)) throw new Error("Import not confirmed.");
+        const before = ids.size;
+        for (const id of confirmed) ids.add(id);
+        progress(ids.size);
+        if (result.failure || ids.size - before !== group.length) throw new Error(result.failure || "Import incomplete.");
+      }
+    } else {
+      for (const [index, payload] of payloads.entries()) {
+        if (!running()) break;
+        attempted = true;
+        const result = await repository.save(payload);
+        if (!result?.clip?.id) throw new Error(`Could not confirm row ${events[index].row}.`);
+        ids.add(result.clip.id);
+        progress(ids.size);
+      }
     }
   } finally {
-    if (current() && ids.size) {
+    if (current() && attempted) {
       const latest = await refresh();
       const available = new Set(latest.clips.map(clip => clip.id));
       if ([...ids].some(id => !available.has(id))) throw new Error("Some saved events are not visible. Reload the timeline.");

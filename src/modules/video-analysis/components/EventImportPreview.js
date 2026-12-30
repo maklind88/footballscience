@@ -3,141 +3,160 @@ import { videoAnalysisPhases } from "../constants/phases.js";
 import { saveEventRows } from "../services/eventTimelineImport.js";
 import { sameTagSession } from "../services/pendingTagOutcome.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
-import { formatClipSourceRange } from "../timeline/timeline.clip-review.js";
+import { eventImportRows, groupEvents } from "./eventImportRows.js";
+
+const markup = `<header><strong>Import events</strong>
+  <button type="button" title="Close" aria-label="Close">${icon("x")}</button></header>
+  <section>
+    <div class="fs-event-file">
+      <span class="fs-event-format">XML</span>
+      <div><strong data-file>Sportscode XML</strong><output role="status">Maximum file size: 5 MB</output></div>
+      <label><span data-choose>Choose file</span><input aria-label="Sportscode XML" type="file" accept=".xml,application/xml,text/xml"></label>
+      <button type="button" data-settings hidden aria-expanded="false" title="Field mapping" aria-label="Field mapping">${icon("settings")}</button>
+    </div>
+    <fieldset hidden aria-label="Field mapping">
+      <label>Code<select name="code"><option value="subPhase">Sub-phase</option><option value="phase">Phase</option><option value="tags">Tag</option></select></label>
+      <label>Start &amp; end<select name="time"><option value="1000">Seconds</option><option value="1">Milliseconds</option></select></label>
+      <label>Players in notes<select aria-label="Player label" name="label"></select></label>
+    </fieldset>
+    <div class="fs-event-review" hidden>
+      <div class="fs-event-toolbar">
+        <div role="group" aria-label="Preview">
+          <button type="button" data-view="codes">Codes <span></span></button>
+          <button type="button" data-view="events">Events <span></span></button>
+          <button type="button" data-view="issues">Invalid <span></span></button>
+        </div>
+        <label>${icon("search")}<input type="search" aria-label="Search preview"></label>
+      </div>
+      <div class="fs-event-table">
+        <div class="fs-event-head">
+          <label><input type="checkbox" data-master><span data-title></span></label>
+          <span data-quantity></span><span data-phase></span>
+        </div>
+        <div class="fs-event-rows"></div>
+        <div class="fs-event-pages" hidden>
+          <button aria-label="Previous page" type="button" data-prev>${icon("chevronLeft")}</button>
+          <span data-page></span>
+          <button aria-label="Next page" type="button" data-next>${icon("chevronRight")}</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <div class="fs-event-required" hidden>
+      <label><span data-phase-summary></span>
+        <select name="tagPhase" aria-label="Phase for custom tags"><option value="">Choose phase</option></select>
+      </label>
+    </div>
+    <p role="alert" hidden></p>
+    <div class="fs-event-actions" hidden>
+      <span data-selection></span>
+      <progress aria-label="Events saved" hidden></progress>
+      <button type="button" data-cancel>Cancel</button>
+      <button type="button" data-save></button>
+    </div>
+  </footer>`;
 
 export function openEventImport(root, store, seek, { repository, reload, active }) {
   const doc = root.ownerDocument, win = doc.defaultView;
   const panel = doc.createElement("dialog");
   panel.className = "fs-event-preview";
   panel.setAttribute("aria-label", "Import events");
-  panel.innerHTML = `<header><strong>Import events</strong>
-    <button type="button" title="Close" aria-label="Close">${icon("x")}</button></header>
-    <section>
-      <label>Sportscode XML<input type="file" accept=".xml,application/xml,text/xml"></label>
-      <fieldset hidden><legend>Field mapping</legend>
-        <label>Code<select aria-label="Code" name="code"><option value="subPhase">Sub-phase</option><option value="phase">Phase</option><option value="tags">Tag</option></select></label>
-        <label>Start &amp; end<select aria-label="Start &amp; end" name="time"><option value="1000">Seconds</option><option value="1">Milliseconds</option></select></label>
-        <label>Players in notes<select aria-label="Player label" name="label"></select></label>
-        <label hidden>Phase for custom tags<select name="tagPhase"><option value="">Choose phase</option></select></label>
-      </fieldset>
-      <output role="status"></output>
-      <label class="fs-event-select" hidden><input type="checkbox">Select all</label>
-      <div class="fs-event-rows"></div>
-      <button type="button" data-more hidden>Show more</button>
-      <p role="alert" hidden></p>
-      <div class="fs-event-actions" hidden>
-        <button type="button" data-cancel>Cancel</button>
-        <button type="button" data-save></button>
-      </div>
-    </section>`;
+  panel.innerHTML = markup;
   const find = selector => panel.querySelector(selector);
-  const file = find("input"), mapping = find("fieldset"), player = find("[name=label]");
-  const list = find(".fs-event-rows"), status = find("output"), more = find("[data-more]");
-  const all = find(".fs-event-select input"), phase = find("[name=tagPhase]");
+  const file = find("[type=file]"), mapping = find("fieldset"), player = find("[name=label]");
+  const review = find(".fs-event-review"), status = find("output"), settings = find("[data-settings]");
+  const phase = find("[name=tagPhase]"), required = find(".fs-event-required");
   const actions = find(".fs-event-actions"), save = find("[data-save]"), cancel = find("[data-cancel]");
   const alert = find("[role=alert]"), close = find("header button");
+  const summary = find("[data-selection]"), meter = find("progress");
   for (const label of videoAnalysisPhases) phase.add(new win.Option(label, label));
   const initial = store.getState();
   const current = () => panel.open && root.isConnected && active() && store.getState().canEdit
     && sameTagSession(initial, store.getState());
+  const phases = new Map(), selected = new Set();
   const options = () => ({
     field: find("[name=code]").value, scale: Number(find("[name=time]").value),
-    group: player.value, tagPhase: phase.value,
+    group: player.value, tagPhase: phase.value, phases,
   });
-  let parsed, version = 0, busy = false, stop = false;
-  let events = [], selected = new Set();
+  let parsed, version = 0, busy = false, stop = false, events = [];
+  const rows = eventImportRows(panel, {
+    selected, phases, change: syncSelection,
+    jump(start) {
+      if (!current() || busy) return;
+      panel.close();
+      seek(start);
+    },
+  });
   function syncSelection() {
-    const needsPhase = events.some(item => item.kind === "tag" && selected.has(item.row));
-    phase.parentElement.hidden = !needsPhase;
-    all.checked = selected.size > 0 && selected.size === events.length;
-    all.indeterminate = selected.size > 0 && !all.checked;
-    save.disabled = busy || !selected.size || (needsPhase && !phase.value);
+    const missing = events.filter(item => item.kind === "tag" && selected.has(item.row) && !phases.get(item.code));
+    required.hidden = !missing.length;
+    required.classList.toggle("is-missing", !phase.value);
+    find("[data-phase-summary]").textContent = phase.value
+      ? `Default phase for ${missing.length} custom event${missing.length === 1 ? "" : "s"}`
+      : `${missing.length} event${missing.length === 1 ? " needs" : "s need"} a phase`;
+    save.disabled = busy || !selected.size || (missing.length > 0 && !phase.value);
+    summary.textContent = `${selected.size} of ${events.length} selected`;
     save.textContent = `Save ${selected.size} to timeline`;
   }
-  all.onchange = () => {
-    selected = new Set(all.checked ? events.map(item => item.row) : []);
-    for (const box of list.querySelectorAll("input")) box.checked = all.checked;
-    syncSelection();
-  };
   function render(retain = false) {
     if (!parsed || !panel.open) return;
     const preview = previewEventRows(parsed.rows, store.getState(), options());
     const { issues, duplicates } = preview;
     events = preview.events;
-    selected = new Set(events.map(item => item.row).filter(row => !retain || selected.has(row)));
-    actions.hidden = all.parentElement.hidden = !events.length;
-    syncSelection();
+    const keep = retain ? new Set(selected) : null;
+    selected.clear();
+    for (const item of events) if (!keep || keep.has(item.row)) selected.add(item.row);
+    review.hidden = !events.length && !issues.length;
+    actions.hidden = !events.length;
     status.textContent = `${events.length} new · ${duplicates} duplicate${duplicates === 1 ? "" : "s"} · ${issues.length} invalid`;
-    list.replaceChildren();
-    const rows = [...issues,...events];
-    let count = 0;
-    function nextPage() {
-      for (const item of rows.slice(count,count+40)) {
-        const line = doc.createElement(item.issue ? "p" : "div");
-        if (item.issue) line.textContent = `Row ${item.row}: ${item.issue}`;
-        else {
-          const check = doc.createElement("input");
-          check.type = "checkbox";
-          check.checked = selected.has(item.row);
-          check.setAttribute("aria-label", `Select row ${item.row}: ${item.code}`);
-          check.onchange = () => {
-            if (check.checked) selected.add(item.row);
-            else selected.delete(item.row);
-            syncSelection();
-          };
-          const jump = doc.createElement("button");
-          const range = doc.createElement("span");
-          range.textContent = formatClipSourceRange(item.start,item.end);
-          jump.type = "button";
-          jump.title = "Go to event";
-          jump.textContent = [item.kind === "tag" ? `Tag: ${item.code}` : item.code,...item.players].join(" · ");
-          jump.append(range);
-          line.append(check,jump);
-          jump.onclick = () => {
-            if (!current() || busy) return;
-            panel.close();
-            seek(item.start);
-          };
-        }
-        list.append(line);
-      }
-      count += 40;
-      more.hidden = count >= rows.length;
-    }
-    more.onclick = nextPage;
-    nextPage();
+    rows.show(preview, groupEvents(events, phases));
+    syncSelection();
   }
+  settings.onclick = () => {
+    mapping.hidden = !mapping.hidden;
+    settings.setAttribute("aria-expanded", String(!mapping.hidden));
+  };
   file.onchange = async () => {
     const token = ++version;
-    const selected = file.files[0];
-    mapping.hidden = more.hidden = all.parentElement.hidden = actions.hidden = alert.hidden = true;
+    const source = file.files[0];
+    if (!source) return;
+    file.value = "";
+    settings.hidden = mapping.hidden = required.hidden = review.hidden = actions.hidden = alert.hidden = true;
+    settings.setAttribute("aria-expanded", "false");
+    find("[data-file]").textContent = source.name;
+    find("[data-choose]").textContent = "Change file";
     phase.value = "";
+    phases.clear();
     parsed = null;
-    list.replaceChildren();
-    status.textContent = "";
-    if (!selected) return;
-    if (selected.size > maxXmlBytes) { status.textContent = "Maximum file size: 5 MB."; return; }
+    status.textContent = "Reading file...";
+    if (source.size > maxXmlBytes) { status.textContent = "Maximum file size: 5 MB."; return; }
     try {
-      const xml = await selected.text();
+      const xml = await source.text();
       if (version !== token || !panel.open) return;
-      parsed = parseEventXml(xml,win);
+      parsed = parseEventXml(xml, win);
       player.replaceChildren(new win.Option("Ignore", ""));
       for (const name of parsed.groups) player.add(new win.Option(name, name));
       player.value = parsed.groups.find(name => /^players?$/i.test(name)) || "";
-      mapping.hidden = false;
+      settings.hidden = false;
       render();
     } catch (error) {
       if (version === token) status.textContent = error.message;
     }
   };
-  mapping.onchange = event => {
+  mapping.onchange = () => {
     alert.hidden = true;
-    if (event.target === phase) syncSelection();
-    else render(!all.checked && events.length > 0);
+    render(selected.size !== events.length);
+  };
+  phase.onchange = () => {
+    rows.renderPage();
+    syncSelection();
   };
   function lock(saving) {
-    busy = mapping.disabled = file.disabled = list.inert = more.disabled = all.disabled = close.disabled = saving;
+    busy = mapping.disabled = file.disabled = review.inert = settings.disabled = phase.disabled = close.disabled = saving;
     cancel.textContent = saving ? "Stop" : "Cancel";
+    meter.hidden = !saving;
+    save.hidden = saving;
     save.disabled = saving;
   }
   save.onclick = async () => {
@@ -146,9 +165,11 @@ export function openEventImport(root, store, seek, { repository, reload, active 
     stop = false;
     alert.hidden = true;
     let saved = 0;
-    const progress = count => {
+    meter.max = selected.size;
+    const progress = (count, wait) => {
       saved = count;
-      status.textContent = `Saved ${count} of ${selected.size}${stop ? " · Stopping..." : ""}`;
+      meter.value = count;
+      summary.textContent = `Saved ${count} of ${selected.size}${wait ? " · Resuming in " + wait + "s" : ""}`;
     };
     progress(0);
     try {

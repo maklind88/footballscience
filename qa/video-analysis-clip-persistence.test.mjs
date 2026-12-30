@@ -20,6 +20,43 @@ async function request(body, method = "POST", user = actor) {
   return result;
 }
 
+test("Sportscode imports enforce the active staff and team, and report only committed events", async t => {
+  const db = createVideoAnalysisNativeDatabase();
+  t.after(() => db.close());
+  const original = process.env;
+  process.env = { ...original, SUPABASE_URL: "https://fs-clip-test.invalid", SUPABASE_SECRET_KEY: "test-key" };
+  t.after(() => { process.env = original; });
+  const calls = [];
+  t.mock.method(global, "fetch", videoAnalysisTestRest(db, calls));
+  db.sql(`insert into video_matches (id, organization_id, team_id, title) values ('${matchId}', 'test-club', 'test-team', 'Training');
+    insert into video_videos (id, organization_id, team_id, match_id, title, local_video_identifier)
+    values ('${videoId}', 'test-club', 'test-team', '${matchId}', 'Training', 'qa-xml-source');`);
+  const clips = Array.from({ length: 32 }, (_, index) => ({
+    matchId, videoId, startMs: index * 1000, endMs: (index + 1) * 1000, visibility: "team",
+    phase: "Out of Possession", subPhase: "Tag", tags: ["OP | Press"], note: "Players: Test",
+    metadata: { source: "sportscode-xml", clipKind: "tag" },
+  }));
+  const body = { action: "import-events", clips, viewerId: actor.id };
+  assert.equal((await request({ ...body, viewerId: "changed" })).status, 403);
+  assert.equal((await request({ ...body, clips: [...clips, clips[0]] })).status, 400);
+  for (const patch of [{ id: clipId }, { players: [{ id: "someone" }] }, { videoId: clipId }, { visibility: "private" }]) {
+    assert.equal((await request({ ...body, clips: [clips[0], { ...clips[1], ...patch }] })).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  const denied = await request(body, "POST", { ...actor, teamId: "different-team" });
+  assert.deepEqual(denied.body.savedIds, []);
+  assert.ok(denied.body.failure);
+  const partial = await request({ ...body, clips: [clips[0], { ...clips[1], matchId, codingButtonId: clipId }, clips[2]] });
+  assert.equal(partial.body.savedIds.length, 2);
+  assert.ok(partial.body.failure);
+  const result = await request({ ...body, clips: [clips[1], ...clips.slice(3)] });
+  assert.equal(result.body.savedIds.length, 30);
+  assert.equal(result.body.failure, undefined);
+  assert.equal(db.sql("select count(distinct start_ms) from video_clip_instances where created_by = 'test-coach'"), "32");
+  assert.equal(db.sql("select count(*) from video_clip_tags where tag = 'OP | Press'"), "32");
+  assert.equal(db.sql("select count(*) from video_clip_notes where note = 'Players: Test'"), "32");
+});
+
 test("creating a tag saves all its relations and the automatic phase or saves nothing", async t => {
   const db = createVideoAnalysisNativeDatabase();
   const previousFetch = global.fetch;

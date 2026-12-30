@@ -3,6 +3,7 @@ import { createVideoRequest } from "./videoRequest.js";
 
 export function createClipRepository(context = {}) {
   const requestJson = createVideoRequest("Clip", context.getAuthToken);
+  const requestImport = createVideoRequest("Import", context.getAuthToken, { includeStatus: true });
   const withCollaboration = (payload = {}) => ({
     ...payload,
     ...(context.getCollaborationContext?.() || {}),
@@ -35,6 +36,13 @@ export function createClipRepository(context = {}) {
     save(clip = {}, { autoPhase = false } = {}) {
       if (!clip.id && context.prepareNewTag) clip = context.prepareNewTag(clip);
       return context.recovery ? context.recovery.send(clip, autoPhase, draft => post(draft, autoPhase)) : post(clip, autoPhase);
+    },
+    importEvents(events, viewerId) {
+      const clips = events.map(clip => withCollaboration(context.prepareNewTag ? context.prepareNewTag(clip) : clip));
+      const action = "import-events";
+      return requestImport(buildVideoAnalysisApiUrl(action), {
+        method: "POST", body: JSON.stringify({ action, viewerId, clips }),
+      });
     },
     retryTag({ clip, autoPhase }, viewerId) {
       return post(clip, autoPhase, viewerId);

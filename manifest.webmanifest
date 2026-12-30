@@ -15,6 +15,12 @@
   "dir": "ltr",
   "icons": [
     {
+      "src": "/assets/pwa/maskable-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/assets/pwa/icon-192.png",
       "sizes": "192x192",
       "type": "image/png"

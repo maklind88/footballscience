@@ -46,6 +46,40 @@ async function expectCompactInstallAction(surface, subtitle) {
   return action;
 }
 
+test("Staff install icons have a centered mark and opaque dark edges before system masking", async ({ page }) => {
+  await openSignedOutLogin(page);
+  const { icons } = await (await page.request.get("/manifest.webmanifest")).json();
+  for (const { src, sizes } of icons) {
+    const result = await page.evaluate(async (src) => {
+      const icon = new Image();
+      icon.src = src;
+      await icon.decode();
+      const canvas = document.createElement("canvas");
+      const w = canvas.width = icon.naturalWidth;
+      const h = canvas.height = icon.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(icon, 0, 0);
+      const { data } = ctx.getImageData(0, 0, w, h);
+      let left = w, top = h, right = -1, bottom = -1, badEdge = false;
+      for (let i = 0; i < data.length; i += 4) {
+        const x = (i / 4) % w, y = Math.floor(i / 4 / w);
+        const bright = Math.max(data[i], data[i + 1], data[i + 2]) > 90;
+        if (Math.min(x, y, w - 1 - x, h - 1 - y) < w * 0.05 && (bright || data[i + 3] !== 255)) badEdge = true;
+        if (!bright) continue;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+      const centered = right > left && bottom > top
+        && Math.abs(left + right + 1 - w) < w * 0.04 && Math.abs(top + bottom + 1 - h) < h * 0.04;
+      return { sizes: w + "x" + h, badEdge, centered };
+    }, src);
+    expect(result, src).toEqual({ sizes, badEdge: false, centered: true });
+  }
+  expect(icons).toContainEqual(expect.objectContaining({ sizes: "1024x1024", purpose: "maskable" }));
+});
+
 test("Chromium login only offers the app when a native install prompt is available", async ({ page }) => {
   await page.setViewportSize({ width: 470, height: 756 });
   const surface = await openSignedOutLogin(page);

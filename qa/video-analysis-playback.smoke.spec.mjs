@@ -1264,6 +1264,7 @@ test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, t
     const outcomes = ["Positive", "Development", "Neutral"];
     window.__videoAnalysisSmokeClips = Array.from({ length: 500 }, (_, index) => ({
       id: `clip-${index + 1}`,
+      metadata: index % 2 ? { source: "sportscode-xml", clipKind: "subPhase" } : {},
       match_id: "2a4e615e-f3e7-4fc7-bb70-a02db63c9152",
       video_id: "26c70a43-5ee1-43f7-9e56-8e1c1be3a725",
       start_ms: index * 14000,
@@ -1312,6 +1313,7 @@ test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, t
   const viewControl = timeline.locator(".video-analysis-timeline-view-control");
   await expect(timeline).toHaveAttribute("data-video-analysis-timeline-density", "dense");
   await expect(timeline).toHaveAttribute("data-video-analysis-timeline-clip-count", "500");
+  await expect(timeline.locator(".video-analysis-lane__label").filter({ hasText: /\d+:\d\d:\d\d/ })).toHaveCount(0);
   await expect(page.locator(".video-analysis-timeline-status")).toHaveCount(0);
   await expect(view.locator("option").first()).toHaveText("All types");
   await expect(timeline.locator(".fs-review-stats")).toContainText("500 tags");
@@ -1329,8 +1331,8 @@ test("Video Analysis Timeline handles a dense 500 tag match", async ({ page }, t
   await viewControl.screenshot({ path: testInfo.outputPath("mobile-timeline-filter.png") });
   await page.setViewportSize({ width: 1418, height: 763 });
   const subPhaseLane = page.locator('[data-video-analysis-timeline-category-label="Build Up"]');
-  await expect(subPhaseLane).toContainText("Build Up (250)");
-  await expect(subPhaseLane).toContainText("0:00:14 - 1:56:41");
+  await expect(subPhaseLane).toHaveText("Build Up (250)");
+  await expect(page.locator('[data-video-analysis-timeline-category-label="Finishing Phase"]')).toHaveText("Finishing Phase (250)");
   await subPhaseLane.click();
   await expect(page.locator(".video-analysis-timeline-category-tray")).toHaveCount(0);
   await subPhaseLane.click({ button: "right" });

@@ -180,7 +180,7 @@ function laneDisplayLabel(label = "", laneMode = "phase") {
   return laneMode === "all" ? label.replace(/^(Phase|Sub-phase|MG Principle|Player) \/ /, "") : label;
 }
 
-function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", selectedClipIds = new Set(), timeline = {}, buttonLookup = {}, density = {}) {
+function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", selectedClipIds = new Set(), timeline = {}, buttonLookup = {}) {
   const selectedRows = selectedTimelineRowKeys(timeline, laneMode);
   const visibleLanes = lanes
     .map((lane) => ({
@@ -231,7 +231,6 @@ function renderTimelineLanes(lanes = [], window = {}, laneMode = "phase", select
           <strong><span class="video-analysis-lane__name">${author
             ? `<span>${escapeHtml(caption)}</span> <span class="fs-lane-author">${escapeHtml(author)}</span>`
             : escapeHtml(caption)}</span> <span class="video-analysis-lane__count">(${escapeHtml(countLabel)})</span></strong>
-          ${density.isDense && lane.clipCount ? `<span>${escapeHtml(`${formatVideoTime(lane.firstStartMs)} - ${formatVideoTime(lane.lastEndMs)}`)}</span>` : ""}
         </button>
         <div
           class="video-analysis-lane__track"
@@ -389,7 +388,7 @@ export function renderTimeline(state = {}) {
           </div>
           <div class="video-analysis-lane-stack">
             ${trainingRows(state, totalMs)}
-            ${renderTimelineLanes(lanes, timelineWindow, laneMode, selectedClipIds, timeline, buttonLookup, density)}
+            ${renderTimelineLanes(lanes, timelineWindow, laneMode, selectedClipIds, timeline, buttonLookup)}
           </div>
         </div>
       </div>

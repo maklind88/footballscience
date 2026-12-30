@@ -6,7 +6,7 @@ Coach and Scout have edit access by default. Platform admins manage role default
 
 Academy opens from the main menu beside Squad Room. Week is the default. Sessions shows the same daily selections and opens the chosen date in the team session planner. Only Scheduled adds a guest to planning. Changing the status removes that day's invitation without recording attendance, changing medical clearance or replacing saved session content.
 
-In Week, scroll horizontally to move through dates in either direction while player names stay in place. The arrows move the visible range by seven days. Today and the date picker reopen the Monday–Sunday week containing the chosen date.
+In Week, scroll horizontally to move through dates in either direction while player names stay in place. When scrolling stops, the grid aligns to the nearest day so seven full days are visible. The arrows move the visible range by seven days. Today and the date picker reopen the Monday–Sunday week containing the chosen date.
 
 The Squad record stores Academy membership and availability by guest ID and ISO date. Add existing training guests in Academy and create new profiles in Squad Room. Schedule is the only source of training dates and times. Academy uses the same team training criteria as Sessions. A cancelled training day retains the availability history and no longer places guests in the session plan.
 

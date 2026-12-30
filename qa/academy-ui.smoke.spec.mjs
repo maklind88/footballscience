@@ -48,7 +48,7 @@ async function openAcademy(page, extraTraining = []) {
   return root;
 }
 
-// Check the dates physically in view, independent of the size of the scroll buffer.
+// Require seven whole columns between the pinned names and the far edge.
 async function expectDates(root, first) {
   const days = Array.from({ length: 7 }, (_, index) =>
     new Date(Date.parse(first) + index * 86400000).toISOString().slice(0, 10));
@@ -58,8 +58,8 @@ async function expectDates(root, first) {
     const left = Math.max(viewport.left, player.right);
     return [...pane.querySelectorAll("thead th[data-date]")].filter(cell => {
       const rect = cell.getBoundingClientRect();
-      const center = rect.left + rect.width / 2;
-      return center > left && center < viewport.right;
+      // Column widths are fractional, while scrollLeft can round to whole pixels.
+      return rect.left >= left - 1.5 && rect.right <= viewport.right + 1.5;
     }).map(cell => cell.dataset.date);
   })).toEqual(days);
 }
@@ -79,13 +79,22 @@ test("Week scrolls by individual dates, keeps players pinned and edits the newly
   await expectDates(root, "2027-01-04");
   await root.screenshot({ path: info.outputPath("week.png") });
   const left = (await player.boundingBox()).x;
-  const header = root.locator('thead th[data-date="2027-01-07"]');
-  const initial = await header.boundingBox();
+  // Observe the gesture itself so a return to the initial dates cannot pass
+  // before the wheel event has moved the grid.
+  const motion = await root.locator(".academy-week-scroll").evaluateHandle(pane => {
+    const start = pane.scrollLeft;
+    const width = pane.querySelector("thead th[data-date]").getBoundingClientRect().width;
+    const sample = { days: 0 };
+    pane.addEventListener("scroll", () => { sample.days = (pane.scrollLeft - start) / width; }, { once: true });
+    return sample;
+  });
   await wheelDays(page, root, 0.25);
-  await expect.poll(async () => Math.abs(initial.x - (await header.boundingBox()).x - initial.width / 4)).toBeLessThan(2);
+  await expect.poll(() => motion.evaluate(sample => sample.days)).toBeCloseTo(0.25, 1);
+  await motion.dispose();
+  await expectDates(root, "2027-01-04");
   await wheelDays(page, root, 0.75);
   await expectDates(root, "2027-01-05");
-  await wheelDays(page, root, 1);
+  await wheelDays(page, root, 1.3);
   await expectDates(root, "2027-01-06");
   await expect(range).toHaveText(/6\s*[–-]\s*12 Jan 2027/);
   await root.screenshot({ path: info.outputPath("january-6.png") });
@@ -104,7 +113,7 @@ test("Week scrolls by individual dates, keeps players pinned and edits the newly
   await expectDates(root, "2027-01-13");
   await root.getByRole("button", { name: "Previous week" }).click();
   await expectDates(root, "2027-01-06");
-  await wheelDays(page, root, -2);
+  await wheelDays(page, root, -1.75);
   await expectDates(root, "2027-01-04");
   await wheelDays(page, root, -5);
   await expectDates(root, "2026-12-30");
@@ -115,9 +124,10 @@ test("Week scrolls by individual dates, keeps players pinned and edits the newly
 test("Week routes horizontal gestures on the legend and leaves vertical and zoom gestures alone", async ({ page }) => {
   const root = await openAcademy(page);
   const legend = root.locator(".academy-key");
+  await expectDates(root, "2027-01-04");
   const width = await root.locator("thead th[data-date]").first().evaluate(cell => cell.getBoundingClientRect().width);
   await legend.hover();
-  await page.mouse.wheel(Math.round(width), 0);
+  await page.mouse.wheel(Math.round(width * 0.7), 0);
   await expectDates(root, "2027-01-05");
   const results = await legend.evaluate(node => [
     { deltaX: 4, deltaY: 120 }, { deltaX: 170, ctrlKey: true }, { deltaX: 150, metaKey: true },
@@ -142,7 +152,7 @@ test("Week keeps scrolling past month edges and preserves the visible dates on r
   const name = root.locator(".academy-matrix tbody .academy-person strong").first();
   await expect(name).toBeInViewport();
   const x = (await name.boundingBox()).x;
-  await wheelDays(page, root, -1);
+  await wheelDays(page, root, -1.3);
   await expectDates(root, "2027-02-08");
   expect((await name.boundingBox()).x).toBeCloseTo(x, 0);
   // A layout transition can briefly collapse the pane without a ResizeObserver delivery.

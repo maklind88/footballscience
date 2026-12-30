@@ -11,10 +11,32 @@ export function mountWeekScroll(pane, { fraction = 0, redraw, onPosition }) {
   let position = bufferDays + fraction;
   let width, unit, lastLeft;
   let from, through;
+  let snapTimer, touching = false;
+
+  // Native momentum and wheel deltas forwarded from the toolbar both move
+  // this pane. Wait for the last movement before aligning the seven columns.
+  function scheduleSnap() {
+    win.clearTimeout(snapTimer);
+    if (touching || !width || !unit) return;
+    const left = Math.round(position) * unit;
+    if (Math.abs(left - lastLeft) <= 1) return; // Browser pixel rounding.
+    snapTimer = win.setTimeout(() => {
+      // A new gesture can move the viewport before its scroll event arrives.
+      if (pane.scrollLeft !== lastLeft || pane.clientWidth !== width) return;
+      const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      pane.scrollTo({ left, behavior: reduced || Math.abs(left - lastLeft) < 3 ? "instant" : "smooth" });
+    }, 140);
+  }
+
+  function trackTouch(event) {
+    touching = event.touches.length > 0;
+    scheduleSnap();
+  }
 
   // Hidden controls must not capture Tab or be announced as visible dates.
   // Leave both edge columns interactive during a partial-day scroll.
   function updateColumns() {
+    scheduleSnap();
     const tolerance = Math.min(0.1, 2 / unit);
     const left = Math.floor(position + tolerance);
     const right = Math.ceil(position - tolerance) + visibleDays - 1;
@@ -29,6 +51,7 @@ export function mountWeekScroll(pane, { fraction = 0, redraw, onPosition }) {
   }
 
   function place() {
+    win.clearTimeout(snapTimer);
     width = pane.clientWidth;
     if (!width) return;
     // Hold the last usable width through transient zero-width layout passes.
@@ -67,9 +90,14 @@ export function mountWeekScroll(pane, { fraction = 0, redraw, onPosition }) {
     if (pane.clientWidth !== width) place();
   });
   resize.observe(pane);
-  pane.addEventListener("scroll", scroll, { passive: true });
+  const controller = new win.AbortController();
+  const options = { passive: true, signal: controller.signal };
+  pane.addEventListener("scroll", scroll, options);
+  pane.addEventListener("wheel", scheduleSnap, options);
+  for (const event of ["touchstart", "touchend", "touchcancel"]) pane.addEventListener(event, trackTouch, options);
   return () => {
-    pane.removeEventListener("scroll", scroll);
+    controller.abort();
+    win.clearTimeout(snapTimer);
     resize.disconnect();
   };
 }

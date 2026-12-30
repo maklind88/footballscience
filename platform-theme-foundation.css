@@ -64,6 +64,23 @@
   --fs-chip-border: var(--fs-border);
 }
 
+/* Square indicators must contribute to the label's intrinsic width. WebKit
+   otherwise measures these empty flex items as zero before laying out text.
+   Reuse each marker's height so the module controls its size at every zoom. */
+:where(
+  .platform-schedule-view .schedule-planner-event-chip,
+  .platform-schedule-view .schedule-week-activity,
+  .squad-table .squad-idp-work-status,
+  #medicalTeamWorkspace .medical-availability-checkin.has-no-symptoms,
+  #medicalTeamWorkspace .medical-availability-detail h3
+)::before,
+:where(
+  #medicalTeamWorkspace button.medical-availability-checkin,
+  .idp-status-pill[data-idp-clip-status]
+)::after {
+  aspect-ratio: 1;
+}
+
 body.is-dark-mode {
   color-scheme: dark;
   /* Midnatt. Keep status colors distinct from navigation and actions. */

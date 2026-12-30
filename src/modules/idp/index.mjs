@@ -1,4 +1,5 @@
 import { handleTrainingClick } from "./idp-training-controller.mjs";
+import { handleLeadershipClick } from "./idp-leadership-dialog.mjs";
 import { handleArchiveClick } from "./idp-archive.mjs";
 import {
   runtime,
@@ -48,6 +49,7 @@ export { render } from "./idp-workspace-runtime.mjs";
 export { handleInput, handleChange, handleSubmit } from "./idp-field-events.mjs";
 
 export function handleClick(event) {
+  if (handleLeadershipClick(event, runtime)) return;
   if (handleArchiveClick(event, runtime, canEdit, confirmIdpAction)) return;
   const review = event?.target?.closest?.("[data-idp-review-season]");
   if (review && runtime) {

@@ -1,4 +1,5 @@
 const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
+const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
 const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
 const { projectPlayerModules } = require("../../../api/_lib/player-profile.js");
 const { selectRows } = require("../../../api/_lib/video-analysis-database-core.js");
@@ -49,17 +50,34 @@ async function readFocusShare(link, start, now, rpc) {
 }
 
 function createDevelopmentNotificationStatus({ env = process.env, config = () => playerConfig(env), queryRows = selectRows,
+  readReplies = (users, since, until) => callCheckinRpc("recent_idp_leadership_replies", {
+    p_users: users, p_since: since, p_until: until,
+  }),
   readRoster = () => readPerformanceRoster(undefined, { squadOnly: true }), rpc = callCheckinRpc, now = () => new Date() } = {}) {
   return createShareNotificationStatus({
     env, config, now, authorizationMessage: "Development notification authorization is required.",
     async readShares({ since, playerIds }, current) {
       const links = await readNotificationLinks(playerIds, queryRows, { scoped: true });
-      const recent = await readRecentPublications(links, since, current.toISOString(), queryRows);
-      if (!recent.length) return [];
+      if (!links.length) return [];
+      const [recent, replies] = await Promise.all([
+        readRecentPublications(links, since, current.toISOString(), queryRows),
+        readReplies(links.map(link => link.user_id), since, current.toISOString()),
+      ]);
+      if (!Array.isArray(replies)) throw new Error("Invalid Leadership replies.");
+      if (!recent.length && !replies.length) return [];
       const roster = new Set((await readRoster()).map(({ id }) => id));
       const recipients = recent.filter(({ player_id }) => roster.has(player_id));
       const shares = await Promise.all(recipients.map((link) => readFocusShare(link, Date.parse(since), Number(current), rpc)));
-      return shares.filter(Boolean);
+      const latest = new Map(shares.filter(Boolean).map(share => [share.playerId, share]));
+      for (const {playerId, goalId, publishedAt} of replies) {
+        const link = links.find(row => row.user_id === playerId);
+        const at = Date.parse(publishedAt);
+        if (!link || !roster.has(link.player_id) || !isUuid(goalId) || !Number.isFinite(at)
+          || at < Math.max(Date.parse(link.linked_at), Date.parse(since)) || at > Number(current)
+          || at <= Date.parse(latest.get(playerId)?.publishedAt)) continue;
+        latest.set(playerId, { playerId, goalId, kind:"leadership-reply", publishedAt:new Date(at).toISOString() });
+      }
+      return [...latest.values()];
     },
   });
 }

@@ -3,6 +3,7 @@ const { getCurrentActor, sendCorsHeaders, sendJson } = require("./_lib/supabase-
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { staffContext } = require("./_lib/home-staff-context.js");
 const { coachNotices } = require("./_lib/home-coach-notices.js");
+const { leadershipNotices } = require("./_lib/idp-leadership.js");
 const { healthNotices } = require("./_lib/home-health-notices.js");
 const { scheduleNotices } = require("./_lib/home-schedule-notices.js");
 const { trainingAccess, trainingNotices } = require("./_lib/home-training-notices.js");
@@ -13,6 +14,7 @@ const { isWellnessDay } = require("./_lib/wellness-body-report.cjs");
 
 const coachRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const source = {
+  leadership: "idp",
   "training-review": "session-planner", reflections: "idp", "idp-reviews": "idp", "idp-training": "idp",
   availability: "player-profiles", participation: "player-profiles", "schedule-change": "schedule",
   "body-medical": "medical-team", "medical-followup": "medical-team", "rtp-review": "medical-team",
@@ -22,7 +24,7 @@ const source = {
 const audiences = {
   coach: ["reflections", "idp-reviews", "idp-training", "availability", "training-review"],
   medical: ["body-medical", "medical-followup", "rtp-review"],
-  performance: ["body-performance", "rpe-missing", "session-load", "wellness-complete", "participation"],
+  performance: ["body-performance", "rpe-missing", "session-load", "wellness-complete", "participation", "leadership"],
 };
 
 function project(ctx, row) {
@@ -60,6 +62,7 @@ function project(ctx, row) {
 }
 
 async function collect(ctx, {
+  leadership = leadershipNotices,
   coach = coachNotices, health = healthNotices, training = trainingNotices,
   access = trainingAccess, completed = completedDates, personal = personalDates, schedule = scheduleNotices, listReminders,
 } = {}) {
@@ -67,6 +70,7 @@ async function collect(ctx, {
   const deps = ctx.canView("player-profiles") ? ctx.deps : { ...ctx.deps, participation: async () => null };
   const operations = [];
   if (ctx.agenda) operations.push(() => schedule(ctx));
+  if (ctx.role === "performance" && ctx.canView("idp")) operations.push(() => leadership(ctx));
   if (coachRoles.has(ctx.role)) {
     if (ctx.canView("idp")) operations.push(() => coach(ctx, { ...deps, includeFeedbackLinks: ctx.canView("player-profiles") }));
     if (ctx.canView("session-planner")) operations.push(async () => {

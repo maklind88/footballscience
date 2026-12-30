@@ -6,6 +6,8 @@ const {
 } = require("./_lib/supabase-admin.js");
 const { guardApiRequest } = require("./_lib/platform-security.js");
 const { handleIdpRequest } = require("./_lib/idp-database.js");
+const { leadershipWrite } = require("./_lib/idp-leadership.js");
+const { hasModulePermission } = require("../src/core/permission-matrix.cjs");
 
 module.exports = async (req, res) => {
   sendCorsHeaders(res);
@@ -23,7 +25,10 @@ module.exports = async (req, res) => {
 
   const security = guardApiRequest(req, res, {
     route: "/api/idp",
-    moduleId: "idp",
+    // The Performance lead needs IDP visibility, Performance write permission
+    // and IDP workspace access. Each handler also checks the team assignment.
+    moduleId: leadershipWrite(req, actor) && hasModulePermission(actor, "idp", "read")
+      ? "performance-room" : "idp",
     actor,
   });
   if (!security.ok) {

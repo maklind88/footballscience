@@ -80,6 +80,7 @@ export function createIdpApiService(context = {}) {
     loadTraining: (playerId = "") => request(`/api/idp?${new URLSearchParams({ action: "training", playerId })}`),
     decideTraining: (playerId, body) => request(`/api/idp?${new URLSearchParams({ action: "training", playerId })}`, { method: "POST", body }),
     loadDashboard: () => request("/api/idp?action=dashboard"),
+    saveLeadershipGoal: body => request("/api/idp?action=leadership-goal", { method: "POST", body }),
     loadPlayer: (playerId) => request(`/api/idp?action=player&playerId=${encodeURIComponent(playerId)}`),
     loadSync: (playerId = "") =>
       request(`/api/idp?action=sync${playerId ? `&playerId=${encodeURIComponent(playerId)}` : ""}`),

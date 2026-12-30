@@ -30,6 +30,7 @@ function setup({ links = [binding], structuredRows = [{ player_id: rosterId }], 
   const reads = [];
   const tables = { [accounts]: links, [structured]: structuredRows, [legacy]: legacyRows };
   const handler = createDevelopmentNotificationStatus({
+    readReplies: async () => [],
     env, config: () => true, now: () => new Date(now),
     queryRows: async (table, query) => {
       reads.push({ table, query });
@@ -51,6 +52,15 @@ async function request(handler, { auth = `Bearer ${secret}`, body = { since, pla
   await handler(req, res);
   return { status: res.statusCode, body: res.body };
 }
+
+test("only the latest scoped Leadership reply reaches the bound player, without its text", async () => {
+  const latest = { playerId, goalId:focusId, publishedAt:now, kind:"leadership-reply" };
+  const readReplies = async () => [{...latest, message:"private"}, {...latest,playerId:otherId}, {...latest,publishedAt:since}];
+  const { handler } = setup({ readReplies });
+  assert.deepEqual((await request(handler)).body.shares,[latest]);
+  assert.deepEqual((await request(setup({ readReplies, roster:[] }).handler)).body.shares,[]);
+  assert.deepEqual((await request(setup({ readReplies, structuredRows:[] }).handler)).body.shares,[latest]);
+});
 
 test("shares only the canonical bell publication and a canonical UTC timestamp", async () => {
   const { handler, reads } = setup({

@@ -1,4 +1,5 @@
 import { createIdpSquadVisibility } from "./idp-squad-visibility.mjs";
+import { leadershipAccess } from "./idp-leadership.mjs";
 import { createIdpGoalActions } from "./idp-goal-actions.mjs";
 import { createClipBankEditActions } from "./idp-clip-bank-edit-actions.mjs";
 import { buildIdpDashboardFromSquadState, findSquadPlayer, buildLegacyPlayerDetail } from "./idp-adapter.mjs";
@@ -33,12 +34,13 @@ export function createIdpActions({ store, api, context = {} }) {
 
   async function loadDashboard() {
     const fallback = buildIdpDashboardFromSquadState(getSquadState());
-    store.setState({ ui: { loading: true, error: "" }, dashboardPlayers: roster.visible(fallback) });
+    store.setState({ ui: { loading: true, error: "" }, leadership: null, dashboardPlayers: roster.visible(fallback) });
     try {
       const payload = await api.loadDashboard();
       const dashboardPlayers = normalizeDashboardPayload(payload, fallback);
       store.setState({
         dashboardPlayers: roster.visible(dashboardPlayers.length ? dashboardPlayers : fallback),
+        leadership: leadershipAccess(payload),
         sync: normalizeSyncPayload(payload),
         ui: { loading: false, error: "", selectedPlayerId: store.getState().ui.selectedPlayerId || "" },
       });
@@ -153,6 +155,7 @@ export function createIdpActions({ store, api, context = {} }) {
     const fallbackDetail = fallbackPlayer ? buildLegacyPlayerDetail(fallbackPlayer) : null;
     store.setState({
       dashboardPlayers: roster.visible(dashboardPlayers.length ? dashboardPlayers : fallback),
+      leadership: leadershipAccess(dashboardPayload),
       ...(playerPayload ? { playerDetail: normalizePlayerPayload(playerPayload, fallbackDetail) } : {}),
       sync: normalizeSyncPayload(dashboardPayload),
       ...(background ? {} : { ui: { error: "" } }),

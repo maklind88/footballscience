@@ -53,7 +53,7 @@ function createPlayerIdpFeedbackHandler({
 
     const fields = { ...binding, p_feedback_id: submitted.id, p_message: submitted.message };
     const saved = submitted.context || submitted.parentId
-      ? await rpc("submit_player_idp_reflection", { ...fields,
+      ? await rpc(submitted.leadership ? "submit_player_leadership_reflection" : "submit_player_idp_reflection", { ...fields,
         p_context: submitted.context ?? null, p_parent_id: submitted.parentId ?? null })
       : await rpc("submit_player_idp_feedback", fields);
     if (saved?.state === "missing") return fail(409, "This item is no longer available. Refresh to check the latest updates.");

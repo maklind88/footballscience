@@ -1,4 +1,5 @@
 const destinations = new Map([
+  ["leadership", "idp"],
   ["reflections", "idp"], ["idp-reviews", "idp"], ["idp-training", "idp"],
   ["body-medical", "medical-team"], ["medical-followup", "medical-team"], ["rtp-review", "medical-team"],
   ["body-performance", "performance-room"], ["wellness-complete", "performance-room"],
@@ -19,6 +20,10 @@ function press(button) {
 }
 
 function idpSteps(root, id, row) {
+  if (row.kind === "leadership") return [() => {
+    press(root.querySelector("button[data-idp-back-overview]"));
+    return press(root.querySelector('button[data-idp-overview-mode="leadership"]'));
+  }];
   const training = row.kind === "idp-training";
   const player = (training || row.kind === "reflections") && row.playerId;
   return [

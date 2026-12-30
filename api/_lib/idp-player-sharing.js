@@ -174,6 +174,16 @@ function projectSharingRecords(value, focusIds, kind) {
     const details = kind === "goal"
       ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
       : { observedAt: boundedText(item.observedAt, 40) };
+    if (details.isLeadership) {
+      const coach = boundedText(item.leadershipCoach?.name,180);
+      const creator = boundedText(item.assignedBy?.name,180);
+      const prompt = boundedText(item.reflectionPrompt,400);
+      if (coach && !coach.includes("@") && item.leadershipCoach.role === "Head of Leadership") {
+        details.leadershipCoach = { name:coach, role:item.leadershipCoach.role };
+      }
+      if (creator && !creator.includes("@")) details.assignedBy = { name:creator };
+      if (prompt) details.reflectionPrompt = prompt;
+    }
     return [{ ...card, ...details, ...projectPublicationReceipt(item), focusId: item.focusId }];
   });
 }

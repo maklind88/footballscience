@@ -17,6 +17,7 @@ const { gameModelActionMetadata } = require("./idp-game-model-action.js");
 const { clipsShareIdpMoment } = require("./idp-clip-bank-moments.js");
 const { handleIdpPlayerPublication } = require("./idp-player-publication.js");
 const { handleIdpPlayerSharing } = require("./idp-player-sharing.js");
+const { leadershipDashboard, saveLeadershipGoal } = require("./idp-leadership.js");
 const { handleIdpPlayerHistory } = require("./idp-player-history.js");
 const { archiveFields, handleIdpArchive } = require("./idp-archive.js");
 const { handleStaffFeedbackVideo, handleProfileFeedback } = require("./idp-staff-feedback-video.js");
@@ -589,7 +590,8 @@ async function listDashboard(query, actor) {
       overallStatus: dashboardStatus(profile, focus, newClipCount),
     };
   });
-  return { ok: true, payload: { schema: IDP_SCHEMA, players, sync: sync.payload } };
+  const leadership = await leadershipDashboard(actor, players);
+  return { ok: true, payload: { schema: IDP_SCHEMA, players, sync: sync.payload, ...leadership } };
 }
 
 async function getPlayerDevelopment(query, actor) {
@@ -1810,6 +1812,15 @@ function statusPayload(actor) {
 
 async function handleIdpRequest(req, res, actor) {
   const url = new URL(req.url || "/api/idp", "https://footballscience.local");
+  if (url.searchParams.get("action") === "leadership-goal") {
+    res.setHeader("Cache-Control","private, no-store");
+    if (req.method !== "POST") return sendJson(res,405,{ok:false,reason:"Method not allowed."});
+    if (url.searchParams.size !== 1 || !/^application\/json(?:\s*;|$)/i.test(req.headers?.["content-type"] || "")) {
+      return sendJson(res,400,{ok:false,reason:"Send one assignment as JSON."});
+    }
+    const result = await saveLeadershipGoal(actor, await parseJsonBody(req,{maxBytes:12288}));
+    return sendJson(res,result.status,result.payload);
+  }
   if (url.searchParams.get("action") === "archive") {
     res.setHeader("Cache-Control", "private, no-store");
     if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false, reason: "Method not allowed." });

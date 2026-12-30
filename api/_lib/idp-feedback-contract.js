@@ -42,6 +42,7 @@ function feedbackContext(value, receipt = false) {
 function feedbackSubmission(value) {
   if (!record(value) || !validId(value.id) || !feedbackMessage(value.message)) return null;
   const result = { id: value.id.toLowerCase(), message: feedbackMessage(value.message) };
+  if (value.leadership === true && value.context?.kind === "goal") result.leadership = true;
   if (Object.hasOwn(value, "context")) {
     result.context = feedbackContext(value.context);
     if (!result.context) return null;
@@ -61,6 +62,7 @@ function projectMessage(value) {
 
 function projectFeedbackEntry(entry) {
   const projected = projectMessage(entry);
+  if (entry.leadership === true && entry.context?.kind === "goal") projected.leadership = true;
   if (validTime(entry.staffSeenAt)) projected.staffSeenAt = entry.staffSeenAt;
   if (entry.context != null) {
     projected.context = feedbackContext(entry.context, true);
@@ -70,7 +72,9 @@ function projectFeedbackEntry(entry) {
     if (!Array.isArray(entry.replies)) throw new Error("Invalid IDP conversation.");
     projected.replies = entry.replies.map((reply) => {
       if (!["coach", "player"].includes(reply?.author)) throw new Error("Invalid IDP reply author.");
-      return { ...projectMessage(reply), author: reply.author };
+      const name = projected.leadership && reply.author === "coach" && typeof reply.authorName === "string"
+        && !reply.authorName.includes("@") && reply.authorName.trim().slice(0,180);
+      return { ...projectMessage(reply), author: reply.author, ...(name ? { authorName: name } : {}) };
     });
   }
   return projected;

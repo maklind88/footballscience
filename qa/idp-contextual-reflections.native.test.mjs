@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { id, statementOutcome, syntheticPostgres } from "./helpers/relations-permissions-postgres.mjs";
 
@@ -29,19 +29,45 @@ const migrations = [
   "20261224061644_idp_contextual_reflections.sql",
 ];
 
-test("IDP reflections retain exact shared moments, scoped replies, receipts and history", async (t) => {
+const migrationDirectory = new URL("../supabase/migrations/", import.meta.url);
+
+function migrationBySuffix(suffix) {
+  const files = readdirSync(migrationDirectory).filter(name => name.endsWith(suffix));
+  assert.equal(files.length, 1, `Expected one migration ending in ${suffix}`);
+  return files[0];
+}
+
+async function reflectionDatabase(t, extraMigrations = []) {
   const db = await syntheticPostgres();
   t.after(() => db.close());
   const sql = query => db.pg.sql(db.source, query);
-  const run = async statement => JSON.parse((await sql(`set role service_role; ${statement};`)).trim() || "null");
   await sql(`alter table auth.users add column email text, add column email_confirmed_at timestamptz,
     add column deleted_at timestamptz, add column banned_until timestamptz,
     add column raw_app_meta_data jsonb, add column is_sso_user boolean;`);
-  for (const migration of migrations) {
-    await sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
+  for (const migration of [...migrations, ...extraMigrations].sort()) {
+    try { await sql(readFileSync(new URL(migration, migrationDirectory), "utf8")); }
+    catch (cause) { throw new Error(`IDP migration failed: ${migration}`, { cause }); }
   }
+  await sql("grant select on public.platform_organizations to service_role;");
+  return { db, sql };
+}
+
+test("Leadership routes shared goals, reflections, replies and unread status to the assigned head", async (t) => {
+  const { sql } = await reflectionDatabase(t, [
+    "20260702124301_chat_web_push_notifications.sql",
+    "20261201163733_staff_player_feedback_notifications.sql",
+    "20261207181929_idp_feedback_assigned_coach_push.sql",
+    migrationBySuffix("_idp_leadership_reflections.sql"),
+    migrationBySuffix("_idp_leadership_workspace.sql"),
+  ]);
+  await sql(readFileSync(new URL("./leadership-db-acceptance.sql", import.meta.url), "utf8"));
+  assert.equal((await sql("select count(*) from app_private.idp_leadership_assignments")).trim(), "0");
+});
+
+test("IDP reflections retain exact shared moments, scoped replies, receipts and history", async (t) => {
+  const { db, sql } = await reflectionDatabase(t);
+  const run = async statement => JSON.parse((await sql(`set role service_role; ${statement};`)).trim() || "null");
   await sql(`
-    grant select on public.platform_organizations to service_role;
     update public.platform_organizations set metadata = '{"legacyOrganization":"football-science-live"}' where id = '${id(101)}';
     update public.platform_teams set metadata = '{"legacyTeamId":"team-north-carolina-courage"}' where id = '${id(301)}';
     insert into auth.users (id,email_confirmed_at,raw_app_meta_data) values

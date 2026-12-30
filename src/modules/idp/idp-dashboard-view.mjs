@@ -20,6 +20,7 @@ import {
 import { coachLabel, statusTone } from "./idp-status-presentation.mjs";
 import { reviewContext } from "./idp-review.mjs";
 import { activeFocusStatuses } from "./domain/idp-focus-selection.mjs";
+import { leadershipSelected, renderLeadershipBoard, renderLeadershipSwitch } from "./idp-leadership.mjs";
 
 function renderFilterDropdown({
   filter = "",
@@ -139,6 +140,7 @@ export function renderWorkspaceHeader(state = {}, canEdit = false, options = {},
           <span class="workspace-top-card__club">${escapeHtml(teamName)}</span>
         </div>
       </div>
+      ${renderLeadershipSwitch(state, options)}
     </header>
   `;
 }
@@ -335,6 +337,7 @@ function renderStageQuickActions(canEdit = false, focusId = "", idpInactive = fa
 }
 
 export function renderOverviewBoard(state = {}, ui = defaultUiState, options = {}) {
+  if (leadershipSelected(state, options)) return renderLeadershipBoard(state, ui);
   const ownerItems = ownerFilterItems(options);
   const ownerValues = new Set(ownerItems.map((item) => item.value));
   const normalizedUi = {

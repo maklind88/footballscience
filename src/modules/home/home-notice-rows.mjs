@@ -5,6 +5,7 @@ import { resolveLeaderboardProfilePhoto } from "../leaderboard/leaderboard-ui-he
 const coach = ["admin", "coach", "team-admin", "club-admin"];
 // Only informational changes have a read receipt. Actions follow their source's completion state.
 const kinds = new Map([
+  ["leadership", [["performance"], "idp", "feedback", "hot", "Open Leadership", true, 0]],
   ["reflections", [coach, "idp", "feedback", "hot", "Open IDP", true, 0]],
   ["training-review", [coach, "session-planner", "review", "due", "Reflect", true, 1]],
   ["idp-training", [coach, "idp", "idp", "due", "Open Player Board", true, 2]],
@@ -27,6 +28,7 @@ function copy(item, today) {
   const players = count + " player" + plural;
   const day = date === today ? "Today" : formatHomeDate(date);
   switch (kind) {
+    case "leadership": return [players + " shared leadership feedback", "FS Player · Unread reflections"];
     case "training-review": {
       const session = date === today ? "Today’s training" : "Training · " + day;
       const range = item.start && item.end ? " · " + item.start + "–" + item.end : "";

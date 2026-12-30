@@ -123,6 +123,23 @@ test("Only the selected staff audience and authorized notice fields survive proj
   }
 });
 
+test("Leadership notice counts active players returned by the assignment check only", async () => {
+  const ctx = await context("performance");
+  ctx.platform.actor.profile.title = "Head of Leadership";
+  const sources = { health: async () => [], schedule: async () => [] };
+  ctx.deps.rpc = async (name, args) => {
+    expect(name).toBe("unread_idp_leadership_players");
+    expect(args).toEqual({ p_actor_id: id, p_team_id: teamId, p_organization_id: organizationId });
+    return ["a", "a", "b", "unknown"];
+  };
+  ctx.deps.readIdpRoster = async () => [{ id: "a" }, { id: "b", archived: true }, { id: "c" }];
+  expect(await collect(ctx, sources)).toMatchObject({
+    partial: false, notices: [{ kind: "leadership", count: 1 }],
+  });
+  ctx.deps.rpc = async () => [];
+  expect((await collect(ctx, sources)).notices).toEqual([]);
+});
+
 test("A failed agenda cannot suppress an outstanding training review, and completion removes it", async () => {
   const ctx = await context("coach", { loadAgenda: denied });
   ctx.deps.checkCoach = async () => ({ ok: false, status: 403 });

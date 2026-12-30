@@ -2,6 +2,7 @@ const { isUuid } = require("./leaderboard-contract.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 const { resolvePerformanceTeam } = require("./performance-load-sources.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
+const { isHead } = require("./idp-leadership.js");
 
 const coachRoles = new Set(["admin", "club-admin", "team-admin", "coach"]);
 const unavailable = { ok: false, status: 503, reason: "Player feedback notifications are temporarily unavailable." };
@@ -10,13 +11,14 @@ const forbidden = { ok: false, status: 403, reason: "An active coaching account 
 async function playerFeedbackPreference(actor, subscriptionId, enabled, {
   readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam, rpc = callCheckinRpc,
 } = {}) {
-  if (actor?.status !== "active" || !isUuid(actor.id) || actor.playerOnly || !coachRoles.has(actor.role)) return forbidden;
+  if (actor?.status !== "active" || !isUuid(actor.id) || actor.playerOnly || (!coachRoles.has(actor.role) && actor.role !== "performance")) return forbidden;
   if (!isUuid(subscriptionId)) return { ok: false, status: 400, reason: "Choose a valid device." };
   try {
     const platform = await readScope(actor);
     if (!platform.ok) return platform.status >= 500 ? unavailable : forbidden;
     const scope = await resolveTeam(platform, "read");
     if (!scope) return forbidden;
+    if (actor.role === "performance" && !await isHead(actor,scope,rpc)) return forbidden;
     const value = await rpc("staff_player_feedback_push_preference", {
       p_user_id: actor.id,
       p_organization_id: scope.organizationId,

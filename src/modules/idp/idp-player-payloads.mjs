@@ -107,6 +107,7 @@ function normalizeDashboardEntry(entry = {}, fallbackEntry = {}) {
     newClipCount: numberOrFallback(entry.newClipCount, fallbackEntry.newClipCount),
     nextAction: inactive ? "IDP inactive" : focus ? nextAction : "Create current focus",
     overallStatus: inactive ? "No Active IDP" : focus ? overallStatus : "No Active Focus",
+    ...(Array.isArray(entry.leadershipGoals) ? { leadershipGoals: entry.leadershipGoals } : {}),
   };
 }
 

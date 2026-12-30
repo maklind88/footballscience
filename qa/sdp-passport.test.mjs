@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applyCommand } from "../src/modules/sdp/domain.mjs";
 import { asPlan } from "../src/modules/sdp/library.mjs";
-import { inPeriod, passport, passportEntries, periodOptions, seasonSummary } from "../src/modules/sdp/passport.mjs";
+import { exportSections, inPeriod, passport, passportEntries, periodOptions, seasonSummary } from "../src/modules/sdp/passport.mjs";
 import { selectStaff } from "../src/modules/sdp/selectors.mjs";
 
 const before = "2026-07-31", first = "2026-08-01", last = "2027-05-31", after = "2027-06-01";
@@ -121,4 +121,41 @@ test("Future experiment starts and promises are selectable even in years with no
   assert.match(seasonSummary(model, row, "2028"), /Test the plan/);
   assert.match(seasonSummary(model, row, "2029"), /Replay the clip/);
   assert.doesNotMatch(seasonSummary(model, row, season.id), /Test the plan|Replay the clip/);
+});
+
+test("A selected focus also scopes milestones, counts, quotes, experiments and print choices", () => {
+  const linked = ["a","b",""].map((areaId,i) => ({areaId,date:last,ref:i?"HIDDEN":"Matched"}));
+  const {model,row}=fixture({
+    profile:{ambitions:"HIDDEN general profile"},
+    areas:[{id:"a", name:"Earlier <focus>", archivedAt:last},{id:"b", name:"HIDDEN area"}],
+    history:linked.map(item=>({...item, type:"Milestone",title:item.ref+" milestone"})),
+    observations:linked,
+    meetings:linked.map((item,i)=>({...item,id:"m"+i,templateId:"monthly",status:"completed",
+      voiceNext:item.ref+" answer", actions:item.ref+" action",decisions:item.ref+" decision",notes:"PRIVATE"})),
+    experiments:linked.map(item=>({...item,status:"active",startDate:first,title:item.ref+" experiment",reviewDate:last})),
+    commitments:linked.map(item=>({...item,status:"open",dueDate:last,action:item.ref+" task"})),
+  });
+  const html=seasonSummary(model,row,season.id,"a");
+  assert.match(html,/Focus · Earlier &lt;focus&gt;/);
+  assert.match(html,/Completed conversations · 1 .*Observations · 1/);
+  assert.doesNotMatch(html,/PRIVATE|HIDDEN/);
+  const {sections}=exportSections(model,row,season.id,"a");
+  const items=sections.flatMap(s=>s.entries);
+  for (const what of ["milestone","answer","experiment","task"]) {
+    assert.ok(items.some(i=>i.text.includes("Matched "+what)));
+  }
+  assert.equal(items.find(i=>i.text.includes("Matched answer")).checked,false);
+  assert.ok(items.some(i=>i.text==="Decision · Matched decision\nAction · Matched action"));
+  assert.doesNotMatch(JSON.stringify(items),/HIDDEN|PRIVATE/);
+  assert.deepEqual(exportSections(model,row,season.id,"missing").sections,[]);
+  assert.match(seasonSummary(model,row,season.id),/HIDDEN area/);
+  assert.equal(row.plan.meetings.length,3);
+});
+
+test("Single decisions and actions remain readable without repeated or empty labels", () => {
+  for (const [actions,decisions] of [["Plan",""],["","Plan"],["Plan","Plan"]]) {
+    const {row}=fixture({meetings:[{status:"completed",date:last,templateId:"monthly",actions,decisions}]});
+    const [group]=passportEntries(row.plan,()=>true);
+    assert.deepEqual(group.fields[4].map(i=>i.text),["Plan"]);
+  }
 });

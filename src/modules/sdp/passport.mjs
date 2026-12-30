@@ -51,7 +51,11 @@ export function passportEntries(plan, includes, focus = "") {
   }
   for (const m of plan.meetings.filter(m => m.status === "completed")) {
     record(m.areaId, m.date, 3, m.discovery);
-    record(m.areaId, m.date, 4, m.actions || m.decisions);
+    // One review choice keeps both parts of the same agreement together.
+    const decision = m.decisions?.trim(), action = m.actions?.trim();
+    const agreement = decision && action && decision !== action ?
+      "Decision · " + decision + "\nAction · " + action : decision || action;
+    record(m.areaId, m.date, 4, agreement);
   }
   for (const c of plan.commitments.filter(c => c.status === "open")) record(c.areaId, c.dueDate, 4, "Due · " + c.action);
   return [...groups].map(([id, columns]) => {
@@ -80,22 +84,41 @@ export function passport(model, row, filters) {
   </section>`;
 }
 
-export function exportSections(model, row, key) {
+// Apply the same focus before generating selection keys, counts and PDF data.
+// Staff Voice and milestones also read the plan outside the passport cards.
+function reportData(model, row, key, focus) {
   const includes = inPeriod(model, key);
-  return { name: row.staff.name, sections: storySections(row.plan, passportEntries(row.plan, includes), includes) };
+  const source = row.plan;
+  const area = focus && source.areas.find(a => a.id === focus);
+  const belongs = item => Boolean(area) && item.areaId === focus;
+  const plan = focus ? {
+    profile: {}, areas: area ? [area] : [],
+    history: source.history.filter(belongs), meetings: source.meetings.filter(belongs),
+    experiments: source.experiments.filter(belongs), commitments: source.commitments.filter(belongs),
+    observations: source.observations.filter(belongs),
+  } : source;
+  const groups = passportEntries(plan, includes);
+  const focusName = focus ? area?.name || "Unavailable focus" : "";
+  const sections = storySections(plan, groups, includes);
+  return { plan, includes, groups, focusName, sections };
 }
 
-export function seasonSummary(model, row, selection) {
+export function exportSections(model, row, key, focus = "") {
+  const { sections, focusName } = reportData(model, row, key, focus);
+  return { name: row.staff.name, sections, focusName };
+}
+
+export function seasonSummary(model, row, selection, focus = "") {
   const current = model.seasons?.find(s => isDateInHomeSeason(model.today, s));
   const key = selection || current?.id || model.today.slice(0, 4);
-  const { staff, plan } = row;
-  const includes = inPeriod(model, key);
-  const groups = passportEntries(plan, includes);
+  const { staff } = row;
+  const { plan, includes, groups, focusName, sections } = reportData(model, row, key, focus);
   const meetings = plan.meetings.filter(m => m.status === "completed" && includes(m.date)).length;
   const observations = plan.observations.filter(o => includes(o.date)).length;
   return `<div class="sd-person">${avatar(staff)}<div><h3>${e(staff.name)}</h3><small>${e(row.role)}</small></div></div>
-    ${select("passportSeason", "Season", periodOptions(model, plan), key)}
-    ${storyPicker(storySections(plan, groups, includes))}
+    ${focusName ? `<p><strong>Focus · ${e(focusName)}</strong></p>` : ""}
+    ${select("passportSeason", "Season", periodOptions(model, row.plan), key)}
+    ${storyPicker(sections)}
     <div class="sd-passport sd-report">
       <span class="sd-eyebrow">Season Story · Annual conversation</span>
       <p>Completed conversations · ${meetings} &nbsp; Observations · ${observations}</p>

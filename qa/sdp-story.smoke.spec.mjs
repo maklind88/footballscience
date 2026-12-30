@@ -60,3 +60,55 @@ test("Season Story prints only reviewed entries from the chosen person and perio
   await expect(root.locator("iframe")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("Filtered Season Story keeps the focus and both parts of the agreement through preview and period changes",async({page})=>{
+  const {root,dialog,click,data,errors}=await setup(page);
+  const date=formatScheduleDateValue(new Date());
+  const area={id:"a",slot:"primary",name:"Feedback",status:"Progressing",startDate:date,reviewDate:date};
+  const meeting={id:"m",areaId:"a",date,status:"completed",templateId:"monthly",time:"09:00",
+    decisions:"Keep the same warm-up.",actions:"Bring the clips.",voiceSupport:"Listen & wait."};
+  data.plans[staffId]={version:1,areas:[area,{...area,id:"b",slot:"secondary",name:"Other area"}],
+    history:[
+      {date,type:"Area",title:"Focus identified",areaId:"a",startingPoint:"Ask the players."},
+      {date,type:"Area",title:"Focus identified",areaId:"b",startingPoint:"Other baseline"},
+      {date,type:"Milestone",areaId:"b",title:"Other milestone"},
+    ], observations:[{areaId:"b",date,observation:"Other observation"}],
+    meetings:[meeting,{...meeting,id:"q",areaId:"b",actions:"Other action",voiceSupport:"Other quote"}]};
+  await click("Refresh");
+  await expect(root.locator(".sd-dashboard")).toBeVisible();
+  await click("Staff");
+  await root.getByRole("button",{name:/QA Assistant/}).click();
+  await root.getByText(/^Development Passport & history/).first().click();
+  await root.getByText("Filter development journey").click();
+  await root.locator("select[name=focus]").selectOption("a");
+  await expect(root.locator(".sd-passport")).not.toContainText("Other baseline");
+  await click("Season summary");
+  for (const period of ["season",date.slice(0,4)]) {
+    const select=dialog.locator("[name=passportSeason]");
+    if (period!=="season") {
+      await expect(select).toBeDisabled();
+      await click("Edit selection",dialog);
+      await click("Back",dialog);
+      await select.selectOption(period);
+    }
+    await expect(select).toHaveValue(period);
+    await expect(dialog).toContainText("Focus · Feedback");
+    await expect(dialog).toContainText(/Completed conversations · 1.*Observations · 0/);
+    await expect(dialog).not.toContainText(/Other (baseline|quote|area|milestone|action)/);
+    await click("Review PDF",dialog);
+    await expect(dialog.getByLabel(/Listen & wait/)).not.toBeChecked();
+    await expect(dialog.getByLabel(/Ask the players/)).toBeChecked();
+    await click("Preview selection",dialog);
+    const preview=dialog.locator("iframe");
+    await expect(preview).toBeVisible();
+    const html=await preview.getAttribute("srcdoc");
+    expect(html).toContain("Feedback");
+    expect(html).toContain("Ask the players.");
+    expect(html).toContain("Decision · Keep the same warm-up.");
+    expect(html).toContain("Action · Bring the clips.");
+    expect(html).not.toMatch(/Other (baseline|quote|area|milestone|action)|Listen &amp; wait/);
+  }
+  await click("Close",dialog);
+  await expect(root.locator("select[name=focus]")).toHaveValue("a");
+  expect(errors).toEqual([]);
+});

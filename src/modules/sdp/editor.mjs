@@ -19,7 +19,7 @@ export async function discard(editor) {
   });
 }
 
-export function showEditor(root, model, type, ref, person, getSchedule) {
+export function showEditor(root, model, type, ref, person, getSchedule, reportFocus = "") {
   const launch = type === "conversation";
   if (launch) type = "meeting";
   const isMeeting = type === "meeting" || type === "prepare";
@@ -45,7 +45,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       return;
     }
     const [title, body, save = "Save", extra = ""] = isMeeting ?
-      meetingContents(model, editor.row, ref, getSchedule) : formContents(model, editor.row, type, ref);
+      meetingContents(model, editor.row, ref, getSchedule) : formContents(model, editor.row, type, ref, reportFocus);
     const calendar = isMeeting && ref && ref !== "new" && save ? button("calendar", "Add to calendar") : "";
     el.innerHTML = `<form autocomplete="off">
       <header class="sd-line"><div><h2 id="sd-editor-title">${e(title)}</h2>
@@ -73,7 +73,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   }
   draw();
   el.showModal();
-  if (type === "passport") bindStory(el, key => exportSections(model, editor.row, key));
+  if (type === "passport") bindStory(el, key => exportSections(model, editor.row, key, reportFocus));
   if (isMeeting) {
     bindPriorities(editor);
     bindConversation(editor, model, launch);
@@ -109,7 +109,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       el.querySelector("[data-observed]").textContent = value === model.today ? "Today" : displayDate(value);
     }
     if (name === "passportSeason") {
-      el.querySelector(".sd-fields").innerHTML = seasonSummary(model, editor.row, value);
+      el.querySelector(".sd-fields").innerHTML = seasonSummary(model, editor.row, value, reportFocus);
       el.querySelector("[name=passportSeason]").focus();
       return;
     }

@@ -95,8 +95,9 @@ export function bindStory(el, getSections) {
     preview.replaceChildren();
     if (mode === "preview") {
       const selected = new Set([...selection.querySelectorAll("[data-entry]:checked")].map(i => i.dataset.entry));
-      const { name, sections } = getSections(season.value);
-      const html = storyDocument(name, season.selectedOptions[0].textContent, sections, selected);
+      const { name, sections, focusName } = getSections(season.value);
+      const period = [season.selectedOptions[0].textContent, focusName].filter(Boolean).join(" · ");
+      const html = storyDocument(name, period, sections, selected);
       if (!html) { error.textContent = "Choose at least one entry."; return; }
       preview.innerHTML = `<div class="sd-tools"><button type="button" data-story-action="select">Edit selection</button>
         <button type="button" class="primary" disabled data-story-action="print">Print / Save PDF</button></div>

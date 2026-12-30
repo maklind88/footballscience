@@ -78,9 +78,9 @@ export function commitmentFields(plan, today, prefix = "") {
       field(id("dueDate"), "Due date", today, "date", "required")) + focusSelect(plan, "", id("areaId"));
 }
 
-export function formContents(model, row, type, ref) {
+export function formContents(model, row, type, ref, reportFocus) {
   if (["competency", "competencyEdit", "taxonomy", "template"].includes(type)) return libraryDialog(model, type, ref);
-  if (type === "passport") return ["Season summary", seasonSummary(model, row, ref), ""];
+  if (type === "passport") return ["Season summary", seasonSummary(model, row, ref, reportFocus), ""];
   if (type === "leadershipFocus") return focusEditor(model, ref);
   if (type === "leadership") return ["My leadership", leadershipSummary(model, ref || undefined), ""];
   const { plan, staff } = row;

@@ -102,7 +102,7 @@ export function mount(host, context) {
   function open(type, ref, id) {
     const period = type === "leadershipFocus" && editor?.el.querySelector("[name=leadershipSeason]")?.value;
     close();
-    editor = showEditor(root, model, type, ref, id, getSchedule);
+    editor = showEditor(root, model, type, ref, id, getSchedule, type === "passport" ? state.filters.focus : "");
     if (period) editor.returnPeriod = period;
     editor.el.addEventListener("cancel", event => {
       event.preventDefault();

@@ -360,7 +360,10 @@ export function getController(activeRuntime = {}) {
       },
     },
     undoSessionPlannerBoardHistory: () => getBoardHistory(activeRuntime).undo("tactical"),
-    onSelectionChange: () => syncIdpBoardToolbox(getRoot(activeRuntime), getIdpPlayerBoardRuntimeUi(activeRuntime), getCurrentBlock(activeRuntime)),
+    onSelectionChange: () => {
+      syncIdpBoardToolbox(getRoot(activeRuntime), getIdpPlayerBoardRuntimeUi(activeRuntime), getCurrentBlock(activeRuntime));
+      activeRuntime.idpEditorTimeline?.refresh();
+    },
     win: activeRuntime.context?.win || globalThis,
     writeSessionPlannerState: () => persistBlockToDetail(activeRuntime),
     getLocalState: () => createLocalState(activeRuntime),
@@ -463,6 +466,12 @@ export function deleteFrame(activeRuntime = {}) {
   const nextFrames = frames.filter((frame) => frame.id !== block.tacticalActiveFrameId);
   const nextFrame = nextFrames[Math.min(activeIndex, nextFrames.length - 1)] || nextFrames[0];
   commitFrames(activeRuntime, nextFrames, nextFrame.id);
+}
+
+export function resetAnimation(runtime) {
+  if (!canEdit(runtime)) return;
+  const frames = syncActiveFrame(getCurrentBlock(runtime));
+  if (frames.length > 1) commitFrames(runtime, [frames[0]], frames[0].id);
 }
 
 export function setBoardOpen(activeRuntime = {}, isOpen = false) {

@@ -18,6 +18,7 @@ import { renderIdpWorkspace as renderMarkup } from "./idp-renderer.mjs";
 import { getSquadFacts } from "./idp-bio-pitch.mjs";
 import { getConversation, syncConversation } from "./idp-profile-conversation.mjs";
 import { retainIdpBoardPreview, mountIdpBoardPreview } from "./idp-board-preview.mjs";
+import { mountIdpEditorTimeline } from "./idp-board-timeline.mjs";
 import { updateIdpWorkspaceMarkup } from "./idp-workspace-paint.mjs";
 import { mountIdpFormDialog } from "./idp-form-dialog.mjs";
 import { mountIdpFocusDialog, restoreIdpActionTrigger } from "./idp-focus-controls.mjs";
@@ -306,6 +307,7 @@ function paint(activeRuntime = runtime) {
     activeRuntime.clipPreviewTrigger = null;
   }
   bindIdpPlayerBoardEvents(activeRuntime);
+  mountIdpEditorTimeline(activeRuntime, root);
 }
 
 function ensureRuntime(context = {}) {

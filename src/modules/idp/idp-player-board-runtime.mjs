@@ -356,6 +356,7 @@ export function handleIdpPlayerBoardKeydown(event, activeRuntime = {}) {
     return true;
   }
   if (!ui.idpPlayerBoardOpen) return false;
+  if (activeRuntime.idpEditorTimeline?.isPreviewing() || event.target?.closest?.(".platform-confirm-dialog")) return false;
   const tab = event?.target?.closest?.("[data-idp-board-tool-group]");
   if (tab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
     event.preventDefault();
@@ -375,6 +376,7 @@ export function handleIdpPlayerBoardKeydown(event, activeRuntime = {}) {
     getBoardHistory(activeRuntime)[event.shiftKey ? "redo" : "undo"]("tactical");
     return true;
   }
+  if (event.target?.closest?.(".idp-board-timeline")) return false;
   if (key === "Escape") {
     event.preventDefault?.();
     closeTransientTacticalState(activeRuntime);

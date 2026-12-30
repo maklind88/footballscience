@@ -229,6 +229,9 @@ for (const { width, height } of [
     const timeline = modal.getByRole("group", { name: "Exercise animation" });
     const nextFrame = timeline.getByRole("button", { name: "Next frame", exact: true });
     for (let frame = 2; frame <= 8; frame++) await nextFrame.click();
+    await expect(timeline.locator("output")).toHaveText("Frame 8 / 8");
+    await expect(timeline.getByRole("slider", { name: "Animation position" })).toHaveValue("1");
+    await expect(nextFrame).toBeDisabled();
     await modal.getByRole("button", { name: "Close tacticalboard" }).click();
     await page.locator("[data-idp-board-open]").click();
     await expect(timeline.locator("output")).toHaveText("Frame 8 / 8");
@@ -240,7 +243,7 @@ for (const { width, height } of [
       timeline.getByRole("slider", { name: "Animation position" }),
       timeline.getByRole("combobox", { name: "Go to frame" }),
       nextFrame,
-      timeline.getByRole("button", { name: "Reset animation" }),
+      timeline.getByRole("button", { name: "Frame options" }),
     ]) {
       await expect(control).toBeInViewport({ ratio: 1 });
     }
@@ -253,6 +256,11 @@ for (const { width, height } of [
     expect(await timeline.evaluate((bar) => bar.scrollWidth - bar.clientWidth)).toBeLessThanOrEqual(1);
     expect(await modal.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath(`toolbox-timeline-${width}.png`) });
+    const options = timeline.getByRole("button", { name: "Frame options" });
+    await options.click();
+    await expect(timeline.getByRole("button", { name: "Reset animation" })).toBeInViewport({ ratio: 1 });
+    await options.press("Escape");
+    await expect(timeline.getByRole("button", { name: "Reset animation" })).toBeHidden();
     expect(errors).toEqual([]);
   });
 }

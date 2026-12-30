@@ -135,3 +135,26 @@ test("My leadership puts one unbooked colleague and my earliest promise before t
   await expect(dialog).not.toContainText("Already booked");
   expect(errors).toEqual([]);
 });
+
+test("An older open promise stays actionable until completion and then yields to the next one", async ({page}) => {
+  const {root, click, dialog, data, errors, save} = await setup(page);
+  const today = formatScheduleDateValue(new Date());
+  const task = {id:"earlier", action:"Previous season promise", dueDate:"2019-12-29", owner:"manager", managerId:data.actorId, status:"open"};
+  data.plans[staffId] = {version:1, commitments:[task, {...task, id:"recent", action:"This season promise", dueDate:today}]};
+  await click("Refresh");
+  await expect(root.getByText("Nothing due today")).toHaveCount(0);
+  await click("Staff");
+  const open = () => root.getByRole("button", {name:/My leadership/}).click();
+  await open();
+  const next = dialog.getByRole("region", {name:"My next steps"});
+  await expect(next).toContainText("Previous season promise");
+  await expect(next).toContainText("Overdue 29 Dec 2019");
+  await click("Follow up", next);
+  await expect(dialog).toContainText("Previous season promise");
+  await save();
+  expect(data.plans[staffId].commitments.find(c => c.id === "earlier").status).toBe("completed");
+  await open();
+  await expect(next).toContainText("This season promise");
+  await expect(next).not.toContainText("Previous season promise");
+  expect(errors).toEqual([]);
+});

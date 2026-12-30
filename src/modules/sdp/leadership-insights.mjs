@@ -37,12 +37,11 @@ export function leadershipSignals(model, entries, includes) {
       !strength ? "Ask for a strength they want to use more often. Observe it in the next session." :
         "Choose one thing to do differently and revisit it after your next conversation.");
   const contact = contacts.filter(c => !c.booked).sort((a,b) => a.date.localeCompare(b.date))[0];
-  const promise = entries.filter(r => r.kind === "open").sort((a,b) => a.date.localeCompare(b.date))[0];
-  return { quiet, oldest, overdue, strength, total, recurring, next, contact, promise };
+  return { quiet, oldest, overdue, strength, total, recurring, next, contact };
 }
 
-export function leadershipInsights(model, entries, includes) {
-  const { quiet, oldest, overdue, strength, total, recurring, next, contact, promise } = leadershipSignals(model, entries, includes);
+export function leadershipInsights(model, entries, includes, promise) {
+  const { quiet, oldest, overdue, strength, total, recurring, next, contact } = leadershipSignals(model, entries, includes);
   const checkIn = contact ? `<div class="sd-line">
     <div><strong>Check in with ${e(contact.name)}</strong>
     <small>${contact.date ? "Last recorded contact · " + displayDate(contact.date) : "No recorded contact this period"}</small></div>
@@ -64,7 +63,7 @@ export function leadershipInsights(model, entries, includes) {
     ${oldest.length ? `<details><summary>Recorded contact by person</summary>${lines([...oldest].sort((a,b) => a.name.localeCompare(b.name))
       .map(c => c.name + " · " + c.count))}</details>` : ""}
     ${promiseHistory(model, includes)}
-    <h4>My overdue promises · ${overdue.length}</h4>
+    <h4>Overdue promises in this period · ${overdue.length}</h4>
     ${overdue.length ? lines([...overdue].reverse().map(c => c.name + " · " + c.text + " · " + displayDate(c.date))) :
       "<p>No outstanding promises past their due date in this period.</p>"}
     <h4>Recurring themes in my reflections</h4>

@@ -68,3 +68,27 @@ test("Personal focuses and repeated postponements respect authorship, month, and
   assert.doesNotMatch(html, /SECRET/);
   assert.doesNotMatch(leadershipSummary(m, "2025"), /Listen before answering|Moved 2 times/);
 });
+
+test("Current priorities carry my oldest open promises forward without changing season totals or past periods", () => {
+  const older = {id:"old", owner:"manager", managerId:"lead", dueDate:"2025-09-01", action:"Prior promise", status:"open"};
+  const current = {...older, id:"now", dueDate:"2026-10-09", action:"Recent promise"};
+  const model = selectStaff({
+    actorId:"lead", privateNotes:{}, staff:[{id:"a", name:"Alex", canManage:true}],
+    seasons:[{id:"now", label:"Current", startsOn:"2026-08-01", endsOn:"2027-05-31"}],
+    plans:{a:{commitments:[current, older,
+      {...older, id:"done", action:"Old result", status:"completed", completedDate:"2025-09-02"},
+      {...older, id:"another", action:"Wrong manager", managerId:"other"},
+      {...older, id:"cancel", action:"Cancelled task", status:"cancelled"},
+      {...older, id:"later", action:"Later promise", dueDate:"2027-06-01"}]}}
+  }, "2026-12-30");
+  const now = leadershipSummary(model);
+  assert.match(now, /Prior promise[^]*Overdue 1 Sept? 2025[^]*data-ref="old"[^]*data-person="a"/);
+  assert.match(now, /Still to do · 2[^]*Prior promise[^]*Recent promise/);
+  assert.match(now, /Overdue promises in this period · 1/);
+  assert.doesNotMatch(now.split("Contact & promise details")[1].split("Reflections & history")[0], /Prior promise/);
+  assert.doesNotMatch(now, /Old result|Wrong manager|Cancelled task|Later promise/);
+  const past = leadershipSummary(model, "2025");
+  assert.match(past, /Old result/);
+  assert.doesNotMatch(past, /My next steps|Recent promise|Wrong manager|Cancelled task/);
+  assert.doesNotMatch(leadershipSummary(model, "2027"), /Prior promise|Recent promise/);
+});

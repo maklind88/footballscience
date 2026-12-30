@@ -53,22 +53,25 @@ export function leadershipSummary(model, selected) {
   const season = seasons.find(s => s.id === key);
   const includes = date => season ? isDateInHomeSeason(date, season) : date.startsWith(key);
   const visible = entries.filter(item => includes(item.date));
+  // Carry overdue work into the current view without changing the period's statistics.
+  const isCurrent = includes(model.today);
+  const outstanding = entries.filter(item => item.kind === "open" &&
+    (includes(item.date) || (isCurrent && item.date < model.today))).reverse();
   function group(kind, label, message) {
-    const records = visible.filter(item => item.kind === kind);
-    if (kind === "open") records.reverse();
+    const records = kind === "open" ? outstanding : visible.filter(item => item.kind === kind);
     return `<section class="sd-review"><h3>${label} · ${records.length}</h3>
       ${records.map(item => `<article>
         <small>${e(item.name)} · ${kind === "open" ? "Due " : ""}${displayDate(item.date)}</small>
         <p>${e(item.text)}</p></article>`).join("") || empty(message)}</section>`;
   }
-  const { priority, details } = leadershipInsights(model, visible, includes);
+  const { priority, details } = leadershipInsights(model, visible, includes, outstanding[0]);
   return `<span class="sd-eyebrow">Private · Only you</span>
     ${select("leadershipSeason", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], key)}
     ${priority}
     ${monthlyFocus(model, includes)}
     <details><summary>Contact & promise details</summary>${details}</details>
     <details><summary>Reflections & history</summary>
-    <p class="sd-hint">Reflections use the conversation date when available. Open commitments use their due date and completed ones use their completion date.</p>
+    <p class="sd-hint">Reflections use the conversation date when available. Completed promises use their completion date. The current period includes earlier promises still to do.</p>
     ${group("reflection", "My reflections", "After a conversation, choose Leadership reflection to add your own notes.")}
     ${group("open", "Still to do", "No open promises due in this period.")}
     ${group("completed", "What I followed through on", "No promises completed in this period.")}

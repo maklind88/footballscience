@@ -391,18 +391,6 @@
   padding: 3px 8px;
 }
 
-.idp-clip-bank-row__delivery.is-viewed > span {
-  background: #e4f3ef;
-  color: #115e59;
-}
-
-.idp-clip-bank-row__delivery > time {
-  color: var(--idp-muted, #667085);
-  font-size: .7rem;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
 .idp-clip-bank-row__actions {
   align-items: center;
   display: flex;
@@ -503,11 +491,6 @@ body.is-dark-mode :is(
 body.is-dark-mode :is(.idp-clip-bank-row__meta, .idp-clip-bank-row__delivery) > span {
   background: var(--fs-chip-bg);
   color: var(--fs-text);
-}
-
-body.is-dark-mode .idp-clip-bank-row__delivery.is-viewed > span {
-  background: var(--fs-success-soft);
-  color: var(--fs-success);
 }
 
 body.is-dark-mode .idp-clip-bank-share[data-idp-clip-delivery-status="uploading"] {

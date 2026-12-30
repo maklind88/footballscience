@@ -173,16 +173,13 @@ for (const width of [1450, 768, 390]) {
     await expect(crossing.locator(".idp-clip-bank-row__timing")).toHaveText("0:01 (3s)");
     await expect(defending.locator(".idp-clip-bank-row__timing")).toHaveText("0:00 (15s)");
     const shared = crossing.locator("[data-idp-clip-receipt]");
-    const viewed = defending.locator("[data-idp-clip-receipt]");
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
-    await expect(shared.locator("time")).toBeHidden();
-    await expect(viewed.getByText("Viewed", { exact: true })).toBeVisible();
-    await expect(viewed.locator("time")).toHaveText("2 Dec (07:19)");
-    await expect(viewed.locator("time")).toHaveAttribute("datetime", watchedAt);
-    const receiptBox = await viewed.boundingBox();
-    expect(receiptBox.x + receiptBox.width).toBeLessThanOrEqual(width);
     const viewedShare = defending.getByRole("button", { name: "View delivery status" });
     await expect(viewedShare.locator("[data-idp-share-seen-mark]")).toBeVisible();
+    await expect(defending.locator("[data-idp-clip-receipt]")).toBeHidden();
+    await expect(defending.getByText("Viewed", { exact: true })).toHaveCount(0);
+    await expect(bank.locator("[data-idp-clip-receipt] time")).toHaveCount(0);
+    await expect(viewedShare).toHaveAccessibleDescription(viewedTooltip);
     await expect(viewedShare.locator(".idp-share-tooltip")).toHaveText(viewedTooltip);
     await expect(crossing.getByRole("button", { name: "View delivery status" }).locator("[data-idp-share-seen-mark]")).toBeHidden();
     await viewedShare.click();
@@ -215,9 +212,10 @@ for (const width of [1450, 768, 390]) {
       const share = await viewedShare.boundingBox();
       expect(sharing.x + sharing.width / 2).toBeCloseTo(share.x + share.width / 2);
       expect(sharing.y + sharing.height).toBeLessThan(share.y);
-      const stamp = await viewed.locator("time").boundingBox();
-      expect(receiptBox.width).toBeCloseTo(stamp.width);
-      expect(stamp.x + stamp.width).toBeLessThan(share.x);
+      const viewedBody = await defending.locator("[data-idp-clip-play]").boundingBox();
+      const sharedBody = await play.boundingBox();
+      expect(viewedBody.width).toBeGreaterThan(sharedBody.width);
+      expect(share.x - viewedBody.x - viewedBody.width).toBeLessThan(30);
     }
     const playBox = await play.boundingBox();
     const detailsBox = await play.locator(".idp-clip-bank-row__details").boundingBox();
@@ -464,7 +462,6 @@ for (const width of [1450, 768, 390]) {
     await expect(preview).toBeHidden();
     await expect(play).toBeFocused();
     await expect(shared.getByText("Shared", { exact: true })).toBeVisible();
-    await expect(shared.locator("time")).toBeHidden();
     await bank.locator('.idp-clip-bank-row input[type="checkbox"]').first().check();
     await expect(bank.getByRole("button", { name: "Open selected (1)" })).toBeVisible();
     await expect(bank.getByRole("searchbox")).toBeVisible();
@@ -637,7 +634,9 @@ for (const width of [1450, 768, 390]) {
     await expect(savedTransition).toHaveText("Offensive Transition");
     await expect(bank.locator('[data-idp-clip-play="clip-2"]').locator(".idp-clip-bank-row__sub-phase")).toHaveCount(0);
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-1"]') }).getByText("Shared", { exact: true })).toBeVisible();
-    await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') }).getByText("Viewed", { exact: true })).toBeVisible();
+    const viewedRow = rows.filter({ has: page.locator('[data-idp-clip-play="clip-2"]') });
+    await expect(viewedRow.locator("[data-idp-share-seen-mark]")).toBeVisible();
+    await expect(viewedRow.locator("[data-idp-clip-receipt]")).toBeHidden();
     await expect(rows.filter({ has: page.locator('[data-idp-clip-play="clip-3"]') }).locator("[data-idp-clip-receipt]")).toBeHidden();
     if (width === 1450) {
       await page.setViewportSize({ width: 1180, height: 763 });
@@ -933,8 +932,7 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   releaseLookup();
   await (await staleResponse).finished();
   await expect(first.getByRole("button", { name: "View delivery status" })).toBeVisible();
-  await expect(first.locator("[data-idp-clip-receipt-label]")).toHaveText("Shared");
-  await expect(first.locator("[data-idp-clip-receipt] time")).toBeHidden();
+  await expect(first.locator("[data-idp-clip-receipt]").getByText("Shared", { exact: true })).toBeVisible();
   await first.getByRole("checkbox").check();
   await second.getByRole("checkbox").check();
   await third.getByRole("checkbox").check();
@@ -961,7 +959,6 @@ test("retries a previewed Clip Bank upload and resumes a selected clip without c
   expect(delivery).toEqual([...beforeQueue, "resume-player-clip-delivery", "resume-player-clip-delivery"]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(second.getByRole("button", { name: "View delivery status" })).toBeVisible();
-  await expect(second.locator("[data-idp-clip-receipt-label]")).toHaveText("Shared");
-  await expect(second.locator("[data-idp-clip-receipt] time")).toBeHidden();
+  await expect(second.locator("[data-idp-clip-receipt]").getByText("Shared", { exact: true })).toBeVisible();
   await expect(second.locator("[data-idp-share-seen-mark]")).toBeHidden();
 });

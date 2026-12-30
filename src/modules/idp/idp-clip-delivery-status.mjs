@@ -19,20 +19,6 @@ const deliveryTooltips = {
   unsent: "Not shared",
 };
 
-function updateReceipt(button, delivery, viewedTime) {
-  const receipt = button.closest(".idp-clip-bank-row")?.querySelector("[data-idp-clip-receipt]");
-  if (!receipt) return;
-  receipt.hidden = delivery?.status !== "ready";
-  if (receipt.hidden) return;
-  const time = receipt.querySelector("time");
-  receipt.classList.toggle("is-viewed", Boolean(viewedTime));
-  receipt.querySelector("[data-idp-clip-receipt-label]").textContent = viewedTime ? "Viewed" : "Shared";
-  time.textContent = viewedTime ? formatPlayerReceiptTime(delivery.viewedAt, { compact: true }) : "";
-  time.hidden = !viewedTime;
-  if (viewedTime) time.dateTime = delivery.viewedAt;
-  else time.removeAttribute("datetime");
-}
-
 function updateButtons(root, snapshot) {
   for (const button of root.querySelectorAll(selector)) {
     const delivery = snapshot.deliveries.get(button.dataset.idpClipDeliveryId);
@@ -51,7 +37,8 @@ function updateButtons(root, snapshot) {
     tooltip.textContent = viewedTime ? `Viewed by this player · ${viewedTime}` : deliveryTooltips[status] || label;
     badge.textContent = text;
     badge.hidden = !text;
-    updateReceipt(button, delivery, viewedTime);
+    const receipt = button.closest(".idp-clip-bank-row")?.querySelector("[data-idp-clip-receipt]");
+    if (receipt) receipt.hidden = status !== "ready" || Boolean(viewedTime);
   }
 }
 

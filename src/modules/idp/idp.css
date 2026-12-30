@@ -335,7 +335,6 @@ body.is-dark-mode .idp-player-board-bank-list em {
 }
 
 .idp-player-board-stage-head .idp-player-board-actions {
-  align-self: start;
   justify-self: end;
 }
 
@@ -345,7 +344,9 @@ body.is-dark-mode .idp-player-board-bank-list em {
 }
 
 .idp-player-board-stage > .idp-player-board-stage-head strong {
-  font-size: 1.0625rem;
+  color: var(--idp-ink);
+  font-size: clamp(.875rem, 3cqw, 1.0625rem);
+  text-wrap: balance;
 }
 
 .idp-player-board-pitch-preview {
@@ -354,6 +355,7 @@ body.is-dark-mode .idp-player-board-bank-list em {
 
 .idp-player-board-pitch-preview .session-visual-board {
   /* Let the saved pitch mode determine the height, including half pitches. */
+  background: transparent;
   margin: 0 auto;
   min-height: 0;
   width: 100%;

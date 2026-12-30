@@ -152,8 +152,7 @@ function renderClipCard(clip = {}, selected = false, canEdit = false, canShare =
         </span>
       </button>
       ${showShare ? `<div class="idp-clip-bank-row__delivery" data-idp-clip-receipt hidden>
-        <span data-idp-clip-receipt-label></span>
-        <time hidden></time>
+        <span>Shared</span>
       </div>` : ""}
       ${showShare || canEdit ? `<div class="idp-clip-bank-row__actions">
         ${showShare ? renderClipShareButton(clip) : ""}

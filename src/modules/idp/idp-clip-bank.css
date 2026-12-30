@@ -338,7 +338,10 @@
     }
 
     .idp-clip-bank-columns > .idp-clip-bank-row__details,
-    .idp-clip-bank-row__body { grid-column: 2; }
+    .idp-clip-bank-row:has(.idp-clip-bank-row__delivery:not([hidden])) .idp-clip-bank-row__body { grid-column: 2; }
+
+    /* Let principles use the gap up to Sharing on rows without a Shared badge. */
+    .idp-clip-bank-row__body { grid-column: 2 / 4; }
 
     .idp-clip-bank-column-timing { grid-area: timing; }
     .idp-clip-bank-column-principles { grid-area: meta; }

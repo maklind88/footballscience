@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [1450, 390]) {
+for (const width of [1470, 1180, 390]) {
   test(`IDP exercise bank layout and interactions at ${width}px`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 850 });
+    await page.setViewportSize({ width, height: width === 390 ? 850 : 767 });
     await page.emulateMedia({ reducedMotion: width === 390 ? "reduce" : "no-preference" });
     const profile = { playerId: "p1", playerName: "Ryan Williams", position: "Defender" };
     const focuses = [{ id: "focus-1", title: "Delivery & Crossing (Execution)", category: "Technical", status: "Active", description: "Find the far post with a first-time delivery." }];
@@ -18,7 +18,12 @@ for (const width of [1450, 390]) {
     }));
     await page.route("**/__idp-bank-test", (route) => route.fulfill({
       contentType: "text/html",
-      body: '<html><head><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/modules/idp/idp.css"></head><body style="margin:0"><main id="idpWorkspace"></main></body></html>',
+      body: `<!doctype html><html><head>
+        <link rel="stylesheet" href="/styles.css">
+        <link rel="stylesheet" href="/session-planner-overrides.css">
+        <link rel="stylesheet" href="/src/modules/session-planner/session-planner-tacticalboard.css">
+        <link rel="stylesheet" href="/src/modules/idp/idp.css">
+      </head><body style="margin:0"><main id="idpWorkspace" style="margin-inline-start:${width > 900 ? 80 : 0}px"></main></body></html>`,
     }));
     await page.route("**/api/idp?*", (route) => {
       const action = new URL(route.request().url()).searchParams.get("action");
@@ -52,17 +57,30 @@ for (const width of [1450, 390]) {
     expect(toggleBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
     await expect(bank.locator("[data-idp-board-select]")).toHaveCount(3);
     await expect(page.locator(".idp-player-board-sidebar .idp-player-board-head")).toHaveCount(0);
-    await expect(page.locator(".idp-player-board-stage-head")).toContainText("Player Board");
-    await expect(page.locator(".idp-player-board-stage-head strong")).toHaveText("Ryan Williams");
+    const stage = page.locator(".idp-player-board-stage");
+    const stageTitle = stage.locator(".idp-player-board-stage-head strong");
+    await expect(stageTitle).toHaveText("First-time crossing");
     await expect(page.locator(".idp-player-board-sidebar > :first-child")).toHaveClass("idp-player-board-exercise-bank");
     const bankBox = await bank.boundingBox();
     expect(bankBox.x + bankBox.width).toBeLessThanOrEqual(width);
+    const stageBox = await stage.boundingBox();
+    const pitch = await stage.locator(".session-pitch-diagram").boundingBox();
+    expect(pitch.width / pitch.height).toBeCloseTo(65 / 105, 2);
+    expect(pitch.width).toBeGreaterThan(stageBox.width * .83);
+    expect(stageBox.x + stageBox.width).toBeLessThanOrEqual(width);
+    if (width > 900) {
+      expect(stageBox.x).toBeGreaterThan(bankBox.x + bankBox.width);
+      expect(pitch.width).toBeGreaterThan(width === 1470 ? 540 : 435);
+    } else {
+      expect(stageBox.y).toBeGreaterThan(bankBox.y + bankBox.height);
+    }
+    await page.locator(".idp-player-board-panel").screenshot({ path: testInfo.outputPath(`panel-${width}.png`) });
     await testInfo.attach(`bank-${width}.png`, { body: await page.locator(".idp-player-board-sidebar").screenshot(), contentType: "image/png" });
     await bank.locator("[data-idp-board-load-more]").click();
     await expect(bank.locator("[data-idp-board-select]")).toHaveCount(5);
     await bank.locator('[data-idp-board-select="exercise-5"]').click();
     await expect(bank.locator('[data-idp-board-select="exercise-5"]')).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".idp-player-board-stage-head strong")).toHaveText("Ryan Williams");
+    await expect(stageTitle).toHaveText("Far post finish");
     await searchToggle.click();
     await expect(searchToggle).toHaveAttribute("aria-expanded", "true");
     await expect(searchInput).toBeFocused();

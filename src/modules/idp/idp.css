@@ -37,12 +37,12 @@
   align-items: start;
   background: rgba(255, 255, 255, .92);
   border: 1px solid rgba(16, 24, 40, .08);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow: 0 24px 70px rgba(16, 24, 40, .08);
   display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(18rem, .95fr) minmax(320px, 34rem);
-  padding: clamp(18px, 2vw, 28px);
+  gap: clamp(12px, 1.5vw, 24px);
+  grid-template-columns: minmax(0, 1fr) min(50%, 42rem);
+  padding: 10px 14px;
 }
 
 .idp-player-board-sidebar {
@@ -233,10 +233,8 @@ body.is-dark-mode .idp-player-board-bank-list em {
 
 .idp-player-board-visual-stack {
   display: grid;
-  gap: 12px;
   grid-column: 2;
-  justify-self: end;
-  width: min(100%, 31rem);
+  min-width: 0;
 }
 
 .idp-player-board-actions {
@@ -314,10 +312,10 @@ body.is-dark-mode .idp-player-board-bank-list em {
   background:
     linear-gradient(180deg, rgba(248, 250, 252, .9), rgba(255, 255, 255, .88));
   border: 1px solid rgba(16, 24, 40, .08);
-  border-radius: 22px;
+  border-radius: 14px;
   min-height: 0;
   overflow: hidden;
-  padding: clamp(10px, 1.35vw, 16px);
+  padding: 6px 8px 8px;
 }
 
 .idp-player-board-stage-head {
@@ -341,15 +339,24 @@ body.is-dark-mode .idp-player-board-bank-list em {
   justify-self: end;
 }
 
+.idp-player-board-stage > .idp-player-board-stage-head {
+  align-items: center;
+  margin: 0 4px 5px;
+}
+
+.idp-player-board-stage > .idp-player-board-stage-head strong {
+  font-size: 1.0625rem;
+}
+
 .idp-player-board-pitch-preview {
   position: relative;
 }
 
 .idp-player-board-pitch-preview .session-visual-board {
-  margin: 0 0 0 auto;
-  max-height: none;
-  min-height: clamp(280px, 42vh, 520px);
-  width: min(100%, 29rem);
+  /* Let the saved pitch mode determine the height, including half pitches. */
+  margin: 0 auto;
+  min-height: 0;
+  width: 100%;
 }
 
 .idp-player-board-empty {
@@ -438,18 +445,14 @@ body.is-dark-mode .idp-player-board-bank-list em {
 
 @media (max-width: 900px) {
   .idp-player-board-panel {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
   }
 
   .idp-player-board-visual-stack {
     grid-column: 1;
-    justify-self: stretch;
-    width: 100%;
-  }
-
-  .idp-player-board-pitch-preview .session-visual-board {
-    margin: 0 auto;
-    min-height: 420px;
+    justify-self: center;
+    width: min(100%, 42rem);
   }
 }
 

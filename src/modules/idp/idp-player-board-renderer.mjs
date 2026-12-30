@@ -198,13 +198,11 @@ function renderExerciseBank(interventions, block, canEdit, uiState, detail, canS
   `;
 }
 
-function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit, playerName }) {
+function renderBoardStage(renderer, block = {}, { hasBoardContent, canEdit }) {
+  const title = block.interventionId ? block.title : "Player Board";
   return `
     <div class="idp-player-board-stage-head">
-      <div>
-        <span>Player Board</span>
-        <strong>${escapeHtml(normalizeText(playerName, "Player"))}</strong>
-      </div>
+      <strong aria-live="polite">${escapeHtml(title)}</strong>
       <div class="idp-player-board-actions" aria-label="Board actions">
         <button type="button" data-idp-board-preview aria-label="Preview" title="Preview" ${hasBoardContent ? "" : "disabled"}>
           ${renderer.renderActionIcon("eye")}
@@ -272,7 +270,7 @@ export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, 
         </aside>
         <div class="idp-player-board-visual-stack">
           <div class="idp-player-board-stage">
-            ${training.diagram || renderBoardStage(renderer, block, { hasBoardContent, canEdit, playerName: detail.profile?.playerName })}
+            ${training.diagram || renderBoardStage(renderer, block, { hasBoardContent, canEdit })}
           </div>
         </div>
       </article>

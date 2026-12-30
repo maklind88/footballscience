@@ -1085,7 +1085,8 @@ test("idp player board renders every supported placement material after persiste
   expect(playerBoardHtml).not.toContain("idp-player-board-editor-details");
   expect(playerBoardHtml).toContain("<h2>Test Player</h2>");
   expect(playerBoardHtml).not.toContain("<h2>Material check</h2>");
-  expect(playerBoardHtml).toContain("<strong>Test Player</strong>");
+  expect(playerBoardHtml).toContain('<strong aria-live="polite">Material check</strong>');
+  expect(playerBoardHtml).toContain("Test Player · Exercise Bank");
   expect(playerBoardHtml).toContain("<span>Material check</span>");
   expect(playerBoardHtml).not.toContain('class="idp-player-board-head"');
   expect(playerBoardHtml).toContain('data-idp-board-edit-details="intervention-1"');

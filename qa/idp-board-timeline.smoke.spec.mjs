@@ -84,6 +84,43 @@ async function checkBounds(bar) {
   expect(overflow).toEqual([]);
 }
 
+test("IDP zoom positions a compact portrait drill without changing the drawing coordinates", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 767 });
+  const { modal, source, errors } = await openBoard(page);
+  const field = source.locator("[data-session-tactical-canvas]");
+  const zoom = modal.getByRole("group", { name: "Pitch zoom" });
+  const runner = source.locator('[data-session-tactical-element-id="runner"]');
+  await expect(zoom.locator("output")).toHaveText("200%");
+  await expect(runner).toBeInViewport({ ratio: .99 });
+  const enlarged = await field.boundingBox();
+  expect(enlarged.width).toBeGreaterThan(640);
+  await zoom.getByRole("button", { name: "Fit whole pitch" }).click();
+  await expect(field).toBeInViewport({ ratio: .99 });
+  const fitted = await field.boundingBox();
+  expect(enlarged.width / fitted.width).toBeCloseTo(2, 1);
+  await zoom.getByRole("button", { name: "Zoom in" }).click();
+  await expect(zoom.locator("output")).toHaveText("125%");
+  await modal.locator('[data-session-tactical-tool="cone"]').click();
+  const pitch = await field.boundingBox();
+  await page.mouse.dblclick(pitch.x + pitch.width * .35, pitch.y + pitch.height * .4);
+  const cone = source.locator(".session-tactical-cone");
+  await expect(cone).toBeVisible();
+  await zoom.getByRole("button", { name: "Zoom out" }).click();
+  const mark = await cone.boundingBox();
+  expect((mark.x + mark.width / 2 - fitted.x) / fitted.width).toBeCloseTo(.35, 2);
+  expect((mark.y + mark.height / 2 - fitted.y) / fitted.height).toBeCloseTo(.4, 2);
+  const snap = modal.locator("[data-idp-board-snap]");
+  await snap.click();
+  await expect(snap).toHaveAttribute("aria-pressed", "true");
+  await modal.locator('[data-session-tactical-tool="red-player"]').click();
+  await page.mouse.dblclick(fitted.x + fitted.width * .591, fitted.y + fitted.height * .491);
+  const player = await source.locator(".session-tactical-red-player").boundingBox();
+  expect((player.x + player.width / 2 - fitted.x) / fitted.width).toBeCloseTo(.60, 2);
+  expect((player.y + player.height / 2 - fitted.y) / fitted.height).toBeCloseTo(.50, 2);
+  await expect.poll(() => runnerX(source)).toBeCloseTo(80, 1);
+  expect(errors).toEqual([]);
+});
+
 for (const [width, height] of [[1470, 767], [390, 844]]) {
   test(`IDP editor syncs the playhead with the edited frame and returns to it after playback at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
@@ -107,11 +144,14 @@ for (const [width, height] of [[1470, 767], [390, 844]]) {
     }
 
     const original = await source.elementHandle();
+    const pitch = await source.locator(".session-pitch-diagram").boundingBox();
     await speed.selectOption("0.5");
     await play.click();
     await expect(play).toHaveAccessibleName("Pause");
     await expect(preview).toBeVisible();
-    await expect(preview.locator(".session-pitch-diagram")).toBeInViewport({ ratio: .95 });
+    const playbackPitch = await preview.locator(".session-pitch-diagram").boundingBox();
+    for (const key of ["x", "y", "width", "height"]) expect(Math.abs(playbackPitch[key] - pitch[key])).toBeLessThan(2);
+    await expect(preview.locator('[data-session-tactical-element-id="runner"]')).toBeInViewport();
     await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(0);
     await play.click();
     await expect(play).toHaveAccessibleName("Play");
@@ -136,6 +176,7 @@ for (const [width, height] of [[1470, 767], [390, 844]]) {
     await expect(slider).toHaveValue("1");
     await expect(buttons.last()).toHaveAttribute("aria-pressed", "true");
     expect(await original.evaluate(node => node.isConnected)).toBe(true);
+    expect(await source.locator(".session-pitch-diagram").boundingBox()).toEqual(pitch);
     await expect.poll(() => runnerX(source)).toBeCloseTo(80, 1);
     await expect(speed).toHaveValue("2");
     await loop.click();

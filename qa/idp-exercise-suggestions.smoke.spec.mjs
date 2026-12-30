@@ -375,7 +375,7 @@ test("A measured template keeps its drawing when resized and saves the new dimen
   await template.click();
   const draft = await measuredSurface(editor, 12, 6);
   expect(await markers(draft)).toEqual(positions);
-  await editor.getByRole("tab", { name: "Draw" }).click();
+  await expect(editor.locator('[data-idp-board-tool-panel="draw"]')).toBeVisible();
   await editor.getByRole("button", { name: "Measure", exact: true }).click();
   const box = await draft.boundingBox();
   await page.mouse.move(box.x + box.width * .25, box.y + box.height * .2);

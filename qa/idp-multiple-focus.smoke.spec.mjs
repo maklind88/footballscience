@@ -406,9 +406,14 @@ for (const width of [1450, 390]) {
     await expect(editorName).toBeVisible();
     await editorName.fill("Turn & accelerate");
     await expect(page.locator(".session-tacticalboard-modal h2")).toHaveText("Ryan Williams");
-    await expect(page.getByRole("tab", { name: "Players", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator('[data-session-tactical-tool="cone"]')).toBeHidden();
-    await page.getByRole("tab", { name: "Equipment", exact: true }).click();
+    if (width < 860) {
+      await expect(page.getByRole("tab", { name: "Players", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator('[data-session-tactical-tool="cone"]')).toBeHidden();
+      await page.getByRole("tab", { name: "Equipment", exact: true }).click();
+    } else {
+      await expect(page.locator('[data-session-tactical-tool="cone"]')).toBeVisible();
+      await expect(page.locator('[data-session-tactical-tool="line"]')).toBeVisible();
+    }
     await page.locator('[data-session-tactical-tool="cone"]').click();
     await expect(page.locator('[data-session-tactical-tool="cone"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('[data-session-tactical-width]')).toBeHidden();
@@ -419,7 +424,7 @@ for (const width of [1450, 390]) {
     await expect(page.locator(".session-tacticalboard-modal .session-tactical-cone")).toHaveCount(0);
     await page.locator('[data-session-redo-board]').click();
     await expect(page.locator(".session-tacticalboard-modal .session-tactical-cone")).toHaveCount(1);
-    await page.getByRole("tab", { name: "Draw", exact: true }).click();
+    if (width < 860) await page.getByRole("tab", { name: "Draw", exact: true }).click();
     await page.locator('[data-session-tactical-tool="line"]').click();
     const toolSettings = page.locator(".idp-board-settings-menu > summary");
     await toolSettings.click();
@@ -428,7 +433,7 @@ for (const width of [1450, 390]) {
     await page.locator('[data-idp-board-select-tool]').click();
     await canvas.dblclick({ position: { x: 120, y: 150 } });
     await expect(page.locator(".session-tacticalboard-modal .session-tactical-cone")).toHaveCount(1);
-    await page.getByRole("tab", { name: "Equipment", exact: true }).click();
+    if (width < 860) await page.getByRole("tab", { name: "Equipment", exact: true }).click();
     await expect(editorName).toHaveValue("Turn & accelerate");
     const nameBox = await editorName.boundingBox();
     expect(nameBox.x).toBeGreaterThanOrEqual(0);

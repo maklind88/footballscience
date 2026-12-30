@@ -1,0 +1,289 @@
+/* Staff Player Board only. The rehab editor keeps its own compact layout. */
+.idp-snap-grid [data-session-tactical-canvas]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, #1d391fb0 1px, transparent 1.3px);
+  background-size: 2.5% 2.5%;
+  background-position: center;
+}
+
+.idp-drawing-studio .idp-tool-heading,
+.idp-drawing-studio .idp-pitch-zoom,
+.idp-drawing-studio .idp-drawing-hint { display: none; }
+
+.idp-drawing-studio .idp-board-icon-button svg,
+.idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-icon > svg:not(.idp-board-equipment-icon) {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+}
+
+.idp-drawing-studio .idp-drawing-grid {
+  display: flex;
+  gap: 4px;
+}
+
+.idp-drawing-studio [data-session-tactical-tool="shot"] .session-tactical-tool-icon,
+.idp-drawing-studio [data-session-tactical-tool="remove"] .session-tactical-tool-icon { color: #db5043; }
+
+.idp-drawing-studio [data-session-tactical-tool="pass"] .session-tactical-tool-icon,
+.idp-drawing-studio [data-session-tactical-tool="lofted"] .session-tactical-tool-icon { color: #3981e7; }
+
+@media (max-width: 859px) {
+  .idp-drawing-studio .idp-board-tool-grid.is-inactive { display: none; }
+  .idp-drawing-studio .idp-board-tool-grid { overscroll-behavior-x: contain; }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-button { min-width: 51px; }
+  .idp-drawing-studio .idp-drawing-group + .idp-drawing-group {
+    padding-inline-start: 5px;
+    border-inline-start: 1px solid var(--idp-line);
+  }
+}
+
+@media (min-width: 860px) {
+  .idp-profile-player-board-page .session-tacticalboard-modal.idp-board-editor.idp-drawing-studio {
+    width: min(calc(100vw - 24px), 1760px);
+    max-width: none;
+    border-radius: 19px;
+    padding: 10px 12px;
+    gap: 9px;
+  }
+
+  .idp-drawing-studio.idp-board-editor .session-library-modal-head { padding: 0 2px; }
+  .idp-drawing-studio.idp-board-editor .session-library-modal-head h2 {
+    font-size: clamp(18px, 1.6vw, 22px);
+    line-height: 1.2;
+  }
+
+  .idp-drawing-studio.idp-board-editor .idp-player-board-editor-name {
+    display: flex;
+    align-items: center;
+    width: clamp(240px, 32vw, 540px);
+    gap: 10px;
+  }
+  .idp-drawing-studio .idp-player-board-editor-name span { white-space: nowrap; }
+  .idp-drawing-studio .idp-player-board-editor-name input { min-width: 0; }
+  .idp-drawing-studio .idp-player-board-editor-actions button { border-radius: 9px; }
+
+  .idp-profile-player-board-page .idp-board-editor.idp-drawing-studio .session-tacticalboard-layout {
+    grid-template-columns: clamp(292px, 25vw, 344px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .idp-drawing-studio.idp-board-editor .session-tacticalboard-canvas-wrap {
+    background: var(--idp-subtle);
+    padding: 0;
+    border-radius: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .idp-drawing-studio.idp-board-editor .session-tacticalboard-canvas-wrap.is-magnified {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--idp-line) transparent;
+  }
+
+  .idp-drawing-studio .is-magnified .session-tactical-playback-surface {
+    width: var(--playback-board-width);
+    height: var(--playback-board-height);
+    place-self: safe center;
+  }
+
+  .idp-drawing-studio.idp-board-editor .session-tacticalboard-canvas-wrap > .session-visual-board-editor {
+    width: calc(min(100cqw, 100cqh * var(--idp-pitch-ratio)) * var(--idp-zoom, 1));
+    max-width: none;
+    place-self: safe center;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .idp-board-editor.idp-drawing-studio .session-tacticalboard-toolbox {
+    grid-template-areas: "commands" "view" "tools" "hint";
+    grid-template-rows: auto auto 1fr auto;
+    align-items: start;
+    align-self: stretch;
+    height: 100%;
+    padding: 10px;
+    gap: 9px;
+    border-radius: 12px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .idp-drawing-studio .idp-board-tool-tabs { display: none; }
+  .idp-drawing-studio .idp-board-quick-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 0 9px;
+    border-bottom: 1px solid var(--idp-line);
+  }
+  .idp-drawing-studio .idp-board-quick-actions .idp-board-icon-button {
+    width: 14%;
+    height: 33px;
+    border-color: transparent;
+    background: var(--idp-subtle);
+    border-radius: 8px;
+  }
+  .idp-drawing-studio .idp-board-quick-actions .idp-board-icon-button:hover:enabled {
+    border-color: var(--idp-teal);
+  }
+  .idp-drawing-studio .idp-board-quick-actions [aria-pressed="true"] {
+    background: #e8f5f1;
+    border-color: #0f766e;
+  }
+  .idp-drawing-studio .idp-board-quick-actions [data-session-delete-tactical-selected]:enabled { color: #dc5147; }
+
+  .idp-drawing-studio.idp-board-editor .idp-board-view-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    position: relative;
+    z-index: 3;
+  }
+  .idp-drawing-studio .idp-board-pitch-view { min-width: 0; }
+  .idp-drawing-studio .idp-board-view-actions .idp-pitch-zoom {
+    display: flex;
+    align-items: center;
+    grid-area: 1 / 2;
+    border: 1px solid var(--idp-line);
+    border-radius: 8px;
+    padding: 1px;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .idp-drawing-studio .idp-pitch-zoom output { text-align: center; width: 40px; }
+  .idp-drawing-studio .idp-pitch-zoom button {
+    width: 28px;
+    height: 30px;
+    min-height: 0;
+    padding: 0;
+    font-size: 17px;
+    font-weight: 600;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+  }
+  .idp-drawing-studio .idp-pitch-zoom button:hover:enabled { background: var(--idp-subtle); }
+  .idp-drawing-studio .idp-pitch-zoom [data-zoom="fit"] {
+    width: 32px;
+    font-size: 12px;
+    color: var(--idp-teal);
+  }
+
+  .idp-drawing-studio .idp-board-settings-menu { grid-column: 1 / -1; }
+  .idp-drawing-studio .idp-board-settings-menu > summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-inline: 10px;
+    background: var(--idp-subtle);
+  }
+  .idp-drawing-studio .idp-board-settings-menu > summary::after {
+    content: "";
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg) translateY(-2px);
+    margin-right: 4px;
+  }
+  .idp-drawing-studio .idp-board-settings-menu[open] > summary::after { transform: rotate(225deg); }
+  .idp-drawing-studio.idp-board-editor .session-tacticalboard-inspector {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: min(380px, calc(100dvh - 340px));
+    box-shadow: 0 10px 30px #10182824;
+  }
+  .idp-drawing-studio .idp-board-tool-panels {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+  }
+  .idp-board-editor.idp-drawing-studio #idp-tools-equipment { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .idp-board-editor.idp-drawing-studio #idp-tools-draw {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .idp-drawing-studio .idp-drawing-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .idp-drawing-studio [data-tool-group="drawing"] .idp-drawing-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .idp-drawing-studio .idp-drawing-group {
+    display: grid;
+    gap: 4px;
+  }
+  .idp-drawing-studio .idp-tool-heading {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--idp-muted);
+    font-size: 11px;
+    font-weight: 730;
+    line-height: 16px;
+  }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-button {
+    width: 100%;
+    min-height: clamp(42px, 6.2dvh, 55px);
+    padding: 3px 1px;
+    gap: 3px;
+    border-color: var(--idp-line);
+    border-radius: 8px;
+  }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-label {
+    font-size: clamp(10px, .8vw, 11px);
+    letter-spacing: -.012em;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-button:is(:hover, .is-active) {
+    border-color: var(--idp-teal);
+    background: color-mix(in srgb, var(--idp-teal) 9%, var(--idp-panel));
+  }
+  .idp-drawing-studio .idp-drawing-hint {
+    display: block;
+    grid-area: hint;
+    padding: 9px 2px 1px;
+    border-top: 1px solid var(--idp-line);
+    font-size: 12px;
+    font-weight: 540;
+    color: var(--idp-muted);
+  }
+}
+
+@media (min-width: 860px) and (max-height: 705px) {
+  .idp-drawing-studio.idp-board-editor .session-tacticalboard-toolbox { padding: 6px 8px; gap: 5px; }
+  .idp-drawing-studio .idp-board-tool-panels,
+  .idp-board-editor.idp-drawing-studio #idp-tools-draw { gap: 5px; }
+  .idp-drawing-studio .idp-board-quick-actions { padding-bottom: 4px; }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-button {
+    min-height: 35px;
+    gap: 1px;
+    padding: 1px;
+  }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-icon { height: 18px; }
+  .idp-drawing-studio .idp-board-tool-grid .session-tactical-tool-icon > svg:not(.idp-board-equipment-icon) {
+    height: 17px;
+    width: 17px;
+  }
+}

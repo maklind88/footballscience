@@ -8,6 +8,7 @@ import {
   IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
   getIdpPlayerBoardUiState,
   idpPlayerBoardHelpers,
+  idpBoardPen,
   normalizeBoardText as normalizeText,
   idpPlayerBoardPitchModeOptions,
   listIdpPlayerBoardInterventions,
@@ -34,7 +35,7 @@ function getRendererState(ui = {}) {
   };
 }
 
-export function createIdpPlayerBoardVisualRenderer(block = {}, ui = {}) {
+export function createIdpPlayerBoardVisualRenderer(block = {}, ui = {}, staffEditor = false) {
   return createSessionPlannerVisualRenderer({
     escapeHtml,
     renderEditorEquipmentIcon: renderIdpBoardEquipmentIcon,
@@ -60,7 +61,7 @@ export function createIdpPlayerBoardVisualRenderer(block = {}, ui = {}) {
     normalizeTacticalPlayerBadge: idpPlayerBoardHelpers.normalizeTacticalPlayerBadge,
     getTacticalPitchDimensionsForBlock: idpPlayerBoardHelpers.getTacticalPitchDimensionsForBlock,
     cloneTacticalElement: idpPlayerBoardHelpers.cloneTacticalElement,
-    createLineElement: idpPlayerBoardHelpers.createLineElement,
+    createLineElement: staffEditor ? idpBoardPen(block, ui) : idpPlayerBoardHelpers.createLineElement,
     ensureTacticalFrames: () => Array.isArray(block.tacticalFrames) ? block.tacticalFrames : [],
     getTacticalActiveFrameId: () => block.tacticalActiveFrameId || block.tacticalFrames?.[0]?.id || "",
     getTacticalSelectedElementIds: () => getIdpPlayerBoardUiState(ui).idpPlayerBoardSelectedElementIds,
@@ -70,7 +71,7 @@ export function createIdpPlayerBoardVisualRenderer(block = {}, ui = {}) {
 }
 
 export function renderIdpPlayerBoardExerciseVisual(block = {}, ui = {}, options = {}) {
-  const html = createIdpPlayerBoardVisualRenderer(block, ui).renderExerciseVisual(block, options);
+  const html = createIdpPlayerBoardVisualRenderer(block, ui, options.staffEditor).renderExerciseVisual(block, options);
   const objectCount = Array.isArray(block.tacticalElements) ? block.tacticalElements.length : 0;
   return html.replace(
     'class="session-visual-board',
@@ -258,7 +259,7 @@ export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, 
   const block = buildIdpPlayerBoardBlock(detail, {
     selectedInterventionId: uiState.idpPlayerBoardSelectedInterventionId,
   });
-  const renderer = createIdpPlayerBoardVisualRenderer(block, ui);
+  const renderer = createIdpPlayerBoardVisualRenderer(block, ui, true);
   // The shell also uses the shared pitch renderer before IDP is open.
   const training = renderTrainingBoard?.(detail, ui, canEdit) ?? { html: "", diagram: "" };
   const hasBoardContent = Boolean(block.visualImage || block.tacticalFrames.some((frame) => frame.elements.length));

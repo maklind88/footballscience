@@ -21,6 +21,20 @@ export const idpPlayerBoardHelpers = createSessionPlannerTacticalHelpers({
   tacticalMaxFrames: 8,
 });
 
+// The preview and the committed stroke must use the same pen and pitch.
+export function idpBoardPen(block, ui) {
+  const state = getIdpPlayerBoardUiState(ui);
+  return createSessionPlannerTacticalHelpers({
+    tacticalPitchModeOptions: idpPlayerBoardPitchModeOptions,
+    getSelectedBlock: () => block,
+    getLineState: () => ({
+      color: state.idpPlayerBoardColor,
+      lineStyle: state.idpPlayerBoardLineStyle,
+      lineWidth: state.idpPlayerBoardLineWidth,
+    }),
+  }).createLineElement;
+}
+
 export const idpPlayerBoardUiDefaults = Object.freeze({
   idpPlayerBoardOpen: false,
   idpPlayerBoardPreviewOpen: false,

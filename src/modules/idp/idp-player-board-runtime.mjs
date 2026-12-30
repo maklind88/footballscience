@@ -28,7 +28,7 @@ import {
   blockToInterventionPatch,
   idpPlayerBoardHelpers,
 } from "./idp-player-board-helpers.mjs";
-import { setIdpBoardToolGroup, syncIdpBoardToolbox, mountIdpBoardToolbox } from "./idp-board-toolbox.mjs";
+import { setIdpBoardToolGroup, syncIdpBoardToolbox, mountIdpBoardToolbox, handleToolTabKey } from "./idp-board-toolbox.mjs";
 import { chooseExerciseStart } from "./idp-exercise-start.mjs";
 
 export { getIdpPlayerBoardRuntimeUi, resetIdpPlayerBoardRuntimeDraft } from "./idp-board-session.mjs";
@@ -82,6 +82,9 @@ export function openIdpPlayerBoardExercise(activeRuntime, interventionId, naviga
 function startNewExercise(activeRuntime, suggestion) {
   const { playerDetail } = activeRuntime.store.getState();
   const block = buildIdpPlayerBoardBlock(playerDetail, { intervention: suggestion, forceDraft: !suggestion });
+  if (!suggestion && activeRuntime.context?.win?.matchMedia?.("(min-width: 860px)").matches) {
+    block.tacticalPitchMode = "full-wide";
+  }
   activeRuntime.idpBoardHistory = null;
   if (activeRuntime.training) activeRuntime.training.showBank = true;
   closeTransientTacticalState(activeRuntime);
@@ -270,7 +273,20 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
     callback(element);
     return true;
   };
+  if (callIfClosest("[data-idp-board-snap]", () => {
+    const current = getIdpPlayerBoardRuntimeUi(activeRuntime).idpPlayerBoardSnapEnabled;
+    setLocalState(activeRuntime, { sessionPlannerTacticalSnapEnabled: !current });
+    syncIdpBoardToolbox(getRoot(activeRuntime), getIdpPlayerBoardRuntimeUi(activeRuntime), getCurrentBlock(activeRuntime));
+  })) return true;
   if (callIfClosest("[data-idp-board-tool-group]", (el) => {
+    if (el.closest(".idp-drawing-studio") && el.getAttribute("aria-selected") !== "true") {
+      // Never leave a hidden tool (especially Erase) armed after a tab switch.
+      setLocalState(activeRuntime, {
+        sessionPlannerTacticalTool: "", sessionPlannerTacticalPendingPoint: null,
+        sessionPlannerTacticalDraftLineState: null, sessionPlannerTacticalFreehandState: null,
+      });
+      controller.refreshSessionPlannerTacticalboardCanvas();
+    }
     getRuntimeLocalUi(activeRuntime).idpPlayerBoardToolGroup = el.dataset.idpBoardToolGroup;
     setIdpBoardToolGroup(getRoot(activeRuntime), el.dataset.idpBoardToolGroup);
   })) return true;
@@ -357,16 +373,7 @@ export function handleIdpPlayerBoardKeydown(event, activeRuntime = {}) {
   }
   if (!ui.idpPlayerBoardOpen) return false;
   if (activeRuntime.idpEditorTimeline?.isPreviewing() || event.target?.closest?.(".platform-confirm-dialog")) return false;
-  const tab = event?.target?.closest?.("[data-idp-board-tool-group]");
-  if (tab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-    event.preventDefault();
-    const tabs = Array.from(getRoot(activeRuntime).querySelectorAll("[data-idp-board-tool-group]"));
-    const index = tabs.indexOf(tab);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length;
-    tabs[next].click();
-    tabs[next].focus();
-    return true;
-  }
+  if (handleToolTabKey(event)) return true;
   if (event?.target?.closest?.("input, textarea, select, [contenteditable='true']")) return false;
   const controller = getController(activeRuntime);
   const key = String(event?.key || "");

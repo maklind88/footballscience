@@ -31,7 +31,9 @@ for (const { width, height } of [
   { width: 1024, height: 600 },
   { width: 390, height: 850 },
 ]) {
-  test(`IDP toolbox, material, drawing and history at ${width}px`, async ({ page }, testInfo) => {
+  const mobile = width < 860;
+
+  async function openBlankBoard(page) {
     await page.setViewportSize({ width, height });
     const profile = { playerId: "p1", playerName: width === 1024 ? "Ashley Alexandra Sanchez Rodriguez" : "Ashley Sanchez" };
     const interventions = [];
@@ -67,15 +69,26 @@ for (const { width, height } of [
     await expect(modal).toBeVisible();
     const pitchView = modal.locator("[data-session-tactical-pitch-mode]");
     await expect(pitchView).toBeVisible();
-    await expect(pitchView).toHaveValue("full");
+    await expect(pitchView).toHaveValue(mobile ? "full" : "full-wide");
     const settingsMenu = modal.locator("details.idp-board-settings-menu");
     const settingsToggle = settingsMenu.locator(":scope > summary");
+    return { modal, canvas, pitchView, settingsMenu, settingsToggle, interventions, errors };
+  }
+
+  test(`IDP toolbox, material, drawing and history at ${width}px`, async ({ page }, testInfo) => {
+    const { modal, canvas, pitchView, settingsMenu, settingsToggle, interventions, errors } = await openBlankBoard(page);
     const widthSetting = settingsMenu.locator("label:has([data-session-tactical-width])");
     await expect(settingsToggle).toHaveText("Tool settings");
-    if (width === 390) {
+    if (mobile) {
       const commandButtons = await modal.getByRole("group", { name: "Board commands" }).boundingBox();
       const pitchSelector = await pitchView.boundingBox();
       expect(commandButtons.x + commandButtons.width).toBeLessThan(pitchSelector.x);
+    } else {
+      await expect(modal.getByRole("tab")).toHaveCount(0);
+      for (const group of ["players", "equipment", "draw"]) {
+        await expect(modal.locator(`[data-idp-board-tool-panel="${group}"]`)).toBeVisible();
+      }
+      await page.screenshot({ path: testInfo.outputPath(`toolbox-wide-${width}.png`) });
     }
     await expect(settingsMenu).toHaveJSProperty("open", false);
     await settingsToggle.click();
@@ -117,7 +130,7 @@ for (const { width, height } of [
       });
       expect(fit.ratio).toBeCloseTo(ratio, 1);
       expect(fit.fitsStage).toBe(true);
-      if (width === 390) {
+      if (mobile) {
         expect(fit.toolbarBottom).toBeLessThanOrEqual(fit.pitchTop + 1);
         expect(fit.stageWidth).toBeGreaterThan(fit.modalWidth * .9);
         if (mode === "full-wide") expect(fit.width).toBeGreaterThan(fit.modalWidth * .8);
@@ -126,20 +139,23 @@ for (const { width, height } of [
         expect(fit.stageTop).toBeCloseTo(fit.toolbarTop, 0);
         expect(fit.pitchMidpoint).toBeCloseTo(fit.stageMidpoint, 0);
         expect(fit.modalWidth).toBeGreaterThan(width * .75);
+        if (mode === "full-wide") expect(fit.width).toBeGreaterThan(width * (width === 1418 ? .60 : .56));
         if (mode === "full") expect(fit.boardHeight).toBeGreaterThan(height * (width === 1418 ? .78 : .72));
       }
     }
     await page.screenshot({ path: testInfo.outputPath(`goalkeeper-box-${width}.png`) });
     await pitchView.selectOption("full-wide");
-    await modal.getByRole("tab", { name: "Players", exact: true }).focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toBeFocused();
-    await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(modal.getByRole("tabpanel", { name: "Equipment", exact: true }).getByRole("button", { name: "Mini goal", exact: true })).toBeVisible();
+    if (mobile) {
+      await modal.getByRole("tab", { name: "Players", exact: true }).focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toBeFocused();
+      await expect(modal.getByRole("tab", { name: "Equipment", exact: true })).toHaveAttribute("aria-selected", "true");
+    }
+    await expect(modal.locator('[data-idp-board-tool-panel="equipment"]').getByRole("button", { name: "Mini goal", exact: true })).toBeVisible();
     await modal.locator("[data-idp-board-title]").fill("Material and movements");
     let count = 0;
     const place = async (tool, group) => {
-      await modal.getByRole("tab", { name: group, exact: true }).click();
+      if (mobile) await modal.getByRole("tab", { name: group, exact: true }).click();
       const button = modal.locator(`[data-session-tactical-tool="${tool}"]`);
       await button.click();
       await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -162,7 +178,7 @@ for (const { width, height } of [
     await expect(modal.locator("[data-idp-board-rendered-object-count]")).toHaveAttribute("data-idp-board-rendered-object-count", "10");
     await modal.locator("[data-session-undo-board]").click();
     await expect(modal.locator("[data-idp-board-rendered-object-count]")).toHaveAttribute("data-idp-board-rendered-object-count", "11");
-    await modal.getByRole("tab", { name: "Draw", exact: true }).click();
+    if (mobile) await modal.getByRole("tab", { name: "Draw", exact: true }).click();
     for (const tool of ["arrow", "pass", "run", "line", "dashed-line", "curve", "freehand", "zone", "dashed-zone", "ellipse"]) {
       await modal.locator(`[data-session-tactical-tool="${tool}"]`).click();
       await expect(widthSetting).toHaveJSProperty("hidden", false);
@@ -208,7 +224,7 @@ for (const { width, height } of [
     await page.mouse.move(before.x + before.width / 2 + 20, before.y + before.height / 2 + 15, { steps: 5 });
     await page.mouse.up();
     await expect.poll(async () => (await player.boundingBox()).x).toBeGreaterThan(before.x + 5);
-    await modal.getByRole("tab", { name: "Equipment", exact: true }).click();
+    if (mobile) await modal.getByRole("tab", { name: "Equipment", exact: true }).click();
     await modal.locator(".session-tacticalboard-toolbox").scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`toolbox-final-${width}.png`) });
     await page.evaluate(() => document.body.classList.add("is-dark-mode"));
@@ -261,6 +277,51 @@ for (const { width, height } of [
     await expect(timeline.getByRole("button", { name: "Reset animation" })).toBeInViewport({ ratio: 1 });
     await options.press("Escape");
     await expect(timeline.getByRole("button", { name: "Reset animation" })).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test(`IDP saves movement presets and applies the pen settings before drawing at ${width}px`, async ({ page }, testInfo) => {
+    const { modal, canvas, settingsMenu, settingsToggle, interventions, errors } = await openBlankBoard(page);
+    await modal.locator("[data-idp-board-title]").fill("Movement patterns");
+    if (mobile) await modal.getByRole("tab", { name: "Draw", exact: true }).click();
+    const draw = modal.locator('[data-idp-board-tool-panel="draw"]');
+    // All presets must round-trip through IDP's existing arrow, curve and line types.
+    const presets = [
+      ["dribble", { type: "arrow", label: "Dribble arrow" }],
+      ["shot", { type: "arrow", label: "Shot arrow" }],
+      ["lofted", { type: "curve", label: "Lofted pass", lineStyle: "dashed" }],
+      ["cross", { type: "curve", label: "Cross" }],
+      ["measure", { type: "line", label: "Distance measure" }],
+      ["line", { type: "line", color: "#f97316", lineWidth: 2.25, lineStyle: "dotted" }],
+    ];
+    for (const [index, [tool]] of presets.entries()) {
+      const button = draw.locator(`[data-session-tactical-tool="${tool}"]`);
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      if (tool === "line") {
+        await settingsToggle.click();
+        await settingsMenu.locator('[data-session-tactical-color-choice="#f97316"]').click();
+        await settingsMenu.locator("[data-session-tactical-width]").fill("2.25");
+        await settingsMenu.locator("[data-session-tactical-style]").selectOption("dotted");
+        await settingsToggle.click();
+      }
+      const box = await canvas.boundingBox();
+      const y = box.y + box.height * (.11 + index * .15);
+      await page.mouse.move(box.x + box.width * .2, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * .7, y, { steps: 5 });
+      await page.mouse.up();
+      await expect(modal.locator("[data-idp-board-rendered-object-count]")).toHaveAttribute("data-idp-board-rendered-object-count", String(index + 1));
+    }
+    await page.screenshot({ path: testInfo.outputPath(`toolbox-movements-${width}.png`) });
+    await modal.locator("[data-idp-board-save]").click();
+    await expect(page.locator('[data-idp-board-select="exercise-1"]')).toContainText("Movement patterns");
+    const { tacticalElements, tacticalFrames, tacticalPitchMode } = interventions[0].boardState;
+    expect(tacticalPitchMode).toBe(mobile ? "full" : "full-wide");
+    expect(tacticalElements).toMatchObject(presets.map(([, expected]) => expected));
+    expect(tacticalFrames[0].elements).toEqual(tacticalElements);
+    await page.locator("[data-idp-board-open]").click();
+    await expect(canvas.locator(".session-tactical-measurement.is-distance")).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

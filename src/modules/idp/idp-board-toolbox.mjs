@@ -1,11 +1,13 @@
 import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
+import { mountDrawingTools, syncDrawingTools } from "./idp-drawing-tools.mjs";
+import { isSessionPlannerTacticalLineTool } from "../session-planner/session-planner-tactical-placement-helpers.mjs";
 
 const groups = [
   ["players", "Players", ["blue-player", "red-player", "neutral-player", "ball", "coach"]],
   ["equipment", "Equipment", ["cone", "mini-goal", "big-goal", "mannequin", "pole", "gate"]],
   ["draw", "Draw", ["arrow", "pass", "run", "measure", "line", "dashed-line", "curve", "freehand", "text", "zone", "dashed-zone", "ellipse", "remove"]],
 ];
-const strokeTools = new Set(groups[2][2].filter((tool) => tool !== "text" && tool !== "remove"));
+const isStroke = type => isSessionPlannerTacticalLineTool(type) || type === "freehand";
 const labels = { "mini-goal": "Mini goal", "big-goal": "Full-size goal", mannequin: "Mannequin", freehand: "Freehand", "dashed-zone": "Dashed zone", ellipse: "Ellipse" };
 
 function element(doc, tag, className = "", text = "") {
@@ -86,6 +88,7 @@ export function mountIdpBoardToolbox(root, state = {}) {
   toolbox.replaceChildren(actions, tabs, panels);
   mountIdpBoardSettings(modal, toolbox);
   mountIdpBoardTimeline(modal);
+  if (modal.querySelector(".idp-player-board-editor-actions")) mountDrawingTools(modal);
   setIdpBoardToolGroup(root, state.idpPlayerBoardToolGroup || groupForTool(state.idpPlayerBoardTool));
 }
 
@@ -146,6 +149,19 @@ function groupForTool(tool) {
   return groups.find(([, , tools]) => tools.includes(tool))?.[0] || "players";
 }
 
+export function handleToolTabKey(event) {
+  const tab = event.target?.closest?.("[data-idp-board-tool-group]");
+  if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return false;
+  event.preventDefault();
+  const tabs = Array.from(tab.parentElement.children);
+  const index = tabs.indexOf(tab);
+  const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+    : (index + (event.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length;
+  tabs[next].click();
+  tabs[next].focus();
+  return true;
+}
+
 export function setIdpBoardToolGroup(root, key) {
   if (!groups.some(([group]) => group === key)) return;
   root.querySelectorAll("[data-idp-board-tool-group]").forEach((tab) => {
@@ -154,7 +170,9 @@ export function setIdpBoardToolGroup(root, key) {
     tab.tabIndex = active ? 0 : -1;
   });
   root.querySelectorAll("[data-idp-board-tool-panel]").forEach((panel) => {
-    panel.hidden = panel.dataset.idpBoardToolPanel !== key;
+    const inactive = panel.dataset.idpBoardToolPanel !== key;
+    if (panel.closest(".idp-drawing-studio")) panel.classList.toggle("is-inactive", inactive);
+    else panel.hidden = inactive;
   });
 }
 
@@ -175,7 +193,7 @@ export function syncIdpBoardToolbox(root, state = {}, block = {}) {
   modal.querySelector("[data-session-copy-tactical-selected]").disabled = !selected.length;
   modal.querySelector("[data-session-paste-tactical-clipboard]").disabled = !state.idpPlayerBoardClipboard?.length;
   for (const attr of ["width", "style"]) {
-    modal.querySelector(`[data-session-tactical-${attr}]`).closest("label").hidden = !types.some((type) => strokeTools.has(type));
+    modal.querySelector(`[data-session-tactical-${attr}]`).closest("label").hidden = !types.some(isStroke);
   }
   const colourRow = modal.querySelector(".session-tacticalboard-colour-row");
   if (colourRow) colourRow.hidden = !types.some((type) => type && type !== "remove" && type !== "ball");
@@ -186,4 +204,9 @@ export function syncIdpBoardToolbox(root, state = {}, block = {}) {
   if (player && modal.ownerDocument.activeElement !== number) number.value = player.playerNumber ?? player.playerBadge ?? "";
   const toolButton = Array.from(modal.querySelectorAll("[data-session-tactical-tool]")).find((button) => button.dataset.sessionTacticalTool === types[0]);
   modal.querySelector(".idp-board-inspector-title").textContent = selected.length > 1 ? `${selected.length} selected` : toolButton?.title || "Board settings";
+  if (modal.classList.contains("idp-drawing-studio")) {
+    const active = modal.querySelector(".idp-board-tool-grid.is-inactive:has([data-session-tactical-tool][aria-pressed=true])");
+    if (active) setIdpBoardToolGroup(modal, active.dataset.idpBoardToolPanel);
+    syncDrawingTools(modal, tool, isStroke(tool), block, Boolean(state.idpPlayerBoardSnapEnabled));
+  }
 }

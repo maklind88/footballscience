@@ -7,6 +7,7 @@ import {
   createBoardStateFromBlock,
   normalizePositiveInteger,
   idpPlayerBoardHelpers,
+  idpBoardPen,
 } from "./idp-player-board-helpers.mjs";
 import { renderIdpPlayerBoardExerciseVisual } from "./idp-player-board-renderer.mjs";
 import { createSessionPlannerTacticalController } from "../session-planner/session-planner-tactical-controller.mjs";
@@ -312,6 +313,7 @@ export function renderWorkspace(activeRuntime = {}) {
       canvasWrap.innerHTML = renderIdpPlayerBoardExerciseVisual(block, getIdpPlayerBoardRuntimeUi(activeRuntime), {
         large: true,
         editor: true,
+        staffEditor: Boolean(canvasWrap.closest?.(".idp-drawing-studio")),
       });
       activeRuntime.idpPlayerBoardController?.syncSessionPlannerTacticalboardInspector?.();
     }
@@ -326,7 +328,10 @@ export function getController(activeRuntime = {}) {
     canEditSessionPlanner: () => canEdit(activeRuntime),
     clamp,
     cloneSessionPlannerTacticalElement: idpPlayerBoardHelpers.cloneTacticalElement,
-    createSessionPlannerLineElement: (...args) => idpPlayerBoardHelpers.createLineElement(...args),
+    createSessionPlannerLineElement: (...args) => {
+      if (!getRoot(activeRuntime)?.querySelector?.(".idp-drawing-studio")) return idpPlayerBoardHelpers.createLineElement(...args);
+      return idpBoardPen(getCurrentBlock(activeRuntime), getIdpPlayerBoardRuntimeUi(activeRuntime))(...args);
+    },
     createSessionPlannerStableId: idpPlayerBoardHelpers.createStableId,
     getDefaultTacticalColor: idpPlayerBoardHelpers.getDefaultTacticalColor,
     getDefaultTacticalLineStyle: idpPlayerBoardHelpers.getDefaultTacticalLineStyle,
@@ -348,7 +353,9 @@ export function getController(activeRuntime = {}) {
     persistSessionPlannerTacticalElements: (block) =>
       persistBlockToDetail(activeRuntime, block, { syncStore: false }),
     renderSessionPlannerExerciseVisual: (block, options = {}) =>
-      renderIdpPlayerBoardExerciseVisual(block, getIdpPlayerBoardRuntimeUi(activeRuntime), options),
+      renderIdpPlayerBoardExerciseVisual(block, getIdpPlayerBoardRuntimeUi(activeRuntime), {
+        ...options, staffEditor: Boolean(getRoot(activeRuntime)?.querySelector?.(".idp-drawing-studio")),
+      }),
     renderSessionPlannerWorkspace: () => renderWorkspace(activeRuntime),
     sessionPlannerTacticalSnapStep: 2.5,
     showSessionPlannerToast: (message = "") => {

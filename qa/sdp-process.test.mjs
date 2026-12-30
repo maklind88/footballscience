@@ -239,3 +239,20 @@ test("A booking in a different focus cannot silently take over a follow-up", () 
   assert.equal(suggestFollowUp(model, { plan }, same), other.date);
   assert.deepEqual(save(plan, same).meetings[0], other);
 });
+
+test("Separate conversations share a day without weakening time or pending-booking checks", () => {
+  const first = meeting("am", today, "monthly", "completed", { time:"09:30", duration:25, notes:"Earlier notes" });
+  const second = meeting("pm", today, "monthly", "completed", { time:"16:40", duration:18 });
+  const plan = {meetings:[first]};
+  assert.deepEqual(save(plan, second).meetings, [first,second]);
+  assert.equal(save(plan,{...second,time:"09:55"}).meetings.length, 2);
+  assert.equal(save(plan,{...second,status:"scheduled"}).meetings.length, 2);
+  for (const time of ["09:15","09:30","09:54"]) {
+    assert.throws(() => save(plan, {...second,time}), {status:409});
+  }
+  assert.equal(save({meetings:[{...first,status:"cancelled"}]}, {...second,time:"09:30"}).meetings.length, 2);
+  const pending = {meetings:[{...first,status:"scheduled"}]};
+  assert.throws(() => save(pending,{...second,status:"scheduled"}),{status:409});
+  assert.equal(save(pending,second).meetings[0].status,"scheduled");
+  assert.deepEqual(plan.meetings,[first]);
+});

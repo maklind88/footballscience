@@ -8,7 +8,7 @@ export function isMyCommitment(item, staffId, actorId) {
     (item.owner !== "manager" && staffId === actorId);
 }
 
-export function selectStaff(data, today) {
+export function selectStaff(data, today, time) {
   const library = resolveLibrary(data.library);
   const soon = parseScheduleDateValue(today);
   soon.setDate(soon.getDate() + 7);
@@ -20,7 +20,7 @@ export function selectStaff(data, today) {
     const last = meetings.findLast(m => m.status === "completed");
     const scheduled = meetings.filter(m => m.status === "scheduled");
     const open = plan.commitments.filter(c => c.status === "open");
-    const suggestion = nextMeeting(plan, library.templates, today);
+    const suggestion = nextMeeting(plan, library.templates, today, time);
     const attention = [];
     function add(kind, action, label, date = "", ref = "", mine = false, time = "") {
       attention.push({ kind, action, staff, ref, label, date, time, mine, overdue: Boolean(date && date < today) });
@@ -47,7 +47,7 @@ export function selectStaff(data, today) {
       }
     }
     return {
-      staff, plan, last, scheduled, nextBooked: nextScheduled(scheduled, today),
+      staff, plan, last, scheduled, nextBooked: nextScheduled(scheduled, today, time),
       suggestion, areas, open, attention,
       department: plan.profile.department || staff.department, role: plan.profile.role || staff.role,
     };

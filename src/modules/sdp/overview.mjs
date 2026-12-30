@@ -55,9 +55,9 @@ function agendaFilter(group) {
     ${options(choices, group)}</select>`;
 }
 
-function personChoice({ staff, role, scheduled }, actorId, today) {
+function personChoice({ staff, role, nextBooked }, actorId, today) {
   const title = [role, staff.id === actorId ? "You" : ""].filter(v => v && !/^\s*[-–—]+\s*$/.test(v)).join(" · ");
-  const booking = scheduled.find(m => m.date === today);
+  const booking = nextBooked?.date === today ? nextBooked : null;
   // Keep each person's initials the same colour when the search changes their position.
   const tone = [...staff.name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5;
   return `<div class="sd-choice" data-tone="${tone}">
@@ -107,7 +107,9 @@ function agenda(model, items, filters) {
     if (booked(a) && booked(b)) return (a.time || "").localeCompare(b.time || "");
     return Number(booked(b)) - Number(booked(a));
   });
-  const active = chosenItem(now, filters.dayKey) || now[0];
+  const next = now.length && booked(now[0]) && managed.find(r => r.staff.id === now[0].staff.id)?.nextBooked;
+  const active = chosenItem(now, filters.dayKey) ||
+    (next && now.find(item => booked(item) && item.staff.id === now[0].staff.id && item.ref === next.id)) || now[0];
   const period = new Date(today + "T12:00:00").toLocaleDateString("en-GB", {
     weekday: "long", month: "long", day: "numeric",
   });

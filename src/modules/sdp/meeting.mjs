@@ -119,6 +119,7 @@ export function meetingContents(model, row, ref, getSchedule) {
       field("duration", "Minutes", meeting.duration || template.duration, "number", "min=5 max=480 required"))}
     ${grid(field("date", "Meeting date", meeting.date, "date", "required") +
       field("time", "Start time", meeting.time, "time", "required"))}
+    <div class="sd-line" role="status" data-slot-warning hidden></div>
     <small data-schedule>${e(scheduleContext(getSchedule(), meeting.date))}</small></details>
     ${focusSelect(row.plan, meeting.areaId)}
     <section data-live-view hidden></section>

@@ -77,3 +77,81 @@ test("Pauses and review time stay out of short conversations", async ({page}) =>
   await save("Complete without booking");
   expect(data.plans[staffId].meetings[0]).toMatchObject({time:"16:00",duration:3});
 });
+
+const morning = {id:"am",templateId:"monthly",date:today,time:"09:30",duration:25,status:"completed",notes:"Earlier notes"};
+async function withMeetings(page, meetings, time="16:40") {
+  await page.clock.setFixedTime(at(time));
+  const ui=await setup(page);
+  ui.data.plans[staffId]={version:1, meetings};
+  await ui.click("Refresh");
+  await expect(ui.root.locator(".sd-dashboard")).toBeVisible();
+  return ui;
+}
+
+test("A second conversation on the same day saves independently with its own recap",async({page})=>{
+  const {root, click, dialog, field, save, data, errors}=await withMeetings(page,[morning]);
+  await root.getByRole("searchbox",{name:"Find staff"}).fill("Assistant");
+  await click("Start conversation with QA Assistant");
+  await field("notes").fill("After training");
+  await page.clock.setFixedTime(at("16:58"));
+  await click("Finish conversation",dialog);
+  await dialog.locator("[data-more-outcome] > summary").click();
+  await field("decisions").fill("Keep the warm-up.");
+  await save("Complete without booking");
+  await expect(root.locator(".sd-recap-facts dd")).toHaveText(["Keep the warm-up."]);
+  expect(data.plans[staffId].meetings).toEqual([morning,expect.objectContaining({
+    date:today,templateId:"monthly",time:"16:40",duration:18,notes:"After training",status:"completed"
+  })]);
+  expect(errors).toEqual([]);
+});
+
+test("Existing slot is visible before save and opens the actual booking from Today",async({page})=>{
+  const next = new Date(today+"T12:00:00Z");
+  next.setUTCDate(next.getUTCDate()+14);
+  const booked={...morning,status:"scheduled",date:next.toISOString().slice(0,10),time:"15:30"};
+  const {click, dialog, field, data, errors}=await withMeetings(page,[booked]);
+  await click("Schedule meeting");
+  await field("staffSelector").selectOption(staffId);
+  await expect(dialog.locator("[data-slot-warning]")).toContainText("15:30");
+  await click("Save",dialog);
+  expect(data.plans[staffId].version).toBe(1);
+  await click("Open meeting",dialog);
+  await expect(field("time")).toHaveValue("15:30");
+  await expect(field("notes")).toHaveValue("Earlier notes");
+  await expect(dialog.locator("[data-slot-warning]")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("A real overlap is caught before starting and a manual correction retains notes",async({page})=>{
+  const {root,click,dialog,field,save,data,errors}=await withMeetings(page,[morning],"09:40");
+  await root.getByRole("searchbox",{name:"Find staff"}).fill("Assistant");
+  await click("Start conversation with QA Assistant");
+  await expect(dialog.locator("[data-slot-warning]")).toContainText("09:30");
+  await expect(dialog.locator("[data-live-view]")).toBeHidden();
+  await field("notes").fill("Keep this");
+  await field("time").fill("09:55");
+  await field("time").blur();
+  await expect(dialog.locator("[data-slot-warning]")).toBeHidden();
+  await click("Conversation Mode",dialog);
+  await expect(field("notes")).toHaveValue("Keep this");
+  await click("Finish conversation",dialog);
+  await save("Complete without booking");
+  expect(data.plans[staffId].meetings[1]).toMatchObject({time:"09:55",notes:"Keep this"});
+  expect(errors).toEqual([]);
+});
+
+test("A later appointment today stays next when a morning booking is still open",async({page})=>{
+  const earlier={...morning,status:"scheduled"};
+  const later={...earlier,id:"pm",templateId:"initial",time:"15:30"};
+  const {root,click,dialog,field}=await withMeetings(page,[earlier,later],"13:20");
+  await expect(root.locator(".sd-day-card")).toContainText("15:30");
+  await expect(root.locator(".sd-day")).toContainText("09:30");
+  await click("Staff");
+  const row=root.getByRole("button",{name:/QA Assistant/});
+  await expect(row).toContainText("15:30");
+  await row.click();
+  await root.getByLabel("More options",{exact:true}).click();
+  await click("Prepare conversation");
+  await expect(field("time")).toHaveValue("15:30");
+  await click("Close",dialog);
+});

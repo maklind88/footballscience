@@ -1,7 +1,7 @@
 import { bindStory } from "./season-story.mjs";
 import { exportSections, seasonSummary } from "./passport.mjs";
 import { bindPriorities } from "./priorities.mjs";
-import { bindConversation } from "./conversation-mode.mjs";
+import { bindConversation, checkSlot } from "./conversation-mode.mjs";
 import { leadershipSummary } from "./leadership.mjs";
 import { bindDictation } from "./dictation.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
@@ -56,6 +56,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     if (isMeeting && save) {
       const preparing = type === "prepare" || launch;
       el.querySelector("[data-booking-settings]").open = !preparing;
+      if (!preparing) checkSlot(editor);
       el.querySelector("[data-conversation]").open = preparing;
       if (preparing) {
         el.querySelector("#sd-editor-title").textContent = "Prepare Conversation";
@@ -152,7 +153,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     if (isMeeting && ["date", "time", "templateId", "areaId"].includes(name)) {
       const input = Object.fromEntries(new FormData(form));
       if (name === "areaId") el.querySelector("[data-update]").innerHTML = updateFields(editor.row, value);
-      if (!input.date) return;
+      if (!input.date) return checkSlot(editor);
       if (name === "templateId") form.elements.duration.value = model.library.templates.find(t => t.id === value).duration;
       if (name === "date") {
         el.querySelector("[data-schedule]").textContent = scheduleContext(getSchedule(), value);
@@ -179,6 +180,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
         editor.syncDeadline();
       }
     }
+    if (isMeeting && ["time", "date", "duration", "templateId", "areaId", "cancelMeeting"].includes(name)) checkSlot(editor);
     if (name === "nextDate") editor.customNext = true;
   });
   return editor;

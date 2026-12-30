@@ -1,8 +1,8 @@
 import { createListener } from "./listening.mjs";
-import { sameFocus } from "./process.mjs";
+import { meetingConflict, sameFocus } from "./process.mjs";
 import { readPriorities } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
-import { avatar, displayDate, e, unique } from "./ui.mjs";
+import { avatar, button, displayDate, e, unique } from "./ui.mjs";
 
 function identity(row, meeting) {
   const focus = row.plan.areas.find(a => a.id === meeting.areaId);
@@ -93,6 +93,34 @@ function displayQuestion(live, questions, direction = 0) {
     if (previous.disabled) advance.focus({ preventScroll: true });
     live.querySelector("[data-question-count]").scrollIntoView({ block: "nearest" });
   }
+}
+
+// At spontaneous start we only know the first minute. Check the measured
+// interval again on completion, just as the server does before a write.
+export function checkSlot(editor, intent = "scheduled") {
+  const { el, row, ref } = editor;
+  const warning = el.querySelector("[data-slot-warning]");
+  if (!warning || !row) return false;
+  const f = warning.closest("form").elements;
+  const entry = {
+    id: ref || "", status: intent === "scheduled" ? "scheduled" : "completed",
+    date: f.date.value, time: f.time.value, duration: Number(f.duration.value),
+    templateId: f.templateId.value, areaId: f.areaId.value,
+  };
+  if (editor.clock && intent !== "scheduled") {
+    entry.time = editor.clock.time;
+    entry.duration = editor.clock.minutes;
+  }
+  const conflict = !f.cancelMeeting?.checked && entry.date && entry.time && entry.duration &&
+    meetingConflict(row.plan.meetings, entry);
+  warning.hidden = !conflict;
+  warning.replaceChildren();
+  if (!conflict) return false;
+  const { meeting, message } = conflict;
+  const when = displayDate(meeting.date) + " · " + meeting.time;
+  warning.innerHTML = `<small>${e(when)} · ${e(message)}</small>` +
+    (meeting.status === "scheduled" ? button("openBooked", "Open meeting", meeting.id, "quiet", row.staff.id) : "");
+  return true;
 }
 
 function bindBooking(editor) {
@@ -199,7 +227,15 @@ export function bindConversation(editor, model, launch) {
     if (!live) return;
     const form = live.closest("form");
     const start = mode === "start";
-    if (start) startClock(editor, form, model.today);
+    if (start && !el.classList.contains("sd-closing")) {
+      startClock(editor, form, model.today);
+      if (checkSlot(editor, "start")) {
+        editor.clock = null;
+        el.querySelector("[data-booking-settings]").open = true;
+        form.elements.time.focus();
+        return;
+      }
+    } else if (start) editor.clock?.start();
     const meeting = { ...Object.fromEntries(new FormData(form)), id: ref };
     if (start) {
       live.innerHTML = conversation(model, editor.row, meeting);

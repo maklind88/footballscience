@@ -7,6 +7,7 @@ import { selectStaff } from "./selectors.mjs";
 import { selectedDayPerson } from "./overview.mjs";
 import { renderHeader, renderPage } from "./pages.mjs";
 import { createClient } from "./client.mjs";
+import { checkSlot } from "./conversation-mode.mjs";
 import { buildCommand } from "./commands.mjs";
 import { addCommitment, discard, showEditor } from "./editor.mjs";
 import { confirmDeletion, download, exportBooking, home, pause, resume, selectDay, showCompletion } from "./day-actions.mjs";
@@ -88,7 +89,7 @@ export function mount(host, context) {
       const seasons = model?.teamId === data.teamId ? model.seasons : await client.seasons(data.teamId);
       if (!current() || version !== revision || editor) return;
       const day = today();
-      const next = selectStaff({ ...data, seasons, activities: activitiesForDay(getSchedule(), day) }, day);
+      const next = selectStaff({ ...data, seasons, activities: activitiesForDay(getSchedule(), day) }, day, new Date().toTimeString().slice(0, 5));
       if (background && model && JSON.stringify(next) === JSON.stringify(model)) return;
       const previous = model;
       model = next;
@@ -221,6 +222,12 @@ export function mount(host, context) {
       return;
     }
     if (action === "close") return requestClose(editor);
+    if (action === "openBooked" && editor?.row?.scheduled.some(m => m.id === ref)) {
+      const original = editor;
+      return discard(original).then(ok => {
+        if (ok && current() && !busy && editor === original && original.row?.staff.id === person) open("meeting", ref, person);
+      }).catch(failure);
+    }
     if (action === "deleteMeeting") return deletePastConversation(id, ref);
     if (action === "download") return lock(async () => {
       const { url } = await client.send(model, id, { type: "download", id: ref });
@@ -261,7 +268,17 @@ export function mount(host, context) {
     event.preventDefault();
     if (editor?.el.classList.contains("sd-in-session") || (event.submitter && !event.submitter.getClientRects().length)) return;
     if (editor?.listener?.reviewing && event.submitter?.name !== "finish") return;
-    lock(() => save(event.target, event.submitter?.name === "finish"));
+    const complete = event.submitter?.name === "finish";
+    if (checkSlot(editor, complete ? "completed" : "scheduled")) {
+      if (editor.el.classList.contains("sd-closing")) {
+        message("These times overlap. Return to notes and check the meeting settings in preparation.");
+      } else {
+        editor.el.querySelector("[data-booking-settings]").open = true;
+        event.target.elements.date.focus();
+      }
+      return;
+    }
+    lock(() => save(event.target, complete));
   }, { signal });
   root.addEventListener("change", event => { if (event.target.tagName === "SELECT") filter(event.target); }, { signal });
   root.addEventListener("input", event => { if (event.target.type === "search") filter(event.target); }, { signal });

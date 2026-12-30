@@ -39,13 +39,17 @@ function dueDates(completed, templates) {
 
 // Inputs are ordered by local calendar day and start time. Older open
 // appointments remain actionable in Today, never as the next booking.
-export function nextScheduled(meetings, today = "") {
-  return meetings.find(m => m.status === "scheduled" && m.date >= today);
+export function nextScheduled(meetings, today = "", time = "") {
+  const first = meetings.find(m => m.status === "scheduled" && m.date >= today);
+  if (!time || first?.date !== today) return first;
+  // Keep a missed appointment available if there is no later one today.
+  return meetings.find(m => m.status === "scheduled" && m.date === today &&
+    (!m.time || start(m.time) + Number(m.duration || 0) > start(time))) || first;
 }
 
-export function nextMeeting(plan, templates = defaults, today) {
+export function nextMeeting(plan, templates = defaults, today, time) {
   const meetings = [...(plan.meetings || [])].sort(byDate);
-  const scheduled = nextScheduled(meetings, today);
+  const scheduled = nextScheduled(meetings, today, time);
   const completed = meetings.filter(m => m.status === "completed");
   const due = completed.length ? dueDates(completed, templates)
     .sort((a, b) => month(a.date).localeCompare(month(b.date)))[0] : null;
@@ -55,32 +59,49 @@ export function nextMeeting(plan, templates = defaults, today) {
   return due || { date: today, templateId: completed.length ? "monthly" : "initial" };
 }
 
+const start = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(-2));
+
 function overlaps(a, b) {
-  const start = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(-2));
-  if (!a.time || !b.time) return a.time === b.time;
+  if (!a.time || !b.time || !a.duration || !b.duration) return true;
   return start(a.time) < start(b.time) + Number(b.duration) &&
     start(b.time) < start(a.time) + Number(a.duration);
 }
 
 export const sameFocus = (a, b) => (a.areaId || "") === (b.areaId || "");
 
+const replacesCheckIn = (entry, other) => entry.templateId === "quarterly" &&
+  other.templateId === "monthly" && other.status === "scheduled" && month(entry.date) === month(other.date);
+
+// The form and the final write use the same checks. Two separate conversations
+// can happen in a day. A second pending booking of the same kind is ambiguous.
+export function meetingConflict(meetings, entry) {
+  if (entry.status === "cancelled") return;
+  const existing = meetings.find(m => m.id === entry.id);
+  for (const m of meetings) {
+    if (m.id === entry.id || m.status === "cancelled" || month(m.date) !== month(entry.date)) continue;
+    if (replacesCheckIn(entry, m)) {
+      if (!sameFocus(m, entry)) return { meeting: m, message: "A check-in for another focus is booked this month. Review it before replacing it." };
+      continue;
+    }
+    if (entry.templateId === "monthly" && m.templateId === "quarterly" && existing?.status !== "completed") {
+      return { meeting: m, message: "A quarterly review already covers this month. Choose another month." };
+    }
+    if (m.date !== entry.date) continue;
+    if (m.status === "scheduled" && entry.status === "scheduled" && m.templateId === entry.templateId) {
+      return { meeting: m, message: "Already booked. Open the meeting or choose another day." };
+    }
+    if (overlaps(m, entry)) return { meeting: m, message: "These times overlap. Choose another time." };
+  }
+}
+
 function place(meetings, entry) {
   if (entry.status === "cancelled") return meetings.map(m => m.id === entry.id ? entry : m);
+  const conflict = meetingConflict(meetings, entry);
+  if (conflict) fail(conflict.message);
   const existing = meetings.find(m => m.id === entry.id);
   const updated = meetings.map(m => {
     if (m.id === entry.id) return entry;
-    if (m.status === "cancelled" || month(m.date) !== month(entry.date)) return m;
-    if (entry.templateId === "quarterly" && m.templateId === "monthly" && m.status === "scheduled") {
-      if (!sameFocus(m, entry)) fail("A check-in for another focus is booked this month. Review it before replacing it.");
-      return { ...m, status: "cancelled" };
-    }
-    if (entry.templateId === "monthly" && m.templateId === "quarterly" && existing?.status !== "completed") {
-      fail("A quarterly review already covers this month. Open that meeting instead.");
-    }
-    if (m.date === entry.date && (overlaps(m, entry) || m.templateId === entry.templateId)) {
-      fail("A meeting is already booked for this date. Open it or choose another slot.");
-    }
-    return m;
+    return replacesCheckIn(entry, m) ? { ...m, status: "cancelled" } : m;
   });
   if (!existing) updated.push(entry);
   return updated;

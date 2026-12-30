@@ -50,7 +50,7 @@ test("A single normal department edit binds existing IDs through the app-state h
     expect((await call("moved", null, [schedule, period])).entries).toEqual({});
   }));
 
-test("All 22 configurable modules keep their personal exceptions on a single roster update", () => {
+test("All configurable modules keep their personal exceptions on a single roster update", () => {
   const people = { [second]: { role: "coach", level: "none" } };
   const config = Object.fromEntries(adjustableWorkspaces.map(id => {
     const personal = id === "academy" ? { version: 1, view: ["coach"], edit: [], users: { [second]: "none" } }
@@ -64,7 +64,7 @@ test("All 22 configurable modules keep their personal exceptions on a single ros
   model.draft.mode = "department";
   model.record("schedule", "view", true);
   expect(model.validate()).toBe("");
-  expect(model.draft.changes.size).toBe(22);
+  expect(model.draft.changes.size).toBe(adjustableWorkspaces.length);
   const preview = model.preview();
   for (const id of adjustableWorkspaces) {
     expect(preview[id]).toEqual({ ...before[id], departments: { [group]: { level: "view", members: [first, second, third] } } });

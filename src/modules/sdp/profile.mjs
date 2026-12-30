@@ -101,9 +101,9 @@ function planSections(model, row) {
       <div class="sd-tools">${button("profile", "Edit profile", "", "", staff.id)}
         ${model.admin ? button("assign", "Assign manager", "", "", staff.id) : ""}</div>
       <div class="sd-grid">${facts(profileFields, plan.profile) || empty("Start with ambitions, strengths and the support this person needs.")}</div>
-      <p class="sd-hint">Formal records are visible to the assigned manager and team administrators. The staff member sees only the feedback you share.</p>
+      <p class="sd-hint">Only the platform owner can open SDP. Feedback stays here until you share it yourself.</p>
       ${facts({ sharedFeedback: "Shared feedback" }, plan)}
-      ${button("share", "Manage shared feedback", "", "quiet", staff.id)}</details>
+      ${button("share", "Edit feedback", "", "quiet", staff.id)}</details>
     ${privateNotes.length ? `<details><summary>Private leadership notes · Only you (${privateNotes.length})</summary>
       ${[...privateNotes].reverse().map(n => `<details><summary>${displayDate(n.createdAt)} · ${e(n.kind)}</summary>${n.questions ? lines(n.questions) : ""}<p>${e(n.body)}</p></details>`).join("")
         }</details>` : ""}

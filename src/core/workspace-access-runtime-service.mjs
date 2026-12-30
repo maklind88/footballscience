@@ -119,15 +119,15 @@ accessConfig = getWorkspaceAccessConfig()
 if (!workspace) {
 return false;
 }
+if (workspace.id === seasonReview.id || workspace.id === "sdp") {
+return !win.platformAuthStore?.isDevMode?.() && win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
+}
 if (workspace.id === "academy") return hasAcademySourceAccess(user, accessConfig);
 const choice = explicitWorkspaceLevel(workspace.id, accessConfig[workspace.id], user);
 if (choice === "none") return false;
 if (workspace.id === liftWorkspace.id) {
 return Boolean(user?.id && user.status === "active" && !user.playerOnly && !win.platformAuthStore?.isDevMode?.() &&
   liftRoles.has(normalizePlatformRole(user.role, "")));
-}
-if (workspace.id === seasonReview.id) {
-return !win.platformAuthStore?.isDevMode?.() && win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
 if (ownerPreviewWorkspaces.has(workspace.id)) {
 if (win.platformAuthStore?.canPreviewWorkspaces?.(user) === true) return true;
@@ -164,7 +164,7 @@ if (workspaceId === "player-brief" || workspaceId === liftWorkspace.id) {
 return false;
 }
 if (workspaceId === "academy") return hasAcademySourceAccess(user, accessConfig, true);
-if (workspaceId === seasonReview.id) return canUserAccessWorkspace(seasonReview, user, accessConfig);
+if (workspaceId === seasonReview.id || workspaceId === "sdp") return canUserAccessWorkspace({ id: workspaceId }, user, accessConfig);
 const choice = explicitWorkspaceLevel(workspaceId, accessConfig[workspaceId], user);
 if (choice !== undefined) {
   if (choice !== "edit" || !user?.id || !isPlatformStaffUser(user)) return false;

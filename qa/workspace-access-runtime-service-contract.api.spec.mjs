@@ -238,6 +238,21 @@ test("Workspace access runtime preserves hub storage, remembered workspace, safe
   expect(service.getWorkspaceViewId("transfer-room")).toBe("home");
 });
 
+test("SDP ignores stored grants and is locked to the same verified owner for viewing and editing", () => {
+  const user = { id: "ce828121-486e-49d8-a91a-a178bea39163", role: "coach", status: "active" };
+  const { service, win } = createService({ currentUser: user });
+  const access = { sdp: { view: ["coach"], edit: ["coach"],
+    rules: { roles: { coach: "edit" }, people: { [user.id]: { role: "coach", level: "edit" } } } } };
+  for (const person of [user, { ...user, role: "admin" }]) {
+    expect(service.canUserAccessWorkspace({ id: "sdp" }, person, access)).toBe(false);
+    expect(service.canUserEditWorkspace("sdp", person, access)).toBe(false);
+  }
+  const owner = { id: "preview-owner", role: "admin" };
+  expect(service.canUserAccessWorkspace({ id: "sdp" }, owner, access)).toBe(true);
+  win.platformAuthStore.isDevMode = () => true;
+  expect(service.canUserEditWorkspace("sdp", owner, access)).toBe(false);
+});
+
 test("Season Review requires the verified owner and is absent from persisted settings and quick switches", () => {
   const currentUser = { id: "preview-owner", role: "admin" };
   const { service, state, win } = createService({ currentUser });

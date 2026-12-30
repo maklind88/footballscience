@@ -12,7 +12,8 @@ const id = n => "20000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const [actor, team, staff, other, attachmentId] = [1, 2, 3, 4, 5].map(id);
 const pdf = { id: attachmentId, name: "Review.pdf", mime: "application/pdf", size: 800 };
 
-function fixture({ admin = false, account = { id: actor, status: "active", role: "coach" }, actorRole } = {}) {
+const owner = { id: actor, status: "active", role: "admin", appMetadataRole: "admin", canPreviewWorkspaces: true };
+function fixture({ admin = false, account = owner, actorRole } = {}) {
   const snapshot = {
     actorId: actor, teamId: team, actorRole: actorRole || (admin ? "admin" : "medical"), admin,
     library: { version: 0 },
@@ -69,6 +70,20 @@ test("SDP rejects unauthenticated, paused, player-only and guest actors, invalid
   assert.equal((await api.request(null, { url: "/api/sdp?teamId=legacy" })).code, 400);
   assert.equal((await api.request({ type: "profile", responsibilities: "x".repeat(200000) })).code, 413);
   assert.equal(api.reads.length, 0);
+});
+
+test("A staff or admin role never grants SDP without the verified owner, including reminders and evidence", async () => {
+  for (const change of [{ canPreviewWorkspaces: false }, { role: "coach" }, { appMetadataRole: "coach" },
+    { status: "paused" }, { playerOnly: true }, { role: "team-admin", appMetadataRole: "team-admin" }]) {
+    rateLimitBuckets.clear(); // Each identity is a separate test scenario.
+    const api = fixture({ admin: true, account: { ...owner, ...change } });
+    assert.equal((await api.request()).code, 403);
+    assert.equal((await api.request(null, { url: "/api/sdp?reminders=1" })).code, 403);
+    for (const type of ["prepare", "upload", "download", "meeting", "private", "library", "assign", "share"]) {
+      assert.equal((await api.request({ type, canPreviewWorkspaces: true })).code, 403);
+    }
+    assert.deepEqual([api.reads, api.writes, api.suggestions, api.files], [[], [], [], []]);
+  }
 });
 
 test("SDP limits self reads to shared feedback and scope to authorized records", async () => {

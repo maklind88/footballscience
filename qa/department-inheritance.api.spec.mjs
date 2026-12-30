@@ -18,8 +18,9 @@ const policy = (level, members = []) => ({ departments: { [key]: { level, member
 const actor = { ...user, staffDepartment: key };
 const deny = { roles: { coach: "none" }, people: {} };
 
-test("all 22 department rules agree between browser and server for every role and ceiling", () => {
-  expect(adjustableWorkspaces).toHaveLength(22);
+test("all adjustable department rules agree between browser and server for every role and ceiling", () => {
+  expect(adjustableWorkspaces).toHaveLength(21);
+  expect(adjustableWorkspaces).not.toContain("sdp");
   for (const id of adjustableWorkspaces) for (const role of platformRoles) {
     for (const requested of ["none", "view", "edit"]) {
       const staff = { ...actor, role, appMetadataRole: role };

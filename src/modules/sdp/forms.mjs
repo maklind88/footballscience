@@ -86,11 +86,11 @@ export function formContents(model, row, type, ref) {
   const { plan, staff } = row;
   switch (type) {
     case "assign": return ["Responsible manager",
-      `<p>Assigning a manager gives them access to this person’s formal development records.</p>` +
+      `<p>The manager is responsible for follow-up. Only the platform owner can open SDP.</p>` +
       select("managerId", "Manager", [["", "Unassigned"], ...model.staff.filter(s => s.id !== staff.id).map(s => [s.id, s.name])], staff.managerId)];
     case "profile": return ["Professional Profile", profile(model, row)];
-    case "share": return ["Shared feedback", "<p>Only this text will be visible to the staff member. Clear it to withdraw access.</p>" +
-      area("sharedFeedback", "Feedback for " + staff.name, plan.sharedFeedback), "Update shared feedback"];
+    case "share": return ["Shared feedback", "<p>Keep feedback here to discuss with the staff member. Saving does not send it or grant access.</p>" +
+      area("sharedFeedback", "Feedback for " + staff.name, plan.sharedFeedback), "Save feedback"];
     case "area": return [(row.areas.find(a => a.id === ref)?.slot || ref) === "primary" ? "Primary Focus" : "Secondary Focus", focus(model, row, ref)];
     case "archive": return ["Complete & archive", `<p>${e(row.areas.find(a => a.id === ref).name)} will remain in the Development Journey.</p>` +
       area("details", "What has changed?"), "Complete & archive"];

@@ -73,7 +73,7 @@ function audiencePicker(model) {
 
 function restriction(id, targets) {
   if (id === "admin") return "Only the owner can manage platform permissions";
-  if (id === "season-review") return "Private to the owner";
+  if (id === "season-review" || id === "sdp") return "Private to the owner";
   if (targets.length && targets.every(user => user.role === "admin")) return "Platform admin access is protected";
   if (id === "staff") return "Requires club or team administration";
   if (id === "transfer-room") return "Requires team administration and room access";
@@ -135,7 +135,7 @@ function controls(model, workspace, config, target) {
   const options = model.choicesFor(id, target, config);
   const current = permissionSetting(id, config[id], target);
   const source = describe(model, workspace, config, targets, options);
-  const ownerOnly = id === "admin" || id === "season-review";
+  const ownerOnly = id === "admin" || id === "season-review" || id === "sdp";
   let input = `<span class="permission-locked">${lock} ${ownerOnly ? "Owner only" : selected.role === "admin" && mode === "role" ? "Protected" : "Role limit"}</span>`;
   if (options.length) {
     const values = options.includes(current) ? options : [current, ...options];

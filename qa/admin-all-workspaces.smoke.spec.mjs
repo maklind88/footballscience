@@ -11,10 +11,10 @@ const effective = (form, id) => row(form, id).locator(".permission-effective");
 
 test("All managed Staff modules have a row, including More and independent tools", async ({ page, baseURL }) => {
   const { form, server } = await fixture(page, baseURL);
-  for (const id of [...adjustableWorkspaces, "admin", "season-review"]) {
+  for (const id of [...adjustableWorkspaces, "admin", "season-review", "sdp"]) {
     await expect(row(form, id)).toHaveCount(1);
   }
-  for (const id of ["admin", "season-review", "staff", "lift"]) {
+  for (const id of ["admin", "season-review", "sdp", "staff", "lift"]) {
     await expect(choose(form, id)).toHaveCount(0);
     await expect(row(form, id).locator(".permission-locked")).toBeVisible();
   }
@@ -86,6 +86,8 @@ test("One department rule per module preserves personal exceptions and role ceil
   await form.getByLabel("Select department", { exact: true }).selectOption({ label: "Football" });
   const key = await form.locator("[data-permission-audience]").inputValue();
   for (const id of adjustableWorkspaces) await expect(choose(form, id)).toHaveValue("inherit");
+  await expect(choose(form, "sdp")).toHaveCount(0);
+  await expect(row(form, "sdp")).toContainText("Owner only");
   await expect(form.locator("[data-permission-member]")).toHaveCount(3);
   await expect(row(form, "session-planner")).toContainText("1 limited to View");
   await expect(row(form, "medical-team")).toContainText("2 of 3 eligible");

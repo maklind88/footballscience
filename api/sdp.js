@@ -103,12 +103,12 @@ function createSdpHandler(services = {}) {
     try {
       const actor = await (services.getCurrentActor || getCurrentActor)(req.headers?.authorization || req.headers?.Authorization);
       if (!guardApiRequest(req, res, { ...policy, actor, enforcePermission: false, requireAuth: true }).ok) return;
-      if (actor.playerOnly || actor.status !== "active" || !validId(actor.id)) fail(403);
+      // Every route, including reminders, preparation and evidence, requires
+      // the verified platform owner before any staff data can be read.
+      if (actor.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin" ||
+          actor.role !== "admin" || actor.playerOnly || actor.status !== "active" || !validId(actor.id)) fail(403);
       const input = await requestData(req);
       if (!await guardStaffWorkspace(req, res, actor, "sdp", { readAccess: services.readAccess })) return;
-      // The More grant comes only from the authenticated platform owner's app metadata and server configuration.
-      if (input.command?.type === "deleteMeeting" &&
-          (actor.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin")) fail(403);
       // sdp_read binds this authenticated ID to the active canonical team and role in one snapshot.
       const snapshot = await (services.readSnapshot || readSnapshot)(actor.id, input.teamId, input.staffId);
       const scopedActor = { id: actor.id, role: snapshot.actorRole };

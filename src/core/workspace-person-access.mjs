@@ -10,7 +10,10 @@ const direct = ["schedule", "periodization", "analysis-room"];
 export const moreWorkspaces = ["game-model", "gameplan", "scouting", "sdp", "transfer-room", "performance-room", "staff"];
 export const ruleWorkspaces = [...moreWorkspaces, "player-profiles", "session-planner", "medical-team",
   "idp", "set-pieces-room", "chat", "home", "lift", "exercise-library", "game-simulator", "leaderboard"];
-export const adjustableWorkspaces = [...direct, ...ruleWorkspaces, "academy"];
+// Retain old SDP rules for round-tripping existing hub settings only.
+// Neither an old grant nor a new selection can enable this private module.
+const storedWorkspaces = [...direct, ...ruleWorkspaces, "academy"];
+export const adjustableWorkspaces = storedWorkspaces.filter(id => id !== "sdp");
 export const isAccountId = id => typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
 export const isPermissionTarget = user => isStaffPlatformAccount(user) && user.status === "active"
   && isAccountId(user.id) && platformRoles.includes(user.role) && user.role !== "admin";
@@ -34,7 +37,7 @@ const service = {
 };
 
 export function supportedLevels(id, role) {
-  if (!adjustableWorkspaces.includes(id) || role === "admin" || !platformRoles.includes(role)) return [];
+  if (!storedWorkspaces.includes(id) || role === "admin" || !platformRoles.includes(role)) return [];
   const [readers, writers] = service[id] ?? [defaultWorkspaceAccess[id], defaultWorkspaceEditAccess[id]];
   if (!readers?.includes(role)) return [];
   return writers?.includes(role) ? ["none", "view", "edit"] : ["none", "view"];
@@ -94,7 +97,7 @@ export function explicitWorkspaceLevel(id, entry, user) {
 export function workspaceRoleLevel(id, entry, role) {
   if (id === "academy") return academyAccessLevel({ role }, entry);
   if (role === "admin") return "edit";
-  if (id === "admin" || id === "season-review") return "none";
+  if (id === "admin" || id === "season-review" || id === "sdp") return "none";
   if (!ruleWorkspaces.includes(id)) return roleLevel(entry, role);
   const allowed = supportedLevels(id, role);
   if (!allowed.length) return "none";
@@ -107,6 +110,7 @@ export function workspaceRoleLevel(id, entry, role) {
 }
 
 export function workspaceLevel(id, entry, user) {
+  if (id === "sdp") return "none"; // No staff grant. The shell checks the verified owner separately.
   if (id === "academy") return academyAccessLevel(user, entry);
   return workspacePersonalLevel(id, entry, user) ?? departmentLevel(id, entry, user) ?? workspaceRoleLevel(id, entry, user?.role);
 }

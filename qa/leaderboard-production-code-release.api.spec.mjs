@@ -115,6 +115,8 @@ test("package delta permits only reviewed release, recovery, PDF, theme, Schedul
   // Reviewed PDF release 38aed7946 and Schedule Week releases 78a489bcd and aa4ed47ec.
   const addedDependencies = {
     "pdfjs-dist": "6.5.438",
+    // Staff Mac test delivery (b064d8840) uses waitUntil after the app quits.
+    "@vercel/functions": "4.0.9",
     "@vercel/oidc": "6.0.4",
     "google-auth-library": "11.4.1",
     luxon: "3.7.2",
@@ -128,7 +130,7 @@ test("package delta permits only reviewed release, recovery, PDF, theme, Schedul
   delete without.devDependencies["@rollup/wasm-node"];
   expect(without).toEqual(candidateWithout);
   expect(createHash("sha256").update(read("package-lock.json")).digest("hex"))
-    .toBe("13064524183c91bac28b9cbf009c81beecf428cd30ca0403006781041ed4e7bc");
+    .toBe("d0b942af357238e02ec56cbb21cbd797eaea04be003fd232bf6faafa472200f5");
 });
 
 test("workflow is pinned, dispatch-only, PLAN then separately approved PREVIEW-APPLY", () => {

@@ -310,14 +310,18 @@ function webPushSubscription(row = {}) {
   };
 }
 
-async function sendStaffPlayerFeedbackPush(subscription, payload, { topic, ttl }) {
-  const url = new URL(subscription.endpoint);
+function checkPushProvider(endpoint) {
+  const url = new URL(endpoint);
   const host = url.hostname;
   const trusted = host === "fcm.googleapis.com" || host === "updates.push.services.mozilla.com"
     || host.endsWith(".push.apple.com") || host.endsWith(".notify.windows.com");
   if (!trusted || url.protocol !== "https:" || url.username || url.password || url.port) {
     throw Object.assign(new Error("Unsupported browser push provider."), { statusCode: 400 });
   }
+}
+
+async function sendStaffPlayerFeedbackPush(subscription, payload, { topic, ttl }) {
+  checkPushProvider(subscription.endpoint);
   if (!configureWebPush()) throw new Error("Staff Web Push is not configured.");
   return webPush.sendNotification(subscription, JSON.stringify(payload), {
     TTL: ttl, topic, urgency: "normal", timeout: PUSH_SEND_TIMEOUT_MS,
@@ -418,25 +422,49 @@ async function notifyChatMessageCreated(actor = {}, context = {}) {
   };
 }
 
+function testDevices(userId, endpoint, fields) {
+  return selectMany("chat_push_subscriptions", [
+    "select=" + fields,
+    "user_id=eq." + filterValue(userId),
+    endpoint && "endpoint_hash=eq." + filterValue(hashEndpoint(endpoint)),
+    endpoint && "permission=eq.granted",
+    "enabled=is.true", "revoked_at=is.null",
+    endpoint ? "limit=1" : "limit=20",
+  ].filter(Boolean).join("&"));
+}
+
+const pendingDeviceTests = new Set();
+async function scheduleDeviceTest(actor, body, { waitUntil, delay = require("node:timers/promises").setTimeout }) {
+  const userId = actor?.id;
+  const endpoint = normalizeString(body?.endpoint, 2048);
+  if (!userId) return { ok: false, status: 401 };
+  if (!endpoint || endpoint !== body.endpoint) return { ok: false, status: 400 };
+  if (!isChatPushConfigured()) return { ok: false, status: 503 };
+  const [device] = await testDevices(userId, endpoint, "id");
+  if (!device?.id) return { ok: false, status: 409, reason: "Enable notifications on this device first." };
+  try { checkPushProvider(endpoint); } catch { return { ok: false, status: 400 }; }
+  // Coalesce accidental repeated requests on this instance, in addition to the API rate limit.
+  if (pendingDeviceTests.has(device.id)) return { ok: false, status: 429, reason: "A test is already pending." };
+  pendingDeviceTests.add(device.id);
+  const delaySeconds = 20;
+  // Keep just the target, never the request, bearer token or user-provided text.
+  // Read ownership and permission again at delivery, after the window has closed.
+  waitUntil(delay(delaySeconds * 1000)
+    .then(() => sendChatPushTest({ id: userId }, { endpoint }, { deviceOnly: true }))
+    .catch(() => console.warn("Staff device test could not complete."))
+    .finally(() => pendingDeviceTests.delete(device.id)));
+  return { ok: true, status: 202, delaySeconds };
+}
+
 async function sendChatPushTest(actor = {}, body = {}, { deviceOnly = false } = {}) {
   const endpoint = normalizeString(body.endpoint, 2048);
   if (deviceOnly && !endpoint) return { ok: false, status: 400, reason: "A device endpoint is required." };
-  const status = await readChatPushSubscriptionStatus(actor);
-  if (!status.ok) return status;
+  if (!actor?.id) return { ok: false, status: 401, reason: "You must be signed in." };
   if (!configureWebPush()) {
     return { ok: false, status: 503, reason: "Push notifications are not configured on the server." };
   }
-  const subscriptions = await selectMany(
-    "chat_push_subscriptions",
-    [
-      "select=id,user_id,endpoint,p256dh_key,auth_key,organization_id,team_id",
-      `user_id=eq.${filterValue(actor.id)}`,
-      deviceOnly ? `endpoint_hash=eq.${filterValue(hashEndpoint(endpoint))}` : "",
-      "enabled=is.true",
-      "revoked_at=is.null",
-      deviceOnly ? "limit=1" : "limit=20",
-    ].filter(Boolean).join("&")
-  );
+  const subscriptions = await testDevices(actor.id, deviceOnly ? endpoint : "",
+    "id,user_id,endpoint,p256dh_key,auth_key,organization_id,team_id");
   if (!subscriptions.length) {
     return {
       ok: false,
@@ -490,6 +518,7 @@ module.exports = {
   publicChatPushConfig,
   readChatPushSubscriptionStatus,
   revokeChatPushSubscription,
+  scheduleDeviceTest,
   sendChatPushTest,
   sendStaffPlayerFeedbackPush,
   upsertChatPushSubscription,

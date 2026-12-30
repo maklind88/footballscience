@@ -307,6 +307,20 @@ export function createChatPushClient(options = {}) {
     }
   }
 
+  async function scheduleDeviceTest() {
+    const actorId = getCurrentActorId();
+    const subscription = await currentSubscription();
+    if (!subscription?.endpoint) return { ok: false, reason: "Enable notifications on this device first." };
+    const result = await apiRequest("POST", {
+      action: "test-device-delayed", endpoint: subscription.endpoint,
+    }, actorId);
+    if (actorId !== getCurrentActorId()) return { ok: false, reason: "The signed-in account changed." };
+    if (result?.ok !== true || result.delaySeconds !== 20) {
+      return { ok: false, reason: "The test could not be scheduled." };
+    }
+    return { ok: true, message: "Test scheduled for this device in 20 seconds." };
+  }
+
   async function testLocalDisplay() {
     const actorId = getCurrentActorId();
     const registration = await currentRegistration();
@@ -393,6 +407,7 @@ export function createChatPushClient(options = {}) {
         subscribed: Boolean(subscription),
         serverConfigured: Boolean(serverStatus?.configured),
         staffReminders: serverStatus?.staffReminders === true,
+        delayedDeviceTest: serverStatus?.delayedDeviceTest === true,
         serverSubscriptions,
         registeredHere: Boolean(device),
         deviceId: device?.id || "",
@@ -484,6 +499,7 @@ export function createChatPushClient(options = {}) {
     },
     getStaffFeedback,
     refreshExistingSubscription,
+    scheduleDeviceTest,
     sendDeviceTest,
     testLocalDisplay,
     setStaffFeedback,

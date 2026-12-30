@@ -189,6 +189,37 @@ test("A provider response alone never confirms delivery and display can be teste
   expect(ids[0]).not.toEqual(ids[1]);
 });
 
+test("The Mac Dock app schedules one device test without claiming it was displayed", async ({ page }) => {
+  await installStorageHealthAppFixture(page);
+  await installPushBrowserFixture(page, { initialPermission: "granted", initiallySubscribed: true });
+  await page.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      platform: { value: "MacIntel" }, standalone: { value: true },
+      userAgent: { value: "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Safari/605.1.15" },
+    });
+  });
+  const scheduled = [];
+  await page.route("**/api/push-subscriptions", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: {
+      ok: true, configured: true, delayedDeviceTest: true,
+      subscriptions: [anotherDevice, { id: "this-device", endpoint_hash: endpointHash }],
+    } });
+    const body = route.request().postDataJSON();
+    if (body.action === "staff-feedback-status") return route.fulfill({ json: { ok: true, enabled: false } });
+    scheduled.push(body);
+    return route.fulfill({ status: 202, json: { ok: true, delaySeconds: 20 } });
+  });
+  await page.goto("/?workspace=home");
+  await waitForStorageHealthApp(page);
+  const dialog = await openDesktopNotifications(page);
+  await expect(dialog.locator("[data-staff-hint]")).toContainText("app’s name and icon");
+  const delayed = dialog.getByRole("button", { name: "Test in 20 seconds" });
+  await delayed.click();
+  await expect(dialog.getByRole("status")).toHaveText("Test scheduled for this device in 20 seconds.");
+  await expect(dialog.locator("[data-staff-hint]")).toContainText("⌘Q");
+  expect(scheduled).toEqual([{ action: "test-device-delayed", endpoint }]);
+});
+
 test("Staff sees blocked notifications and can retry status and preference checks without sending push", async ({ page }) => {
   await installStorageHealthAppFixture(page);
   await installPushBrowserFixture(page, { initialPermission: "denied", initiallySubscribed: true, ios: true });

@@ -5,13 +5,23 @@ function enabledHere(status) {
     status.permission === "granted" && status.registeredHere === true;
 }
 
-function displayHint(win) {
-  const { isMac, isChrome, isEdge, isStandalone } = detectInstallAppEnvironment(win);
-  if (isMac && isChrome && !isEdge) {
-    return (isStandalone ? "" : "Chrome icon? Try the installed Football Science app. ")
-      + "Check System Settings → Notifications and Focus for Football Science or Google Chrome.";
+function macSenderHint(win, diagnostic = false) {
+  const { isMac, isChromiumLike, isStandalone } = detectInstallAppEnvironment(win);
+  if (!isMac) return "";
+  if (isStandalone && !isChromiumLike) {
+    return "Look for the app’s name and icon in System Settings → Notifications. Check Focus if banners are hidden.";
   }
-  return "No banner? Check Focus or Do Not Disturb and allow banners for this browser in system settings.";
+  return "For a separate Mac sender, open footballscience.xyz in Safari and choose File → Add to Dock. Enable notifications in that app under Account → Desktop notifications."
+    + (diagnostic ? " Check System Settings → Notifications and Focus." : "");
+}
+
+function displayHint(win) {
+  return macSenderHint(win, true) || "No banner? Check Focus or Do Not Disturb and allow banners for this browser in system settings.";
+}
+
+function canTestClosed(win) {
+  const env = detectInstallAppEnvironment(win);
+  return env.isMac && env.isStandalone && !env.isChromiumLike;
 }
 
 // Only a successful interactive sign-in starts this check. Session hydration,
@@ -99,6 +109,11 @@ function createPanel(doc) {
       <button type="button" data-staff-notification-action="test" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg>
         <span>Send a test</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" data-staff-notification-action="delayed" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Test in 20 seconds</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button type="button" data-staff-notification-action="display" hidden>
@@ -195,10 +210,11 @@ export function bindStaffDesktopNotifications({
       : enable ? status.hint || (getChatLevel() === "muted"
         ? "Chat will stay muted. You can choose player feedback separately."
         : "Stay up to date with your team, even in another tab.")
-      : "";
+      : enabled ? macSenderHint(win) : "";
     hint.hidden = !hint.textContent;
     const visible = {
       enable, test: serviceAvailable && enabled, disable: enabled,
+      delayed: serviceAvailable && enabled && status.delayedDeviceTest && canTestClosed(win),
       display: enabled,
       check: retry, feedback: enabled && Boolean(feedback),
       reminders: enabled && Boolean(reminders),
@@ -227,6 +243,7 @@ export function bindStaffDesktopNotifications({
     try {
       const result = action === "enable" ? await push.subscribe(getChatLevel())
         : action === "test" ? await push.sendDeviceTest()
+        : action === "delayed" ? await push.scheduleDeviceTest()
         : action === "display" ? await push.testLocalDisplay()
         : action === "reminders" && reminders?.teamId === getTeamId()
           ? await push.staffReminders(reminders.deviceId, reminders.teamId, !reminders.enabled)
@@ -234,7 +251,7 @@ export function bindStaffDesktopNotifications({
         : action === "feedback" && feedback ? await push.setStaffFeedback(feedback.deviceId, !feedback.enabled) : null;
       failed = result?.ok === false;
       if (failed) message = result.reason || "This device could not be updated.";
-      if ((action === "test" || action === "display") && result?.ok) {
+      if ((action === "test" || action === "display" || action === "delayed") && result?.ok) {
         message = result.message;
         delivery = result.delivery;
         failed = action === "test" && delivery !== "accepted";
@@ -245,13 +262,15 @@ export function bindStaffDesktopNotifications({
     }
     if (!stillOpen()) return;
     let diagnostic = "";
-    if (action === "test" || action === "display") {
-      diagnostic = failed && action === "test"
+    if (action === "test" || action === "display" || action === "delayed") {
+      diagnostic = action === "delayed" && !failed
+        ? "Save any open work first. You can now quit the app with ⌘Q and check Notification Center."
+        : failed && action === "test"
         ? "Try a local display test to check banners without sending another push."
           : displayHint(win);
       // Neither test changes preferences. A second round trip can mask the
       // receipt and would make the local-only display test depend on a server.
-      if (lastCheck && (action === "display" || delivery)) {
+      if (lastCheck && (action !== "test" || delivery)) {
         render(lastCheck.status, { ...lastCheck, message, failed, diagnostic });
         if (trigger && !dialog.contains(documentRef.activeElement)) {
           (trigger.hidden ? find('[data-staff-notification-action="test"]') : trigger).focus();

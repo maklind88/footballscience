@@ -8,6 +8,7 @@ const { guardApiRequest } = require("./_lib/platform-security.js");
 const {
   readChatPushSubscriptionStatus,
   revokeChatPushSubscription,
+  scheduleDeviceTest,
   sendChatPushTest,
   upsertChatPushSubscription,
 } = require("./_lib/chat-push-notifications.js");
@@ -50,6 +51,7 @@ module.exports = async (req, res) => {
       return sendJson(res, result.ok ? 200 : result.status || 400, {
         ...result,
         staffReminders: true,
+        delayedDeviceTest: true,
         schema: "footballscience-chat-push-subscriptions-v1",
       });
     }
@@ -69,6 +71,11 @@ module.exports = async (req, res) => {
 
     const body = await parseJsonBody(req);
     const action = actionFromBody(body);
+    if (action === "test-device-delayed") {
+      const { waitUntil } = require("@vercel/functions");
+      const result = await scheduleDeviceTest(actor, body, { waitUntil });
+      return sendJson(res, result.status, result);
+    }
     if (action === "staff-reminders-status" || action === "staff-reminders-opt-in") {
       const result = await staffReminderPreference(actor, body, action === "staff-reminders-status" ? null : body.enabled);
       return sendJson(res, result.ok ? 200 : result.status, result);

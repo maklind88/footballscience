@@ -85,6 +85,7 @@
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
+    "@vercel/functions": "4.0.9",
     "@vercel/oidc": "6.0.4",
     "@vercel/speed-insights": "^2.0.0",
     "google-auth-library": "11.4.1",

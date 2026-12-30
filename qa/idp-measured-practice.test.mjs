@@ -9,7 +9,7 @@ import { measuredLayouts } from "../src/modules/idp/training/measured-layouts.mj
 import { parseTrainingArea } from "../src/modules/tactical-board/training-area.mjs";
 
 const library = new Map(individualTrainingSeed().exercises.map(e => [e.id, e]));
-const stations = trainingStations.filter(isIndividualExercise);
+const stations = trainingStations.filter(s => isIndividualExercise(s) && s.sourceType === "proposal");
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + " ≠ " + b);
 
 test("Area accepts metric pairs with qualifications, never a single service distance", () => {
@@ -73,21 +73,27 @@ test("Standard and lighter suggestions keep every skill's path, mirror and appro
   assert.equal(count, 96);
 });
 
-test("Independent practices never query a team drill, and a different exercise cannot stand in for a shared template", () => {
-  const forbidden = { get() { assert.fail("Unexpected exercise lookup"); } };
+test("All 54 metric practices resolve only their exact IDP templates, never team drills", () => {
+  const queried = new Set();
   let count = 0;
-  for (const station of trainingStations.filter(s => !isIndividualExercise(s))) {
+  for (const station of trainingStations.filter(s => s.sourceType === "individual")) {
     for (const skillId of Object.keys(station.skills)) {
-      const cards = idpTrainingExercises({ skillId, library: forbidden });
+      const id = individualExerciseId(station);
+      const cards = idpTrainingExercises({ skillId, library: { get(key) {
+        assert.equal(key, id);
+        queried.add(id);
+        return library.get(key);
+      } } });
       assert.equal(cards.length, 2);
       for (const card of cards) {
-        assert.equal(card.sourceId, "");
+        assert.equal(card.sourceId, id);
         assert.ok(measuredCard(card).trainingArea, skillId);
         count++;
       }
     }
   }
   assert.equal(count, 278);
+  assert.equal(queried.size, 54);
   const id = "idp-training-gk-hands-to-line";
   const copy = { ...library.get(id), id: id + "-session-copy" };
   assert.deepEqual(idpTrainingExercises({ skillId: "low-catch", library: new Map([[id, copy]]) }), []);

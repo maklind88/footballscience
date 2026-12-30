@@ -1,4 +1,4 @@
-import { libraryRecords } from "../exercise-library/library-save-protocol.mjs";
+import { individualTrainingLibrary, isDefaultTemplate } from "./training/library-seed.mjs";
 import { individualCopyDescription, individualTemplateEditor } from "../exercise-library/individual-training-edit.mjs";
 import { trainingStations } from "./idp-training-stations.mjs";
 import { measuredExercise } from "./training/measured-practice.mjs";
@@ -8,15 +8,12 @@ import { escapeHtml as esc } from "./idp-view-helpers.mjs";
 import { renderFocusSelect } from "./idp-focus-controls.mjs";
 
 const stations = trainingStations.filter(isIndividualExercise);
-const ids = new Set(stations.map(individualExerciseId));
 const text = s => typeof s === "string" ? s.trim() : "";
 
 // Keep only the team records for this dialog. No cache across users, teams
 // or drafts, and no fallback to archived or locally edited records.
 export async function readIndividualExercises(api) {
-  return new Map(libraryRecords(await api.loadExerciseLibrary())
-    .filter(row => ids.has(row.id) && !row.archivedAt && !row.deletedAt && !row.exerciseKind && text(row.title))
-    .map(row => [row.id, row]));
+  return individualTrainingLibrary(await api.loadExerciseLibrary());
 }
 
 export function individualSkillTitles(library) {
@@ -55,12 +52,13 @@ export function showIndividualExercises(content, { library, focuses, preferred, 
   const { context } = runtime;
   const editor = individualTemplateEditor({
     bridge: context.win.footballScienceCentralState, actorId: context.currentUser?.id,
+    resolveTemplates: individualTrainingLibrary, isDefault: isDefaultTemplate,
     canEdit: () => current() && context.canEditExerciseLibrary(),
   });
   content.innerHTML = `<div class="idp-action-form">
     <div class="idp-form-dialog-body">
       ${focuses.length ? renderFocusSelect({ focuses }, preferred?.id || "", { attribute: "data-start-focus" }) : ""}
-      <label class="idp-skill-search"><span>Choose an exercise to copy for this player</span>
+      <label class="idp-skill-search"><span data-template-count></span>
         <input type="search" placeholder="Search exercises or skills" autocomplete="off">
       </label><div class="idp-skill-list"></div>
       <p class="idp-template-notice" role="status" hidden></p>
@@ -86,9 +84,11 @@ export function showIndividualExercises(content, { library, focuses, preferred, 
     const rows = [...library.values()].sort((a,b) => a.title.localeCompare(b.title));
     const query = input.value.trim().toLowerCase();
     const editable = editor.allowed();
-    list.innerHTML = rows.filter(row => [row.title, row.focus, ...(Array.isArray(row.tags) ? row.tags : [])]
-      .some(field => text(field).toLowerCase().includes(query)))
-      .map(row => renderRow(row, editable)).join("") || '<p role="status">No matching exercises.</p>';
+    const results = rows.filter(row => [row.title, row.focus, ...(Array.isArray(row.tags) ? row.tags : [])]
+      .some(field => text(field).toLowerCase().includes(query)));
+    const count = query ? results.length + " of " + rows.length : rows.length;
+    content.querySelector("[data-template-count]").textContent = count + " shared exercises · Select one to copy for this player";
+    list.innerHTML = results.map(row => renderRow(row, editable)).join("") || '<p role="status">No matching exercises.</p>';
     list.scrollTop = 0;
   }
   async function edit(row, button) {

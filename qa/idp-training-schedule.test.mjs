@@ -185,6 +185,7 @@ test("One real Schedule, Squad and staff source drives Home, Squad, the board an
     "football-schedule-v1": { events: [marker] },
     "football-medical-team-v1": { records: [] },
     "football-periodization-v2": { days },
+    "football-session-exercise-library-v1": [],
   };
   ctx.deps.readRecord = async key => ({ ok: true, entry: { key, organizationId: "global", value: JSON.stringify(states[key]) } });
   const database = {
@@ -248,14 +249,14 @@ test("One real Schedule, Squad and staff source drives Home, Squad, the board an
   profile.primary_owner_id = actor.id;
   states[libraryKey] = [record];
   await pending();
-  assert.equal(libraryReads, 0);
+  assert.equal(libraryReads, 1);
   database.idp_focuses[0].metadata = { technical_skill_id: "low-catch" };
   ctx.canView = key => key !== "session-planner";
   assert.deepEqual(await pending(), []);
-  assert.equal(libraryReads, 0);
+  assert.equal(libraryReads, 1);
   ctx.canView = () => true;
   assert.equal((await pending()).length, 1);
-  assert.equal(libraryReads, 1);
+  assert.equal(libraryReads, 2);
   const get = async () => (await read(playerId)).payload.rows[0];
   const approve = suggestion => read(playerId, { activityId: alert.activityId, version: suggestion.version,
     decision: "approved", confirmed: true, exerciseId: suggestion.card.id, focusId: suggestion.focusId });
@@ -274,5 +275,27 @@ test("One real Schedule, Squad and staff source drives Home, Squad, the board an
   assert.equal(database.idp_training_blocks[0].status, "approved");
   record.archivedAt = "2027-01-10T17:00:00Z";
   assert.deepEqual(await pending(), []);
+  assert.equal(await get(), undefined);
+
+  database.idp_training_blocks.length = 0;
+  database.idp_focuses[0].metadata = { technical_skill_id: "drive-release" };
+  const standard = await get();
+  assert.equal(standard.card.title, "Receive, Drive & Release");
+  assert.equal((await approve(standard)).status, 200);
+  const edited = individualTrainingSeed().exercises.find(x => x.id === "idp-training-middle-gate");
+  states[libraryKey].push({ ...edited, id: edited.id + "-copy", title: "Session Planner copy" });
+  assert.equal((await get()).status, "approved");
+  edited.title = "Attack the gate";
+  edited.pitchSize = "19 × 12 m";
+  states[libraryKey].push(edited);
+  const changed = await get();
+  assert.equal(changed.card.title, edited.title);
+  assert.equal(changed.card.area, edited.pitchSize);
+  assert.equal(changed.status, "pending");
+  assert.equal((await pending()).length, 1);
+  assert.equal(database.idp_training_blocks[0].status, "approved");
+  edited.archivedAt = "2027-01-10T18:00:00Z";
+  assert.equal(await get(), undefined);
+  delete states[libraryKey];
   assert.equal(await get(), undefined);
 });

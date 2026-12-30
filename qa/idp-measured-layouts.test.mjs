@@ -4,7 +4,7 @@ import { trainingStations } from "../src/modules/idp/idp-training-stations.mjs";
 import { individualContent, isIndividualExercise } from "../src/modules/idp/training/library-content.mjs";
 import { measuredLayouts as layouts } from "../src/modules/idp/training/measured-layouts.mjs";
 
-const stations = trainingStations.filter(isIndividualExercise);
+const stations = trainingStations.filter(s => isIndividualExercise(s) && s.sourceType === "proposal");
 const middle = ([x, y], [a, b]) => [(x + a) / 2, (y + b) / 2];
 const distance = ([x, y], [a, b]) => Math.hypot(x - a, y - b);
 const check = (actual, metres) => assert.ok(Math.abs(actual - metres) < 1e-8, `Expected ${metres} m, got ${actual} m`);

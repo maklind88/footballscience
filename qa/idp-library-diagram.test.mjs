@@ -8,17 +8,17 @@ import { createSessionPlannerBlockHelpers } from "../src/modules/session-planner
 import { createSessionPlannerTacticalFramesController } from "../src/modules/session-planner/session-planner-tactical-frames-controller.mjs";
 import { compactTacticalBlock } from "../src/modules/session-planner/session-tactical-storage.mjs";
 
-const stations = trainingStations.filter(s => s.variations && s.sourceType === "proposal");
+const stations = trainingStations;
 const blocks = createSessionPlannerBlockHelpers(board);
 const library = createExerciseLibraryStateAdapter({ ...board, ...blocks });
 const stationById = id => stations.find(s => s.id === id);
 
-test("20 individual stations retain all geometry through library, session storage and Player Board", () => {
-  assert.equal(stations.length, 20);
+test("74 individual stations retain all geometry through library, session storage and Player Board", () => {
+  assert.equal(stations.length, 74);
   const exercises = stations.map(station => ({ id: station.id, title: station.title, ...stationDrawing(station) }));
   const saved = JSON.stringify(library.createExerciseBackupEnvelope(exercises));
   const restored = library.parseExercisePayload(saved);
-  assert.equal(restored.length, 20);
+  assert.equal(restored.length, 74);
   const ids = new Set();
   for (const exercise of restored) {
     const station = stationById(exercise.id);
@@ -31,8 +31,8 @@ test("20 individual stations retain all geometry through library, session storag
       assert.ok(item.id && !ids.has(item.id));
       ids.add(item.id);
       if (board.isTacticalGoalType(item.type)) {
-        assert.equal(item.rotation, 90);
-        const small = ["drop-and-connect", "close-shot-line"].includes(exercise.id);
+        assert.equal(item.rotation, station.goalRotation ?? 90);
+        const small = /\b(?:mini|small) goal/i.test(station.equipment);
         assert.equal(item.type, small ? "mini-goal" : "big-goal");
       }
     }

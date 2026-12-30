@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { individualTrainingSeed } from "../src/modules/idp/training/library-seed.mjs";
+import { individualTrainingSeed, individualTrainingLibrary, isDefaultTemplate } from "../src/modules/idp/training/library-seed.mjs";
+import { trainingStations } from "../src/modules/idp/idp-training-stations.mjs";
+import { individualExerciseId } from "../src/modules/idp/training/library-content.mjs";
 import { individualTemplateEditor } from "../src/modules/exercise-library/individual-training-edit.mjs";
 import { librarySaveKeys, applyLibraryChange, createLibraryChange } from "../src/modules/exercise-library/library-save-protocol.mjs";
 import { templateFields } from "../src/modules/idp/training/template-fields.mjs";
 import { idpTrainingExercises } from "../src/modules/idp/idp-training-exercises.mjs";
 
-function fixture() {
+function fixture(importedOnly = false) {
   const [key] = librarySaveKeys;
-  const { exercises } = individualTrainingSeed();
+  const { exercises } = individualTrainingSeed({ importedOnly });
   const state = { value: JSON.stringify(exercises), revision: 5, pending: false };
   const bridge = {
     getReadScope: () => "team-1/coach",
@@ -29,12 +31,13 @@ function fixture() {
       return { saved: true, centrallySaved: true, value: state.value };
     },
   };
-  const editor = individualTemplateEditor({ bridge, actorId: "coach", canEdit: () => true });
+  const editor = individualTemplateEditor({ bridge, actorId: "coach", canEdit: () => true,
+    resolveTemplates: individualTrainingLibrary, isDefault: isDefaultTemplate });
   const row = exercises.find(item => item.id === "idp-training-gk-hands-to-line");
   return { bridge, state, editor, exercises, row, next: { ...row, title: "Secure and roll" } };
 }
 
-test("All 20 native templates round-trip and all 48 skill variations stay linked after editing", async () => {
+test("All 74 native templates round-trip and all 187 skill variations stay linked after editing", async () => {
   const { editor, exercises, state } = fixture();
   let skills = 0;
   for (const row of exercises) {
@@ -51,13 +54,72 @@ test("All 20 native templates round-trip and all 48 skill variations stay linked
     assert.equal(updated.updatedBy, "coach");
     assert.deepEqual(updated.tacticalFrames, row.tacticalFrames);
   }
-  assert.equal(skills, 48);
+  assert.equal(skills, 187);
   const library = new Map(JSON.parse(state.value).map(row => [row.id, row]));
-  assert.equal(library.size, 20);
+  assert.equal(library.size, 74);
   for (const skillId of ["low-catch", "high-catch", "scoop"]) {
     const [card] = idpTrainingExercises({ skillId, library });
     assert.equal(card.title, "Take the Ball Cleanly revised");
   }
+});
+
+test("Opening 54 defaults is read-only. Their first saves retain all existing rows and reach both flanks", async () => {
+  const { editor, state, exercises } = fixture(true);
+  const initial = individualTrainingLibrary(state.value);
+  const defaults = [...initial.values()].filter(isDefaultTemplate);
+  assert.equal(initial.size, 74);
+  assert.equal(defaults.length, 54);
+  assert.equal(exercises.length, 20);
+  for (const row of defaults) {
+    assert.equal(await editor.save(row, row), row);
+  }
+  assert.deepEqual(JSON.parse(state.value), exercises);
+  for (const row of defaults) {
+    const edited = await editor.save(row, { ...row, title: row.title + " revised" });
+    assert.equal(edited.createdBy, "coach");
+    assert.equal(edited.versions[0].title, row.title);
+    assert.equal(edited.id, row.id);
+  }
+  const saved = JSON.parse(state.value);
+  assert.deepEqual(saved.slice(0, 20), exercises);
+  assert.equal(saved.length, 74);
+  const library = individualTrainingLibrary(saved);
+  assert.equal(library.size, 74);
+  for (const station of trainingStations) {
+    const original = initial.get(individualExerciseId(station));
+    if (!isDefaultTemplate(original)) continue;
+    for (const skillId of Object.keys(station.skills)) for (const position of ["LB", "RW"]) {
+      const suggestions = source => idpTrainingExercises({ skillId, position, library: source });
+      const previous = suggestions(initial);
+      const current = suggestions(library);
+      assert.equal(current.length, 2);
+      for (const [i, card] of current.entries()) {
+        assert.equal(card.libraryExerciseId, original.id);
+        assert.equal(card.title, original.title + " revised" + (i ? " · Less pressure" : ""));
+        for (const key of ["diagram", "setup", "area", "cue", "measure", "equipment", "players", "transfer"]) {
+          assert.deepEqual(card[key], previous[i][key], skillId + " " + key);
+        }
+      }
+    }
+  }
+});
+
+test("Stale first edits, duplicate titles and archived or deleted templates cannot overwrite shared work", async () => {
+  const { editor, state, exercises } = fixture(true);
+  const initial = individualTrainingLibrary(state.value);
+  const [a, b] = [...initial.values()].filter(isDefaultTemplate);
+  await assert.rejects(editor.save(a, { ...a, title: b.title }), /already has/);
+  const saved = await editor.save(a, { ...a, title: "Coach one" });
+  await assert.rejects(editor.save(a, { ...a, title: "Coach two" }), /Another coach/);
+  assert.equal((await editor.save(saved, { ...saved, title: "Second edit" })).versions.length, 2);
+  assert.equal(JSON.parse(state.value).length, 21);
+  for (const tombstone of [{ ...a, archivedAt: "2026-12-28" }, { id: a.id, exerciseKind: "deleted-exercise" }]) {
+    state.value = JSON.stringify([...exercises, tombstone]);
+    assert.equal(individualTrainingLibrary(state.value).has(a.id), false);
+    await assert.rejects(editor.save(a, { ...a, title: "Restore" }), /Another coach/);
+  }
+  state.value = JSON.stringify(exercises);
+  await assert.rejects(editor.save(saved, { ...saved, title: "Recreate" }), /Another coach/);
 });
 
 test("A cue edit reaches both loads and leaves other techniques alone", async () => {

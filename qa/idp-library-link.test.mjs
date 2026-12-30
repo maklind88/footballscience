@@ -9,14 +9,14 @@ const seed = () => individualTrainingSeed({ now: "2026-12-12T10:00:00Z" });
 const index = rows => new Map(rows.map(r => [r.id, r]));
 const cards = (skillId, library) => idpTrainingExercises({ focus: { status: "Active" }, skillId, library });
 
-test("One shared folder adds 20 native exercises with stable IDs, including all GK practices", () => {
+test("One shared folder contains 74 native exercises with stable IDs, including all GK practices", () => {
   const { exercises, folder } = seed();
   assert.deepEqual(seed(), { exercises, folder });
   assert.equal(folder.visibility, "team");
   assert.equal(folder.name, "Individual Technical Training");
-  assert.equal(new Set(folder.exerciseIds).size, 20);
+  assert.equal(new Set(folder.exerciseIds).size, 74);
   assert.deepEqual(folder.exerciseIds, exercises.map(e => e.id));
-  assert.equal(new Set(exercises.map(e => e.title)).size, 20);
+  assert.equal(new Set(exercises.map(e => e.title)).size, 74);
   for (const row of exercises) {
     assert.ok(!row.exerciseKind && !row.archivedAt && row.tacticalElements.length && row.tacticalFrames.length === 1);
     assert.ok(row.tags.includes(folder.name) && row.organization && row.principles && row.objective && row.why);
@@ -32,7 +32,7 @@ test("One shared folder adds 20 native exercises with stable IDs, including all 
   }
 });
 
-test("187 skills retain their practices. 48 use the exact 20 team records, with both loads preserved", () => {
+test("187 skills retain their practices. All use the exact 74 shared records, with both loads preserved", () => {
   const library = index(seed().exercises);
   const used = new Set();
   let linked = 0;
@@ -41,21 +41,17 @@ test("187 skills retain their practices. 48 use the exact 20 team records, with 
     const preview = cards(id);
     const current = cards(id, library);
     assert.equal(current.length, 2, id);
-    if (!current[0].libraryExerciseId) {
-      assert.deepEqual(current, preview);
-      continue;
-    }
     linked++;
     const record = library.get(current[0].libraryExerciseId);
     used.add(record.id);
     assert.ok(record.tags.includes(title));
     for (const [n, card] of current.entries()) {
-      assert.deepEqual(card, { ...preview[n], sourceId: record.id, sourceTitle: record.title,
+      assert.deepEqual(card, { ...preview[n], libraryExerciseId: record.id, sourceId: record.id, sourceTitle: record.title,
         sourceType: n ? "adaptation" : "station" }, id);
     }
   }
-  assert.equal(linked, 48);
-  assert.equal(used.size, 20);
+  assert.equal(linked, 187);
+  assert.equal(used.size, 74);
 });
 
 test("Edited staff content and active drawing flow only to the linked drill, with no reviews, versions or private metadata", () => {
@@ -92,7 +88,7 @@ test("Edited staff content and active drawing flow only to the linked drill, wit
   }
 });
 
-test("Only the 20 original IDs are excluded from Sessions, even via stale Use buttons", async () => {
+test("Only the 74 original IDs are excluded from Sessions, even via stale Use buttons", async () => {
   const { isSpecializedLibraryExercise } = await import("../src/modules/exercise-library/exercise-library-state.mjs");
   const { isPlannerFolder } = await import("../src/modules/exercise-library/individual-training.mjs");
   const { createSessionPlannerExerciseEdits } = await import("../src/modules/session-planner/session-planner-exercise-edits.mjs");

@@ -6,7 +6,9 @@ import { stationDrawing } from "./library-diagram.mjs";
 import { measuredLayouts } from "./measured-layouts.mjs";
 import { variantDiagram, variantLayout } from "./measured-variants.mjs";
 
-const originals = new Map(trainingStations.filter(isIndividualExercise).map(s => [individualExerciseId(s), s]));
+// Only the first 20 drawings need conversion. Newer stations already use metres.
+const originals = new Map(trainingStations.filter(s => isIndividualExercise(s) && Object.hasOwn(measuredLayouts, s.id))
+  .map(s => [individualExerciseId(s), s]));
 
 // Convert from metres to the editor's relative coordinates once, so resizing
 // the area later keeps all markers at their relative positions.
@@ -37,8 +39,9 @@ function sizedLabel(label, area) {
 export function measuredExercise(row) {
   const station = originals.get(row.id);
   const area = dimensions(row.pitchSize, station);
-  if (!station || !area) return row;
+  if (!area) return row;
   const exercise = { ...row, trainingArea: area, pitchSize: sizedLabel(row.pitchSize, area) };
+  if (!station) return exercise;
   const stock = stationDrawing(station);
   if (row.tacticalFrames?.length !== 1 || row.visualImage ||
       !sameLibraryRecord(row.tacticalFrames[0].elements, stock.tacticalElements) ||

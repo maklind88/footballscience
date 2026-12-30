@@ -28,7 +28,7 @@ async function scheduledCards(time) {
   };
   const rows = await trainingBoards({ squad, focuses, people, activities, actions: new Map(), blocks: [], participation: new Map(), loadLibrary });
   expect(reads).toBe(1);
-  expect(rows.filter(r => r.card.libraryExerciseId)).toHaveLength(48);
+  expect(rows.filter(r => r.card.libraryExerciseId)).toHaveLength(187);
   expect(rows).toHaveLength(187);
   return rows.map(({ _save, ...row }, i) => {
     const skill = gameModelTechnicalSkills[i];

@@ -1,7 +1,7 @@
 import { createExerciseLibraryStateAdapter, normalizeExerciseLibraryTitle } from "./exercise-library-state.mjs";
 import { libraryRecords, librarySaveKeys, sameLibraryRecord } from "./library-save-protocol.mjs";
 import { libraryDrawingFields } from "./exercise-library-edit-draft.mjs";
-import { isIndividualTemplate } from "./individual-training.mjs";
+import { isBuiltInTemplate, isIndividualTemplate } from "./individual-training.mjs";
 
 const [key] = librarySaveKeys;
 const editable = row => isIndividualTemplate(row) && !row.archivedAt && !row.deletedAt && !row.exerciseKind;
@@ -37,7 +37,7 @@ function updatedTemplate(original, values, drawing, actorId) {
 
 // Bind the edit to the same account and team that opened the picker. Feed the
 // journal just one observed pair so it never replaces the whole library.
-export function individualTemplateEditor({ bridge, actorId, canEdit }) {
+export function individualTemplateEditor({ bridge, actorId, canEdit, resolveTemplates, isDefault = () => false }) {
   const scope = bridge?.getReadScope?.();
   const allowed = () => Boolean(scope && actorId && scope === bridge.getReadScope() && canEdit()
     && bridge.usesLibraryStorage?.(key) && bridge.canAutoSyncKey?.(key) && bridge.saveLibrary);
@@ -58,13 +58,21 @@ export function individualTemplateEditor({ bridge, actorId, canEdit }) {
     if (state.pending || state.conflicts?.length) {
       throw new Error("There are pending library changes. Check Storage health before saving.");
     }
-    const rows = libraryRecords(state.value);
-    if (!sameLibraryRecord(rows.find(row => row.id === original.id), original)) throw new Error(changed);
+    const rows = resolveTemplates ? [...resolveTemplates(state.value).values()] : libraryRecords(state.value);
+    const current = rows.find(row => row.id === original.id);
+    const firstEdit = isBuiltInTemplate(original) && isDefault(original);
+    if (firstEdit !== isDefault(current) || !sameLibraryRecord(current, original)) throw new Error(changed);
     if (rows.some(row => editable(row) && row.id !== next.id &&
         normalizeExerciseLibraryTitle(row.title) === normalizeExerciseLibraryTitle(next.title))) {
       throw new Error("Another shared template already has that name.");
     }
-    const result = await bridge.saveLibrary(key, [original], [next]);
+    // A built-in template has no central predecessor. Two first edits must
+    // conflict in the same journal as two edits to an existing record.
+    if (firstEdit) {
+      next.createdAt = next.updatedAt;
+      next.createdBy = actorId;
+    }
+    const result = await bridge.saveLibrary(key, firstEdit ? [] : [original], [next]);
     checkAccess();
     if (result?.conflict) throw new Error("This template changed during the save. Review the versions in Storage health.");
     if (!result?.saved || !result.centrallySaved) {

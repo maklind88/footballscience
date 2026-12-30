@@ -1,4 +1,4 @@
-// Static technical practices and the 20 shared IDP templates use the same skill selector.
+// All shared IDP templates use the same skill selector.
 import { onBallStations } from "./training/on-ball.mjs";
 import { technicalPractice } from "./training/core-techniques.mjs";
 import { defendingStations } from "./training/defending.mjs";

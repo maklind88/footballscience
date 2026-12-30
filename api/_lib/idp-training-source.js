@@ -74,11 +74,9 @@ async function readTrainingSource(ctx, allowedIds, playerId = "") {
   // shared suggestion. A matching name, folder or ID prefix is insufficient.
   async function loadLibrary() {
     if (!ctx.canView("session-planner")) return new Map();
-    const { isIndividualTemplate } = await import("../../src/modules/exercise-library/individual-training.mjs");
+    const { individualTrainingLibrary } = await import("../../src/modules/idp/training/library-seed.mjs");
     const rows = await snapshot(ctx, "football-session-exercise-library-v1").catch(() => null);
-    return new Map((Array.isArray(rows) ? rows : [])
-      .filter(isIndividualTemplate)
-      .map(row => [row.id, row]));
+    return Array.isArray(rows) ? individualTrainingLibrary(rows) : new Map();
   }
   return { squad, people, focuses: active, blocks, participation, days: plan?.days, activities, actions, loadLibrary };
 }

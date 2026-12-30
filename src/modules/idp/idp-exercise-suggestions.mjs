@@ -114,7 +114,6 @@ export function showSuggestions(content, { profile, focuses, preferred, catalog,
   content.innerHTML = `<div class="idp-action-form">
     <div class="idp-form-dialog-body">
       ${focuses.length ? renderFocusSelect({ focuses }, focusId, { attribute: "data-start-focus" }) : ""}
-      ${!records ? '<small>Exercise Library unavailable. Showing other practices.</small>' : ""}
       <div class="idp-start-body"></div>
     </div>
     <footer class="idp-form-dialog-footer">

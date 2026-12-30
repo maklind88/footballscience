@@ -5,6 +5,7 @@ import { forSkill } from "./training/station.mjs";
 import { pairPractice } from "./training/pair-practice.mjs";
 import { individualExerciseId, isIndividualExercise } from "./training/library-content.mjs";
 import { libraryDrill } from "./training/library-link.mjs";
+import { isDefaultTemplate } from "./training/library-seed.mjs";
 
 const stationsBySkill = new Map();
 for (const station of trainingStations) {
@@ -99,10 +100,13 @@ function proposal(station, skillId, actionId, position, library) {
   let drill = forSkill(station, skillId);
   if (isIndividualExercise(station)) {
     const id = individualExerciseId(station);
-    if (library !== undefined) drill = libraryDrill(station, skillId, drill, library.get(id));
+    const row = library?.get(id);
+    // Until the first edit, keep the exact existing exercise and approval.
+    const original = isDefaultTemplate(row) || (library === undefined && station.sourceType === "individual");
+    if (library !== undefined && !original) drill = libraryDrill(station, skillId, drill, row);
     if (!drill) return [];
     drill = pairPractice(station, skillId, drill);
-    drill.libraryExerciseId = id;
+    if (!original) drill.libraryExerciseId = id;
   }
   const {
     skills, roles, diagram, lighterSetup, lighterOutcome, lightMeasure, lighterDiagram,
@@ -115,11 +119,11 @@ function proposal(station, skillId, actionId, position, library) {
     "back-to-goal": ["9", "Can she protect the first touch until the turn opens?"],
     "attack-the-fullback": ["LW RW", "Can she get her shoulder beyond the direct opponent and keep the next touch?"],
   }[card.id];
-  if (context && !context[0].split(" ").includes(position)) card.transfer = context[1];
+  if (context && card.transfer === station.transfer && !context[0].split(" ").includes(position)) card.transfer = context[1];
   const role = roles?.[skillId];
   if (role) card.players += " · Work as " + role;
   if (card.id === "middle-gate" && position !== "CB") card.outcome = "Count passes through the free gate.";
-  if (card.id === "finish-across" && skillId === "first-time-finish") {
+  if (card.id === "finish-across" && skillId === "first-time-finish" && card.easier === station.easier) {
     card.easier = "Fix the starting angle. Roll the ball at the same speed for each first-time strike.";
   }
   const standard = {

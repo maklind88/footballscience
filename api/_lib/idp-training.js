@@ -102,7 +102,7 @@ async function trainingBoards(source) {
     const activities = source.activities.filter(a => !a.playerIds || a.playerIds.includes(profile.player_id));
     if (!activities.length) continue;
     let choices = exerciseOptions(source, profile, idpTrainingExercises, library);
-    if (!library && source.loadLibrary && choices.some(c => c.card.libraryExerciseId)) {
+    if (!library && source.loadLibrary && choices.length) {
       library = await source.loadLibrary();
       choices = exerciseOptions(source, profile, idpTrainingExercises, library);
     }

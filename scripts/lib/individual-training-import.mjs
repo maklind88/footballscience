@@ -8,7 +8,7 @@ export function individualTrainingImport({ revision, valueHash, now }) {
   if (!Number.isSafeInteger(revision) || revision < 1 || !/^[a-f0-9]{64}$/.test(valueHash)) {
     throw new Error("Check the NCC library revision and value hash first.");
   }
-  const { exercises, folder } = individualTrainingSeed({ now });
+  const { exercises, folder } = individualTrainingSeed({ now, importedOnly: true });
   const values = [exercises, [folder]].map((rows, i) => {
     const change = createLibraryChange(librarySaveKeys[i], [], rows, "idp-individual-training");
     const addition = applyLibraryChange([], change);

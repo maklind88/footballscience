@@ -88,7 +88,7 @@ export function chooseExerciseStart(runtime, trigger, start) {
         manual ? null : import("./idp-exercise-suggestions.mjs"),
       ]);
       if (!dialog.open || !current()) return dialog.close();
-      if (manual && !library) throw new Error("Library unavailable");
+      if (!library) throw new Error("Library unavailable");
       heading.textContent = manual ? "Individual Technical Training" : "Exercise suggestions";
       dialog.classList.add("is-suggesting");
       const render = manual ? showIndividualExercises : suggestions.showSuggestions;

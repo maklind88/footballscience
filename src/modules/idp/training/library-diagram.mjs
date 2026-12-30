@@ -33,7 +33,7 @@ export function stationDrawing(station) {
         ? "mannequin" : "cone", x, y,
     })),
     ...goals.map(([x, y]) => ({
-      type: small ? "mini-goal" : "big-goal", x, y, rotation: x > 50 ? 90 : 270,
+      type: small ? "mini-goal" : "big-goal", x, y, rotation: station.goalRotation ?? (x > 50 ? 90 : 270),
     })),
     ...paths.flatMap(strokes),
   ].map((element, i) => board.cloneTacticalElement({ ...element, id: id + "-" + i }));

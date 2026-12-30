@@ -1,0 +1,88 @@
+/* Keep planning, player visibility and the caterer's status distinct. */
+#fs-nutrition-suite .plan .left { overflow: visible; }
+#fs-nutrition-suite .plan .calendar { --columns: minmax(78px,.78fr) repeat(4,minmax(0,1.27fr)) 74px; }
+#fs-nutrition-suite .plan .headbar { padding-block: 13px; }
+#fs-nutrition-suite .plan .headbar .segment button[aria-pressed=true] { color: var(--action); }
+#fs-nutrition-suite .calendar .columns span:last-child { justify-content: center; }
+#fs-nutrition-suite .plan .calendar .state {
+  min-height: 38px; background: transparent; border: 0; justify-content: center;
+  align-items: center; font-size: 12px; padding: 0; color: var(--sub);
+}
+#fs-nutrition-suite .state .sent { display: inline-flex; align-items: center; gap: 4px; }
+#fs-nutrition-suite .sent svg { color: var(--fs-success); width: 14px; }
+#fs-nutrition-suite .weekline .state:hover .sent { color: var(--action); }
+#fs-nutrition-suite .plan .service time { display: flex; align-items: center; gap: 5px; }
+#fs-nutrition-suite .plan .service b { font-size: 14px; font-weight: 560; line-height: 1.32; }
+#fs-nutrition-suite .week .date .kin b { border: 0; }
+#fs-nutrition-suite .plan .calendar .still-live .kin b { color: var(--amber); }
+#fs-nutrition-suite .plan .weekline .service.missing {
+  display: grid; place-items: center; align-self: center;
+  min-height: 32px; margin: 0; border: 1px dashed var(--line); width: 100%;
+}
+#fs-nutrition-suite .plan .legend { min-height: 54px; padding-block: 8px; }
+#fs-nutrition-suite .plan .legend .ghost { padding-inline: 0; }
+#fs-nutrition-suite .plan .legend .shared-count { color: var(--sub); font-weight: 540; font-size: 13px; }
+#fs-nutrition-suite .plan .daytitle { display: grid; gap: 9px; }
+#fs-nutrition-suite .daytitle .context { margin: 0; }
+#fs-nutrition-suite .daytitle .context:empty { display: none; }
+#fs-nutrition-suite .day-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+#fs-nutrition-suite .plan .day-actions button { padding-inline: 10px; }
+#fs-nutrition-suite .day-actions .primary, #fs-nutrition-suite .day-actions .danger { margin-left: auto; }
+#fs-nutrition-suite .day-actions .primary:first-child { width: 100%; }
+#fs-nutrition-suite .day-actions .danger { color: var(--rose); }
+#fs-nutrition-suite .plan .menurow { align-items: center; padding-block: 12px; gap: 3px 6px; }
+#fs-nutrition-suite .menurow .food { grid-template-columns: 33px minmax(0, 1fr); align-items: center; gap: 10px; }
+#fs-nutrition-suite .menurow .food b { display: block; margin: 2px 0; }
+#fs-nutrition-suite .menurow .food small { color: var(--sub); font-size: 12px; }
+#fs-nutrition-suite .meal-symbol {
+  display: grid; place-items: center; background: var(--selected); color: var(--action);
+  border-radius: 9px; width: 33px; height: 33px;
+}
+#fs-nutrition-suite .food .meal-symbol svg { margin: 0; width: 19px; height: 19px; color: inherit; }
+#fs-nutrition-suite .plan .menurow .food time { color: var(--action); font-weight: 640; }
+#fs-nutrition-suite .menurow .order.status0 { background: var(--light); color: var(--sub); }
+#fs-nutrition-suite .menurow .order.status0 svg { color: var(--amber); }
+#fs-nutrition-suite .plan .empty-note { display: grid; gap: 4px; padding: 24px 10px; text-align: center; }
+#fs-nutrition-suite .plan .urgent { font-size: 13px; margin-bottom: 10px; }
+#fs-nutrition-suite .team-check .preview-nav { max-width: 436px; margin: 0 auto 12px; }
+#fs-nutrition-suite .team-check .phone > small { margin: 4px 0 12px; }
+#fs-nutrition-suite .team-check .phone .why { border: 0; background: var(--light); padding: 14px; border-radius: 10px; }
+#fs-nutrition-suite .plan .editor .day-entry {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,.68fr) minmax(0,1fr);
+  gap: 6px; border-top: 1px solid var(--line); padding-top: 10px;
+}
+#fs-nutrition-suite .plan .day-entry input { padding-inline: 7px; font-size: 13px; }
+#fs-nutrition-suite .plan .day-entry label:first-child { color: var(--action); }
+#fs-nutrition-suite .day-entry label:not(:first-child) { color: var(--sub); }
+#fs-nutrition-suite .day-entry label input { color: var(--ink); }
+#fs-nutrition-suite .plan .order-list p { font-size: 13px; margin: 14px 0; color: var(--sub); }
+#fs-nutrition-suite .order-list .order-date {
+  width: 100%; text-align: left; display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto;
+  gap: 10px; border: none; border-top: 1px solid var(--line); padding: 12px 0; background: transparent; border-radius: 0;
+}
+#fs-nutrition-suite .order-list .order-date:hover b { color: var(--action); }
+#fs-nutrition-suite .order-date small { margin-top: 3px; font-weight: 430; }
+#fs-nutrition-suite .editor .publish-choice { border-top: 1px solid var(--line); padding-top: 9px; }
+#fs-nutrition-suite .publish-choice label.checkline { font-size: 14px; font-weight: 650; }
+#fs-nutrition-suite .publish-choice small { margin: 4px 0 0 25px; }
+#fs-nutrition-suite small.impact { background: var(--cream); color: var(--amber); padding: 9px 12px; border-radius: 7px; }
+#fs-nutrition-suite .xform > small { margin-top: 4px; }
+#fs-nutrition-suite .xform .editor .bar { border-top: 1px solid var(--line); padding-top: 12px; }
+@container (max-width: 1150px) {
+  #fs-nutrition-suite .plan .calendar { --columns: 74px repeat(4,minmax(0,1fr)) 65px; }
+  #fs-nutrition-suite .plan .service b { font-size: 13px; }
+  #fs-nutrition-suite .menurow .food { grid-template-columns: minmax(0,1fr); }
+  #fs-nutrition-suite .meal-symbol { display: none; }
+}
+@container (max-width: 1150px) and (min-width: 931px) {
+  #fs-nutrition-suite .plan .editor .day-entry { grid-template-columns: 1fr 1.3fr; }
+  #fs-nutrition-suite .day-entry label:first-child { grid-column: 1/-1; }
+}
+@container (max-width: 620px) {
+  #fs-nutrition-suite .plan .legend { min-height: 0; }
+  #fs-nutrition-suite .plan .legend .ghost, #fs-nutrition-suite .plan .legend .shared-count { font-size: 12px; }
+  #fs-nutrition-suite .plan .week .weekline .service, #fs-nutrition-suite .plan .week .weekline .state { display: none; }
+  #fs-nutrition-suite .plan .week .date.pending .kin b { border-bottom: 2px dotted var(--amber); }
+  #fs-nutrition-suite .plan .editor .day-entry { grid-template-columns: 1fr 1.3fr; }
+  #fs-nutrition-suite .day-entry label:first-child { grid-column: 1/-1; }
+}

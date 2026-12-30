@@ -83,22 +83,23 @@ export const planStatus = plan => plan?.draft ? (plan.live ? "Changes" : "Draft"
 export const active = week => !!week && week.some(day => Object.keys(day).length > 0);
 export const newWeek = () => Array.from({ length: 7 }, () => ({}));
 
-export function publishClub(data, iso, schedule) {
+// Sharing and the pre-share summary must identify exactly the same affected plans.
+export function affectedPlans(data, iso, next) {
   const before = data.p[iso]?.m || {};
-  const next = publicDay(data, iso, schedule);
-  if (next) data.p[iso] = next;
-  else delete data.p[iso];
-
-  // Review overrides against both the current and pending week, including unlisted players.
   const suffix = "/" + weekStart(iso);
   const j = indexInWeek(iso);
-  for (const [key, plan] of Object.entries(data.plans)) {
-    if (!key.endsWith(suffix)) continue;
-    const overlap = names.some((_, k) =>
-      (plan.live?.[j][k] || plan.draft?.[j][k]) && !equal(before[k], next?.m[k])
-    );
-    if (overlap) plan.alerts = [...new Set([...(plan.alerts || []), iso])].sort();
+  return Object.entries(data.plans).filter(([key, plan]) => key.endsWith(suffix) && names.some((_, k) =>
+    (plan.live?.[j][k] || plan.draft?.[j][k]) && !equal(before[k], next?.m[k])
+  )).map(([, plan]) => plan);
+}
+
+export function publishClub(data, iso, schedule) {
+  const next = publicDay(data, iso, schedule);
+  for (const plan of affectedPlans(data, iso, next)) {
+    plan.alerts = [...new Set([...(plan.alerts || []), iso])].sort();
   }
+  if (next) data.p[iso] = next;
+  else delete data.p[iso];
 }
 
 export function mealRows(iso, week, club) {

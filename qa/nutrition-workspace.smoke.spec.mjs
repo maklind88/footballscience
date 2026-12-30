@@ -260,12 +260,13 @@ test("Nutrition staff shares optional private weeks and preserves changes and fe
   await click(/Review player updates/);
   await click("Review");
   await click("Keep personal entries");
-  Object.assign(state.data.plans[key], { pending: true, ack: true, chat: [{ type: "Question", text: "Where?", n: "2026-12-30" }] });
+  Object.assign(state.data.plans[key], { pending: true, ack: true, chat: [{ type: "Question", text: "Where?", n: "2027-01-01" }] });
   state.version++;
   await click("Refresh");
   await click(/Messages/);
   await field("msg").fill("Lobby");
   await click("Send");
+  expect(state.data.plans[key].chat.at(-1).n).toBe("2027-01-01");
   await click("Cancel");
   await click("End plan");
   await click("End plan");
@@ -337,4 +338,84 @@ test("A staff member can create and reuse a private day before sharing any playe
   await click("Discard draft");
   expect(state.data.plans["player-2/2026-12-28"]).toBeUndefined();
   expect(state.data.plans[key].draft[2][3][3]).toBe("This stays private");
+});
+
+test("Plan all four meals in one draft and compare the team menu before sharing", async ({ page }) => {
+  const { pane, state, field, click, b } = await setup(page);
+  await click("Plan day");
+  await field("defaultVenue").fill("Club");
+  for (const [slot, title] of ["Porridge", "Grain bowl", "Banana", "Tacos"].entries()) {
+    await field("dish" + slot).fill(title);
+  }
+  await field("venue3").fill("Hotel");
+  await click("Save draft");
+  expect(state.writes).toBe(1);
+  expect(state.data.p).toEqual({});
+  expect(state.data.d[today].m[1][1]).toBe("Club");
+  expect(state.data.d[today].m[3][1]).toBe("Hotel");
+  await click("Share day");
+  await click("Lunch · To order");
+  await click("Edit day");
+  await field("at1").fill("14:00");
+  await click("Save draft");
+  expect(state.data.d[today].m[1][4]).toBe(2);
+  await click("Preview");
+  await expect(pane.locator(".phone")).toContainText("14:00");
+  await click("Players see now");
+  await expect(pane.locator(".phone")).toContainText("12:15");
+  await expect(pane.locator(".phone")).not.toContainText("14:00");
+  await expect(b("Share day")).toHaveCount(0);
+  await click("Draft");
+  await click("Back to planner");
+  await click("Week");
+  await click(/of 4 ordered/);
+  await expect(pane.locator(".order-list")).toContainText("Grain bowl");
+  await click("Back");
+  await click("Share changes");
+  await expect(pane.locator(".publish-choice")).toContainText("14:00");
+  expect(state.data.p[today].m[1][0]).toBe("12:15");
+  await click("Share selected");
+  expect(state.data.p[today].m[1][0]).toBe("14:00");
+});
+
+test("A removed ordered meal stays visible to players pending deliberate unpublish", async ({ page }) => {
+  const { pane, field, state, click } = await setup(page);
+  await click(/Add meal/);
+  await field("title").fill("Toast");
+  await field("place").fill("Club");
+  await click("Save meal");
+  await click("Share day");
+  await click("Breakfast · To order");
+  await click("Edit Breakfast");
+  await click("Remove");
+  await click("Remove meal");
+  await expect(pane.locator(".error")).toContainText("caterer");
+  expect(state.data.d[today].m[0][4]).toBe(1);
+  await field("catering").check();
+  await click("Remove meal");
+  expect(state.data.p[today].m[0][2]).toBe("Toast");
+  await expect(pane.locator("aside")).toContainText("Players still see");
+  await click("Week");
+  await click("Review removals");
+  await expect(pane.locator("aside")).toContainText("Still visible to players");
+  await click("Dec 30");
+  await click("Unpublish day");
+  await click("Unpublish");
+  expect(state.data.p).toEqual({});
+});
+
+test("A personal slot opens directly from the week and plan impact is shown before publishing", async ({ page }) => {
+  const { pane, state, field, click } = await setup(page, { populated: true, personal: true });
+  await click("Edit Lunch");
+  await field("place").fill("Team hotel");
+  await click("Save meal");
+  await expect(pane.locator("aside")).toContainText("1 personal plan");
+  expect(state.data.plans[key].alerts).toBeUndefined();
+  await click("Player Plans");
+  await click("Plans");
+  await expect(pane.locator(".person:visible")).toHaveCount(1);
+  await pane.locator('[data-act="openPersonal"][data-key="2026-12-30/1"]').click();
+  await expect(field("ptitle")).toHaveValue("Personal pickup");
+  await click("Cancel");
+  expect(state.writes).toBe(1);
 });

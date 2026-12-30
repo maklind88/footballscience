@@ -1,0 +1,113 @@
+#fs-nutrition-suite .n-library {
+  --n-gap: clamp(16px, 2.2cqi, 30px);
+  min-width: 0;
+}
+
+#fs-nutrition-suite .n-education {
+  display: grid;
+  grid-template-columns: clamp(200px, 23cqi, 270px) minmax(0, 1fr);
+}
+
+#fs-nutrition-suite .n-types {
+  padding: var(--n-gap) var(--space);
+  background: var(--light);
+  border-right: 1px solid var(--line);
+}
+
+#fs-nutrition-suite .n-types h3 { font-size: 14px; }
+#fs-nutrition-suite .n-type-list { display: grid; gap: 4px; margin-block: 12px 18px; }
+#fs-nutrition-suite .n-library .n-type {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border-color: transparent;
+  text-align: left;
+  padding: 10px;
+}
+
+#fs-nutrition-suite .n-type::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: none;
+  background: var(--tone);
+  border-radius: 50%;
+}
+
+#fs-nutrition-suite .n-type svg { margin-left: auto; color: var(--action); }
+#fs-nutrition-suite .n-library .n-type:hover { background: var(--paper); }
+#fs-nutrition-suite .n-library .n-type[aria-pressed=true] {
+  background: var(--selected);
+  border-color: var(--fs-button-selected-border);
+}
+
+#fs-nutrition-suite .n-lesson {
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  padding: var(--n-gap);
+}
+
+#fs-nutrition-suite .n-lesson > small { margin-top: 4px; font-size: 13px; }
+#fs-nutrition-suite .n-library .editor { gap: 14px; padding: 20px 0 0; max-width: none; }
+#fs-nutrition-suite .n-library .editor label { font-size: 13px; gap: 6px; }
+#fs-nutrition-suite .n-library .editor textarea { line-height: 1.5; }
+#fs-nutrition-suite .n-library .xform > small { margin-bottom: 0; }
+#fs-nutrition-suite .n-lesson .editor .bar { justify-content: space-between; margin: 0; }
+#fs-nutrition-suite .n-lesson .ghost { padding-inline: 0; }
+#fs-nutrition-suite .n-lesson .n-review {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+
+#fs-nutrition-suite .n-library-form { padding: var(--n-gap); }
+#fs-nutrition-suite .n-library-head { padding: var(--space); }
+#fs-nutrition-suite .n-library-warning { padding: 0 var(--space) var(--space); }
+#fs-nutrition-suite .n-library-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: clamp(34px, 6cqi, 74px) var(--space);
+  border-top: 1px solid var(--line);
+}
+
+#fs-nutrition-suite .n-library-empty small { font-size: 13px; max-width: 42ch; line-height: 1.55; }
+#fs-nutrition-suite .n-library-empty button { margin-top: 10px; }
+#fs-nutrition-suite .nx .n-library .librarycards { display: block; margin: 0; }
+#fs-nutrition-suite .nx .n-library .librarycards section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: var(--space);
+}
+
+#fs-nutrition-suite .n-library .librarycards small { margin-top: 4px; }
+#fs-nutrition-suite .n-library .n-food-info { display: flex; align-items: center; gap: 6px; }
+#fs-nutrition-suite .n-library .n-food-info svg { width: 14px; height: 14px; }
+
+@container (max-width: 670px) {
+  #fs-nutrition-suite .n-education { grid-template-columns: minmax(0, 1fr); }
+  #fs-nutrition-suite .n-types { border-right: none; border-bottom: 1px solid var(--line); }
+  #fs-nutrition-suite .n-type-list { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 8px; }
+  #fs-nutrition-suite .n-library .n-type { padding-inline: 6px; gap: 6px; }
+}
+
+@container (max-width: 470px) {
+  #fs-nutrition-suite .n-type-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fs-nutrition-suite .nx .n-library .librarycards section { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  #fs-nutrition-suite .n-library-head .segment { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  #fs-nutrition-suite .n-library-head .segment button { padding-inline: 6px; }
+}
+
+@container (max-width: 320px) {
+  #fs-nutrition-suite .n-library .n-type { font-size: 12px; }
+  #fs-nutrition-suite .n-lesson .bar button { width: 100%; }
+}

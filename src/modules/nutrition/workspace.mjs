@@ -132,27 +132,18 @@ export function mountNutritionWorkspace(root, props) {
       }
       if (!result) return;
       render(result);
-      if (action === "openSlot") query('[name="title"]')?.focus({ preventScroll: true });
+      if (action === "openSlot" || action === "edit" || action === "add") {
+        query('[name="title"]')?.focus({ preventScroll: true });
+      }
+      if (action === "editDay") query('.day-entry input[type=text]')?.focus({ preventScroll: true });
       const width = root.clientWidth;
       const stacked = width <= 930 && (width > 620 || ui.format === "month");
-      if (query(".plan") && width <= 930 && (result.view || (stacked && action === "date"))) {
+      if (query(".plan") && width <= 930 && (result.view || (stacked && action === "date") || action === "orderDay")) {
         query("aside")?.scrollIntoView({ block: "start" });
       }
     } catch (error) { io.showError(error); }
   }
 
-  on("input", event => {
-    if (!event.target.matches(".player-search")) return;
-    const needle = event.target.value.trim().toLocaleLowerCase();
-    const list = query(".squadlist");
-    for (const row of list.querySelectorAll(".person")) {
-      const name = row.querySelector("b").textContent;
-      const number = row.querySelector(".avatar").textContent;
-      row.hidden = ![name, number].some(text => text.toLocaleLowerCase().includes(needle));
-    }
-    list.scrollTop = 0;
-    query(".no-match").hidden = !!list.querySelector(".person:not([hidden])");
-  });
   on("click", event => {
     const b = event.target.closest("button[data-act]");
     if (!b) return editor.tools(false);
@@ -167,6 +158,10 @@ export function mountNutritionWorkspace(root, props) {
 }
 
 function plansAction(ctx, action, key) {
+  if (action === "openPersonal" && ctx.week) {
+    const [date, slot] = key.split("/");
+    if (weekDays(ctx.date).includes(date) && /^[0-7]$/.test(slot)) return { view: "meal", date, temp: { slot: Number(slot) } };
+  }
   if (action === "pick") return { player: ctx.roster.find(row => row.id === key) };
   if (action === "pickDay" && validDate(key)) {
     return { view: ["livePreview", "previewPlan"].includes(ctx.view) ? ctx.view : "day", date: key, wide: false };
@@ -182,18 +177,28 @@ function plansAction(ctx, action, key) {
     return slot < 0 ? { view: "day", message: "All slots are filled. Select a meal to edit." } : { view: "meal", temp: { slot } };
   }
   if (action === "review") return { view: action, date: ctx.plan.alerts[0] };
-  if (action === "chat" && ctx.plan.pending) return { write: "readChat" };
-  if (["day", "saveWeek", "chat", "reviewShare", "discard", "end"].includes(action)) return { view: action };
+  if (action === "chat") {
+    const latest = ctx.plan?.chat?.at(-1);
+    const date = latest?.type !== "Reply" && weekDays(ctx.date).includes(latest?.n) ? latest.n : ctx.date;
+    return ctx.plan?.pending ? { write: "readChat", temp: { replyDate: date } } : { view: "chat", date };
+  }
+  if (["day", "saveWeek", "reviewShare", "discard", "end"].includes(action)) return { view: action };
 }
 
 function navigation(ctx, action, key, values) {
   if (action === "tab" && Object.hasOwn(sections, key)) {
     const ui = { tab: key };
+    if (key === "plans" && !record(ctx.data, ctx.player?.id, ctx.date)) {
+      ui.player = ctx.alerts[0] || ctx.roster.find(p => record(ctx.data, p.id, ctx.date)?.live) || ctx.player;
+    }
     if (key === "education") ui.edu = Math.max(0, level(ctx.day));
     return ui;
   }
   if (action === "close") return {};
-  if (action === "reviewRoster") return { tab: "plans", player: ctx.alerts[0] };
+  if (action === "reviewRoster") {
+    const player = ctx.alerts.find(p => record(ctx.data, p.id, ctx.date)?.alerts?.includes(ctx.date)) || ctx.alerts[0];
+    return { tab: "plans", player };
+  }
   if (action === "edu") return { edu: Number(key) };
   if (action === "openDay") return { tab: "calendar", ...calendarAction(ctx, "daynote") };
   if (action === "lib") return { library: key };

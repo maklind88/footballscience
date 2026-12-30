@@ -1,6 +1,7 @@
 import { level, lunchRows, times } from "./nutrition-state.mjs";
 import { breakfastRange } from "./nutrition-actions.mjs";
 import { suggestedText } from "./nutrition-library.mjs";
+import { weekStart } from "./nutrition-dates.mjs";
 
 export const fields = form => form ? Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()])) : {};
 
@@ -10,8 +11,52 @@ function showDetails(box, show) {
   box.querySelector("button").setAttribute("aria-expanded", String(show));
 }
 
+// Roster filtering must not rebuild the editor or clear a partially written meal or reply.
+function rosterFilters(query, ui) {
+  let term = "";
+  let filter = "all";
+  let week = "";
+  function apply(restore = false) {
+    const input = query(".player-search");
+    const list = query(".squadlist");
+    if (!list || !input) return;
+    const rows = [...list.querySelectorAll(".person")];
+    if (restore && filter !== "all" && !rows.some(row => row.dataset[filter] === "true")) filter = "all";
+    const search = term.trim().toLowerCase().replace(/^#/, "");
+    if (input.value !== term) input.value = term;
+    for (const item of query(".plan-filters").querySelectorAll("button")) {
+      item.setAttribute("aria-pressed", String(item.dataset.key === filter));
+    }
+    for (const row of rows) {
+      const text = row.querySelector("b").textContent + " " + row.querySelector(".avatar").textContent;
+      row.hidden = (filter !== "all" && row.dataset[filter] !== "true") || !text.toLowerCase().includes(search);
+    }
+    query(".no-match").hidden = rows.some(row => !row.hidden);
+    if (!restore) list.scrollTop = 0;
+  }
+  return {
+    restore() {
+      const nextWeek = ui.tab === "plans" ? weekStart(ui.date) : "";
+      if (nextWeek !== week) {
+        week = nextWeek;
+        filter = "all";
+        term = "";
+      }
+      apply(true);
+    },
+    find(value) { term = value; apply(); },
+    select(key) {
+      if (key === "clear") term = "";
+      filter = key === "clear" ? "all" : key;
+      apply();
+      if (key === "clear") query(".player-search")?.focus();
+    },
+  };
+}
+
 export function createEditor({ query, on, ui, render, blocked }) {
   let dirty = false;
+  const roster = rosterFilters(query, ui);
   function tools(show) {
     const pop = query(".toolpop");
     if (!pop) return;
@@ -45,6 +90,10 @@ export function createEditor({ query, on, ui, render, blocked }) {
   }
 
   function localControl(action, key, values) {
+    if (action === "planFilter") {
+      roster.select(key);
+      return true;
+    }
     const editor = query("form")?.elements;
     if (action === "standard") {
       ["time", "place", "title", "details"].forEach((name, i) => { editor.namedItem(name).value = ui.data.b[i]; });
@@ -98,6 +147,7 @@ export function createEditor({ query, on, ui, render, blocked }) {
   }
 
   on("input", ({ target }) => {
+    if (target.matches(".player-search")) return roster.find(target.value);
     if (!target.closest("form")) return;
     if (!["kind", "personalSlot", "kit"].includes(target.name)) dirty = true;
     refreshSummary();
@@ -111,6 +161,11 @@ export function createEditor({ query, on, ui, render, blocked }) {
     if (box && !box.dataset.pinned && !box.contains(event.relatedTarget)) showDetails(box, false);
   });
   on("keydown", event => {
+    if (event.key === "Enter" && event.target.matches(".player-search") && !event.isComposing) {
+      const players = query(".squadlist").querySelectorAll(".person:not([hidden])");
+      if (players.length === 1) players[0].click();
+      return;
+    }
     if (event.key !== "Escape") return;
     tools(false);
     const box = query(".learn");
@@ -120,6 +175,7 @@ export function createEditor({ query, on, ui, render, blocked }) {
     tools, localControl, confirmLeave,
     reset() {
       dirty = false;
+      roster.restore();
       refreshSummary();
     },
   };

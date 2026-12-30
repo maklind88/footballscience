@@ -19,6 +19,7 @@ export const select = (label, name, items, value) => `<label>${label}<select nam
   `<option value="${clean(id)}" ${id === value ? "selected" : ""}>${clean(text)}</option>`).join("")}</select></label>`;
 export const options = items => items.map((value, i) => [i, value]);
 const paths = {
+  orders: "M9 4H5v17h14V4h-4M9 2h6v4H9zM8 11h8M8 16h5",
   left: "M20 12H4m7-7-7 7 7 7",
   right: "M4 12h16m-7-7 7 7-7 7",
   down: "m6 9 6 6 6-6",
@@ -86,23 +87,22 @@ export function mealInfo({ meal, own }) {
 }
 
 export function previewMeals(rows, data, day) {
-  const main = (day?.away && rows.find(x => x.k === 3)) || rows.find(x => x.k === 1) || rows[0];
-  const quick = main ? `<div class="quickmeal"><small>${labels[main.k]} · ${clean(main.meal[0])}${main.own ? " · For you" : ""}</small>
-    <b>${clean(main.meal[2])}</b></div>` : "";
-  const meals = rows.map(row => `<section class="mobilemeal ${row.own ? "mine" : ""} ${main === row ? "keymeal" : ""}">
+  const meals = rows.map(row => `<section class="mobilemeal ${row.own ? "mine" : ""}">
     <time>${clean(row.meal[0])}</time><div><div class="pack">
       <small>${labels[row.k]}</small>${row.own ? tag(lockIcon + " For you") : ""}</div>
     <b>${clean(row.meal[2])}</b><small>${clean(row.meal[1])}</small>${mealInfo(row)}</div></section>`).join("");
-  const lesson = why(data, day);
-  return (lesson ? `<div class="lessoncard">${quick}${lesson}</div>` : "") +
-    (meals || '<div class="emptymsg">No menu posted for this day.</div>');
+  return (meals || '<div class="emptymsg">No menu posted for this day.</div>') + why(data, day);
 }
 
 export function workspaceShell(ctx, body) {
   const { alerts, tab, message, view } = ctx;
-  const nav = Object.entries(sections).map(([key, label]) => button(
-    label + (key === "plans" && alerts.length ? tag(alerts.length, "wait") : ""), "tab", key, "", pressed(key === tab)
-  )).join("");
+  const nav = Object.entries(sections).map(([key, label]) => {
+    const short = { calendar: "Meals", plans: "Players" }[key];
+    const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;
+    const pending = key === "plans" && alerts.length;
+    return button(name + (pending ? tag(alerts.length, "wait") : ""), "tab", key, "", pressed(key === tab) +
+      ` aria-label="${label}"` + (pending ? ` aria-description="${alerts.length} to review"` : ""));
+  }).join("");
   const isCalendar = tab === "calendar" && view !== "teamPreview";
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition">
     <div class="nbar">

@@ -63,6 +63,26 @@ function saveDay(ctx, op, fields, next) {
     return { message: op === "publish" ? "Club menu shared with the team" : "Club menu unpublished" };
   }
   next.d[date] = day;
+  if (op === "saveDayMeals") {
+    let changed = 0;
+    let flagged = 0;
+    for (const [slot, name] of names.entries()) {
+      const old = day.m[slot];
+      const title = fields["dish" + slot];
+      const time = fields["at" + slot];
+      const place = fields["venue" + slot];
+      if (!title && !old && !place) continue;
+      check(title, name + " needs a title. Use the individual meal editor to remove an existing meal.");
+      check(time && (place || (!old && fields.defaultVenue)), "Enter a time and location for " + name.toLowerCase() + ".");
+      const meal = [time, place || fields.defaultVenue, title, old?.[3] || ""];
+      if (old && equal(old.slice(0, 4), meal)) continue;
+      saveClubMeal(day, slot, meal);
+      if (day.m[slot][4] === 2) flagged++;
+      changed++;
+    }
+    check(changed, "Add or edit at least one meal.");
+    return { message: flagged ? "Draft saved · Check changed orders with the caterer" : "Day saved as a draft" };
+  }
   if (op === "saveMeal") {
     const meal = [fields.time, fields.place, fields.title, fields.details];
     check(names[k] && meal[0] && meal[1] && meal[2], "Enter a meal title, time and location.");
@@ -71,6 +91,7 @@ function saveDay(ctx, op, fields, next) {
     return { message: day.m[k][4] === 2 ? "Saved · Review the existing order" : "Meal saved to draft" };
   }
   if (op === "removeYes") {
+    check(!day.m[k][4] || fields.catering, "Check the existing order with the caterer before removing it.");
     delete day.m[k];
     return { message: "Removed from draft · Check with caterer" };
   }
@@ -175,7 +196,7 @@ function savePlan(ctx, op, fields, next) {
       (plan.chat ??= []).push({ type: "Reply", n: date, text: fields.msg });
       plan.reply = true;
     }
-    return { view: "chat", message: op === "send" ? "Reply sent to " + player.name : "" };
+    return { view: "chat", date: op === "readChat" ? temp.replyDate : date, message: op === "send" ? "Reply sent to " + player.name : "" };
   }
 }
 
@@ -196,6 +217,8 @@ export function calendarAction(ctx, action, key) {
   if (action === "date" && validDate(key)) return { date: key };
   if (action === "period") return { date: shiftPeriod(date, format, k) };
   if (action === "mealTemplates") return { tab: "templates", library: "food" };
+  if (action === "orderDay" && validDate(key)) return { date: key };
+  if (action === "previewMode") return { view: "teamPreview", temp: { live: key === "live" } };
   if (action === "order") {
     const state = day.m[k][4];
     return state === 2 ? { view: "order", temp: { slot: k } } :
@@ -211,6 +234,6 @@ export function calendarAction(ctx, action, key) {
     const pairs = day.a ? { [level(day)]: day.a } : {};
     return { view: "daynote", temp: { c: day.c, md: day.md, game: day.game, pairs } };
   }
-  if (["repeat", "paste", "weekShare", "teamPreview"].includes(action)) return { view: action };
+  if (["repeat", "paste", "weekShare", "teamPreview", "editDay", "orders"].includes(action)) return { view: action };
   if (action === "share") return hasMeals(day) ? { write: "publish" } : { view: "withdraw" };
 }

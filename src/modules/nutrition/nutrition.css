@@ -1,3 +1,7 @@
+@import "./nutrition-calendar.css";
+@import "./nutrition-library.css";
+@import "./nutrition-plans.css";
+
 .platform-content > .platform-nutrition-view {
   padding: var(--platform-page-pad-y) var(--platform-page-pad-x);
 }
@@ -63,8 +67,10 @@
 #fs-nutrition-suite .segment button[aria-pressed=true] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px #0001; border-color: var(--line); }
 #fs-nutrition-suite .nbar { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); margin: 4px 0 14px; }
 #fs-nutrition-suite .ntabs { display: flex; align-self: stretch; gap: clamp(16px,2vw,30px); }
+#fs-nutrition-suite .short-tab { display: none; }
+#fs-nutrition-suite .ntabs .flag { margin-left: 5px; padding: 1px 5px; min-height: 16px; }
 #fs-nutrition-suite .ntabs button {
-  font-size: 14px; padding: 10px 0 12px; border: none; border-bottom: 2px solid transparent;
+  white-space: nowrap; font-size: 14px; padding: 10px 0 12px; border: none; border-bottom: 2px solid transparent;
   border-radius: 0; color: var(--sub); background: transparent;
 }
 #fs-nutrition-suite .ntabs button[aria-pressed=true] { color: var(--action); border-color: currentColor; }
@@ -153,7 +159,6 @@
 #fs-nutrition-suite .order.status0 { background: var(--cream); }
 #fs-nutrition-suite .order.status1 { background: var(--fs-success-soft); }
 #fs-nutrition-suite .order.status2 { background: var(--fs-danger-soft); }
-#fs-nutrition-suite .description { grid-column: 1/-1; white-space: pre-wrap; font-size: 13px; }
 #fs-nutrition-suite .add { width: 100%; margin-block: 6px; color: var(--action); border-style: dashed; border-color: var(--fs-button-selected-border); }
 #fs-nutrition-suite .empty-note { margin: 0 0 6px; }
 #fs-nutrition-suite .publish .ghost { font-size: 12px; padding-inline: 0; margin-left: auto; }
@@ -247,7 +252,7 @@
 #fs-nutrition-suite .nx .callout.warnbox{background:var(--cream);color:var(--amber)}
 #fs-nutrition-suite .nx .toolsline{margin:11px 0}
 #fs-nutrition-suite .nx .wtable{border:1px solid var(--line);border-radius:8px;overflow:hidden}
-#fs-nutrition-suite .nx .weekrow{display:grid;grid-template-columns:.83fr 1.05fr 1.05fr 1.19fr 1.66fr;gap:10px;align-items:start;text-align:left;width:100%;padding:11px 10px;border:0;border-top:1px solid var(--line);border-radius:0;font-size:12px;font-weight:470;line-height:1.35;background:var(--paper)}
+#fs-nutrition-suite .nx .weekrow{display:grid;grid-template-columns:.83fr 1.05fr 1.05fr 1.66fr 1.19fr;gap:10px;align-items:start;text-align:left;width:100%;padding:11px 10px;border:0;border-top:1px solid var(--line);border-radius:0;font-size:12px;font-weight:470;line-height:1.35;background:var(--paper)}
 #fs-nutrition-suite .nx .weekrow.whead{font-size:11px;font-weight:620;border:0;background:var(--light);color:var(--sub);padding-block:8px}
 #fs-nutrition-suite .nx .weekrow.current{background:color-mix(in srgb,var(--selected) 55%,var(--paper));box-shadow:inset 3px 0 0 var(--action)}
 #fs-nutrition-suite .nx .weekrow small{margin:3px 0 0;font-size:11px;font-weight:430}
@@ -469,4 +474,12 @@
 @media (pointer:coarse) {
   #fs-nutrition-suite :is(button,button.ghost,.pop button,.segment button,.menurow .order,.tones button) { min-height: 44px; }
   #fs-nutrition-suite .editor :is(input,textarea,select), #fs-nutrition-suite .nx .player-search { font-size: 16px; }
+}
+
+@container (max-width: 390px) {
+  #fs-nutrition-suite .full-tab { display: none; }
+  #fs-nutrition-suite .short-tab { display: inline; }
+  #fs-nutrition-suite .ntabs button { min-width: max-content; }
+  #fs-nutrition-suite .ntabs { overflow-x: auto; scrollbar-width: none; }
+  #fs-nutrition-suite .ntabs .flag { margin-left: 2px; }
 }

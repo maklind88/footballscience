@@ -108,7 +108,8 @@ function bindBooking(editor) {
       const suggested = book.checked && slot && !book.dataset.previous;
       editor.assistantSlot = Boolean(suggested);
       if (suggested) f.nextTime.dataset.chosen = slot.time;
-      f.nextDate.value = book.checked ? book.dataset.previous || slot?.date || "" : "";
+      const fallback = editor.listener?.reviewing ? "" : book.dataset.suggestedDate;
+      f.nextDate.value = book.checked ? book.dataset.previous || slot?.date || fallback || "" : "";
     }
     const next = f.nextDate.value;
     if (next) book.dataset.previous = next;
@@ -171,6 +172,24 @@ function bindBooking(editor) {
   syncDeadline();
 }
 
+// Count only time in a spontaneous conversation, excluding pauses,
+// speech processing, preparation and final review.
+function startClock(editor, form, today) {
+  if ((editor.ref && editor.ref !== "new") || editor.customTiming || form.elements.date.value !== today) return;
+  const clock = editor.clock ??= {
+    time: new Date().toTimeString().slice(0, 5), elapsed: 0, since: null,
+    start() { this.since ??= Date.now(); },
+    stop() {
+      if (this.since === null) return;
+      this.elapsed += Math.max(0, Date.now() - this.since);
+      this.since = null;
+    },
+    get minutes() { return Math.max(1, Math.round(this.elapsed / 60000)); },
+  };
+  form.elements.time.value = clock.time;
+  clock.start();
+}
+
 // Reuse the same form, notes and question position across the conversation and its close.
 export function bindConversation(editor, model, launch) {
   const { el, ref } = editor;
@@ -180,6 +199,7 @@ export function bindConversation(editor, model, launch) {
     if (!live) return;
     const form = live.closest("form");
     const start = mode === "start";
+    if (start) startClock(editor, form, model.today);
     const meeting = { ...Object.fromEntries(new FormData(form)), id: ref };
     if (start) {
       live.innerHTML = conversation(model, editor.row, meeting);
@@ -214,7 +234,11 @@ export function bindConversation(editor, model, launch) {
       editor.listener?.review();
       editor.syncDeadline();
       el.setAttribute("aria-labelledby", "sd-agreement-title");
-      el.querySelector("[data-close-person]").innerHTML = identity(editor.row, meeting);
+      const person = el.querySelector("[data-close-person]");
+      person.innerHTML = identity(editor.row, meeting);
+      if (editor.clock) {
+        person.querySelector("small").textContent += ` · ${editor.clock.time} · ${editor.clock.minutes} min`;
+      }
       el.scrollTop = 0;
       el.querySelector(".sd-close-heading button").focus({ preventScroll: true });
     } else {
@@ -230,12 +254,15 @@ export function bindConversation(editor, model, launch) {
     const control = event.target.closest("[data-mode]");
     if (!control || control.form.inert) return;
     const { mode } = control.dataset;
+    if (mode === "finish" || mode === "back") editor.clock?.stop();
     if (mode === "previous" || mode === "next") {
       displayQuestion(el.querySelector("[data-live-view]"), readPriorities(el), mode === "next" ? 1 : -1);
     } else if (mode === "finish" && editor.listener) {
       const listener = editor.listener;
       listener.stop().then(ready => {
-        if (ready && el.open && el.isConnected && editor.listener === listener && el.classList.contains("sd-in-session")) toggle(mode);
+        if (!el.open || !el.isConnected || editor.listener !== listener || !el.classList.contains("sd-in-session")) return;
+        if (ready) toggle(mode);
+        else editor.clock?.start();
       });
     } else {
       if (mode === "back") editor.listener?.interrupt();

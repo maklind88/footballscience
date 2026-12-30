@@ -27,10 +27,10 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
   // A focus or experiment belongs to one person. General observations stay editable.
   const choose = quick ? !ref : isMeeting && !person;
   const row = quick ? model.managed.find(r => r.staff.id === person) :
-    person ? model.rows.find(r => r.staff.id === person) : choose ? model.managed[0] : null;
+    person ? model.rows.find(r => r.staff.id === person) : null;
   if (quick && ref && !row) throw new Error("Refresh to check access to this staff member.");
   const choices = model.managed.map(r => [r.staff.id, [r.staff.name, r.role].filter(Boolean).join(" · ")]);
-  if (choose && quick) choices.unshift(["", "Choose a staff member"]);
+  if (choose) choices.unshift(["", "Choose a staff member"]);
   const el = document.createElement("dialog");
   el.setAttribute("aria-labelledby", "sd-editor-title");
   if (quick) el.classList.add("sd-quick");
@@ -40,7 +40,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     editor.stopSpeech?.();
     const selector = choose ? select("staffSelector", "Staff member", choices, editor.row?.staff.id || "", "required") : "";
     if (choose && !editor.row) {
-      el.innerHTML = `<form autocomplete="off"><header class="sd-line"><h2 id="sd-editor-title">Add observation</h2>
+      el.innerHTML = `<form autocomplete="off"><header class="sd-line"><h2 id="sd-editor-title">${quick ? "Add observation" : "Schedule meeting"}</h2>
         ${button("close", "Close", "", "quiet")}</header><div class="sd-fields">${selector}</div></form>`;
       return;
     }
@@ -77,7 +77,8 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     bindPriorities(editor);
     bindConversation(editor, model, launch);
   }
-  if (quick) el.querySelector(editor.row ? "[name=observation]" : "[name=staffSelector]").focus();
+  if (choose && !editor.row) el.querySelector("[name=staffSelector]").focus();
+  else if (quick) el.querySelector("[name=observation]").focus();
   el.addEventListener("input", event => {
     if (type === "leadership" || type === "passport") return;
     if (event.target.name !== "staffSelector") editor.dirty = true;
@@ -124,11 +125,13 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
       editor.customDraft = false;
       editor.resetPriorities?.();
       editor.customNext = false;
+      editor.clock = null;
+      editor.customTiming = false;
       editor.otherEdits = false;
       editor.ai = null;
       draw();
       editor.syncDeadline?.();
-      if (quick) el.querySelector(editor.row ? "[name=observation]" : "[name=staffSelector]").focus();
+      el.querySelector(!editor.row ? "[name=staffSelector]" : quick ? "[name=observation]" : "[name=templateId]").focus();
     }
     if (name === "checkAction") {
       for (const [selector, mode] of [["[data-recheck]", "observe"], ["[data-move]", "move"]]) {
@@ -142,6 +145,10 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
     if (name === "category") el.querySelector("[data-departments]").hidden = value === "Core";
     if (name === "status" && type === "followUp") el.querySelector("[data-due]").hidden = value !== "open";
     if (name === "competencyId") renderGuide();
+    if (isMeeting && ["date", "time", "duration"].includes(name)) {
+      editor.customTiming = true;
+      editor.clock = null;
+    }
     if (isMeeting && ["date", "time", "templateId", "areaId"].includes(name)) {
       const input = Object.fromEntries(new FormData(form));
       if (name === "areaId") el.querySelector("[data-update]").innerHTML = updateFields(editor.row, value);
@@ -168,7 +175,7 @@ export function showEditor(root, model, type, ref, person, getSchedule) {
         el.querySelector("[data-error]").textContent = "Context updated. Your draft was kept. Review it before including it.";
       }
       if (["date", "templateId", "areaId"].includes(name) && !editor.customNext) {
-        form.elements.nextDate.value = suggestFollowUp(model, editor.row, meeting);
+        el.querySelector("[data-book-next]").dataset.suggestedDate = suggestFollowUp(model, editor.row, meeting);
         editor.syncDeadline();
       }
     }

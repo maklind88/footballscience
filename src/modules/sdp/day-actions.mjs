@@ -56,6 +56,7 @@ export function selectDay(root, filters, ref, paint) {
 
 // Keep the editor and draft only in the currently mounted workspace.
 export function pause(root, state, editor, paint) {
+  editor.clock?.stop();
   editor.listener?.interrupt();
   editor.el.close();
   editor.el.remove();
@@ -70,6 +71,7 @@ export function resume(root, state) {
   root.querySelector(".sd-paused")?.remove();
   root.append(editor.el);
   editor.el.showModal();
+  editor.clock?.start();
   editor.el.querySelector("[data-advance]:not([hidden]), [data-finish]")?.focus({ preventScroll: true });
   return editor;
 }

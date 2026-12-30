@@ -112,7 +112,7 @@ export function meetingContents(model, row, ref, getSchedule) {
     time: "10:00", templateId: row.suggestion.templateId, areaId: defaultArea(model, row),
   };
   const template = model.library.templates.find(t => t.id === meeting.templateId);
-  const nextDate = meeting.nextDate || suggestFollowUp(model, row, meeting);
+  const nextDate = meeting.nextDate || "";
   return [previous ? "Development meeting" : "New development meeting",
     `<details data-booking-settings><summary>Meeting settings · ${displayDate(meeting.date)}</summary>
     ${grid(select("templateId", "Meeting type", model.library.templates.map(t => [t.id, t.name]), template.id) +
@@ -138,7 +138,7 @@ export function meetingContents(model, row, ref, getSchedule) {
       </div>
       ${grid(field("theirStep", "Their next step", "", "text", 'maxlength="1000" placeholder="Optional"') +
         field("myStep", "My next step", "", "text", 'maxlength="1000" placeholder="Optional"'))}
-      <label class="sd-check"><input type="checkbox" data-book-next${nextDate ? " checked" : ""}>
+      <label class="sd-check"><input type="checkbox" data-book-next data-suggested-date="${e(suggestFollowUp(model, row, meeting))}"${nextDate ? " checked" : ""}>
         <span data-book-label>Book the next conversation</span></label>
       <div data-next-slot>
         <input name="nextDate" type="date" aria-label="Next conversation date" value="${e(nextDate)}">

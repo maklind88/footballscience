@@ -132,7 +132,7 @@ export function mount(host, context) {
     }
   }
   async function save(form, complete) {
-    if (["leadership", "passport"].includes(editor.type) || (editor.type === "observation" && !editor.row)) return;
+    if (["leadership", "passport"].includes(editor.type) || (["meeting", "prepare", "observation"].includes(editor.type) && !editor.row)) return;
     if (!editor.listener) editor.stopSpeech?.();
     if (editor.listener?.hasDraft && !editor.listener.reviewing) {
       throw new Error("Return to Conversation Mode and finish to review your draft, or close to discard it.");

@@ -51,7 +51,9 @@ export function buildCommand(form, dialog, complete = false) {
     if (!approvePreparation) delete input.preparation;
     return {
       ...input, type: "meeting", id: ref === "new" ? "" : ref, status: cancelled ? "cancelled" : complete ? "completed" : "scheduled",
-      duration: Number(input.duration), commitments, approveUpdate: fd.has("approveUpdate"), approvePreparation,
+      duration: Number(input.duration),
+      ...(complete && dialog.clock ? { measured: true, time: dialog.clock.time, duration: dialog.clock.minutes } : {}),
+      commitments, approveUpdate: fd.has("approveUpdate"), approvePreparation,
       nextDate: complete ? input.nextDate : "",
     };
   }

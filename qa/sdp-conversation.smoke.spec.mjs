@@ -68,7 +68,7 @@ test("Conversation Mode preserves notes, hides private preparation and waits for
   expect(commands).toEqual([]);
   expect(data.plans).toEqual(before);
 
-  await click("Complete conversation", dialog);
+  await click("Complete without booking", dialog);
   await expect(dialog).toHaveCount(0);
   for (const name of ["View profile", "Leadership reflection", "Back to Today"]) {
     await expect(root.getByRole("button", { name, exact: true })).toBeVisible();

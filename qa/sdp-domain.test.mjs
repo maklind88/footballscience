@@ -396,3 +396,12 @@ test("Deleting a follow-up unlinks only its source, including a cancelled bookin
     assert.throws(() => run({ meetings: [gone, gone] }, { type: "deleteMeeting", id: gone.id }), /Refresh/);
   }
 });
+
+test("Short measured conversations cannot shorten a scheduled meeting or a template", () => {
+  const measured = { ...initial, duration: 1, measured: true };
+  assert.equal(run({}, measured).meetings[0].duration, 1);
+  for (const duration of [0, 1.5, 481]) rejects({ ...measured, duration });
+  rejects({ ...measured, status: "scheduled" });
+  const booked = run({}, { ...initial, status: "scheduled" });
+  rejects({ ...measured, id: booked.meetings[0].id }, booked);
+});

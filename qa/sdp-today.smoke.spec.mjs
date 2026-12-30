@@ -104,6 +104,7 @@ test("First conversation, personal brief and recap use only the selected person'
   await click("Finish conversation", dialog);
   await field("theirStep").fill("Lead the next review.");
   await field("myStep").fill("Bring the match video.");
+  await dialog.locator("[data-book-next]").check();
   await expect(field("nextTime")).toHaveValue("10:00");
   await field("nextTime").fill("14:05");
   await shot(page, dialog, "slot");
@@ -187,7 +188,7 @@ test("A paused conversation cannot overwrite a newer plan or survive loss of acc
   await expect(root.locator(".sd-message")).toBeEmpty();
   await click("Resume conversation");
   await click("Finish conversation", dialog);
-  await click("Complete conversation", dialog);
+  await click("Complete without booking", dialog);
   await expect(dialog.getByRole("alert")).toContainText("plan changed while paused");
   expect(data.plans[staffId].version).toBe(1);
   await click("Back to notes", dialog);

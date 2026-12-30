@@ -210,7 +210,8 @@ function recordMeeting(state, input) {
   }
   const meeting = {
     id: previous?.id || input.bookingId || crypto.randomUUID(), templateId: template.id,
-    date: date(input.date), time: text(input.time, 5, true), duration: minutes(input.duration),
+    date: date(input.date), time: text(input.time, 5, true),
+    duration: minutes(input.duration, !previous && input.status === "completed" && input.measured === true ? 1 : 5),
     status: oneOf(input.status, ["scheduled", "completed", "cancelled"]),
     areaId: link(plan, input.areaId), managerId: previous?.managerId || plan.managerId || state.actorId,
     notes: text(input.notes, 12000), preparation: previous?.preparation || "", ...fields(input, meetingFields), ...fields({ ...previous, ...input }, voiceFields),

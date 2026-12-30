@@ -24,8 +24,8 @@ export function oneOf(value, options) {
   check(options.includes(value), "Select one of the available options.");
   return value;
 }
-export function minutes(value) {
-  check(Number.isInteger(value) && value >= 5 && value <= 480, "Choose a duration from 5 to 480 minutes.");
+export function minutes(value, minimum = 5) {
+  check(Number.isInteger(value) && value >= minimum && value <= 480, `Choose a duration from ${minimum} to 480 minutes.`);
   return value;
 }
 export function upsert(items = [], item) {

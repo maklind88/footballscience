@@ -63,6 +63,7 @@ test("The follow-up date and time fit on mobile and clearing the date saves a st
   const next = nextYear + "-01-15";
   const step = "Show one example at training.";
   await field("myStep").fill(step);
+  await dialog.locator("[data-book-next]").check();
   await field("nextDate").fill(next);
   const date = dialog.getByLabel("Next conversation date");
   const time = dialog.getByLabel("Next conversation time");
@@ -127,6 +128,7 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
   await expect(root.getByRole("button", { name: "Open meeting" })).toBeHidden();
   await click("Start conversation");
   await click("Finish conversation", dialog);
+  await dialog.locator("[data-book-next]").check();
   await expect(field("nextDate")).toHaveValue(day(7));
   await expect(dialog.getByText(/Already scheduled/)).toBeVisible();
   const time = field("nextTime");

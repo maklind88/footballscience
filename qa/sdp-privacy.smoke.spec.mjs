@@ -44,6 +44,8 @@ async function open(page) {
   await expect(root.getByRole("heading", { name: "Who would you like to talk to first?" })).toBeVisible();
   const schedule = async () => {
     await root.getByRole("button", { name: "Schedule meeting", exact: true }).click();
+    await expect(dialog.locator("[name=staffSelector]")).toHaveValue("");
+    await dialog.locator("[name=staffSelector]").selectOption(first);
     await expect(dialog.locator("[name=staffSelector]")).toHaveValue(first);
   };
   async function revokeSecond() {
@@ -85,12 +87,12 @@ test("An in-flight AI request locks the original staff selection and never carri
 test("Refresh removes a revoked staff member even when the editor is showing someone else", async ({ page }) => {
   const { root, dialog, schedule, revokeSecond } = await open(page);
   await schedule();
-  await expect(dialog.locator("[name=staffSelector] option")).toHaveCount(2);
+  await expect(dialog.locator("[name=staffSelector] option:not([value=\"\"])")).toHaveCount(2);
   await revokeSecond();
   await expect(root).not.toContainText("QA Second");
   if (await dialog.count()) await dialog.getByRole("button", { name: "Close" }).click();
   await schedule();
-  await expect(dialog.locator("[name=staffSelector] option")).toHaveCount(1);
+  await expect(dialog.locator("[name=staffSelector] option:not([value=\"\"])")).toHaveCount(1);
   await expect(dialog.locator("[name=staffSelector]")).toHaveValue(first);
 });
 

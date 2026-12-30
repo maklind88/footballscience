@@ -76,6 +76,7 @@ test("Private question order carries into Conversation Mode and the close record
   const theirStep = "Pause after the first question at training.";
   const myStep = "Bring a clip from the next session.";
   await expect(dialog.getByRole("heading", { name: "What did you agree?" })).toBeVisible();
+  await dialog.locator("[data-book-next]").check();
   for (const name of ["theirStep", "myStep", "nextDate", "nextTime"]) await expect(field(name)).toBeVisible();
   await expect(field("discovery")).toBeHidden();
   await field("theirStep").fill(theirStep);
@@ -195,6 +196,7 @@ test("Questions prepared before booking follow only that appointment through the
   await click("Back to preparation", dialog);
   await click("Close", dialog);
   await click("Schedule meeting");
+  await field("staffSelector").selectOption(staffId);
   await dialog.getByText("Prepare Conversation", { exact: true }).click();
   await field("areaId").selectOption(area.id);
   await expect(dialog.getByLabel("Question 1", { exact: true })).not.toHaveValue(question);

@@ -114,3 +114,16 @@
 @media (max-height: 450px) {
   .coach-tools-dialog[open] { margin: .35rem auto; max-height: calc(100dvh - .7rem); padding: .6rem; gap: .25rem; }
 }
+
+.coach-tools-dialog .support-inbox {
+  flex: none;
+  border-block: 1px solid var(--fs-border);
+  font-size: .9rem;
+}
+.support-inbox summary { padding: .75rem .25rem; cursor: pointer; font-weight: 650; }
+.support-inbox summary:focus-visible { outline: 2px solid var(--fs-accent); }
+.support-inbox > div:not(:empty) { padding: 0 .25rem .65rem; max-height: 32dvh; overflow-y: auto; }
+.support-inbox article { display: grid; gap: .24rem; padding-block: .5rem; }
+.support-inbox article + article { border-top: 1px solid var(--fs-border); }
+.support-inbox small { font-size: .8rem; color: var(--fs-text-muted); }
+.coach-tools-dialog .support-inbox button { justify-self: start; color: var(--fs-control-action); font-size: .84rem; }

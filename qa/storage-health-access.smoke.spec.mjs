@@ -110,9 +110,9 @@ for (const role of ["team-admin", "admin"]) {
 }
 
 async function expectWarningActions(warning, review = false) {
-  const names = ["Dismiss warning", "Copy report"];
+  const names = ["Dismiss warning", "Send to support"];
   if (review) names.push("Review changes");
-  await expect(warning.locator("a, input, [data-settings-action], [aria-controls='profileBackupOptions']")).toHaveCount(0);
+  await expect(warning.locator("a, input, textarea, [data-settings-action], [aria-controls='profileBackupOptions']")).toHaveCount(0);
   await expect(warning.locator("button")).toHaveCount(names.length);
   for (const name of names) await expect(warning.getByRole("button", { name, exact: true })).toBeVisible();
 }
@@ -162,16 +162,36 @@ test("a staff account gets only a safe warning for failed saves and sync, and no
   await expect(toggle).toHaveAttribute("hidden", "");
 });
 
-test("Schedule can dismiss a sync warning, copy a safe support report and see a new failure", async ({ page, baseURL }, info) => {
+test("Schedule can dismiss a sync warning, send a private support report and see a new failure", async ({ page, baseURL }, info) => {
   await page.clock.install();
   await start(page, baseURL, "coach", { workspace: "schedule" });
+  const requests = [];
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/support-reports**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({
+      method: request.method(), path: url.pathname + url.search,
+      authenticated: request.headers().authorization === "Bearer qa-set-pieces-token-set-pieces-coach",
+      body: request.postDataJSON(),
+    });
+    if (requests.length === 1) {
+      await hold;
+      return route.abort();
+    }
+    if (requests.length === 2) return route.fulfill({ json: { ok: true } }); // Missing receipt.
+    const id = (requests.length === 3 ? "abcd1234" : "efab9876").repeat(8);
+    const report = { id, issues: request.postDataJSON().issues, createdAt: new Date().toISOString() };
+    return route.fulfill({ json: { ok: true, report } });
+  });
   await page.evaluate(() => {
     const bridge = window.footballScienceCentralState;
     const original = bridge.getStatus;
     bridge.getStatus = () => ({ ...original(), lastWriteError: window.qaSyncError });
     window.qaSyncError = "private details: sample@example.test";
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
-      writeText: async text => { window.qaCopiedReport = text; },
+      writeText: async () => { window.qaUsedClipboard = true; },
     } });
     window.footballScienceDataSafety.refreshStatus();
   });
@@ -179,17 +199,31 @@ test("Schedule can dismiss a sync warning, copy a safe support report and see a 
   const warning = page.locator("#platformSaveWarning");
   const toggle = page.locator("#platformSaveWarningToggle");
   const dismiss = warning.getByRole("button", { name: "Dismiss warning" });
-  const copy = warning.getByRole("button", { name: "Copy report" });
+  const send = warning.getByRole("button", { name: "Send to support", exact: true });
+  const sent = warning.getByRole("button", { name: "Sent to support", exact: true });
   await expectWarningActions(warning);
   await expect(warning).toContainText(/support/i);
   await warning.screenshot({ path: info.outputPath("sync-warning.png") });
-  await copy.click();
-  await expect(warning).toContainText("Report copied");
-  const report = await page.evaluate(() => window.qaCopiedReport);
-  expect(report).toContain("Football Science");
-  expect(report).toContain("Sync failed");
-  expect(report).toMatch(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/);
-  expect(report).not.toMatch(/private|@|set-pieces|team-ncc|club-ncc|https?:|workspace=|token/i);
+  expect(requests).toHaveLength(0);
+  await send.evaluate(button => { button.click(); button.click(); });
+  await expect.poll(() => requests.length).toBe(1);
+  await expect(warning.locator("button:disabled")).toHaveCount(1);
+  await expect(sent).toHaveCount(0);
+  expect(requests[0]).toEqual({
+    method: "POST", path: "/api/support-reports", authenticated: true,
+    body: { requestId: expect.stringMatching(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i), issues: ["sync"] },
+  });
+  release();
+  await expect(send).toBeEnabled();
+  await expect(warning.locator(".save-warning-feedback")).not.toBeEmpty();
+  await send.click();
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(send).toBeEnabled();
+  await expect(sent).toHaveCount(0);
+  await send.click();
+  await expect(sent).toBeDisabled();
+  await expect(warning).toContainText("ABCD1234");
+  expect(requests).toEqual([requests[0], requests[0], requests[0]]);
   await dismiss.click();
   await page.evaluate(() => {
     window.qaSyncError = "another private detail";
@@ -206,22 +240,25 @@ test("Schedule can dismiss a sync warning, copy a safe support report and see a 
   await expect(page.locator("#scheduleWeek")).toBeVisible();
   await toggle.click();
   await expect(warning).toContainText("Sync failed");
-  await expect(warning).not.toContainText("Report copied");
-  await page.evaluate(() => {
-    navigator.clipboard.writeText = async () => { throw new DOMException("QA denied", "NotAllowedError"); };
-  });
-  await copy.click();
-  const fallback = warning.locator("textarea[readonly]");
-  await expect(fallback).toBeVisible();
+  await expect(sent).toBeDisabled();
+  await expect(warning).toContainText("ABCD1234");
+  await expect(warning.locator("textarea")).toHaveCount(0);
+  expect(await page.evaluate(() => window.qaUsedClipboard)).toBeFalsy();
   await expect(warning).toBeInViewport({ ratio: 1 });
-  await expect(fallback).toHaveValue(/Sync failed/);
-  await expect(fallback).not.toHaveValue(/private|@|set-pieces|team-ncc|club-ncc|https?:|workspace=|token/i);
   await dismiss.click();
   await expect(warning).toBeHidden();
   await page.evaluate(() => window.footballScienceDataSafety.reportSaveIssue("football-schedule-v1", "private draft"));
   await expect(warning).toBeVisible();
   await expect(warning).toContainText(/sav/i);
-  await expect(warning).not.toContainText(/private|draft/);
+  await expect(warning).not.toContainText(/private|draft|ABCD1234/);
+  await expect(send).toBeEnabled();
+  expect(requests).toHaveLength(3);
+  await send.click();
+  await expect(sent).toBeDisabled();
+  await expect(warning).toContainText("EFAB9876");
+  expect(requests).toHaveLength(4);
+  expect(requests[3].body).toEqual({ requestId: expect.any(String), issues: ["save", "sync"] });
+  expect(requests[3].body.requestId).not.toBe(requests[0].body.requestId);
   await expect(page.locator("#scheduleWeek")).toBeVisible();
 });
 

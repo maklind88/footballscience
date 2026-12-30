@@ -8,6 +8,7 @@ import { createRoleNotices } from "../home/home-role-notices.mjs";
 import { openNoticeDestination } from "../home/home-notice-destinations.mjs";
 import { homeIcon } from "../home/home-icons.mjs";
 import { createStaffBanners } from "./staff-banners.mjs";
+import { createSupportInbox } from "./support-inbox.mjs";
 
 const symbols = {
   review: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
@@ -71,6 +72,7 @@ export function bindCoachTools(options) {
   });
   const viewed = new Set();
   const onChange = () => dialog.open ? render() : updateBell();
+  const support = createSupportInbox({ dialog, scope, onChange: () => updateBell() });
   const feed = createRoleNotices({ api, scope, onChange });
   // This grant opens a read-only tool. Keep it out of workspace pins and history.
   const workspaceList = doc.getElementById("workspaceList");
@@ -118,7 +120,10 @@ export function bindCoachTools(options) {
     }
     // The planner replaces its toolbar when the date or training mode changes.
     planner?.toggleAttribute("data-can-reflect", canOpenReflections());
-    const unread = Boolean(rows?.some(isUnreadNotice));
+    const unreadSupport = support.observe();
+    const unread = unreadSupport || Boolean(rows?.some(isUnreadNotice));
+    const empty = results.querySelector("[data-no-reminders]");
+    if (empty) empty.hidden = unreadSupport;
     bell.toggleAttribute("data-unread", unread);
     bell.setAttribute("aria-label", unread ? "Notifications, unread" : "Notifications");
     // Only the bell dialog may display private follow-ups.
@@ -201,6 +206,10 @@ export function bindCoachTools(options) {
       const empty = doc.createElement("p");
       empty.setAttribute("role", "status");
       empty.textContent = !ready ? "Checking notifications…" : feed.status().partial ? "Some notifications are unavailable" : "No new notifications";
+      if (ready && !feed.status().partial) {
+        empty.dataset.noReminders = "";
+        empty.hidden = support.observe();
+      }
       results.append(empty);
     }
     items.forEach((row, index) => {
@@ -222,6 +231,7 @@ export function bindCoachTools(options) {
   function openNotifications() {
     if (!scope() || dialog.open || doc.querySelector("dialog[open]")) return;
     openedFor = scope();
+    support.onOpen();
     review?.checkOnOpen();
     feed.checkOnOpen();
     account.checkOnOpen();
@@ -289,6 +299,7 @@ export function bindCoachTools(options) {
     dismiss();
   });
   dialog.addEventListener("click", event => {
+    if (support.contains(event.target)) return;
     const button = event.target.closest("button");
     if (!button) {
       const rect = dialog.getBoundingClientRect();
@@ -322,7 +333,7 @@ export function bindCoachTools(options) {
       dismiss();
       return;
     }
-    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    if (support.contains(event.target) || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     const buttons = [...results.querySelectorAll("button")];
     if (!buttons.length) return;
     event.preventDefault();

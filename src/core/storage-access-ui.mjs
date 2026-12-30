@@ -1,3 +1,5 @@
+import { reportReference, requestSupport, supportIssues } from "./staff-support.mjs";
+
 // Keep diagnostics and manual backup tools private. Save failures still need
 // to reach the person doing the work, even with the profile menu closed.
 export function renderStorageAccess(ui, allowed) {
@@ -33,7 +35,6 @@ function describeWarning({ save, sync, offline, libraryReview, periodReview, rev
     if (save) details.push("Keep this tab open until saving works again.");
     else if (sync) details.push("Keep this tab open until sync resumes.");
     else details.push("Keep this tab open.");
-    details.push("Send the report to support.");
   }
   return { title, detail: details.join(" ") };
 }
@@ -47,25 +48,33 @@ function addButton(parent, label, action) {
   return button;
 }
 
-function addReportAction(actions, feedback, report) {
-  const doc = actions.ownerDocument;
-  const copy = addButton(actions, "Copy report", async () => {
+function addReportAction(warning, actions, feedback, notice) {
+  const win = actions.ownerDocument.defaultView;
+  const current = () => notices.get(warning) === notice &&
+    notice.owner === win.footballScienceCentralState?.getReadScope?.();
+  const send = addButton(actions, "Send to support", async () => {
+    if (!current() || send.disabled) return;
+    send.disabled = true;
+    send.textContent = "Sending…";
+    feedback.textContent = "";
     try {
-      await doc.defaultView.navigator.clipboard.writeText(report);
-      if (!copy.isConnected || copy.closest("[hidden]")) return;
-      feedback.textContent = "Report copied. Paste it into a message to support.";
+      notice.requestId ||= win.crypto.randomUUID();
+      const report = await requestSupport(win, current, "POST", {
+        requestId: notice.requestId, issues: notice.issues,
+      });
+      if (!current()) return;
+      send.textContent = "Sent to support";
+      feedback.textContent = "Report " + reportReference(report.id) + " delivered to your platform admin.";
     } catch {
-      if (!copy.isConnected || copy.closest("[hidden]")) return;
-      feedback.textContent = "Copy this report and send it to support.";
-      const field = doc.createElement("textarea");
-      field.readOnly = true;
-      field.rows = 3;
-      field.setAttribute("aria-label", "Support report");
-      field.value = report;
-      feedback.append(field);
-      if (doc.activeElement === copy) field.select();
+      if (!current()) return;
+      send.disabled = false;
+      send.textContent = "Send to support";
+      feedback.textContent = win.navigator.onLine === false
+        ? "You're offline. Reconnect and try again."
+        : "Delivery not confirmed. Try again.";
     }
   });
+  send.title = "Send the issue type to your platform admin. Your work stays private.";
 }
 
 export function renderSaveWarning(warning, options) {
@@ -87,9 +96,9 @@ export function renderSaveWarning(warning, options) {
     return;
   }
 
-  // Only generic categories are shown or copied. Raw errors, URLs, account
+  // Only generic categories are shown or sent. Raw errors, URLs, account
   // identifiers, module keys and drafts must never enter the support report.
-  const issues = ["save", "sync", "periodReview", "libraryReview", "offline"].filter(key => options[key]);
+  const issues = Object.keys(supportIssues).filter(key => options[key]);
   const canReview = Boolean(libraryReview && review);
   const noNewIssue = previous && previous.owner === owner && issues.every(key => previous.issues.includes(key)) &&
     saveKeys.every(key => previous.saveKeys.includes(key));
@@ -103,7 +112,7 @@ export function renderSaveWarning(warning, options) {
   mountWarning(warning, notice, message, options);
 }
 
-function mountWarning(warning, notice, message, { libraryReview, periodReview, review, toggle }) {
+function mountWarning(warning, notice, message, { libraryReview, review, toggle }) {
   const doc = warning.ownerDocument;
   const title = doc.createElement("strong");
   title.textContent = message.title;
@@ -120,16 +129,13 @@ function mountWarning(warning, notice, message, { libraryReview, periodReview, r
     notice.reviewButton = addButton(actions, "Review changes", review);
     notice.reviewButton.setAttribute("aria-haspopup", "dialog");
   }
-  const report = ["Football Science Staff", message.title, new Date().toISOString()];
-  if (periodReview) report.push("Period review needed");
-  if (libraryReview) report.push("Exercise Library review needed");
-  addReportAction(actions, feedback, report.join("\n"));
+  feedback.setAttribute("role", "status");
+  addReportAction(warning, actions, feedback, notice);
 
   const show = dismissed => {
     if (notices.get(warning) !== notice) return;
     notice.dismissed = dismissed;
     warning.hidden = dismissed;
-    if (dismissed) feedback.replaceChildren();
     if (toggle) toggle.hidden = !dismissed;
   };
   const dismiss = () => {

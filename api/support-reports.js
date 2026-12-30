@@ -1,0 +1,117 @@
+const { createHash } = require("node:crypto");
+const {
+  getCurrentActor, getRawAuthUserById, normalizeRole, parseJsonBody, sendCorsHeaders, sendJson,
+} = require("./_lib/supabase-admin.js");
+const { guardApiRequest } = require("./_lib/platform-security.js");
+const { isOwner } = require("./_lib/reflection-readers.js");
+const { isUuid } = require("./_lib/leaderboard-contract.js");
+const { readAppStateRecord, writeAppStateRecord } = require("./_lib/app-state-records-database.js");
+
+const route = "/api/support-reports";
+const moduleId = "home";
+const key = "fs-support-reports-v1";
+const categories = ["save", "sync", "periodReview", "libraryReview", "offline"];
+const uuid = value => typeof value === "string" && value.trim() === value && isUuid(value);
+const validId = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const validIssues = list => Array.isArray(list) && list.length > 0 && list.length <= categories.length
+  && new Set(list).size === list.length && list.every(issue => categories.includes(issue));
+const validReport = row => row && Object.keys(row).length === 4 && validId(row.id) && validIssues(row.issues)
+  && typeof row.read === "boolean" && typeof row.createdAt === "string"
+  && new Date(row.createdAt).toISOString() === row.createdAt;
+
+function activeOwner(raw, id) {
+  const role = raw?.app_metadata?.role;
+  return raw?.id === id && typeof role === "string" && normalizeRole(role) === "admin" && !raw.deleted_at
+    && (!raw.app_metadata.status || raw.app_metadata.status === "active")
+    && (!raw.banned_until || Date.parse(raw.banned_until) <= Date.now());
+}
+
+// Server-only destination. Neither a team nor the shared global feed can address this inbox.
+async function inbox({ ownerId, actor, method, body, readRecord, writeRecord }) {
+  const organizationId = "staff-support:" + ownerId;
+  const id = method === "POST" ? createHash("sha256")
+    .update(JSON.stringify([actor.id, body.requestId.toLowerCase()])).digest("hex") : body?.id;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const result = await readRecord(key, organizationId);
+    if (!result.ok) return null;
+    const current = result.entry;
+    if (current && (current.removed || current.key !== key || current.organizationId !== organizationId
+      || !Number.isSafeInteger(current.revision) || current.revision < 1)) return null;
+    const rows = current ? JSON.parse(current.value) : [];
+    if (!Array.isArray(rows) || !rows.every(validReport)) return null;
+    if (method === "GET") return { reports: rows };
+    let report = rows.find(row => row.id === id);
+    if (method === "PATCH") {
+      if (!report) return { error: 404 };
+      if (report.read) return { report };
+      report.read = true;
+    } else {
+      // A retry after a lost response must not create a duplicate or reset the owner's read state.
+      if (report) return JSON.stringify(report.issues) === JSON.stringify(body.issues) ? { report } : { error: 409 };
+      if (rows.length >= 2000) {
+        const oldestRead = rows.findLastIndex(row => row.read);
+        if (oldestRead < 0) return null;
+        rows.splice(oldestRead, 1);
+      }
+      report = { id, issues: body.issues, createdAt: new Date().toISOString(), read: false };
+      rows.unshift(report);
+    }
+    const revision = current?.revision || 0;
+    const value = JSON.stringify(rows);
+    const saved = await writeRecord({
+      key, organizationId, moduleId, mergePolicy: "staff-support-v1",
+      value, updatedBy: actor.id, revision: revision + 1,
+    }, revision);
+    if (saved.ok && saved.entry?.key === key && !saved.entry.removed && saved.entry.organizationId === organizationId
+      && saved.entry.revision === revision + 1 && saved.entry.value === value) return { report };
+    if (!saved.conflict && saved.status !== 409) return null;
+  }
+  return null;
+}
+
+function createSupportReportsHandler({
+  readActor = getCurrentActor, readOwner = getRawAuthUserById,
+  getOwnerId = () => process.env.PLATFORM_PREVIEW_OWNER_USER_ID?.trim().toLowerCase(),
+  readRecord = readAppStateRecord, writeRecord = writeAppStateRecord,
+} = {}) {
+  return async (req, res) => {
+    sendCorsHeaders(res);
+    res.setHeader("Cache-Control", "private, no-store");
+    const method = req.method;
+    if (method === "OPTIONS") { res.statusCode = 200; return res.end(); }
+    const fail = (status, reason = "Support unavailable.") => sendJson(res, status, { ok: false, reason });
+    if (!["GET", "POST", "PATCH"].includes(method)) return fail(405, "Method not allowed.");
+    try {
+      const actor = await readActor(req.headers?.authorization || req.headers?.Authorization, { fresh: true });
+      const action = method === "POST" ? "write" : "admin";
+      if (!guardApiRequest(req, res, { route, moduleId, action, actor, requireAuth: true }).ok) return;
+      if (!uuid(actor.id) || actor.status !== "active" || actor.role !== actor.appMetadataRole
+        || actor.playerOnly || actor.role === "guest") return fail(403, "Active staff required.");
+      const ownerId = getOwnerId();
+      if (method !== "POST" && (!isOwner(actor) || actor.id !== ownerId)) return fail(403, "Owner required.");
+      if (!uuid(ownerId)) return fail(503);
+      const body = method === "GET" ? null : await parseJsonBody(req, { maxBytes: 1024 });
+      if (method === "POST") {
+        if (!body || Object.keys(body).length !== 2 || !uuid(body.requestId) || !validIssues(body.issues))
+          return fail(400, "Invalid report.");
+        if (!activeOwner(await readOwner(ownerId), ownerId)) return fail(503);
+      }
+      if (method === "PATCH" && (!body || Object.keys(body).length !== 1 || !validId(body.id)))
+        return fail(400, "Invalid report.");
+      const result = await inbox({ ownerId, actor, method, body, readRecord, writeRecord });
+      if (!result || result.error) return fail(result?.error || 503);
+      if (method === "POST") {
+        // Retrying a delivery must not reveal when the owner read it.
+        const { id, issues, createdAt } = result.report;
+        return sendJson(res, 200, { ok: true, report: { id, issues, createdAt } });
+      }
+      return sendJson(res, 200, { ok: true, ...result });
+    } catch (error) {
+      if (error?.code === "BODY_TOO_LARGE") return fail(413, "Request too large.");
+      return fail(503);
+    }
+  };
+}
+
+module.exports = createSupportReportsHandler();
+module.exports.createSupportReportsHandler = createSupportReportsHandler;

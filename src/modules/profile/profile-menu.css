@@ -290,6 +290,13 @@ body.is-dark-mode #profileMenu {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+@media (min-width: 900px) {
+  #platformSaveWarning:not([hidden]) {
+    left: auto;
+    right: max(20px, env(safe-area-inset-right));
+    transform: none;
+  }
+}
 #platformSaveWarning strong {
   display: flex;
   gap: 8px;
@@ -325,14 +332,7 @@ body.is-dark-mode #profileMenu {
 #platformSaveWarning button:hover { background: var(--fs-border); }
 #platformSaveWarning button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 #platformSaveWarning .save-warning-feedback:not(:empty) { margin-top: 8px; }
-#platformSaveWarning textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 6px;
-  font: inherit;
-  user-select: text;
-}
+#platformSaveWarning button:disabled { cursor: default; color: var(--fs-text-muted); background: var(--fs-control-muted); }
 
 dialog[data-library-conflicts] {
   box-sizing: border-box;

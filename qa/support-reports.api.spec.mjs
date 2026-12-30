@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
+import { isSupportDiagnosis, requestSupport, supportDiagnoses } from "../src/core/staff-support.mjs";
 
 const require = createRequire(import.meta.url);
 const { createSupportReportsHandler } = require("../api/support-reports.js");
@@ -15,10 +16,10 @@ const incident = () => ({ requestId: randomUUID(), issues: ["sync"] });
 test.beforeEach(() => rateLimitBuckets.clear());
 
 function setup({
-  ownerId = owner.id, account = rawOwner, beforeWrite, readResult, invalidReceipt,
+  ownerId = owner.id, account = rawOwner, beforeWrite, readResult, invalidReceipt, initial = null,
   notify = async () => "unavailable", preference = async () => false,
 } = {}) {
-  let current = null;
+  let current = initial;
   const reads = [];
   const writes = [];
   const pushes = [];
@@ -140,6 +141,80 @@ test("Senders cannot choose a recipient or include arbitrary diagnostic or work 
   }
   expect(writes).toEqual([]);
   expect(pushes).toEqual([]);
+});
+
+test("Only owner reads include diagnosis, without changing legacy records, receipts or pushes", async () => {
+  const { request, writes, pushes } = setup();
+  const legacy = await request(staff, "POST", incident());
+  const codes = ["offline", "network", "busy", "session", "denied", "conflict", "quota", "storage", "unverified", "unknown"];
+  expect(Object.keys(supportDiagnoses).sort()).toEqual([...codes].sort());
+  const expected = [{ ...legacy.payload.report, read: false }];
+  for (const diagnosis of codes) {
+    const actor = { ...staff, id: randomUUID() };
+    const sent = await request(actor, "POST", { ...incident(), diagnosis });
+    expect(sent.statusCode).toBe(200);
+    expect(sent.payload.report).not.toHaveProperty("diagnosis");
+    expect(pushes.at(-1).report).toEqual(sent.payload.report);
+    expected.unshift({ ...sent.payload.report, diagnosis, read: false });
+  }
+  expect((await request(staff)).statusCode).toBe(403);
+  expect((await request(owner)).payload.reports).toEqual(expected);
+  expect(JSON.parse(writes.at(-1).value)).toEqual(expected.map(({ diagnosis, ...row }) => row));
+  const { id } = expected[0];
+  const ack = await request(owner, "PATCH", { id });
+  expect(ack.payload.report).toEqual({ id, createdAt: expected[0].createdAt, issues: ["sync"], read: true });
+  expected[0].read = true;
+  expect((await request(owner)).payload.reports).toEqual(expected);
+});
+
+test("A racing diagnosis or retry cannot rewrite a delivered report or trigger another notification", async () => {
+  const body = { ...incident(), diagnosis: "network" };
+  let first;
+  const { request, pushes, writes } = setup({
+    beforeWrite: async send => { first = await send(staff, "POST", body); },
+  });
+  const second = await request(staff, "POST", { ...body, diagnosis: "busy" });
+  expect(second.payload).toEqual(first.payload);
+  expect((await request(staff, "POST", { requestId: body.requestId, issues: body.issues })).payload).toEqual(first.payload);
+  expect(writes.map(write => write.expectedRevision)).toEqual([0, 0]);
+  expect(pushes).toHaveLength(1);
+  expect((await request(owner)).payload.reports).toEqual([{ ...first.payload.report, read: false, diagnosis: "network" }]);
+});
+
+test("Diagnosis is a closed enum on the client and server and disallowed on test reports", async () => {
+  const { request, writes, reads, pushes } = setup();
+  for (const diagnosis of ["synthetic draft", " network", "OFFLINE", "constructor", "__proto__", ["quota"], {}, null, 0]) {
+    expect(isSupportDiagnosis(diagnosis)).toBe(false);
+    const body = { ...incident(), diagnosis };
+    await expect(requestSupport({}, () => true, "POST", body)).rejects.toThrow("Invalid support diagnosis");
+    const response = await request({ ...staff, id: randomUUID() }, "POST", body);
+    expect(response.statusCode).toBe(400);
+    expect(JSON.stringify(response.payload)).not.toContain("synthetic draft");
+  }
+  expect((await request(owner, "POST", { ...incident(), issues: ["test"], diagnosis: "busy" })).statusCode).toBe(400);
+  expect((await request(staff, "POST", { ...incident(), diagnosis: "busy", extra: "data" })).statusCode).toBe(400);
+  expect(reads).toEqual([]);
+  expect(writes).toEqual([]);
+  expect(pushes).toEqual([]);
+});
+
+test("Legacy and unread reports survive invalid hints and diagnosis storage stays bounded to retained reports", async () => {
+  const rows = Array.from({ length: 2000 }, (_, index) => ({
+    id: index.toString(16).padStart(64, "0"), issues: ["sync"], createdAt: new Date(index).toISOString(), read: index === 1999,
+  }));
+  const diagnoses = { [rows[0].id]: "busy", [rows[1].id]: "private text", [rows.at(-1).id]: "denied", orphan: "quota" };
+  const { request, writes } = setup({
+    initial: { key: "fs-support-reports-v1", organizationId: "staff-support:" + owner.id,
+      revision: 1, value: JSON.stringify(rows), metadata: { diagnoses } },
+  });
+  const inbox = await request(owner);
+  expect(inbox.payload.reports[0].diagnosis).toBe("busy");
+  expect(inbox.payload.reports[1]).toEqual(rows[1]);
+  expect(JSON.stringify(inbox.payload)).not.toContain("private text");
+  const sent = await request(staff, "POST", { ...incident(), diagnosis: "conflict" });
+  expect(sent.statusCode).toBe(200);
+  expect(writes[0].metadata.diagnoses).toEqual({ [rows[0].id]: "busy", [sent.payload.report.id]: "conflict" });
+  expect(JSON.parse(writes[0].value).slice(1)).toEqual(rows.slice(0, -1));
 });
 
 test("A trusted platform-admin alias is accepted but a nested role is not", async () => {

@@ -18,8 +18,9 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     status.lastErrorIssueMessage = issue.message;
   };
 
-  function report(key, message) {
+  function report(key, message, kind) {
     const issue = { id: createId(), key, scope: scope(), message, source: "write", cacheSeparated: true };
+    if (kind === "quota" || kind === "storage") issue.kind = kind;
     if (key === "football-medical-team-v1") issue.medicalWrite = true;
     unpersisted.set(identity(issue), issue);
     const persisted = mutateManifest(manifest => {
@@ -85,7 +86,8 @@ export function createLocalSaveIssues({ readManifest, mutateManifest, status, ge
     if (!owner) return [];
     return current(manifest).filter(row => row.scope === owner).map(row => ({
       key: row.key,
-      quota: row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${row.key}' exceeded the quota.`,
+      quota: row.kind === "quota" || row.message === `Failed to execute 'setItem' on 'Storage': Setting the value of '${row.key}' exceeded the quota.`,
+      ...(row.kind === "storage" ? { storageUnavailable: true } : {}),
       confirmedWriteAttempt: row.key === "football-medical-team-v1" ? row.medicalWrite === true : row.cacheSeparated === true,
     }));
   }

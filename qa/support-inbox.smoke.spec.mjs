@@ -103,7 +103,8 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
   await page.evaluate(() => {
     const bridge = window.footballScienceCentralState;
     const original = bridge.getStatus;
-    bridge.getStatus = () => ({ ...original(), lastWriteError: "private coaching content" });
+    bridge.getStatus = () => ({ ...original(), lastWriteError: "private coaching content",
+      writeDiagnosis: "busy", writeDiagnosisScope: bridge.getReadScope() });
     window.footballScienceDataSafety.refreshStatus();
   });
   const warning = page.locator("#platformSaveWarning");
@@ -126,6 +127,7 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
     await inbox.locator("summary").click();
     await expect(inbox.locator("article")).toContainText(ref);
     await expect(inbox.locator("article")).toContainText("Sync failed");
+    await expect(inbox.locator("article")).toContainText("Service busy");
     await expect(inbox).not.toContainText("private coaching content");
     await expect(inbox.getByRole("button", { name: "Mark as read " + ref })).toBeInViewport();
     await admin.locator(".coach-tools-dialog").screenshot({ path: info.outputPath("owner-support.png") });

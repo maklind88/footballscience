@@ -505,6 +505,46 @@ test("manifest retry remains requested when a new write queues during the journa
   expect(h.manifest.entries["football-schedule-v1"].pendingCentralSync).toBe(false);
 });
 
+test("an earlier recovery request cannot resubmit a denied save but still resumes permitted work", async () => {
+  const key = "football-schedule-v1", other = "football-player-profiles-v1";
+  const h = createServiceHarness({ getReadScope: () => "team-A", syncResults: [
+    { ok: false, status: 403 }, { ok: true, revision: 8 }, { ok: true, revision: 8 },
+  ] });
+  h.rawValues.set(key, "draft");
+  h.rawValues.set(other, "other");
+  h.manifest.entries[other] = { pendingCentralSync: true, principalScope: "team-A", serverRevision: 7 };
+  h.service.queueCentralStateWrite(key, "draft");
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls.map(call => call.key)).toEqual([key, other]);
+  expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+  expect(h.rawValues.get(key)).toBe("draft");
+  expect(h.manifest.entries[other].pendingCentralSync).toBe(false);
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls.map(call => call.key)).toEqual([key, other, key]);
+  expect(h.manifest.entries[key].pendingCentralSync).toBe(false);
+});
+
+test("an earlier ready event cannot resubmit denied Sessions or Set Pieces journal operations", async () => {
+  const session = "football-session-planner-v1", setPieces = "football-set-pieces-room-v1";
+  const h = createServiceHarness({ getReadScope: () => "team-A", setPiecesPendingState: "set pieces",
+    syncResult: { ok: false, status: 403, durablePending: true } });
+  const bridge = h.win.footballScienceCentralState;
+  bridge.stageSessionWrite = async () => ({ ok: true });
+  bridge.getSessionPendingState = async () => "sessions";
+  h.rawValues.set(session, "sessions");
+  h.rawValues.set(setPieces, "set pieces");
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls.map(call => call.key)).toEqual([session, setPieces]);
+  for (const key of [session, setPieces]) expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+  expect(h.syncStatuses.some(([, status]) => status === "saved")).toBe(false);
+});
+
 test("an older manifest scan cannot consume a newer recovery request", async () => {
   const releases = [], entered = [];
   let reads = 0;

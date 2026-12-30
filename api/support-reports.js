@@ -13,6 +13,8 @@ const route = "/api/support-reports";
 const moduleId = "home";
 const key = "fs-support-reports-v1";
 const categories = ["save", "sync", "periodReview", "libraryReview", "offline"];
+const diagnoses = new Set(["offline", "network", "busy", "session", "denied", "conflict", "quota", "storage", "unverified", "unknown"]);
+const inboxLimit = 2000;
 const uuid = value => typeof value === "string" && value.trim() === value && isUuid(value);
 const validId = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const isTest = list => Array.isArray(list) && list.length === 1 && list[0] === "test";
@@ -21,6 +23,19 @@ const validIssues = list => isTest(list) || (Array.isArray(list) && list.length 
 const validReport = row => row && Object.keys(row).length === 4 && validId(row.id) && validIssues(row.issues)
   && typeof row.read === "boolean" && typeof row.createdAt === "string"
   && new Date(row.createdAt).toISOString() === row.createdAt;
+
+// Keep v1's four-field records readable by previous deployments. Diagnostic hints
+// share the same atomic write, are optional, and never outlive their report.
+function reportDiagnoses(entry, rows) {
+  const prior = entry?.metadata?.diagnoses;
+  const result = {};
+  if (!prior || typeof prior !== "object" || Array.isArray(prior)) return result;
+  for (const row of rows.slice(0, inboxLimit)) {
+    if (!isTest(row.issues) && Object.hasOwn(prior, row.id) && diagnoses.has(prior[row.id]))
+      result[row.id] = prior[row.id];
+  }
+  return result;
+}
 
 function activeOwner(raw, id) {
   const role = raw?.app_metadata?.role;
@@ -42,7 +57,10 @@ async function inbox({ ownerId, actor, method, body, readRecord, writeRecord }) 
       || !Number.isSafeInteger(current.revision) || current.revision < 1)) return null;
     const rows = current ? JSON.parse(current.value) : [];
     if (!Array.isArray(rows) || !rows.every(validReport)) return null;
-    if (method === "GET") return { reports: rows };
+    const codes = reportDiagnoses(current, rows);
+    if (method === "GET") {
+      return { reports: rows.map(row => codes[row.id] ? { ...row, diagnosis: codes[row.id] } : row) };
+    }
     let report = rows.find(row => row.id === id);
     if (method === "PATCH") {
       if (!report) return { error: 404 };
@@ -51,19 +69,22 @@ async function inbox({ ownerId, actor, method, body, readRecord, writeRecord }) 
     } else {
       // A retry after a lost response must not create a duplicate or reset the owner's read state.
       if (report) return JSON.stringify(report.issues) === JSON.stringify(body.issues) ? { report } : { error: 409 };
-      if (rows.length >= 2000) {
+      if (rows.length >= inboxLimit) {
         if (isTest(body.issues)) return null;
         const oldestRead = rows.findLastIndex(row => row.read);
         if (oldestRead < 0) return null;
+        delete codes[rows[oldestRead].id];
         rows.splice(oldestRead, 1);
       }
       report = { id, issues: body.issues, createdAt: new Date().toISOString(), read: false };
       rows.unshift(report);
+      if (Object.hasOwn(body, "diagnosis")) codes[id] = body.diagnosis;
     }
     const revision = current?.revision || 0;
     const value = JSON.stringify(rows);
     const saved = await writeRecord({
       key, organizationId, moduleId, mergePolicy: "staff-support-v1",
+      metadata: { diagnoses: codes },
       value, updatedBy: actor.id, revision: revision + 1,
     }, revision);
     if (saved.ok && saved.entry?.key === key && !saved.entry.removed && saved.entry.organizationId === organizationId
@@ -104,7 +125,11 @@ function createSupportReportsHandler({
         return sendJson(res, 200, { ok: true, enabled });
       }
       if (method === "POST") {
-        if (!body || Object.keys(body).length !== 2 || !uuid(body.requestId) || !validIssues(body.issues))
+        if (!body || !uuid(body.requestId) || !validIssues(body.issues))
+          return fail(400, "Invalid report.");
+        const hasDiagnosis = Object.hasOwn(body, "diagnosis");
+        if (Object.keys(body).length !== (hasDiagnosis ? 3 : 2) ||
+            (hasDiagnosis && (isTest(body.issues) || !diagnoses.has(body.diagnosis))))
           return fail(400, "Invalid report.");
         if (isTest(body.issues) && (!isOwner(actor) || actor.id !== ownerId)) return fail(403, "Owner required.");
         if (!activeOwner(await readOwner(ownerId), ownerId)) return fail(503);

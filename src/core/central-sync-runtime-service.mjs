@@ -1,4 +1,5 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
+import { pendingReadback } from "./staff-save-recovery.mjs";
 import { acceptMedicalQuotaReceipt, canSendMedicalQuotaSave, linkMedicalStatusCopy } from "../modules/medical/medical-quota-save.mjs";
 import { homeTasksStorageKey } from "../modules/home/tasks.mjs";
 import { dashboardNotificationSeenStorageKey, transferRoomStorageKey } from "./app-runtime-constants.mjs";
@@ -283,7 +284,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
       conflictedWrites.delete(key);
       reportSyncStatus(key, "saved", "Saved");
     }
-    if (typeof readManifest === "function") pendingManifestRetry = { readManifest };
+    if (typeof readManifest === "function") pendingManifestRetry = { readManifest, denied: options.denied || new Set() };
     if (centralStateWriteTimer || centralStateWriteFlushPromise || win.__footballScienceCentralHydrating) return;
     if (centralStateWriteQueue.size) {
       // Resume retained writes on an external recovery event, never a failure loop.
@@ -311,10 +312,15 @@ export function createCentralSyncRuntimeService(deps = {}) {
     }
     if (getCurrentUser()?.id !== userId || getCentralStateBridge()?.getReadScope?.() !== principalScope || centralStateWriteQueue.size || centralStateWriteFlushPromise) return;
     if (pendingManifestRetry === retryRequest) pendingManifestRetry = null;
-    if (durableState) queueCentralStateWrite(sessionPlannerStorageKey, rawGetItem(sessionPlannerStorageKey) ?? durableState, { automatic: true, sessionReplay: true });
-    if (setPiecesDurableState) queueCentralStateWrite(setPiecesRoomStorageKey, rawGetItem(setPiecesRoomStorageKey) ?? setPiecesDurableState, { automatic: true, setPiecesReplay: true });
+    if (durableState && !retryRequest?.denied.has(sessionPlannerStorageKey))
+      queueCentralStateWrite(sessionPlannerStorageKey, rawGetItem(sessionPlannerStorageKey) ?? durableState, { automatic: true, sessionReplay: true });
+    if (setPiecesDurableState && !retryRequest?.denied.has(setPiecesRoomStorageKey))
+      queueCentralStateWrite(setPiecesRoomStorageKey, rawGetItem(setPiecesRoomStorageKey) ?? setPiecesDurableState, { automatic: true, setPiecesReplay: true });
     const manifest = typeof readManifest === "function" ? readManifest() : {};
     for (const [key, entry] of Object.entries(manifest.entries || {})) {
+      // An earlier ready event waiting on this flush cannot restore a permission
+      // just denied by the server. Leave that entry for a later recovery event.
+      if (retryRequest?.denied.has(key)) continue;
       if (entry.principalScope && entry.principalScope !== getCentralStateBridge()?.getReadScope?.()) continue;
       if (getCentralStateBridge()?.getCachedValueInfo?.(key)?.source === "central-readonly-baseline") continue;
       // New Sessions retries use immutable journal entries, never an old whole-calendar cache.
@@ -759,7 +765,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
           continue;
         }
       }
-      if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey) && !isCurrentPendingDraft(write)) continue;
+      if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey || write.requireSameDraft) &&
+          !isCurrentPendingDraft(write)) continue;
       centralStateActiveWrites.set(write.key, write);
       let result;
       try {
@@ -800,11 +807,27 @@ export function createCentralSyncRuntimeService(deps = {}) {
           if (write.medicalQuota.current()) reportSyncStatus(write.key, "issue", "Review the Medical draft before saving.");
           continue;
         }
+        const actor = getCurrentUser()?.id;
+        const baseline = getCentralStateMetadataForKey(write.key);
+        const confirmPending = pendingReadback({
+          write, actor, baseline,
+          current: () => actor === getCurrentUser()?.id && bridge === getCentralStateBridge() &&
+            bridge.getReadScope?.() === write.principalScope && !write.readAcknowledged &&
+            !centralStateWriteQueue.has(write.key) && !win.__footballScienceCentralHydrating &&
+            !bridge.getStatus?.()?.hydrating && getCentralStateRevisionForKey(write.key) === write.baseRevision,
+          canRead: () => bridge.canAutoSyncKey?.(write.key) === true && isCentralWriteReady(bridge, write) &&
+            bridge.getCachedValueInfo?.(write.key)?.source !== "central-readonly-baseline",
+          entry: () => readManifest()?.entries?.[write.key],
+          nativeValue: () => rawGetItem(write.key, { nativeOnly: true }),
+          commit: (change, onStorageFailure) => Boolean(mutateManifest(change, { compareBeforeWrite: true, onStorageFailure })),
+        });
+        if (confirmPending) write.requireSameDraft = true;
         result = !staged.ok ? staged : !retryReadOk
           ? { ok: false, reason: "Central deletion could not be verified. Local changes were retained." }
           : await bridge.syncKey(write.key, write.value, {
           removed: write.removed,
           baseRevision: getCentralStateWriteBaseRevision(write),
+          ...(confirmPending ? { confirmPending } : {}),
           ...(write.medicalQuota ? { medicalQuotaId: write.medicalQuota.id } : {}),
           ...(write.previousValue !== undefined ? { previousValue: write.previousValue } : {}),
           ...(write.setPiecesReplay ? { setPiecesReplay: true } : {}),
@@ -914,6 +937,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
           continue;
         }
         if (result?.status === 403) {
+          pendingManifestRetry?.denied.add(write.key);
           // Stop this queued attempt without blocking permitted keys. A denial
           // is not a receipt: retain durable retry/recovery intent for a later
           // explicit edit or external recovery event after access is restored.
@@ -944,6 +968,11 @@ export function createCentralSyncRuntimeService(deps = {}) {
         reportSyncStatus(write.key, "issue", message);
         continue;
       }
+      if (result.verifiedByRead) {
+        if (isCentralStateWriteGenerationCurrent(write) && !readManifest()?.entries?.[write.key]?.pendingCentralSync)
+          reportSyncStatus(write.key, "saved", "Saved centrally");
+        continue;
+      }
       flushIssue = finishAcknowledgedWrite(write, result) || flushIssue;
       if (result?.merged && write.key === sessionPlannerStorageKey && getActiveWorkspaceId() === "session-planner") {
         showSessionPlannerToast("Central sync merged.", "warning");
@@ -965,7 +994,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
           centralStateWriteTimer = win.setTimeout(flushCentralStateWrites, 120);
         }
         if (canContinue && pendingManifestRetry && !centralStateWriteQueue.size && !centralStateWriteTimer) {
-          return retryCentral(pendingManifestRetry.readManifest).then(() => canContinue);
+          return retryCentral(pendingManifestRetry.readManifest, { denied: pendingManifestRetry.denied }).then(() => canContinue);
         }
         return canContinue;
       },

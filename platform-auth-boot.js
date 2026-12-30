@@ -135,7 +135,7 @@
         read: async key => {
           const allowed = () => current() && libraryConflictKeys().includes(key);
           if (!allowed()) return null;
-          const { ok, payload } = await readCentralStateBatches({ keys: [key], fresh: true, isCurrent: allowed });
+          const { ok, payload } = await readCentralStateBatches({ keys: [key], fresh: true, isCurrent: allowed, verifyOnly: true });
           const metadata = payload.metadata[key], value = payload.entries[key];
           if (!allowed() || !ok || payload.deniedKeys.length || payload.absentKeys.length ||
               (isPerformanceSessionActor() && !payload.canManageSessionWarmUp) || metadata?.removed ||
@@ -758,6 +758,17 @@ async function getActiveAccessToken() {
     return authRefreshTokenPromise;
   }
   async function apiRequest(path, options = {}) {
+    // Classify only trusted transport signals. Status zero can also mean that
+    // credentials or the team changed; those early exits never imply network loss.
+    const failureInfo = (response, transportError = false) => {
+      const status = response?.status;
+      const diagnosis = status === 401 ? "session" : status === 403 ? "denied"
+        : status === 409 || status === 412 ? "conflict"
+        : status === 429 || [502, 503, 504].includes(status) ? "busy"
+        : status === 408 || (!response && transportError)
+          ? (window.navigator?.onLine === false ? "offline" : "network") : "unverified";
+      return { diagnosis, ...(response?.headers?.get?.("Retry-After") != null ? { waitForServer: true } : {}) };
+    };
     const { timeoutMs = 15000, skipAuth = false, isCurrent, ...fetchOptions } = options || {};
     let accessToken = skipAuth ? null : await getActiveAccessToken();
     if (!skipAuth && accessToken && isAuthTokenOversized(accessToken)) {
@@ -805,6 +816,7 @@ async function getActiveAccessToken() {
       return {
         ok: response.ok,
         status: response.status,
+        ...(!response.ok ? failureInfo(response) : {}),
         payload: payload || {},
       };
     } catch (error) {
@@ -812,6 +824,7 @@ async function getActiveAccessToken() {
         ok: false,
         // Keep HTTP decisions such as 401 even if the server never finishes the body.
         status: response?.status || 0,
+        ...failureInfo(response, error?.name === "TypeError" || error?.name === "AbortError"),
         payload: {
           reason:
             error?.name === "AbortError"
@@ -875,15 +888,31 @@ async function getActiveAccessToken() {
   }
   async function readCentralStateBatches(options = {}) {
     const batches = options.keys ? [options.keys] : buildCentralStateReadBatches();
-    const responses = await Promise.all(batches.map((keys) =>
+    const started = Date.now();
+    const fetchBatch = (keys, timeoutMs) =>
       apiRequest(buildCentralStateReadPath(keys, options), {
         method: "GET",
         isCurrent: options.isCurrent,
-        timeoutMs: 10000,
+        timeoutMs,
         headers: options.forceApply || options.fresh ? { "x-footballscience-fresh-state": "1" } : undefined,
       }).then((response) => ({ keys, response }), (error) => ({ keys,
-        response: { ok: false, status: 0, payload: { reason: error?.message || "Central read failed." } } }))
-    ));
+        response: { ok: false, status: 0, payload: { reason: error?.message || "Central read failed." } } }));
+    const responses = await Promise.all(batches.map(keys => fetchBatch(keys, 10000)));
+    // Retry just the interrupted GET before applying any data. Never re-run the
+    // hydration, seed, an explicit conflict read, a write or an entire failed platform.
+    const failed = responses.filter(item => !item.response.ok);
+    const failure = failed[0]?.response;
+    if (failed.length === 1 && (options.initialHome || options.keys) && !options.forceApply &&
+        !options.verifyOnly && !failure.waitForServer && (failure.diagnosis === "network" ||
+          (failure.diagnosis === "busy" && failure.status !== 429)) && options.isCurrent?.() &&
+        Date.now() - started < 8000 && window.navigator?.onLine !== false && !window.document?.hidden) {
+      await new Promise(resolve => window.setTimeout(resolve, 350 + Math.floor(Math.random() * 250)));
+      const budget = 10000 - (Date.now() - started);
+      if (budget > 1000 && budget <= 10000 && options.isCurrent() && window.navigator?.onLine !== false && !window.document?.hidden) {
+        const retried = await fetchBatch(failed[0].keys, budget);
+        failed[0].response = retried.response;
+      }
+    }
     const sessionTransport = await import("./src/modules/session-planner/session-state-transport.mjs");
     const combined = { ok: true, status: 200,
       payload: { entries: {}, metadata: {}, absentKeys: [], deniedKeys: [], readKeys: [], failedKeys: [] } };
@@ -907,6 +936,13 @@ async function getActiveAccessToken() {
         failure = "Medical availability could not be verified.";
       }
       if (failure) {
+        const diagnosis = response.diagnosis || "unverified";
+        // A simultaneous access failure must not be masked by a transient error.
+        if (!combined.diagnosis || ["busy", "network", "offline"].includes(combined.diagnosis) ||
+            ["session", "denied", "conflict"].includes(diagnosis)) {
+          combined.diagnosis = diagnosis;
+        }
+        if (response.waitForServer || [401, 403, 409, 412, 429].includes(response.status)) combined.waitForServer = true;
         combined.ok = false;
         combined.status = response.status || 0;
         combined.payload.reason ||= failure;
@@ -2157,7 +2193,11 @@ async function getActiveAccessToken() {
       return false;
     }
     centralState.hydrating = true;
-    if (!scopedRead) centralState.lastError = "";
+    if (!scopedRead) {
+      centralState.lastError = "";
+      centralState.readDiagnosis = "";
+      centralState.readRetryBlocked = false;
+    }
     const readScope = getCentralReadScope();
     const readToken = authState.session.access_token;
     const isCurrent = () => readScope === getCentralReadScope() && readToken === authState.session?.access_token;
@@ -2197,6 +2237,10 @@ async function getActiveAccessToken() {
         sessionWarmUpReadScope = response.payload.canManageSessionWarmUp ? readScope : "";
       }
       if (!response.ok) {
+        centralState.readDiagnosis = response.diagnosis || "unverified";
+        centralState.readDiagnosisScope = readScope;
+        centralState.readRetryBlocked = Boolean(response.waitForServer ||
+          ["session", "denied", "conflict", "offline"].includes(response.diagnosis));
         centralState.lastError = response.payload?.reason || "Central app data could not be loaded.";
         await (await getLibrarySaveBridge()).offline();
         const readKeys = response.payload?.readKeys || [];
@@ -2246,7 +2290,10 @@ async function getActiveAccessToken() {
           });
           if (!isCurrent()) return false;
           if (!seedResponse.ok) {
-          centralState.lastError = seedResponse.payload?.reason || "Central seed failed.";
+            centralState.readDiagnosis = seedResponse.diagnosis || "unverified";
+            centralState.readDiagnosisScope = readScope;
+            centralState.readRetryBlocked = true;
+            centralState.lastError = seedResponse.payload?.reason || "Central seed failed.";
             return false;
           }
           if (Array.isArray(seedResponse.payload?.results)) {
@@ -2286,6 +2333,8 @@ async function getActiveAccessToken() {
       return true;
     } catch (error) {
       if (!isCurrent()) return false;
+      centralState.readDiagnosis = "unverified";
+      centralState.readDiagnosisScope = readScope;
       centralState.lastError = error?.message || "Central load failed.";
       await (await getLibrarySaveBridge()).offline().catch(() => {});
       return false;
@@ -2326,6 +2375,22 @@ async function getActiveAccessToken() {
     if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
     const writeScope = getCentralReadScope(), writeToken = authState.session.access_token;
     const isCurrent = () => Boolean(writeScope) && writeScope === getCentralReadScope() && writeToken === authState.session?.access_token;
+    const noteWrite = (error, diagnosis) => {
+      const previous = centralState.writeDiagnosisKey;
+      if (!error && previous && previous !== key && centralState.lastWriteError &&
+          centralState.writeDiagnosisScope === writeScope) {
+        const pending = readCentralSyncManifestEntries()[previous];
+        // A background save in a different module is never proof of this save.
+        if (pending?.principalScope === writeScope && pending.pendingCentralSync) return;
+      }
+      centralState.lastWriteError = error || "";
+      centralState.writeDiagnosis = error ? diagnosis || "unverified" : "";
+      centralState.writeDiagnosisKey = error ? key : "";
+      centralState.writeDiagnosisScope = writeScope;
+    };
+    const operationFailure = result => result.reviewRequired || result.conflict || result.status === 409 ? "conflict"
+      : result.status === 403 ? "denied" : result.status === 401 ? "session" : result.status === 408 ? "network"
+        : [429, 502, 503, 504].includes(result.status) ? "busy" : "unverified";
     let requestStarted = false;
     const staleResult = () => {
       // A rotated token invalidates the old receipt, not a same-actor commit. Read again after that request settles.
@@ -2355,7 +2420,7 @@ async function getActiveAccessToken() {
         }
         if (result.metadata?.revision) centralState.metadata[key] = { ...centralState.metadata[key], ...result.metadata };
         const serverConfirmed = result.ok || result.centralAcknowledged === true;
-        centralState.lastWriteError = serverConfirmed ? "" : result.reason;
+        noteWrite(serverConfirmed ? "" : result.reason, operationFailure(result));
         if (serverConfirmed) centralState.lastSyncedAt = new Date().toISOString();
         if (result.ok) {
           centralState.lastSavedAt = centralState.lastSyncedAt;
@@ -2380,7 +2445,7 @@ async function getActiveAccessToken() {
         if (result.metadata?.revision) {
           centralState.metadata[key] = { ...centralState.metadata[key], ...result.metadata };
         }
-        centralState.lastWriteError = result.ok ? "" : result.reason;
+        noteWrite(result.ok ? "" : result.reason, operationFailure(result));
         if (result.ok) {
           centralState.lastSyncedAt = new Date().toISOString();
           centralState.lastSavedAt = centralState.lastSyncedAt;
@@ -2425,6 +2490,26 @@ async function getActiveAccessToken() {
         body,
         isCurrent,
       });
+      // An interrupted POST may already have committed. Check only that key,
+      // without applying hydration, scheduling any write or replacing local work.
+      if (!response.ok && options.confirmPending && !options.removed && !options.libraryChange &&
+          !medicalRetry && !seen && !response.waitForServer && isCurrent() && !isReadOnlyView() &&
+          !window.document?.hidden && window.navigator?.onLine !== false &&
+          (response.diagnosis === "network" || [502, 503, 504].includes(response.status))) {
+        const proof = await options.confirmPending(valid => apiRequest(buildCentralStateReadPath([key], { fresh: true }), {
+          method: "GET", timeoutMs: 4000, headers: { "x-footballscience-fresh-state": "1" },
+          isCurrent: () => isCurrent() && valid() && !isReadOnlyView(),
+        }));
+        const storageFailure = kind => {
+          response.diagnosis = kind;
+          response.payload = { reason: "Central version found. Local confirmation could not be saved. Keep this tab open." };
+        };
+        if (proof && isCurrent() && !isReadOnlyView() && proof.accept(storageFailure)) {
+          response = { ok: true, status: 200, payload: {
+            ok: true, key, value, metadata: proof.metadata, revision: proof.metadata.revision, verifiedByRead: true,
+          } };
+        }
+      }
       if (seen && response.status === 409 && isCurrent() && !isReadOnlyView()) {
         const { reconcileNotificationSeen } = await import("./src/modules/home/notification-seen-sync.mjs");
         if (!isCurrent()) return staleResult();
@@ -2436,7 +2521,7 @@ async function getActiveAccessToken() {
         response = await reconcileNotificationSeen({
           actorId: authState.currentUser.id, value, isCurrent: sameEdit,
           minRevision: Math.max(baseRevision, Number(baseMetadata.revision) || 0, Number(response.payload?.currentRevision) || 0),
-          read: () => readCentralStateBatches({ keys: [key], fresh: true, isCurrent: sameEdit }),
+          read: () => readCentralStateBatches({ keys: [key], fresh: true, isCurrent: sameEdit, verifyOnly: true }),
           write: change => {
             requestStarted = true;
             return apiRequest(path, { method: "POST", body: JSON.stringify(change), isCurrent: sameEdit });
@@ -2455,7 +2540,7 @@ async function getActiveAccessToken() {
             Number.isSafeInteger(response.payload?.currentRevision) && response.payload.currentRevision > baseRevision) {
           centralState.periodReview = { scope: writeScope, baseRevision };
         }
-        if (!libraryReview) centralState.lastWriteError = reason;
+        if (!libraryReview) noteWrite(reason, response.diagnosis);
         return {
           ok: false,
           status: response.status,
@@ -2478,7 +2563,7 @@ async function getActiveAccessToken() {
         }
       }
       if (key === PERIODIZATION_STATE_KEY) centralState.periodReview = null;
-      centralState.lastWriteError = "";
+      noteWrite("");
       centralState.lastSyncedAt = new Date().toISOString();
       centralState.lastSavedAt = centralState.lastSyncedAt;
       centralState.lastSavedScope = writeScope;
@@ -2501,7 +2586,7 @@ async function getActiveAccessToken() {
       return { ok: true, ...(response.payload || {}) };
     } catch (error) {
       if (!isCurrent()) return staleResult();
-      centralState.lastWriteError = error?.message || "Sync failed.";
+      noteWrite(error?.message || "Sync failed.", "unverified");
       return { ok: false, reason: centralState.lastWriteError };
     }
   }
@@ -3653,7 +3738,7 @@ async function getActiveAccessToken() {
         canCurrentUserAutomaticallyWriteCentralStateKey(key);
       if (!current()) return null;
       // A comparison must never hydrate a workspace or acknowledge a pending edit.
-      const { ok, payload } = await readCentralStateBatches({ keys: [key], fresh: true, isCurrent: current });
+      const { ok, payload } = await readCentralStateBatches({ keys: [key], fresh: true, isCurrent: current, verifyOnly: true });
       const metadata = payload.metadata[key];
       if (!current() || !ok || payload.deniedKeys.length || payload.absentKeys.length || metadata?.removed ||
           metadata?.moduleId !== "scouting" || !Number.isSafeInteger(metadata.revision) ||
@@ -3680,7 +3765,12 @@ async function getActiveAccessToken() {
       return openLibrarySaveReview({ win: window, client: (await getLibrarySaveBridge()).client, getScope: getCentralReadScope,
         refresh: () => hydrateCentralState({ fresh: true, keys: ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"] }) });
     },
-    hydrate:hydrateCentralState,syncKey:syncCentralStateKey,isCentralKey:isCentralStateKey,isHydrated:()=>centralState.hydrated,getReadScope:getCentralReadScope,canAutoSyncKey:canCurrentUserAutomaticallyWriteCentralStateKey,getCachedValue:getCentralCachedValue,getCachedValueInfo:getCentralCachedValueInfo,setCachedValue:setCentralCachedValue,removeCachedValue:removeCentralCachedValue,getStatus:()=>({...centralState}),
+    hydrate:hydrateCentralState,syncKey:syncCentralStateKey,isCentralKey:isCentralStateKey,isHydrated:()=>centralState.hydrated,getReadScope:getCentralReadScope,canAutoSyncKey:canCurrentUserAutomaticallyWriteCentralStateKey,getCachedValue:getCentralCachedValue,getCachedValueInfo:getCentralCachedValueInfo,setCachedValue:setCentralCachedValue,removeCachedValue:removeCentralCachedValue,getStatus:()=>({...centralState,
+      ...(centralState.writeDiagnosisScope && centralState.writeDiagnosisScope !== getCentralReadScope() &&
+        { lastWriteError: "", writeDiagnosis: "", writeDiagnosisKey: "", writeDiagnosisScope: "" }),
+      ...(centralState.readDiagnosisScope && centralState.readDiagnosisScope !== getCentralReadScope() &&
+        { readDiagnosis: "", readDiagnosisScope: "", readRetryBlocked: false }),
+    }),
     isReadDeferred,
     getHomeMedical: () => isReadDeferred(MEDICAL_TEAM_STATE_KEY) ? { ...homeMedicalRead.summary } : null,
     isKeyHydrated: (key) => isReadDeferred(key) ? false : key === SESSION_PLANNER_STATE_KEY && !authState.devMode

@@ -4,7 +4,8 @@ import { hashString } from "./data-safety-hash.mjs";
 import { sameSnapshotContents, storeDistinctSnapshot } from "./distinct-snapshot-store.mjs";
 import { createAutomaticHistoryCheck, pruneAcknowledgedSnapshots } from "./snapshot-retention-store.mjs";
 import { openStorageHealth } from "./storage-health-dialog.mjs";
-import { renderSaveWarning, renderStorageAccess } from "./storage-access-ui.mjs";
+import { diagnoseSaveWarning, renderSaveWarning, renderStorageAccess } from "./storage-access-ui.mjs";
+import { supportDiagnoses } from "./staff-support.mjs";
 import { confirmPlatformAction } from "./platform-confirm-dialog.mjs";
 import { createLocalDatabaseConnection } from "./local-database-connection.mjs";
 import { canEditSessionPlanner } from "./platform-runtime-accessors.mjs";
@@ -129,10 +130,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
     return protectedStorageKeySet.has(normalizedKey);
   }
 
-  function rawGetItem(key) {
+  function rawGetItem(key, options) {
     const storage = getStorage();
     if (!storage || !nativeGetItem) return null;
-    if (isProtectedStorageKey(key) && getCentralCachedValueInfo(key).source !== "central-readonly-baseline") {
+    if (!options?.nativeOnly && isProtectedStorageKey(key) && getCentralCachedValueInfo(key).source !== "central-readonly-baseline") {
       const cachedValue = getCentralCachedValue(key);
       if (cachedValue !== null) return cachedValue;
     }
@@ -341,7 +342,12 @@ export function createDataSafetyRuntimeService(deps = {}) {
     }
   }
 
-  function writeManifest(manifest) {
+  function storageFailureKind(error) {
+    return ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"].includes(error?.name) ||
+      [22, 1014].includes(error?.code) ? "quota" : error?.name === "SecurityError" ? "storage" : "";
+  }
+
+  function writeManifest(manifest, onStorageFailure) {
     const normalizedManifest = {
       ...createManifest(),
       ...manifest,
@@ -353,11 +359,20 @@ export function createDataSafetyRuntimeService(deps = {}) {
       return true;
     } catch (error) {
       status.lastError = error?.message || "Data safety manifest could not be saved.";
+      onStorageFailure?.(storageFailureKind(error) || "storage");
       return false;
     }
   }
 
-  function mutateManifest(mutator) {
+  function mutateManifest(mutator, options) {
+    if (options?.compareBeforeWrite) {
+      const storage = getStorage();
+      if (!nativeGetItem || !storage) return null;
+      const raw = nativeGetItem.call(storage, storageKey);
+      const draft = raw && JSON.parse(raw);
+      if (!draft?.entries || !mutator(draft) || nativeGetItem.call(storage, storageKey) !== raw) return null;
+      return writeManifest(draft, options.onStorageFailure) ? draft : null;
+    }
     const manifest = readManifest();
     mutator(manifest);
     writeManifest(manifest);
@@ -456,7 +471,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
 
   function handleWriteError(key, error) {
     const message = error?.message || "Save failed.";
-    const report = saveIssues.report(String(key || ""), message);
+    const report = saveIssues.report(String(key || ""), message, storageFailureKind(error));
     queueStatusRefresh();
     return report;
   }
@@ -759,11 +774,17 @@ export function createDataSafetyRuntimeService(deps = {}) {
       ui.profileLibraryReview.hidden = !review;
       ui.profileLibraryReview.onclick = review;
     }
+    const localIssues = error && !cacheNotice ? saveIssues.summaries(manifest) : [];
+    const diagnosis = diagnoseSaveWarning({
+      localIssues, owner, centralStatus, libraryReadDenied, libraryStorageUnknown,
+      review: periodReview || libraryReview, offline: isOffline, syncError,
+    });
     renderSaveWarning(ui.platformSaveWarning, {
+      diagnosis,
       toggle: ui.platformSaveWarningToggle,
       owner,
       save: Boolean(warn && error && !cacheNotice),
-      saveKeys: warn && error && !cacheNotice ? saveIssues.summaries(manifest).map(issue => issue.key) : [],
+      saveKeys: warn ? localIssues.map(issue => issue.key) : [],
       sync: Boolean(warn && (syncError || libraryReadError || libraryReadDenied)),
       libraryReview: warn && libraryReview,
       review,
@@ -783,7 +804,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
     );
     if (centralError) {
       ui.dataSafetyStatus.textContent = "Sync needs attention";
-      ui.dataSafetyStatus.title = centralError;
+      ui.dataSafetyStatus.title = diagnosis && diagnosis !== "offline" ? supportDiagnoses[diagnosis] : centralError;
       return;
     }
     if (cacheNotice) {

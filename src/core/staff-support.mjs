@@ -6,6 +6,23 @@ export const supportIssues = Object.freeze({
   offline: "Offline",
 });
 
+export const supportDiagnoses = Object.freeze({
+  offline: "Device offline",
+  network: "Connection interrupted",
+  busy: "Service busy",
+  session: "Sign-in needed",
+  denied: "Access denied",
+  conflict: "Conflicting versions",
+  quota: "Local storage full",
+  storage: "Local storage unavailable",
+  unverified: "Save not confirmed",
+  unknown: "Cause unknown",
+});
+
+export function isSupportDiagnosis(code) {
+  return typeof code === "string" && Object.hasOwn(supportDiagnoses, code);
+}
+
 export function reportReference(id) {
   return "#" + id.slice(0, 8).toUpperCase();
 }
@@ -19,6 +36,10 @@ function validReceipt(row) {
 }
 
 export async function requestSupport(win, current, method, body) {
+  if (body && Object.hasOwn(body, "diagnosis")
+    && (method !== "POST" || !isSupportDiagnosis(body.diagnosis) || body.issues?.[0] === "test")) {
+    throw new Error("Invalid support diagnosis");
+  }
   const store = win.platformAuthStore;
   const user = store?.getCurrentUser?.();
   const active = () => current() && user?.id && store.getCurrentUser()?.id === user.id;

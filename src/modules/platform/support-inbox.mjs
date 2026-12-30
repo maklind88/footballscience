@@ -1,4 +1,4 @@
-import { reportReference, requestSupport, supportIssues } from "../../core/staff-support.mjs";
+import { isSupportDiagnosis, reportReference, requestSupport, supportDiagnoses, supportIssues } from "../../core/staff-support.mjs";
 import { macAlertControls } from "./support-mac-alerts.mjs";
 
 // Never mix support with team notices, dashboard search, reminder receipts or local storage.
@@ -79,6 +79,9 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
       const meta = doc.createElement("small");
       meta.textContent = reportReference(row.id) + " · " +
         new Date(row.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+      if (row.issues[0] !== "test" && isSupportDiagnosis(row.diagnosis)) {
+        meta.textContent += " · " + supportDiagnoses[row.diagnosis];
+      }
       item.append(title, meta);
       if (!row.read) {
         const read = doc.createElement("button");
@@ -122,7 +125,7 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
       }
       if (id) {
         const report = await requestSupport(win, current, "PATCH", { id });
-        rows = active.rows.map(row => row.id === id ? report : row);
+        rows = active.rows.map(row => row.id === id ? { ...row, read: report.read } : row);
       } else {
         rows = await requestSupport(win, current, "GET");
       }

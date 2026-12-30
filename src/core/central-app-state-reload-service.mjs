@@ -264,7 +264,9 @@ export function createCentralAppStateReloadService(deps = {}) {
       refreshFailures += 1;
       call("queueCentralStateStatus", error?.message || `${reason} failed.`);
       // Bounded automatic recovery; lifecycle events can retry after backoff.
-      if (refreshFailures <= 3) {
+      const status = bridge.getStatus?.();
+      const blocked = status?.readRetryBlocked && status.readDiagnosisScope === bridge.getReadScope?.();
+      if (refreshFailures <= 3 && !blocked && win.navigator?.onLine !== false) {
         refreshRetryTimer = setTimeoutRef(() => {
           refreshRetryTimer = null;
           if (getRefreshScope() !== expectedScope) return;

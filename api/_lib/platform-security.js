@@ -5,6 +5,7 @@ const {
   hasModulePermission,
   normalizeAction,
   normalizeRoute,
+  platformRoles,
 } = require("../../src/core/permission-matrix.cjs");
 
 const SECURITY_LOG_SCHEMA = "footballscience-api-security-event-v1";
@@ -19,6 +20,32 @@ const DEFAULT_RATE_LIMITS = Object.freeze({
   observe: 80,
 });
 const rateLimitBuckets = new Map();
+
+// Only known Staff endpoints. Mixed player/account routes and new endpoints
+// stay outside this policy until reviewed. No automatic replay follows a log.
+const staffDiagnosticRoutes = new Set([
+  "/api/app-state", "/api/app-state-backup", "/api/app-state-backup-status", "/api/audit-log",
+  "/api/chat", "/api/football-science-db", "/api/game-model",
+  "/api/home-notices", "/api/idp", "/api/leaderboard", "/api/medical",
+  "/api/notification-receipts", "/api/nutrition", "/api/performance-load-plan",
+  "/api/platform-identity", "/api/platform-readiness", "/api/platform-tenant-bootstrap",
+  "/api/presence", "/api/push-subscriptions", "/api/reflection-readers",
+  "/api/rtp", "/api/schedule-agenda", "/api/schedule-agenda-publish", "/api/scouting",
+  "/api/sdp", "/api/season-review", "/api/session-history", "/api/session-reflections",
+  "/api/squad-ages", "/api/staff-notification-dispatch", "/api/support-reports",
+  "/api/team-seasons", "/api/video-analysis",
+]);
+
+function staffFailureDiagnosis(context, status) {
+  if (!staffDiagnosticRoutes.has(context.route) || context.playerOnly ||
+      context.actorRole === "guest" || (context.actorRole && !platformRoles.includes(context.actorRole))) return;
+  if (status === 401) return "session";
+  if (status === 403) return "denied";
+  if (status === 408) return "network";
+  if (status === 409 || status === 412) return "conflict";
+  if ([429, 502, 503, 504].includes(status)) return "busy";
+  return "unverified";
+}
 
 function normalizeText(value, maxLength = 240) {
   return String(value || "").trim().slice(0, maxLength);
@@ -57,6 +84,8 @@ function eventSeverity(status, eventType = "") {
 
 function logSecurityEvent(context = {}, event = {}) {
   const status = Number(event.status || 0);
+  const diagnosis = status >= 400 && event.eventType === "api.request.failed"
+    ? staffFailureDiagnosis(context, status) : undefined;
   const record = {
     schema: SECURITY_LOG_SCHEMA,
     level: event.level || eventSeverity(status, event.eventType || ""),
@@ -71,7 +100,8 @@ function logSecurityEvent(context = {}, event = {}) {
     ip: normalizeText(context.ip || event.ip || "", 80),
     status: status || undefined,
     ms: Number.isFinite(Number(event.ms)) ? Number(event.ms) : undefined,
-    reason: normalizeText(event.reason || "", 180) || undefined,
+    diagnosis,
+    reason: diagnosis ? undefined : normalizeText(event.reason || "", 180) || undefined,
     timestamp: new Date().toISOString(),
   };
 
@@ -104,6 +134,7 @@ function createApiRequestContext(req, options = {}) {
     userAgent: normalizeText(getHeader(req, "user-agent"), 180),
     actorId: normalizeText(actor?.id || "", 120),
     actorRole: normalizeText(actor?.role || "", 40),
+    playerOnly: Boolean(actor?.playerOnly),
     logLifecycle: options.logLifecycle !== false,
     rateLimitBucket: options.rateLimitBucket || "",
     startedAt: Date.now(),
@@ -122,6 +153,7 @@ function attachApiRequestContext(req, res, options = {}) {
       ...(options.actor && {
         actorId: normalizeText(options.actor.id || "", 120),
         actorRole: normalizeText(options.actor.role || "", 40),
+        playerOnly: res.__platformSecurityContext.playerOnly || Boolean(options.actor.playerOnly),
       }),
     };
   }
@@ -308,6 +340,7 @@ function enforceApiPermission(req, res, options = {}) {
   }
 
   existingContext.actorRole = normalizeText(options.actor?.role || "", 40);
+  existingContext.playerOnly ||= Boolean(options.actor?.playerOnly);
 
   const shouldEnforcePermission = options.enforcePermission ?? routeConfig.enforcePermission === true;
   if (shouldEnforcePermission && !hasModulePermission(options.actor, expectedModuleId, action)) {

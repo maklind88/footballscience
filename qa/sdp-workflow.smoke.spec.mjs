@@ -111,7 +111,7 @@ test("Manager completes the whole development cycle using the platform shell", a
   await expect(root.locator(".sd-timeline")).toContainText("Review now led by players");
   await page.reload();
   await waitForStorageHealthApp(page);
-  await expect(root).toContainText("You're all caught up");
+  await expect(root).toContainText("Nothing due today");
   expect(errors).toEqual([]);
 });
 

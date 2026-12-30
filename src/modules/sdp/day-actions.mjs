@@ -33,7 +33,7 @@ export function exportBooking(win, editor) {
   win.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-export const home = () => ({ page: "overview", person: "", filters: {}, paused: null, meetingId: "" });
+export const home = () => ({ page: "overview", person: "", filters: {}, staffFilters: null, paused: null, meetingId: "" });
 
 export function selectDay(root, filters, ref, paint) {
   if (!ref) {

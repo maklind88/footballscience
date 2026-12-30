@@ -66,7 +66,7 @@ function directory(model, f) {
   const { rows, today } = model;
   const follows = item => {
     if (f.follow === "overdue") return item.date && item.date < today;
-    if (f.follow === "first") return item.kind === "meeting" && !item.date;
+    if (f.follow === "first") return item.staff.id !== model.actorId && item.kind === "meeting" && !item.date;
     return item.kind === f.follow;
   };
   const visible = rows.filter(({ staff, department, role, attention }) =>

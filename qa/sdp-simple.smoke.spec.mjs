@@ -155,7 +155,7 @@ test("A busy Today keeps the booking visible and reuses the next appointment", a
 test("Today shows my work once and becomes quiet after the last follow-up", async ({ page }) => {
   const { root, click, data, dialog, save, errors } = await setup(page);
   const agenda = root.locator(".sd-day");
-  const caughtUp = agenda.getByRole("heading", { name: "You're all caught up" });
+  const caughtUp = agenda.getByRole("heading", { name: "Nothing due today" });
   const filter = agenda.getByRole("combobox", { name: "Filter agenda" });
   await expect(root.locator(".sd-welcome")).toBeVisible();
   await expect(agenda.locator(".sd-empty, details, .sd-row")).toHaveCount(0);
@@ -201,5 +201,33 @@ test("Today shows my work once and becomes quiet after the last follow-up", asyn
   await agenda.getByText("Next 7 days · 1").click();
   await expect(agenda.getByText("My commitment · Watch training")).toBeVisible();
   expect(data.plans[staffId].commitments.map(c => c.status)).toEqual(["completed", "completed", "open", "open"]);
+  expect(errors).toEqual([]);
+});
+
+test("Today links to staff missing a first conversation and restores the list after a profile", async ({ page }) => {
+  const {root, click, data, errors} = await setup(page);
+  const today = formatScheduleDateValue(new Date());
+  const booked = "33333333-3333-4333-8333-333333333333";
+  data.staff.push({ ...data.staff[0], id: booked, name: "Already booked" });
+  data.plans[booked] = { version: 1, meetings: [
+    { id: "later", date: later(today, 2), time: "10:00", templateId: "monthly", duration: 30, status: "scheduled" },
+  ] };
+  await click("Refresh");
+  await expect(root.getByText("Nothing due today")).toBeVisible();
+  await click("1 waiting for a first conversation");
+  const rows = root.locator('button.sd-columns[data-action="person"]');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("QA Assistant");
+  const search = root.getByRole("searchbox", {name:"Find staff"});
+  await search.fill("Ass");
+  await rows.click();
+  await click("‹ Staff");
+  await expect(search).toHaveValue("Ass");
+  await expect(root.locator('[name="follow"]')).toHaveValue("first");
+  await expect(rows).toHaveCount(1);
+  await click("Today");
+  await click("Staff");
+  await expect(search).toHaveValue("");
+  await expect(rows).toHaveCount(3);
   expect(errors).toEqual([]);
 });

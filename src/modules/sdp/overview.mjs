@@ -122,6 +122,9 @@ function agenda(model, items, filters) {
   const schedule = button("meeting", "Schedule meeting", "", "quiet");
   if (first) return { first: period };
   const clear = !active && !group;
+  const waiting = items.initial.filter(item => item.kind === "meeting" && item.staff.id !== model.actorId).length;
+  const firstConversations = waiting ? button("firstConversations",
+    waiting + " waiting for a first conversation", "", "quiet") : "";
   const expanded = !active || !!filters.dayOpen || !!group;
   const list = `<section class="sd-day">
     <div class="sd-line sd-day-heading">
@@ -131,8 +134,9 @@ function agenda(model, items, filters) {
     </div>
     <div id="sd-items" data-expanded="${expanded}">
       ${agendaFilter(group)}
-      ${clear ? `<h3 class="sd-clear">${icon("tick")}You're all caught up</h3>` : ""}
-      ${group && !content ? empty("Nothing matches this filter.") : content}
+      ${clear ? `<h3 class="sd-clear">${icon("tick")}Nothing due today</h3>` : ""}
+      ${firstConversations}
+      ${group && !content && !firstConversations ? empty("Nothing matches this filter.") : content}
     </div>
   </section>`;
   return { list, selection: active ? dayCard(model, active) : "", schedule };

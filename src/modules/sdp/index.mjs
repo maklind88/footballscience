@@ -72,7 +72,7 @@ export function mount(host, context) {
       const data = await client.load();
       if (!current() || version !== revision) return;
       const managers = new Set(data.staff.filter(s => s.canManage).map(s => s.id));
-      const revoked = model && (data.teamId !== model.teamId || (model.admin && !data.admin) ||
+      const revoked = model && (data.teamId !== model.teamId || data.actorId !== model.actorId || (model.admin && !data.admin) ||
         model.managed.some(row => !managers.has(row.staff.id)));
       if (revoked) {
         close();
@@ -207,8 +207,14 @@ export function mount(host, context) {
       return;
     }
     if (action === "refresh") return lock(() => load());
-    if (action === "page" || action === "person") {
-      Object.assign(state, { page: action === "page" ? ref : "staff", person: action === "person" ? ref : "", filters: {} });
+    if (["page", "person", "firstConversations"].includes(action)) {
+      const page = action === "page" ? ref : "staff";
+      const person = action === "person" ? ref : "";
+      const inStaff = state.page === "staff" && page === "staff";
+      const saved = inStaff && (state.person ? state.staffFilters : state.filters);
+      const filters = action === "firstConversations" ? { follow: "first" } :
+        inStaff && state.person && !person ? saved || {} : {};
+      Object.assign(state, { page, person, filters, staffFilters: person && saved || null });
       paint();
       root.querySelector(".sd-content").focus({ preventScroll: true });
       host.scrollIntoView({ block: "start" });

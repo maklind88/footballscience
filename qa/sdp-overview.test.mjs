@@ -91,21 +91,21 @@ test("One timeline includes my own and shared commitments once, preserving futur
   const html = renderPage(m, { page: "overview", filters: {} });
   assert.match(html, /aria-pressed="true"[\s\S]*09:00[\s\S]*My commitment · late[\s\S]*My commitment · shared[\s\S]*Start conversation/);
   assert.equal(html.match(/My commitment · shared/g).length, 1);
-  assert.doesNotMatch(html, /You're all caught up/);
+  assert.doesNotMatch(html, /Nothing due today/);
 });
 
-test("Only an unfiltered day without due or overdue items is caught up", () => {
+test("Only an unfiltered day without due or overdue items is clear", () => {
   const day = (doc, attention = "") => renderPage(model(doc), { page: "overview", filters: { attention } });
   const future = { meetings: [entry("soon", "2026-05-11")] };
   assert.match(day({}), /Who would you like to talk to first/);
-  assert.doesNotMatch(day({}), /You're all caught up/);
-  assert.match(day(future), /You're all caught up[\s\S]*Next 7 days/);
+  assert.doesNotMatch(day({}), /Nothing due today/);
+  assert.match(day(future), /Nothing due today[\s\S]*Next 7 days/);
   assert.doesNotMatch(day(future), /No open commitments|No meetings or follow-ups|Requires Attention/);
   const overdue = { commitments: [{ owner: "manager", managerId: "lead", id: "a", status: "open",
     dueDate: "2026-05-09", action: "Return call" }] };
-  assert.doesNotMatch(day(overdue), /You're all caught up/);
+  assert.doesNotMatch(day(overdue), /Nothing due today/);
   assert.match(day(overdue, "review"), /Nothing matches this filter/);
-  assert.doesNotMatch(day(overdue, "review"), /You're all caught up/);
+  assert.doesNotMatch(day(overdue, "review"), /Nothing due today/);
 });
 
 test("The profile separates the next staff action from my own commitments and escapes the summary", () => {

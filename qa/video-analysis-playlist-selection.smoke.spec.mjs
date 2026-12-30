@@ -737,6 +737,76 @@ test("drag reorders the bottom playlist and closing unsaved work asks before dis
   await expect(queue(page)).toHaveCount(2);
 });
 
+test("Tab follows the review order without reconnecting or leaving an edit or confirmation", async ({ page }) => {
+  await setup(page);
+  await row(page, "High Press").click();
+  await row(page, "Build Up").click({ modifiers: ["Meta"] });
+  await row(page, "High Press").dblclick();
+  const review = popup(page);
+  const selected = index => expect(review).toHaveAttribute("data-video-analysis-clip-editor", id(index));
+  await expect(queue(page)).toHaveCount(4);
+  await expect(review.getByText("Video not connected", { exact: true })).toBeVisible();
+  await review.locator("[data-playlist-copy]").focus();
+  await page.keyboard.down("Tab");
+  await selected(2);
+  await expect(queue(page).nth(1)).toBeFocused();
+  await page.keyboard.down("Tab");
+  await page.keyboard.up("Tab");
+  await selected(2);
+  await page.keyboard.press("Shift+Tab");
+  await selected(1);
+  await page.keyboard.press("Alt+ArrowRight");
+  expect(await queueIds(page)).toEqual([id(2), id(1), id(3), id(4)]);
+  await page.keyboard.press("Tab");
+  await selected(3);
+  const name = review.locator("[data-playlist-name]");
+  await name.fill("My clips");
+  await name.press("Tab");
+  await expect(name).not.toBeFocused();
+  await selected(3);
+  await review.locator("[data-clip-edit-open]").click();
+  await field(page, "note").fill("Third clip draft");
+  await field(page, "note").press("Tab");
+  await selected(3);
+  await review.getByRole("button", { name: "Back to video" }).click();
+  await page.keyboard.press("Tab");
+  await selected(4);
+  await page.keyboard.press("Tab");
+  await selected(4);
+  await queue(page).last().press("Shift+Tab");
+  await selected(3);
+  await expect(field(page, "note")).toHaveValue("Third clip draft");
+  await expect(name).toHaveValue("My clips");
+  await page.keyboard.press("Escape");
+  await review.locator("[data-clip-review-keep]").press("Tab");
+  await expect(review.locator("[data-clip-review-close-confirm]")).toBeVisible();
+  await selected(3);
+  expect(await writes(page)).toEqual([]);
+});
+
+test("Tab navigates the presenter queue without intercepting modified shortcuts", async ({ page }) => {
+  await page.addInitScript(() => {
+    const items = ["a", "b", "c"].map(id => ({ id, clipId: id, title: id, startMs: 100, endMs: 300 }));
+    window.__videoAnalysisInitialState = {
+      view: "workspace", activeAnalysisRoomTab: "presentation",
+      presentation: { mode: "presenter", selectedItemId: "a", current: { id: "review", sections: [{ id: "s", items }] } },
+    };
+  });
+  await page.goto("/qa/video-analysis-browser-smoke.html");
+  const frame = page.locator(".video-analysis-presenter-frame");
+  const next = page.locator("[data-video-analysis-presenter-next]");
+  await expect(frame).toContainText("Clip 1 of 3");
+  for (const key of ["ctrlKey", "metaKey", "altKey", "isComposing"]) {
+    expect(await next.evaluate((button, key) => button.dispatchEvent(new KeyboardEvent("keydown",
+      { key: "Tab", [key]: true, bubbles: true, cancelable: true })), key)).toBe(true);
+  }
+  await expect(frame).toContainText("Clip 1 of 3");
+  await next.press("Tab");
+  await expect(frame).toContainText("Clip 2 of 3");
+  await page.keyboard.press("Shift+Tab");
+  await expect(frame).toContainText("Clip 1 of 3");
+});
+
 test("Space never advances or exits a playlist and still types in its name", async ({ page }) => {
   await setup(page, { media: true });
   await row(page, "High Press").dblclick();
@@ -826,6 +896,10 @@ for (const [width, height, native] of [[1440, 820, true], [390, 844, false], [32
     };
   })).toEqual({ native, coversViewport: true, overflow: [0, 0] });
   await page.screenshot({ path: testInfo.outputPath("present-fullscreen.png") });
+  await page.keyboard.press("Tab");
+  await expect(current).toContainText("Clip 2 of 2");
+  await page.keyboard.press("Shift+Tab");
+  await expect(current).toContainText("Clip 1 of 2");
   await review.getByRole("button", { name: "Next clip" }).click();
   await expect(current).toContainText("Clip 2 of 2");
   if (native) {

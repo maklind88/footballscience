@@ -5,6 +5,7 @@ import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
 import { observeClipPrinciples } from "./idp-clip-principle-layout.mjs";
 import { mountClipBankSelection } from "./idp-clip-bank-selection.mjs";
+import { stepClipQueueOnTab } from "../video-analysis/services/clipQueueKeyboard.js";
 import { syncStaffPlayerFeedbackStatus } from "./idp-staff-player-feedback.mjs";
 import { syncIdpPlayerFeedback, getIdpPlayerFeedback } from "./idp-history-feedback.mjs";
 import {
@@ -402,6 +403,10 @@ function handleClipPreviewKeyboardDown(event, activeRuntime = runtime) {
   if (!activeRuntime?.store?.getState?.()?.ui?.clipPreviewOpen || isTextEntryTarget(event?.target)
     || event.target?.closest?.("dialog:is(.idp-clip-tool-dialog, .idp-clip-share-dialog)")) return;
   const key = String(event?.key || "");
+  if (key === "Tab") {
+    return stepClipQueueOnTab(event, event.target?.closest?.(".idp-clip-preview-panel"),
+      "[data-idp-clip-preview-prev]", "[data-idp-clip-preview-next]");
+  }
   if ((key === "ArrowLeft" || key === "ArrowRight") && event.target?.closest?.(".idp-clip-preview-tags")) return;
   if (key === "Escape") {
     event.preventDefault?.();

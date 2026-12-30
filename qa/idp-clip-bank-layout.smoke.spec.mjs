@@ -495,6 +495,12 @@ for (const width of [1450, 768, 390]) {
     expect(Math.abs(progressBox.y + progressBox.height / 2 - speedBox.y - speedBox.height / 2)).toBeLessThan(2);
     expect(speedBox.x + speedBox.width).toBeLessThanOrEqual(width);
     const clipQueue = preview.locator(".idp-clip-preview-queue");
+    await closePreviewButton.press("Tab");
+    await expect(previewTitle.locator("strong")).toHaveText("NCC - Denver");
+    await expect(preview.locator("[data-idp-clip-preview-next]")).toBeDisabled();
+    await page.keyboard.press("Shift+Tab");
+    await expect(preview.locator("[data-idp-clip-preview-prev]")).toBeDisabled();
+    await expect(reconnectPreview).toBeVisible();
     const screenHeight = () => screen.evaluate((element) => element.getBoundingClientRect().height);
     const beforeQueue = await screenHeight();
     await expect(clipQueue.locator(".idp-clip-preview-queue-popover")).toBeHidden();

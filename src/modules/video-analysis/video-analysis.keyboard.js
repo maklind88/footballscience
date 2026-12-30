@@ -19,6 +19,7 @@ import { togglePlayback } from "./video-analysis.playback.js";
 import { toggleVideoPlayback } from "./services/videoPlaybackService.js";
 import { exitFsPlayerCodeMode } from "./video-analysis.fullscreen.js";
 import { handleVideoAnalysisShortcut } from "./services/keyboardShortcutService.js";
+import { stepClipQueueOnTab } from "./services/clipQueueKeyboard.js";
 import { applyCodeButton, applyMomentAction } from "./video-analysis.tag-actions.js";
 import { saveDraftClip } from "./video-analysis.tag-moments.js";
 import { trimSelectedClipByKeyboard } from "./video-analysis.clip-trim.js";
@@ -74,8 +75,13 @@ export function handleKeydown(event, context = {}) {
   if (!isAnalysisRoomWorkspaceActive(context)) return false;
   if (isSpace(event)) return handlePlaybackSpace(event, context);
   const run = ensureRuntime(context);
-  // The dialog owns the remaining keys, including Escape, Enter and Tab.
-  if (run.timelineClipEditor?.isOpen() || run.motionDialog?.open) return false;
+  if (run.motionDialog?.open) return false;
+  if (run.timelineClipEditor?.isOpen()) {
+    if (event.key !== "Tab") return false;
+    const editor = getRoot(context).ownerDocument.querySelector("dialog[data-video-analysis-clip-editor][open]");
+    if (editor?.querySelector("[data-clip-review-close-confirm]:not([hidden])")) return false;
+    return stepClipQueueOnTab(event, editor, '[data-clip-review-step="-1"]', '[data-clip-review-step="1"]');
+  }
   const root = getRoot(context);
   if (root.ownerDocument.querySelector(".fs-training-editor[open]")) return false;
   if (event.key === "Enter" && eventElement(event)?.closest?.("[data-staff-picker]")) return false;
@@ -89,6 +95,10 @@ export function handleKeydown(event, context = {}) {
   if (handlePlayerHeaderKeydown(event, root)) return true;
   if (eventElement(event)?.closest?.(".fs-roster input")) return false;
   const state = run.store.getState();
+  if (event.key === "Tab" && state.activeAnalysisRoomTab === "presentation" && state.presentation?.mode === "presenter") {
+    return stepClipQueueOnTab(event, root.querySelector(".video-analysis-presenter-mode"),
+      "[data-video-analysis-presenter-prev]", "[data-video-analysis-presenter-next]");
+  }
   const fsPlayerShortcutsActive = isFsPlayerInteractionActive(context, state);
   if (fsPlayerShortcutsActive && run.mediaRuntime.controller.camera.handleShortcut(event)) return true;
   if (root.querySelector("[data-video-analysis-media-production][open]")) return false;

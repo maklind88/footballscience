@@ -204,6 +204,29 @@ test("pre-grouped selection keeps unrelated rows", async ({ page }) => {
   await expectSelected(page, ["c"]);
 });
 
+test("Tab plays the next selected clip in display order and leaves the library selection intact", async ({ page }) => {
+  await openLibrary(page, true);
+  for (const id of ["d", "b", "a"]) await row(page, id).click({ modifiers: ["Meta"] });
+  await page.getByRole("button", { name: "Play selected" }).click();
+  const review = page.locator(editor);
+  const video = review.locator("[data-video-analysis-clip-preview]");
+  await expect(video).toHaveJSProperty("paused", false);
+  await video.evaluate(el => { el.playbackRate = 0.25; });
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThanOrEqual(6);
+  await review.locator("[data-clip-preview-seek]").press("Tab");
+  await expect(review).toHaveAttribute("data-video-analysis-clip-editor", "b");
+  await expect(video).toHaveJSProperty("paused", false);
+  await expect.poll(() => video.evaluate(el => el.currentTime >= 1 && el.currentTime < 2.9)).toBe(true);
+  await page.keyboard.press("Tab");
+  await expect(review).toHaveAttribute("data-video-analysis-clip-editor", "d");
+  await expect(review.getByText("Video not connected", { exact: true })).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(review).toHaveAttribute("data-video-analysis-clip-editor", "b");
+  await page.keyboard.press("Escape");
+  await expectSelected(page, ["a", "b", "d"]);
+  expect(await archiveRequests(page)).toEqual([]);
+});
+
 test("Play selected respects displayed order, advances and never skips an unlinked source", async ({ page }) => {
   await openLibrary(page, true);
   for (const id of ["d", "b", "a"]) await row(page, id).click({ modifiers: ["Meta"] });

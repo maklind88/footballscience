@@ -93,7 +93,8 @@ export function selectHomeDay(options) {
   const platformOverview = priority(platform.main) < priority(day.main);
   return {
     ...day,
-    overview: {
+    syncWarning: current?.syncWarning,
+    overview: current?.syncWarning ? platform : {
       date, platformOverview, main: platformOverview ? platform.main : day.main,
       rows: [...day.rows, ...platform.rows],
     },

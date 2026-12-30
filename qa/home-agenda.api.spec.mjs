@@ -100,6 +100,31 @@ test("Home aborts a previous date and rejects its late response even after retur
   clear();
 });
 
+test("Home labels delayed snapshots, expires them, accepts a fresh empty replacement and clears on denial", async () => {
+  const { sync, updates, context, fire, timers, calls } = setup();
+  const snapshot = { capturedMs: Date.parse("2027-01-15T16:32:00Z"), freshForMs: 60000, remainingMs: 85560000 };
+  context.reply = () => response(snapshot);
+  await sync(date);
+  expect(calls[0].options.headers["X-Agenda-Display"]).toBe("delayed-v1");
+  expect(updates.at(-1)).toEqual(agenda);
+  await fire();
+  expect(updates.at(-1)).toMatchObject({ entries: [training], syncWarning: expect.stringMatching(/Sync delayed.*11:32/) });
+  context.reply = () => response({ ...snapshot, freshForMs: 0, remainingMs: 20000 });
+  await fire(300000);
+  await fire();
+  expect(updates.at(-1)).toEqual({ date, unavailable: true });
+  context.reply = () => response({ ...snapshot, entries: [] });
+  await fire(300000);
+  expect(updates.at(-1)).toEqual({ ...agenda, entries: [] });
+  context.reply = () => response({ ...snapshot, freshForMs: 0 });
+  await fire(300000);
+  expect(updates.at(-1).syncWarning).toContain("Sync delayed");
+  context.reply = () => response({}, 403);
+  await fire(300000);
+  expect(updates.at(-1)).toBeNull();
+  expect(timers.size).toBe(0);
+});
+
 test("Home clears expired data, refreshes at five minutes, and stops after access is denied", async () => {
   const { sync, updates, timers, context, fire } = setup();
   context.reply = () => response({ remainingMs: 60000 });

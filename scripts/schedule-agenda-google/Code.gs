@@ -172,7 +172,7 @@ function sync_(change, mode) {
       for (const { start, end, title, location } of events.values()) {
         entries.push({ start, end, title, audience: "STAFF", ...(location ? { location } : {}) });
       }
-      if (entries.length > 100) throw new Error("Calendar exceeds the Week limit.");
+      if (entries.length > 2500) throw new Error("Calendar exceeds the Week limit.");
     } else {
       for (const [id, approval] of Object.entries(approved)) {
         const event = events.get(id);
@@ -186,7 +186,7 @@ function sync_(change, mode) {
       if (entries.length > 45) throw new Error("Approval limit reached.");
       config.store.setProperty("approvals:" + config.key, JSON.stringify(approved));
     }
-    const payload = JSON.stringify({ calendarHash: config.pairing.calendarHash, timeZone: config.timeZone, capturedMs, entries });
+    const payload = JSON.stringify({ calendarHash: config.pairing.calendarHash, timeZone: config.timeZone, capturedMs, entries, allowDelayedDisplay: config.automatic });
     const response = UrlFetchApp.fetch(destination_, {
       method: "post", contentType: "application/json", payload,
       headers: { Authorization: "Bearer " + config.token }, followRedirects: false, muteHttpExceptions: true,

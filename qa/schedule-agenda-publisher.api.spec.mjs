@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const require = createRequire(import.meta.url);
 const { agendaConfig } = require("../api/_lib/schedule-agenda.js");
-const { snapshotRequest, readApprovedAgenda, validSnapshot } = require("../api/_lib/schedule-agenda-snapshot.js");
+const { snapshotRequest, readApprovedAgenda, readApprovedWindow, validSnapshot } = require("../api/_lib/schedule-agenda-snapshot.js");
 const { createAgendaPublisher, identifyPublisher } = require("../api/schedule-agenda-publish.js");
 const { createScheduleAgendaHandler } = require("../api/schedule-agenda.js");
 const { currentStaffTeam } = require("../api/_lib/schedule-agenda-staff.js");
@@ -106,6 +106,7 @@ test("Calendar-wide sharing requires an active owner opt-in, follows edits and n
   expect(JSON.stringify([...state])).not.toMatch(/Briefing|Revised|sensitive/);
   apps.resumeApprovals_();
   expect(posts.at(-1).entries).toEqual([]);
+  expect(posts.at(-1).allowDelayedDisplay).toBe(false);
   expect(apps.reviewDay(date).automatic).toBe(false);
 });
 
@@ -212,14 +213,15 @@ test("Automatic sharing does not carry over to another pairing, a failed activat
 });
 
 test("Automatic sharing keeps unsafe titles neutral and never publishes a partial calendar", () => {
-  const events = Array.from({ length: 100 }, (_, i) => ({ ...event, id: "entry" + i,
+  const events = Array.from({ length: 110 }, (_, i) => ({ ...event, id: "entry" + i,
     summary: ["https://private.example", "person@example.com", "meet.google.com/secret", "", "Draft"][i] ?? "Meeting" }));
   const { apps, posts } = script(events);
   apps.connect_();
   apps.shareAllBookings_();
-  expect(posts.at(-1).entries).toHaveLength(100);
+  expect(posts.at(-1).entries).toHaveLength(110);
+  expect(posts.at(-1).allowDelayedDisplay).toBe(true);
   expect(posts.at(-1).entries.slice(0, 4).every(row => row.title === "Calendar event")).toBe(true);
-  events.push(event);
+  for (let i = 110; i < 2501; i++) events.push({ ...event, id: "entry" + i });
   expect(() => apps.refresh_()).toThrow(/limit/);
   expect(posts).toHaveLength(2);
 });
@@ -356,6 +358,8 @@ test("Only the paired active writer can publish an exact, recent snapshot. Staff
     expect((await publish(body, p)).statusCode).toBe(403);
   }
   for (const edit of [{ teamId: other.teamId }, { calendarHash: other.calendarHash }, { capturedMs: 0 },
+    { entries: Array(2501).fill(entry) }, { allowDelayedDisplay: "false" },
+    { allowDelayedDisplay: true, entries: [{ ...entry, audience: "TEAM" }] },
     { entries: [{ ...entry, description: "secret" }] }, { entries: [{ ...entry, audience: "EVERYONE" }] },
     { entries: [{ ...entry, title: "https://private.invalid" }] }, { entries: [{ ...entry, end: start }] }]) {
     expect((await publish({ ...body, ...edit })).statusCode).toBe(400);
@@ -363,6 +367,10 @@ test("Only the paired active writer can publish an exact, recent snapshot. Staff
   expect(saves).toHaveLength(0);
   expect((await publish(body)).data).toEqual({ ok: true });
   expect(saves).toEqual([[source, body]]);
+  const large = { ...body, allowDelayedDisplay: true, entries: Array(2500).fill(entry) };
+  expect((await publish(large)).statusCode).toBe(200);
+  expect(saves.at(-1)[1].entries).toHaveLength(2500);
+  expect((await publish({ ...body, extra: "x".repeat(4194304) })).statusCode).toBe(413);
   expect((await publish(body, organizationPublisher())).statusCode).toBe(200);
   const load = async () => ({ captured_ms: body.capturedMs, entries: saves[0][1].entries });
   for (const role of ["coach", "medical", "admin"]) {
@@ -381,6 +389,37 @@ test("Only the paired active writer can publish an exact, recent snapshot. Staff
   await expect(readApprovedAgenda(source, date, { load, now: () => body.capturedMs + 900000 })).rejects.toThrow();
 });
 
+test("Only age-aware staff displays may read a delayed automatic agenda; expiry is absolute", async () => {
+  const snapshot = { captured_ms: body.capturedMs, entries: [entry], allow_delayed_display: true };
+  let age = 900000;
+  const deps = { load: async () => snapshot, now: () => body.capturedMs + age };
+  const handler = createScheduleAgendaHandler({
+    readAccess: async () => ({}), readScope: async () => organizationPublisher(),
+    config: () => [source], readActor: async () => ({ id: source.publisherId, role: "admin" }),
+    readApproved: (s, d, options) => readApprovedAgenda(s, d, { ...deps, ...options }),
+  });
+  async function get(headers = { "x-agenda-display": "delayed-v1" }) {
+    rateLimitBuckets.clear();
+    const res = response();
+    await handler({ method: "GET", url: "/api/schedule-agenda?date=" + date, headers }, res);
+    return res;
+  }
+  await expect(readApprovedWindow(source, deps)).rejects.toThrow();
+  expect((await get({})).statusCode).toBe(503);
+  expect((await get()).data).toMatchObject({ freshForMs: 0, capturedMs: body.capturedMs,
+    remainingMs: 85500000, entries: [{ title: "Briefing" }] });
+  snapshot.allow_delayed_display = false;
+  expect((await get()).statusCode).toBe(503);
+  snapshot.allow_delayed_display = true;
+  age = 86400000;
+  expect((await get()).statusCode).toBe(503);
+  age = -10001;
+  expect((await get()).statusCode).toBe(503);
+  age = 1000;
+  snapshot.entries = [];
+  expect((await get()).data).toMatchObject({ freshForMs: 899000, entries: [] });
+});
+
 test("Writes use a strict freshness predicate on the paired row only; no insert or tenant override", async () => {
   const result = await snapshotRequest(source, body, {
     credentials: { url: "https://test.invalid", serviceRoleKey: "test" },
@@ -392,7 +431,9 @@ test("Writes use a strict freshness predicate on the paired row only; no insert 
       expect(query.get("team_id")).toBe("eq." + source.teamId);
       expect(query.get("publisher_id")).toBe("eq." + source.publisherId);
       expect(query.get("calendar_hash")).toBe("eq." + source.calendarHash);
-      expect(JSON.parse(options.body)).toEqual({ captured_ms: body.capturedMs, entries: body.entries });
+      expect(JSON.parse(options.body)).toEqual({
+        captured_ms: body.capturedMs, entries: body.entries, allow_delayed_display: false,
+      });
       return Response.json([]);
     },
   });

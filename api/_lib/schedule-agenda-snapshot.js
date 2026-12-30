@@ -2,6 +2,8 @@ const { readConfig, buildSupabaseKeyHeaders } = require("./supabase-admin.js");
 const { dayBounds, projectTime } = require("./schedule-agenda.js");
 
 const maxAgeMs = 15 * 60_000;
+const displayAgeMs = 24 * 60 * 60_000;
+const maxAgendaEntries = 2500;
 const exact = (obj, keys) => !!obj && Object.keys(obj).sort().join(",") === keys;
 
 function validTime(value) {
@@ -21,7 +23,7 @@ function validEntryShape(row) {
 }
 
 function validEntries(entries) {
-  return Array.isArray(entries) && entries.length <= 100 && entries.every(row =>
+  return Array.isArray(entries) && entries.length <= maxAgendaEntries && entries.every(row =>
     validEntryShape(row) && ["TEAM", "STAFF", "ORG"].includes(row.audience)
     && typeof row.title === "string" && row.title.trim() === row.title && row.title.length > 0
     && row.title.length <= 180 && !/[\p{Cc}\p{Cf}<>@]|:\/\/|www\./iu.test(row.title)
@@ -29,10 +31,13 @@ function validEntries(entries) {
 }
 
 function validSnapshot(body, source, now) {
-  return exact(body, "calendarHash,capturedMs,entries,timeZone")
+  return (exact(body, "calendarHash,capturedMs,entries,timeZone")
+      || (exact(body, "allowDelayedDisplay,calendarHash,capturedMs,entries,timeZone")
+        && typeof body.allowDelayedDisplay === "boolean"))
     && source.calendarHash === body.calendarHash && source.timeZone === body.timeZone
     && Number.isSafeInteger(body.capturedMs) && now - body.capturedMs <= 120_000
-    && body.capturedMs <= now + 10_000 && validEntries(body.entries);
+    && body.capturedMs <= now + 10_000 && validEntries(body.entries)
+    && (!body.allowDelayedDisplay || body.entries.every(row => row.audience === "STAFF"));
 }
 
 async function snapshotRequest(source, body, { request = fetch, credentials = readConfig() } = {}) {
@@ -41,14 +46,16 @@ async function snapshotRequest(source, body, { request = fetch, credentials = re
   const query = new URLSearchParams({
     organization_id: "eq." + source.organizationId, team_id: "eq." + source.teamId,
     publisher_id: "eq." + source.publisherId, calendar_hash: "eq." + source.calendarHash,
-    select: body ? "captured_ms" : "captured_ms,entries",
+    select: body ? "captured_ms" : "captured_ms,entries,allow_delayed_display",
   });
   // This conditional UPDATE is atomic even if two Google executions arrive out of order.
   if (body) query.set("captured_ms", "lt." + body.capturedMs);
   const response = await request(url + "/rest/v1/schedule_approved_agendas?" + query, {
     method: body ? "PATCH" : "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
     headers: { ...buildSupabaseKeyHeaders(serviceRoleKey, { contentType: "application/json" }), Prefer: "return=representation" },
-    body: body ? JSON.stringify({ captured_ms: body.capturedMs, entries: body.entries }) : undefined,
+    body: body ? JSON.stringify({
+      captured_ms: body.capturedMs, entries: body.entries, allow_delayed_display: body.allowDelayedDisplay === true,
+    }) : undefined,
   });
   if (!response.ok) throw new Error("Snapshot unavailable.");
   const rows = await response.json();
@@ -56,24 +63,31 @@ async function snapshotRequest(source, body, { request = fetch, credentials = re
   return rows[0];
 }
 
-async function readApprovedWindow(source, { load = snapshotRequest, now = Date.now } = {}) {
+async function readWindow(source, { load = snapshotRequest, now = Date.now } = {}, display = false) {
   const snapshot = await load(source);
-  const remainingMs = snapshot?.captured_ms + maxAgeMs - now();
-  if (!Number.isSafeInteger(snapshot?.captured_ms) || !(remainingMs > 0 && remainingMs <= maxAgeMs + 10_000)
+  const age = now() - snapshot?.captured_ms;
+  const allowDelay = display && snapshot?.allow_delayed_display === true;
+  const remainingMs = (allowDelay ? displayAgeMs : maxAgeMs) - age;
+  if (!Number.isSafeInteger(snapshot?.captured_ms) || !(remainingMs > 0 && age >= -10_000)
     || !validEntries(snapshot.entries)) throw new Error("No recent agenda.");
-  return { entries: snapshot.entries, timeZone: source.timeZone, remainingMs };
+  return { entries: snapshot.entries, timeZone: source.timeZone, remainingMs,
+    ...(allowDelay && { capturedMs: snapshot.captured_ms, freshForMs: Math.max(0, maxAgeMs - age) }) };
+}
+
+// Operational consumers (Academy, notices) must never act on delayed data.
+function readApprovedWindow(source, deps) {
+  return readWindow(source, deps);
 }
 
 async function readApprovedAgenda(source, date, deps) {
-  const snapshot = await readApprovedWindow(source, deps);
-  const remainingMs = snapshot.remainingMs;
-  const day = dayBounds(date, source.timeZone);
+  const { entries: all, timeZone, ...freshness } = await readWindow(source, deps, deps?.delayedDisplay === true);
+  const day = dayBounds(date, timeZone);
   const stamp = value => value.length === 10 ? { date: value } : { dateTime: value };
-  const entries = snapshot.entries
+  const entries = all
     .map(({ title, audience, start, end, location }) => projectTime(
       { title, audience, ...(location ? { location } : {}) }, stamp(start), stamp(end), day))
     .filter(Boolean).sort((a, b) => a.sort - b.sort).map(({ sort, ...row }) => row);
-  return { entries, remainingMs };
+  return { entries, ...freshness };
 }
 
-module.exports = { validSnapshot, snapshotRequest, readApprovedAgenda, readApprovedWindow };
+module.exports = { maxAgendaEntries, validSnapshot, snapshotRequest, readApprovedAgenda, readApprovedWindow };

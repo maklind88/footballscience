@@ -1,7 +1,33 @@
 const allowedAudiences = new Set(["TEAM", "STAFF", "ORG"]);
 const refreshMs = 5 * 60 * 1000;
 
-function renderAgenda(slot, { entries }) {
+// Home and Week opt in only when they can show the age and enforce the hard expiry.
+export const agendaDisplayHeaders = { "X-Agenda-Display": "delayed-v1" };
+
+export function watchAgendaAge(win, result, started, onDelayed, onExpired) {
+  const { remainingMs, freshForMs, capturedMs, timeZone } = result;
+  if (remainingMs === undefined && freshForMs === undefined) return {};
+  const elapsed = Math.max(0, Date.now() - started);
+  if (!Number.isSafeInteger(remainingMs) || remainingMs <= elapsed || remainingMs > 86410000) {
+    throw new Error("Expired day agenda");
+  }
+  let warning, delayed;
+  if (freshForMs !== undefined) {
+    if (!Number.isSafeInteger(freshForMs) || freshForMs < 0 || freshForMs > remainingMs ||
+      !Number.isSafeInteger(capturedMs) || !timeZone) throw new Error("Invalid sync time");
+    const stamp = new Intl.DateTimeFormat("en-US", {
+      timeZone, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+      hourCycle: "h23", timeZoneName: "short",
+    }).format(capturedMs);
+    const message = "Sync delayed · Last updated " + stamp;
+    if (freshForMs <= elapsed) warning = message;
+    else delayed = win.setTimeout(() => onDelayed(message), freshForMs - elapsed);
+  }
+  const expiry = win.setTimeout(onExpired, remainingMs - elapsed);
+  return { warning, cancel() { win.clearTimeout(delayed); win.clearTimeout(expiry); } };
+}
+
+function renderAgenda(slot, { entries }, warning) {
   const doc = slot.ownerDocument;
   const element = (tag, text) => {
     const node = doc.createElement(tag);
@@ -16,9 +42,15 @@ function renderAgenda(slot, { entries }) {
     row.append(element("span", hours), element("strong", entry.title));
     list.append(row);
   }
-  if (list.childElementCount) slot.replaceChildren(list);
-  else slot.replaceChildren();
-  slot.hidden = !list.childElementCount;
+  const nodes = [];
+  if (warning) {
+    const status = element("p", warning);
+    status.setAttribute("role", "status");
+    nodes.push(status);
+  }
+  if (list.childElementCount) nodes.push(list);
+  slot.replaceChildren(...nodes);
+  slot.hidden = !nodes.length;
 }
 
 export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUser }) {
@@ -26,7 +58,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   let timer;
-  let expiry;
+  let age;
   let request;
   let current;
   let owner;
@@ -45,7 +77,8 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
 
   function clear() {
     win.clearTimeout(timer);
-    win.clearTimeout(expiry);
+    age?.cancel?.();
+    age = null;
     request?.abort();
     request = null;
     if (current) {
@@ -69,7 +102,7 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
       if (!valid()) return;
       if (!token) return clear();
       const response = await win.fetch("/api/schedule-agenda?date=" + encodeURIComponent(date), {
-        headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
+        headers: { Authorization: "Bearer " + token, ...agendaDisplayHeaders }, cache: "no-store", redirect: "error",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       });
       if (!valid()) return;
@@ -82,20 +115,18 @@ export function bindScheduleAgenda(root, { getAuthToken, isActive, getCurrentUse
         return clear();
       }
       if (!result.ok || result.enabled !== true || result.date !== date || !Array.isArray(result.entries)) throw new Error();
-      win.clearTimeout(expiry);
-      if (result.remainingMs !== undefined) {
-        const remaining = result.remainingMs - (Date.now() - started);
-        if (!(remaining > 0)) throw new Error();
-        expiry = win.setTimeout(() => {
-          if (slot === current) {
-            slot.textContent = "Team agenda unavailable.";
-            slot.hidden = false;
-          }
-        }, remaining);
-      }
-      renderAgenda(slot, result);
+      age?.cancel?.();
+      age = watchAgendaAge(win, result, started, message => {
+        if (slot === current && owner === session()) renderAgenda(slot, result, message);
+      }, () => {
+        if (slot !== current) return;
+        slot.textContent = "Team agenda unavailable.";
+        slot.hidden = false;
+      });
+      renderAgenda(slot, result, age.warning);
     } catch {
       if (!valid()) return;
+      age?.cancel?.();
       slot.textContent = "Team agenda unavailable.";
       slot.hidden = false;
     } finally {

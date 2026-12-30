@@ -66,6 +66,14 @@ test("Only changes to an approved event produce a notice, with stable revision a
   expect(await read([later], { now: Date.parse(later.end) })).toEqual([]);
 });
 
+test("A calendar larger than 100 still detects a changed start time", async () => {
+  const { record, read } = fixture();
+  const others = Array.from({ length: 109 }, (_, i) => ({ ...event, title: "Event " + i }));
+  await record([...others, event], now - 60000);
+  await record([...others, later], now);
+  expect(await read([...others, later])).toMatchObject([{ title: event.title, previous: "11:00", start: "11:30" }]);
+});
+
 test("Venue-only changes are actionable, withdrawal, duplicate titles and sharing toggles are silent", async () => {
   const { record, read } = fixture();
   const changed = { ...event, location: later.location };

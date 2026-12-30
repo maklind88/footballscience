@@ -136,7 +136,7 @@ async function openClubSeasons(page) {
 }
 
 async function openHome(page, baseURL, {
-  role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [],
+  role = "admin", canRename = true, renameConflict = false, schedule = defaultSchedule, agenda = [], agendaAge = {},
   workspace = "home", savedSeasonId = "", canPreviewWorkspaces = role === "admin", nowISO = "2026-12-04T15:00:00Z",
   selection = { homeSeasonId: null }, canSetHomeSeason = canPreviewWorkspaces, feed, players,
 } = {}) {
@@ -226,7 +226,7 @@ async function openHome(page, baseURL, {
   await page.route("**/api/schedule-agenda?*", (route) => {
     const date = new URL(route.request().url()).searchParams.get("date");
     return route.fulfill({ json: {
-      ok: true, enabled: true, timeZone: "America/New_York", date,
+      ok: true, enabled: true, timeZone: "America/New_York", date, ...agendaAge,
       entries: date === nowISO.slice(0, 10) ? agenda : [],
     } });
   });
@@ -1214,6 +1214,19 @@ for (const [city, timezoneId, zone, label, now, range, next] of [
     });
   });
 }
+
+test("Home shows the last complete programme and its age only in the timeline", async ({ page, baseURL }) => {
+  await openHome(page, baseURL, { role: "coach", agenda: [
+    { title: "Video review", start: "11:00", end: "12:30", audience: "STAFF" },
+  ], agendaAge: { freshForMs: 0, capturedMs: Date.parse("2026-12-04T14:00:00Z"), remainingMs: 82800000 } });
+  const timeline = page.locator(".home-timeline");
+  await expect(timeline.getByRole("status")).toContainText(/Sync delayed.*09:00/);
+  await expect(timeline.locator(".home-row")).toContainText("Video review");
+  await expect(page.locator(".home-feature")).not.toContainText("Video review");
+  await timeline.getByRole("button", { name: "Next day" }).click();
+  await expect(timeline).not.toContainText("Video review");
+  await expect(timeline.getByRole("status")).toContainText("Sync delayed");
+});
 
 test("Home activity time updates an open dialog after the device changes timezone", async ({ page, baseURL }) => {
   const device = await page.context().newCDPSession(page);

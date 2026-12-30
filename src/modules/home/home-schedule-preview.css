@@ -129,6 +129,14 @@
 
 .home-timeline-date svg { width: .85rem; }
 .home-day-list { margin-inline: -.42rem; }
+.home-agenda-warning {
+  margin: 0 0 .5rem;
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid #d59a32;
+  color: var(--home-muted);
+  font-size: .8rem;
+  line-height: 1.4;
+}
 .home-now { min-height: 1.95rem; font-size: .69rem; font-weight: 650; letter-spacing: .04em; color: var(--home-now); margin-inline: .45rem; }
 .home-now::before { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .55; }
 .home-coach-day .home-timeline .home-row {

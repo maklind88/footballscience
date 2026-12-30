@@ -451,6 +451,27 @@ for (const [width, theme] of [[1418, "light"], [320, "dark"]]) {
   });
 }
 
+test("Week shows the last sync with a warning, then removes withdrawn entries on recovery", async ({ page }) => {
+  let delayed = true;
+  await page.route("**/api/schedule-agenda**", route => {
+    expect(route.request().headers()["x-agenda-display"]).toBe("delayed-v1");
+    return route.fulfill({ json: { ok: true, enabled: true, date: training, timeZone: "America/New_York",
+      capturedMs: Date.parse("2027-01-14T14:15:00Z"), freshForMs: delayed ? 0 : 900000, remainingMs: 80000000,
+      entries: delayed ? [{ title: "Briefing", audience: "STAFF", start: "10:00", end: "10:30" }] : [] } });
+  });
+  await boot(page);
+  await page.evaluate(() => { window.platformAuthStore.getAccessToken = async () => "synthetic"; });
+  await page.clock.install({ time: new Date("2027-01-14T15:00:00Z") });
+  await showWeek(page);
+  const agenda = page.locator("#scheduleWeekDetail [data-schedule-agenda]");
+  await expect(agenda.getByRole("status")).toContainText(/Sync delayed.*09:15/);
+  await expect(agenda).toContainText("Briefing");
+  delayed = false;
+  await page.clock.fastForward(301000);
+  await expect(agenda).toBeHidden();
+  await expect(agenda).toBeEmpty();
+});
+
 test("Week rejects late agenda results and clears content on loss of access", async ({ page }) => {
   let release;
   const wait = new Promise(resolve => { release = resolve; });

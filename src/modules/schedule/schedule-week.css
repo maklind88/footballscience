@@ -344,6 +344,14 @@
   font-size: .85rem;
 }
 
+.schedule-team-agenda [role="status"] {
+  margin: 0 0 .5rem;
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid #d59a32;
+  font-size: .8rem;
+  line-height: 1.4;
+}
+
 .schedule-team-agenda li {
   display: grid;
   grid-template-columns: 6rem minmax(0, 1fr);

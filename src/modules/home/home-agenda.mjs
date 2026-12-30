@@ -1,3 +1,5 @@
+import { agendaDisplayHeaders, watchAgendaAge } from "../schedule/schedule-agenda.mjs";
+
 const refreshMs = 5 * 60 * 1000;
 const audiences = new Set(["TEAM", "STAFF", "ORG"]);
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -38,7 +40,7 @@ export function createHomeAgenda({ win, getAuthToken, getCurrentUser, canAccessS
     const previous = active;
     active = null;
     win.clearTimeout(previous.timer);
-    win.clearTimeout(previous.expiry);
+    previous.age?.cancel?.();
     previous.signature = undefined;
     previous.controller.abort();
   }
@@ -65,7 +67,7 @@ export function createHomeAgenda({ win, getAuthToken, getCurrentUser, canAccessS
     if (!current(day) || !token) return null;
     const started = Date.now();
     const response = await win.fetch("/api/schedule-agenda?date=" + encodeURIComponent(date), {
-      headers: { Authorization: "Bearer " + token },
+      headers: { Authorization: "Bearer " + token, ...agendaDisplayHeaders },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
@@ -77,15 +79,11 @@ export function createHomeAgenda({ win, getAuthToken, getCurrentUser, canAccessS
     // Only the server can confirm that this team has no connected calendar.
     if (result?.ok === true && result.enabled === false) return { date, enabled: false };
     const agenda = projectAgenda(result, date);
-    if (result.remainingMs !== undefined) {
-      const remaining = result.remainingMs - (Date.now() - started);
-      if (!Number.isFinite(result.remainingMs) || remaining <= 0) throw new Error("Expired day agenda");
-      win.clearTimeout(day.expiry);
-      day.expiry = win.setTimeout(() => notify(day, { date, unavailable: true }), remaining);
-    } else {
-      win.clearTimeout(day.expiry);
-    }
-    return agenda;
+    day.age?.cancel?.();
+    day.age = watchAgendaAge(win, result, started,
+      syncWarning => notify(day, { ...agenda, syncWarning }),
+      () => notify(day, { date, unavailable: true }));
+    return day.age.warning ? { ...agenda, syncWarning: day.age.warning } : agenda;
   }
 
   async function refresh(day) {
@@ -93,7 +91,7 @@ export function createHomeAgenda({ win, getAuthToken, getCurrentUser, canAccessS
     const value = await load(day).catch(() => ({ date: day.date, unavailable: true }));
     if (!current(day)) return;
     const stop = value === null || value.enabled === false;
-    if (stop || value.unavailable) win.clearTimeout(day.expiry);
+    if (stop || value.unavailable) day.age?.cancel?.();
     if (!stop) day.timer = win.setTimeout(() => refresh(day), refreshMs);
     notify(day, value);
   }

@@ -1,6 +1,7 @@
 const { createHmac } = require("node:crypto");
 const { DateTime } = require("luxon");
 const { isUuid } = require("./leaderboard-contract.js");
+const { maxAgendaEntries } = require("./schedule-agenda-snapshot.js");
 const { readAppStateRecord, writeAppStateRecord } = require("./app-state-records-database.js");
 
 const digest = /^[a-f0-9]{64}$/;
@@ -40,7 +41,7 @@ async function readState(source, read) {
   if (entry.removed || entry.key !== key || entry.organizationId !== source.organizationId
     || !Number.isSafeInteger(entry.revision) || entry.revision < 1) return null;
   const { capturedMs, rows } = JSON.parse(entry.value);
-  if (!Number.isSafeInteger(capturedMs) || !Array.isArray(rows) || rows.length > 100
+  if (!Number.isSafeInteger(capturedMs) || !Array.isArray(rows) || rows.length > maxAgendaEntries
     || !rows.every(r => digest.test(r.id) && clock.test(r.start) && (!r.venue || digest.test(r.venue))
       && (!r.previous || clock.test(r.previous)) && (!r.changedMs ||
         (Number.isSafeInteger(r.changedMs) && r.changedMs > 0 && r.changedMs <= capturedMs)))) return null;

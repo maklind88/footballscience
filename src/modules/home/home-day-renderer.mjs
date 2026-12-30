@@ -125,6 +125,7 @@ export function renderHomeTimeline(day, remaining, season, todayValue, birthdays
       <button type="button" data-home-step="-1" aria-label="Previous day" ${date === season?.startsOn ? "disabled" : ""}>${icon("prev")}</button>
       <button type="button" data-home-step="1" aria-label="Next day" ${date === season?.endsOn ? "disabled" : ""}>${icon("right")}</button>
     </div>
+    ${day.syncWarning ? `<p class="home-agenda-warning" role="status">${esc(day.syncWarning)}</p>` : ""}
     <div class="home-day-list">
       ${renderDayBirthdays(birthdays, date < todayValue)}
       ${list}${today && !focus && rows.length ? current : ""}

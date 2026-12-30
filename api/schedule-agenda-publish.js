@@ -43,7 +43,7 @@ function createAgendaPublisher({
       const source = await identify(req.headers?.authorization, config());
       const principal = source ? { id: source.publisherId } : null;
       if (!guardApiRequest(req, res, { ...access, actor: principal, requireAuth: true, enforcePermission: false }).ok) return;
-      const body = await parseJsonBody(req, { maxBytes: 65536 });
+      const body = await parseJsonBody(req, { maxBytes: 4 * 1024 * 1024 });
       if (!validSnapshot(body, source, now())) return fail(400);
 
       // The Google subject is paired out of band. Never take a club, user or team from the request.

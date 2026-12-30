@@ -289,3 +289,27 @@ test("workspace shell controller initializes pending workspace before URL and re
   expect(harness.calls).toContainEqual(["login-popups"]);
   expect(harness.calls).not.toContainEqual(["write-hub"]);
 });
+
+test("a delayed More link cannot follow a different account or team, or a stale read", () => {
+  for (const [current, fetched] of [["other-team", "other-team"], ["first-team", "other-account"]]) {
+    const win = createHistoryWindow("https://footballscience.xyz/?workspace=scouting");
+    let scope = "first-team";
+    let lastFetchedScope = "";
+    win.footballScienceCentralState = {
+      getReadScope: () => scope,
+      isHydrated: () => Boolean(lastFetchedScope),
+      getStatus: () => ({ lastFetchedScope }),
+    };
+    const harness = createHarness({ win, urlWorkspaceId: "scouting" });
+    harness.controller.initializeWorkspaceHub();
+    harness.getHubState().workspaces.push({ id: "scouting", title: "Scouting" });
+    scope = current;
+    lastFetchedScope = fetched;
+    harness.controller.renderWorkspaceChrome();
+    scope = lastFetchedScope = "first-team";
+    harness.controller.renderWorkspaceChrome();
+    expect(harness.body.dataset.activeWorkspace).toBe("home");
+    expect(harness.calls).not.toContainEqual(["hydrate", "scouting"]);
+    expect(win.getHistoryCalls().map(([type, id]) => [type, id])).toEqual([["replace", "home"]]);
+  }
+});

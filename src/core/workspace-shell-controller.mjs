@@ -1,4 +1,5 @@
 import { refreshStaticWorkspaceTopCards } from "../modules/platform/workspace-top-card.mjs";
+import { platformSidebarMoreOrder } from "./workspace-defaults.mjs";
 
 export function createWorkspaceShellController(deps = {}) {
   const {
@@ -45,6 +46,7 @@ export function createWorkspaceShellController(deps = {}) {
     workspaceHubDefaultActiveWorkspaceId = "home",
   } = deps;
   let workspaceHistoryBound = false;
+  let pendingMoreLink = null;
 
   function createWorkspaceHistoryUrl(workspaceId) {
     const safeWorkspaceId = String(workspaceId || "").trim();
@@ -93,6 +95,22 @@ export function createWorkspaceShellController(deps = {}) {
     });
   }
 
+  // On a cold start the shell can render before department and personal rules arrive.
+  // Recheck once on the refreshed hub, never after a navigation or a scope change.
+  function resumeMoreLink(hubState) {
+    if (!pendingMoreLink) return false;
+    const bridge = win.footballScienceCentralState;
+    const { workspaceId, scope } = pendingMoreLink;
+    if (bridge?.getReadScope?.() !== scope) {
+      pendingMoreLink = null;
+      return false;
+    }
+    if (!bridge.isHydrated()) return false;
+    pendingMoreLink = null;
+    if (bridge.getStatus?.().lastFetchedScope !== scope || getSafeWorkspaceId(workspaceId, hubState) !== workspaceId) return false;
+    return setActiveWorkspace(workspaceId, { replaceHistory: true });
+  }
+
   function renderWorkspaceChrome() {
     let hubState = getHubState();
     if (!hubState) return;
@@ -100,6 +118,7 @@ export function createWorkspaceShellController(deps = {}) {
     const currentUser = syncPlatformUserFromAuth();
     hubState = repairWorkspaceState(hubState);
     setHubState(hubState);
+    if (resumeMoreLink(hubState)) return;
     const workspacePool =
       Array.isArray(hubState.workspaces) && hubState.workspaces.length
         ? hubState.workspaces
@@ -165,6 +184,7 @@ export function createWorkspaceShellController(deps = {}) {
   let medicalRead;
   const medicalConsumers = new Set(["medical-team", "player-profiles", "session-planner", "performance-room"]);
   function setActiveWorkspace(workspaceId, options = {}) {
+    pendingMoreLink = null;
     const intent = ++navigationId;
     const resolvedWorkspaceId = getSafeWorkspaceId(workspaceId) || getFirstAccessibleWorkspaceId(getHubState());
     const workspace = getWorkspaceById(resolvedWorkspaceId);
@@ -215,7 +235,9 @@ export function createWorkspaceShellController(deps = {}) {
     hubState.activeWorkspaceId = targetWorkspaceId;
     // Navigation is device-local; it must not publish normalized shared settings.
     rememberActiveWorkspaceId(targetWorkspaceId);
-    if (!options.skipHistory && previousWorkspaceId !== targetWorkspaceId) {
+    if (options.replaceHistory) {
+      replaceWorkspaceHistory(targetWorkspaceId);
+    } else if (!options.skipHistory && previousWorkspaceId !== targetWorkspaceId) {
       pushWorkspaceHistory(targetWorkspaceId);
     }
     renderWorkspaceChrome();
@@ -232,6 +254,10 @@ export function createWorkspaceShellController(deps = {}) {
     const safeUrlWorkspaceId = getSafeWorkspaceId(urlWorkspaceId, nextHubState);
     const pendingWorkspaceId = win.__pendingWorkspaceId;
     const safePendingWorkspaceId = getSafeWorkspaceId(pendingWorkspaceId, nextHubState);
+    const bridge = win.footballScienceCentralState;
+    const scope = bridge?.getReadScope?.();
+    pendingMoreLink = !pendingWorkspaceId && !safeUrlWorkspaceId && platformSidebarMoreOrder.includes(urlWorkspaceId) &&
+      scope && bridge.isHydrated?.() === false ? { workspaceId: urlWorkspaceId, scope } : null;
     const rememberedWorkspaceId = readRememberedWorkspaceId();
     const safeRememberedWorkspaceId = getSafeWorkspaceId(rememberedWorkspaceId, nextHubState);
     const safeHomeWorkspaceId = getSafeWorkspaceId(workspaceHubDefaultActiveWorkspaceId, nextHubState);

@@ -46,13 +46,14 @@ async function installAuthFixture(page, { id, role, canPreviewWorkspaces, rememb
   });
 }
 
-async function withStaffRules(page, workspaceAccess, staffDepartment) {
+async function withStaffRules(page, workspaceAccess, staffDepartment, rulesReady) {
   const id = "20380000-0000-4000-8000-000000000001";
   const key = "football-workspace-hub-v3";
   await installAuthFixture(page, { id, role: "coach", canPreviewWorkspaces: false, staffDepartment });
-  await page.route("**/api/app-state**", route => {
+  await page.route("**/api/app-state**", async route => {
     const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",") || [];
     if (!keys.includes(key)) return route.fallback();
+    if (rulesReady) await rulesReady;
     return route.fulfill({ json: { ok: true, entries: { [key]: JSON.stringify({ workspaceAccess }) },
       metadata: { [key]: { revision: 7 } }, absentKeys: keys.filter(item => item !== key) } });
   });
@@ -70,6 +71,30 @@ test("a new verified member inherits More and a personal exception keeps working
   await expect(page.locator('#workspaceList [data-open-workspace="session-planner"]')).toHaveCount(0);
   await expect(page.locator('#workspaceList [data-open-workspace="gameplan"]')).toHaveCount(0);
 });
+
+for (const destination of ["scouting", "schedule", "home"]) {
+  test(`late department rules respect access and the latest navigation: ${destination}`, async ({ page }) => {
+    const key = JSON.stringify(["", "club-ncc", "team-ncc-first", "performance"]);
+    const rules = { roles: { coach: "none" }, people: {} };
+    const departments = { [key]: { level: "view", members: [] } };
+    const gate = Promise.withResolvers();
+    const id = await withStaffRules(page, { scouting: { rules, departments } }, key, gate.promise);
+    if (destination === "home") rules.people[id] = { role: "coach", level: "none" };
+    try {
+      await openAsFixture(page, "/?workspace=scouting", id);
+      await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+      await expect(page.locator('[data-workspace-view="scouting"]')).not.toHaveClass(/is-active/);
+      if (destination === "schedule") await page.locator('#workspaceList [data-open-workspace="schedule"]').click();
+    } finally {
+      gate.resolve();
+    }
+    await page.waitForFunction(() => window.footballScienceCentralState?.isHydrated());
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", destination);
+    await expect(page.locator(`[data-workspace-view="${destination}"]`)).toHaveClass(/is-active/);
+    expect(new URL(page.url()).searchParams.get("workspace")).toBe(destination);
+    expect(await page.evaluate(key => sessionStorage.getItem(key), rememberedWorkspaceKey)).toBe(destination);
+  });
+}
 
 test("personal More access opens just the named room while role denials cover deep links and Chat", async ({ page }) => {
   const deny = { rules: { roles: { coach: "none" }, people: {} } };

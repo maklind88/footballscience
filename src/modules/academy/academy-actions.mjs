@@ -1,6 +1,7 @@
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
-import { editDialog, editHours, moveDate, playerDialog, playerMenuButton, renderAcademy } from "./academy-renderer.mjs";
+import { dateRange, editDialog, editHours, moveDate, playerDialog, playerMenuButton, renderAcademy, weekRows } from "./academy-renderer.mjs";
+import { mountWeekScroll, visibleDays } from "./academy-week-scroll.mjs";
 import { duration, formatHours, hoursCsv, yearHoursCsv } from "./academy-hours.mjs";
 
 function validDay(date) {
@@ -40,7 +41,29 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
   let restore;
   let expanded;
   let refreshTimer;
+  let weekPosition;
+  let detachWeek;
   const currentReport = () => annual ? reportYear(selected.slice(0, 4)) : reportHours(selected.slice(0, 7));
+
+  function bindWeek(model) {
+    const pane = body.querySelector(".academy-week-scroll");
+    if (!pane) return;
+    const label = body.querySelector("[data-academy-range]");
+    const picker = body.querySelector("[data-academy-date]");
+    return mountWeekScroll(pane, {
+      fraction: weekPosition?.fraction,
+      redraw: first => weekRows(model, first),
+      onPosition(first, fraction) {
+        hasChosenDate = true;
+        const changed = first !== weekPosition?.first;
+        weekPosition = { first, fraction };
+        if (!changed) return;
+        selected = first;
+        picker.value = first;
+        label.textContent = dateRange(first, moveDate(first, visibleDays - 1));
+      },
+    });
+  }
 
   function render(message = "", focus = reference(doc.activeElement)) {
     if (signal.aborted) return;
@@ -49,7 +72,9 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     // Follow the first scheduled week until the coach interacts with the calendar.
     if (!hasChosenDate || !validDay(selected)) selected = validDay(model.initialDate) ? model.initialDate : model.today;
     actions.innerHTML = playerMenuButton(model);
-    body.innerHTML = renderAcademy(model, selected, view, view === "hours" ? currentReport() : null, expanded);
+    detachWeek?.();
+    body.innerHTML = renderAcademy(model, selected, view, view === "hours" ? currentReport() : null, expanded, weekPosition?.first);
+    detachWeek = bindWeek(model);
     doc.defaultView.clearTimeout(refreshTimer);
     if (view === "hours") refreshTimer = doc.defaultView.setTimeout(() => render(), 60_000);
     notice.textContent = typeof message === "string" ? message : "";
@@ -115,6 +140,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     if (action === "year" || action === "month") annual = action === "year";
     if (action === "month-detail" && validDay(target.dataset.date)) {
       annual = false;
+      weekPosition = undefined;
       selected = target.dataset.date;
       expanded = target.dataset.player;
       render("", expanded ? "breakdown|" + expanded + "|" : "month||");
@@ -125,14 +151,22 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     if (action === "day") selected = target.dataset.date;
     if (action === "sessions" || action === "day") view = "sessions";
     if (action === "week" || action === "hours") view = action;
-    if (action === "today") selected = view === "hours" ? currentReport().today : read().today;
+    if (action === "today") {
+      weekPosition = undefined;
+      selected = view === "hours" ? currentReport().today : read().today;
+    }
     if (action === "next" || action === "previous") {
       const direction = action === "next" ? 1 : -1;
       const step = annual ? 12 : 1;
       const date = view === "hours"
         ? formatScheduleDateValue(new Date(Number(selected.slice(0, 4)), Number(selected.slice(5, 7)) - 1 + step * direction, 1))
-        : moveDate(selected, direction * 7);
-      if (validDay(date)) selected = date;
+        : moveDate(selected, direction * visibleDays);
+      if (validDay(date)) {
+        selected = date;
+        if (view === "week" && weekPosition) {
+          weekPosition = { first: moveDate(weekPosition.first, direction * visibleDays), fraction: 0 };
+        } else weekPosition = undefined;
+      }
     }
     render("", reference(target));
   }
@@ -199,6 +233,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
       const date = view === "hours" ? target.value + (annual ? selected.slice(4, 7) + "-01" : "-01") : target.value;
       if (validDay(date)) {
         hasChosenDate = true;
+        weekPosition = undefined;
         selected = date;
       }
       return render("", reference(target));
@@ -217,6 +252,17 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
     }
   }
 
+  // Let native scrolling handle the grid itself. Route horizontal gestures
+  // over its date controls and legend to the same timeline.
+  host.addEventListener("wheel", event => {
+    if (view !== "week" || modal.open || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+        Math.abs(event.deltaX) <= Math.abs(event.deltaY) || event.target.closest(".academy-week-scroll")) return;
+    const pane = body.querySelector(".academy-week-scroll");
+    if (!pane) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pane.clientWidth : 1;
+    pane.scrollLeft += event.deltaX * unit;
+  }, { passive: false, signal });
   host.addEventListener("click", onClick, { signal });
   host.addEventListener("change", onChange, { signal });
   modal.addEventListener("input", ({ target }) => {
@@ -231,6 +277,7 @@ export function mountAcademyUI({ root, read, update, addGuest, openSession, repo
   return {
     render,
     destroy() {
+      detachWeek?.();
       doc.defaultView.clearTimeout(refreshTimer);
       controller.abort();
       close();

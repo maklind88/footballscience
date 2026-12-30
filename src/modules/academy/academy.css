@@ -165,10 +165,30 @@
   font-size: .66rem;
   height: 2.5rem;
 }
-.academy-room .academy-matrix th:first-child { width: 20%; }
+.academy-room .academy-week-scroll {
+  container-type: inline-size;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline-start: 20%;
+  overflow-anchor: none;
+  scrollbar-width: none;
+}
+.academy-room .academy-week-scroll::-webkit-scrollbar { display: none; }
+.academy-room .academy-week-scroll:focus-visible { outline: 2px solid var(--ac-blue); outline-offset: -2px; }
+.academy-room .academy-matrix {
+  --ac-viewport: 100cqw;
+  --ac-player-width: calc(var(--ac-viewport) * .2);
+  width: calc(var(--ac-player-width) + (var(--ac-viewport) - var(--ac-player-width)) / 7 * var(--ac-day-count));
+}
+.academy-room .academy-matrix th:first-child {
+  width: var(--ac-player-width);
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ac-soft);
+}
+.academy-room .academy-matrix tbody th:first-child { background: var(--ac-paper); }
 .academy-room .academy-matrix thead th { height: 4.2rem; }
-.academy-room .academy-matrix thead .academy-off { width: 8%; }
-.academy-room .academy-matrix :is(th, td):last-child { padding-right: .75rem; }
 .academy-room .academy-matrix button[data-academy="day"] {
   flex-direction: column;
   padding: .38rem .15rem;
@@ -365,7 +385,8 @@
   .academy-room .academy-matrix small { font-size: .71rem; }
   .academy-room .academy-matrix .academy-status { padding: .24rem; font-size: .74rem; gap: .2rem; }
   .academy-room .academy-matrix .academy-off { padding-inline: .18rem; }
-  .academy-room .academy-matrix thead th:first-child { width: 11.2rem; }
+  .academy-room .academy-matrix { --ac-player-width: 11.2rem; }
+  .academy-room .academy-week-scroll { scroll-padding-inline-start: 11.2rem; }
   .academy-room .academy-summary { padding-block: .75rem; }
 }
 @container (max-width: 54rem) {
@@ -390,12 +411,14 @@
   .academy-room .academy-summary { gap: .55rem; }
   .academy-room .academy-summary h2 { font-size: .94rem; }
   .academy-room .academy-matrix :is(thead, tbody, tfoot) { display: block; }
+  .academy-room .academy-week-scroll { scroll-padding-inline-start: 0; }
+  .academy-room .academy-matrix { --ac-player-width: 0px; }
   .academy-room .academy-matrix, .academy-room .academy-matrix tr { display: grid; }
-  .academy-room .academy-matrix tr { grid-template-columns: repeat(7, minmax(0, 1fr)); padding-inline: .35rem; border-top: 1px solid var(--ac-line); }
+  .academy-room .academy-matrix tr { grid-template-columns: repeat(var(--ac-day-count), minmax(0, 1fr)); border-top: 1px solid var(--ac-line); }
   .academy-room .academy-matrix tr :is(td, th):nth-child(n) { width: auto; height: auto; padding: .2rem .12rem; border: 0; align-content: center; }
   .academy-room .academy-matrix thead th:first-child { display: none; }
   .academy-room .academy-matrix thead th { font-size: .74rem; }
-  .academy-room .academy-matrix tr th:first-child { grid-column: 1 / -1; padding: .48rem .28rem .12rem; }
+  .academy-room .academy-matrix tr th:first-child { grid-column: 1 / -1; max-width: 100cqw; padding: .48rem .48rem .12rem; }
   .academy-room .academy-matrix .academy-person { gap: .46rem; }
   .academy-room .academy-matrix .academy-person > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; }
   .academy-room .academy-matrix .academy-person small { margin: 0; }
@@ -429,7 +452,6 @@
   .academy-room .academy-matrix thead :is(th, button) > span:first-child { display: grid; gap: .1rem; line-height: 1.12; }
   .academy-room .academy-matrix thead button[data-academy="day"] { padding-inline: 0; font-size: .72rem; }
   .academy-room .academy-matrix thead :is(small, .academy-off small) { font-size: .65rem; }
-  .academy-room .academy-matrix tr { padding-inline: .12rem; }
   .academy-room .academy-date { display: grid; grid-template-columns: auto 1fr auto auto; gap: .18rem; width: 100%; }
   .academy-room .academy-date label { min-width: 0; font-size: .79rem; padding-inline: .2rem; }
   .academy-room .academy-date .academy-icon { width: .89rem; height: .89rem; }

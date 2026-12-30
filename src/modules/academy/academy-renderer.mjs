@@ -3,6 +3,7 @@ import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { formatScheduleDateValue, parseScheduleDateValue } from "../schedule/events.mjs";
 import { hoursDialog, renderHours } from "./academy-hours-renderer.mjs";
 import { duration, formatHours, hoursLabel } from "./academy-hours.mjs";
+import { bufferDays, visibleDays } from "./academy-week-scroll.mjs";
 
 const paths = {
   hours: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 6v6l4 2",
@@ -32,10 +33,18 @@ export function moveDate(iso, offset) {
   return formatScheduleDateValue(date);
 }
 
-export function weekDays(model, selected) {
+export function weekDays(model, selected, first) {
   const offset = (parseScheduleDateValue(selected).getDay() + 6) % 7;
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = moveDate(selected, i - offset);
+  return calendarDays(model, first || moveDate(selected, -offset), visibleDays);
+}
+
+export function dateRange(first, last) {
+  return rangeFormat.formatRange(parseScheduleDateValue(first), parseScheduleDateValue(last));
+}
+
+function calendarDays(model, first, count) {
+  return Array.from({ length: count }, (_, i) => {
+    const date = moveDate(first, i);
     const event = model.days[date];
     const states = model.players.map(p => p.days?.[date]?.status);
     const scheduled = states.filter(state => state === "scheduled").length;
@@ -83,7 +92,7 @@ function chooseYear(year) {
 function toolbar(days, selected, view, year) {
   const hours = view === "hours";
   const range = year || (hours ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(parseScheduleDateValue(selected))
-    : rangeFormat.formatRange(parseScheduleDateValue(days[0].date), parseScheduleDateValue(days[6].date)));
+    : dateRange(days[0].date, days.at(-1).date));
   const step = year ? "year" : hours ? "month" : "week";
   const picker = year ? chooseYear(year) : `<input type="${hours ? "month" : "date"}" aria-label="Choose ${step}"
     value="${hours ? selected.slice(0, 7) : escape(selected)}" min="${hours ? "1000-02" : "1000-01-08"}"
@@ -91,7 +100,7 @@ function toolbar(days, selected, view, year) {
   return `<div class="academy-toolbar">
     <div class="academy-date">
       ${control("previous", icon("previous"), 'aria-label="Previous ' + step + '"')}
-      <label>${icon("calendar")}${range}${year ? icon("expand") : ""}${picker}</label>
+      <label>${icon("calendar")}<span data-academy-range>${range}</span>${year ? icon("expand") : ""}${picker}</label>
       ${control("next", icon("next"), 'aria-label="Next ' + step + '"')}
       ${control("today", year ? "This year" : "Today")}
     </div>
@@ -107,7 +116,7 @@ function head(day, today) {
   const date = parseScheduleDateValue(day.date);
   const text = `<span>${day.day} <b>${date.getDate()}</b></span><small>${timeOf(day)}</small>`;
   const link = control("day", text, `data-date="${day.date}" aria-label="View session on ${dayFormat.format(date)}"`);
-  return `<th scope="col" class="${day.training ? "" : "academy-off"}" ${today === day.date ? 'aria-current="date"' : ""}>${day.training ? link : text}</th>`;
+  return `<th scope="col" data-date="${day.date}" class="${day.training ? "" : "academy-off"}" ${today === day.date ? 'aria-current="date"' : ""}>${day.training ? link : text}</th>`;
 }
 
 function entry(player, date) {
@@ -128,20 +137,27 @@ function availability(player, day, canEdit, forSession = false) {
   return control("edit", label, `${args} aria-haspopup="dialog" data-player="${escape(player.id)}" data-date="${day.date}"`);
 }
 
-function week(model, days) {
-  const legend = Object.entries(labels).map(([value, label]) =>
-    `<span><i class="academy-${value}">${icon(value)}</i>${label}</span>`).join("");
+export function weekRows(model, first) {
+  const days = calendarDays(model, moveDate(first, -bufferDays), visibleDays + bufferDays * 2);
   const rows = model.players.map(player => `<tr><th scope="row">${playerName(player)}</th>${days.map(day =>
     `<td class="${day.training ? "" : "academy-off"}">${availability(player, day, model.canEdit)}</td>`).join("")}</tr>`).join("");
   const summary = (label, key) => `<tr><th scope="row">${icon(key === "scheduled" ? key : "players")}${label}</th>
     ${days.map(day => `<td>${day.training || day[key] ? day[key] : "–"}</td>`).join("")}</tr>`;
+  return `<thead><tr><th scope="col">Player</th>${days.map(day => head(day, model.today)).join("")}</tr></thead>
+    <tbody>${rows}</tbody><tfoot>${summary("Can train", "available")}${summary("Scheduled", "scheduled")}</tfoot>`;
+}
+
+function week(model, days) {
+  const first = days[0].date;
+  const legend = Object.entries(labels).map(([value, label]) =>
+    `<span><i class="academy-${value}">${icon(value)}</i>${label}</span>`).join("");
   return `<div class="academy-card">
     <div class="academy-summary"><h2>Training availability</h2><div class="academy-key">${legend}</div></div>
-    <table class="academy-matrix" aria-label="Academy training availability">
-      <thead><tr><th scope="col">Player</th>${days.map(day => head(day, model.today)).join("")}</tr></thead>
-      <tbody>${rows}</tbody>
-      <tfoot>${summary("Can train", "available")}${summary("Scheduled", "scheduled")}</tfoot>
-    </table>
+    <div class="academy-week-scroll" tabindex="0" role="region" aria-label="Scroll training dates horizontally">
+      <table class="academy-matrix" aria-label="Academy training availability">
+        ${weekRows(model, first)}
+      </table>
+    </div>
   </div>`;
 }
 
@@ -191,8 +207,8 @@ function sessions(model, days, selected) {
 
 const guestHint = "<small>To add a new player, create a training guest in Squad Room first.</small>";
 
-export function renderAcademy(model, selected, view, report, expanded) {
-  const days = weekDays(model, selected);
+export function renderAcademy(model, selected, view, report, expanded, firstDate) {
+  const days = weekDays(model, selected, view === "week" ? firstDate : undefined);
   if (view === "hours") return toolbar(days, selected, view, report.year) +
     renderHours(report, expanded, model.canEdit, { playerName, control, icon });
   if (!model.players.length) return toolbar(days, selected, view) + `<div class="academy-card academy-empty"><h2>No academy players yet</h2>

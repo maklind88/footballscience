@@ -50,11 +50,24 @@ export function createPresentationMediaImport({ win, documentRef, getContext, is
       } else selection = await pickInput(kind);
     } finally { if (!selection) busy = false; }
     if (!selection) return;
+    return insert(context, [{ ...selection, kind }], options);
+  }
+
+  function paste(files) {
+    if (busy) throw new Error('Finish the current import before pasting again.');
+    const context = getContext({});
+    if (!context) throw new Error('The slide changed. Return to the original slide and try again.');
+    busy = true;
+    return insert(context, files.map(file => ({ file, kind: file.type.startsWith('video/') ? 'video' : 'image' })), { pasted: true });
+  }
+
+  async function insert(context, selections, options) {
+    const kind = selections.length > 1 ? 'files' : selections[0].kind;
     const dialog = documentRef.createElement('dialog');
     dialog.className = 'presentation-media-import';
     dialog.setAttribute('aria-label', `Insert ${kind}`);
-    dialog.innerHTML = `<h2>Insert ${kind === 'video' ? 'video' : 'image'}</h2><p data-file></p><p role="status"></p><p role="alert"></p><footer><button type="button" data-cancel>Cancel</button><button type="button" data-retry hidden>Try again</button></footer>`;
-    dialog.querySelector('[data-file]').textContent = selection.file.name;
+    dialog.innerHTML = `<h2>Insert ${kind}</h2><p data-file></p><p role="status"></p><p role="alert"></p><footer><button type="button" data-cancel>Cancel</button><button type="button" data-retry hidden>Try again</button></footer>`;
+    let index = 0;
     dialog.addEventListener('keydown', event => event.stopPropagation());
     let cancelled = false;
     let running = false;
@@ -66,22 +79,29 @@ export function createPresentationMediaImport({ win, documentRef, getContext, is
       running = true;
       dialog.querySelector('[data-retry]').hidden = true;
       dialog.querySelector('[role="alert"]').textContent = '';
-      dialog.querySelector('[role="status"]').textContent = 'Checking file…';
       const ensureCurrent = () => {
         if (cancelled) throw new Error('Import cancelled.');
         if (!isCurrent(context)) throw new Error('The slide changed. Return to the original slide and try again.');
       };
       try {
-        ensureCurrent();
-        const dimensions = await inspectPresentationMedia(selection.file, kind, win, documentRef);
-        ensureCurrent();
-        dialog.querySelector('[role="status"]').textContent = 'Saving on this device…';
-        await apply(kind, selection, { ...options, dimensions }, ensureCurrent);
+        // Retry only the failed file and keep the original slide for the entire paste.
+        for (; index < selections.length; index++) {
+          const selection = selections[index];
+          dialog.querySelector('[data-file]').textContent = selection.file.name;
+          dialog.querySelector('[role="status"]').textContent = 'Checking file…';
+          ensureCurrent();
+          const dimensions = await inspectPresentationMedia(selection.file, selection.kind, win, documentRef);
+          ensureCurrent();
+          dialog.querySelector('[role="status"]').textContent = 'Saving on this device…';
+          const offset = (index % 2 ? 1 : -1) * Math.ceil(index / 2) * 2.5;
+          await apply(selection.kind, selection, { ...options, dimensions, offset }, ensureCurrent);
+        }
         close();
         onDone();
       } catch (error) {
         if (!cancelled) {
-          dialog.querySelector('[role="status"]').textContent = 'Nothing has been added or replaced.';
+          dialog.querySelector('[role="status"]').textContent = index
+            ? `${index} of ${selections.length} files added.` : 'Nothing has been added or replaced.';
           dialog.querySelector('[role="alert"]').textContent = error?.message || 'The file could not be saved. Try again.';
           dialog.querySelector('[data-retry]').hidden = false;
         }
@@ -91,5 +111,5 @@ export function createPresentationMediaImport({ win, documentRef, getContext, is
     documentRef.body.append(dialog); dialog.showModal();
     await run();
   }
-  return { open };
+  return { open, paste };
 }

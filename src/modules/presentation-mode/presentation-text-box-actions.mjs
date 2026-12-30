@@ -27,7 +27,8 @@ export function createPresentationTextBoxActions(editor) {
     const width = clampTextBoxWidth(options.width || (isSymbol ? 14 : isMedia ? 34 : 30));
     const height = clampTextBoxHeight(options.height || (isSymbol ? 14 : isMedia ? 22 : 12));
     const position = clampTextBoxPosition(options.x ?? (isSymbol ? 46 : isMedia ? 34 : 56), options.y ?? (isSymbol ? 28 : isMedia ? 34 : 36), width, height);
-    const id = `${kind === "text" ? "textbox" : kind}-${Date.now()}`;
+    const suffix = options.pasted ? (win.crypto?.randomUUID?.() || Date.now()) : Date.now();
+    const id = `${kind === "text" ? "textbox" : kind}-${suffix}`;
     const field = editor.selection.getTextBoxField(id);
     const updatedAt = new Date().toISOString();
     const mediaFields =
@@ -56,6 +57,7 @@ export function createPresentationTextBoxActions(editor) {
             y: position.y,
             width,
             height,
+            ...(kind === "image" && options.mediaId ? imageBounds(options) : {}),
             fontSize,
             textColor,
             ...mediaFields,
@@ -82,15 +84,21 @@ export function createPresentationTextBoxActions(editor) {
       }),
       textOverrideUpdatedAt: markTextOverrideUpdatedAt(deck, currentSlide.id, field, updatedAt),
     }));
+    if (options.pasted && !editor.decks.getDeckForDate().textBoxes?.[currentSlide.id]?.some(box => box.id === id)) {
+      throw new Error("The paste could not be saved. Check available storage and try again.");
+    }
     state.activeShapeTarget = null;
     state.activeTextTarget = { field, infoId: "", slideId: currentSlide.id, textBoxId: id };
     editor.stage.render();
     editor.selection.focusActiveTextElement();
     if (kind === 'text') {
       const element = editor.selection.getActiveTextElement();
-      if (element?.select) element.select();
-      else if (element?.isContentEditable) {
+      if (element?.select) {
+        if (options.pasted) element.setSelectionRange(text.length, text.length);
+        else element.select();
+      } else if (element?.isContentEditable) {
         const range = documentRef.createRange(); range.selectNodeContents(element);
+        if (options.pasted) range.collapse(false);
         const selection = win.getSelection(); selection.removeAllRanges(); selection.addRange(range);
       }
     }

@@ -20,6 +20,6 @@ export function renderInsertGallery({ escapeHtml }) {
         <span class="presentation-insert-content-label"><strong>${label}</strong></span>
       </button>`).join('')}
     </div>
-    <p class="presentation-insert-local-note">Images and videos stay on this device.</p>
+    <p class="presentation-insert-local-note">Paste directly on the slide with ⌘V or Ctrl+V.<br>Images and videos stay on this device.</p>
   </div>`;
 }

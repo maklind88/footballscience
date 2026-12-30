@@ -18,6 +18,7 @@ import { createPresentationSlideEditing } from "./presentation-slide-editing.mjs
 import { createPresentationContextActions } from "./presentation-context-actions.mjs";
 import { createPresentationClicks } from "./presentation-clicks.mjs";
 import { createPresentationKeyboard } from "./presentation-keyboard.mjs";
+import { createPresentationPaste } from "./presentation-paste.mjs";
 import { createPresentationSlideDrag } from "./presentation-slide-drag.mjs";
 import { createPresentationEditorTools } from "./presentation-editor-tools.mjs";
 import { createPresentationPlayback } from "./presentation-playback.mjs";
@@ -179,6 +180,7 @@ export function createPresentationModeController(dependencies = {}) {
     documentRef.addEventListener("input", editor.text.handleInput);
     documentRef.addEventListener("change", editor.text.handleChange);
     documentRef.addEventListener("keydown", editor.keyboard.handleKeydown);
+    documentRef.addEventListener("paste", createPresentationPaste(editor));
     documentRef.addEventListener("dragstart", editor.drag.handleSlideDragStart);
     documentRef.addEventListener("dragover", editor.drag.handleSlideDragOver);
     documentRef.addEventListener("drop", editor.drag.handleSlideDrop);

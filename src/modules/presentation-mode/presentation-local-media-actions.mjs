@@ -1,5 +1,5 @@
 import { createPresentationMediaImport } from "./presentation-media-import.mjs";
-import { markInfoSlideFieldsUpdatedAt } from "./presentation-deck-defaults.mjs";
+import { markInfoSlideFieldsUpdatedAt, maxTextBoxesPerSlide } from "./presentation-deck-defaults.mjs";
 import {
   normalizeTextOverrides, markTextOverrideUpdatedAt, normalizeTextBoxes, normalizeInfoSlide,
 } from "./presentation-deck-normalization.mjs";
@@ -71,8 +71,32 @@ export function createPresentationLocalMediaActions(editor) {
       return;
     }
     const mediaName = getLocalMediaFileLabel(file, safeKind);
-    const mediaId = createLocalMediaId(safeKind, "media", file);
-    await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
+    // A paste owns a fresh attachment. Cancelling a slow save must never
+    // remove a shared file from an earlier slide or leave a new blob behind.
+    const pasteId = options.pasted && win.crypto?.randomUUID?.();
+    const mediaId = pasteId ? `${safeKind}-paste-${pasteId}` : createLocalMediaId(safeKind, "media", file);
+    const { dateValue, meetingType } = state;
+    let attaching = false;
+    try {
+      await persistLocalMediaAttachment(mediaId, safeKind, file, handle, ensureCurrent);
+      attaching = true;
+      insertMediaBox(safeKind, file, mediaId, mediaName, options);
+    } catch (error) {
+      if (pasteId) {
+        const attached = attaching && Object.values(editor.decks.getDeckForDate(dateValue, meetingType).textBoxes)
+          .some(boxes => boxes.some(box => box.mediaId === mediaId));
+        if (!attached) {
+          const attachment = localMediaAttachments.get(mediaId);
+          if (attachment?.url) win.URL.revokeObjectURL(attachment.url);
+          localMediaAttachments.delete(mediaId);
+          try { await localMediaStore.remove?.(mediaId); } catch { /* Keep the original import error. */ }
+        }
+      }
+      throw error;
+    }
+  }
+
+  function insertMediaBox(safeKind, file, mediaId, mediaName, options) {
     const slideRect = view.root?.querySelector('.presentation-slide')?.getBoundingClientRect();
     const ratio = options.dimensions?.width / options.dimensions?.height || 16 / 9;
     const canvasRatio = slideRect?.width / slideRect?.height || 16 / 9;
@@ -85,8 +109,9 @@ export function createPresentationLocalMediaActions(editor) {
       height,
       fontSize: "24",
       textColor: "#f8fafc",
-      x: (100 - width) / 2,
-      y: (100 - height) / 2,
+      x: (100 - width) / 2 + (options.offset || 0),
+      y: (100 - height) / 2 + (options.offset || 0),
+      pasted: options.pasted,
       ...localMediaFields(file, mediaId, mediaName),
     });
   }
@@ -174,18 +199,28 @@ export function createPresentationLocalMediaActions(editor) {
     return addLocalMediaTextBox(safeKind, file, selection.handle || null, options, ensureCurrent);
   }
 
+  function editableSlide() {
+    if (!state.isOpen || state.presenting || editor.access?.viewing() || editor.access?.canRender() === false) return null;
+    const slide = editor.model.buildModel().slides[state.slideIndex];
+    return slide && !slide.readOnly ? slide : null;
+  }
+
   const mediaImport = createPresentationMediaImport({
     win, documentRef,
     getContext: options => {
-      const slide = editor.model.buildModel().slides[state.slideIndex];
-      return state.isOpen && !state.presenting && slide && !slide.readOnly
-        ? { date: state.dateValue, meeting: state.meetingType, slideId: slide.id, ...options } : null;
+      const slide = editableSlide();
+      return slide ? { date: state.dateValue, meeting: state.meetingType, slideId: slide.id, session: view.meetingSession, ...options } : null;
     },
     isCurrent: context => {
-      const slide = editor.model.buildModel().slides[state.slideIndex];
-      return state.isOpen && !state.presenting && context.date === state.dateValue && context.meeting === state.meetingType
-        && slide?.id === context.slideId && !slide.readOnly
-        && (!context.textBoxId || editor.decks.getDeckForDate().textBoxes?.[context.slideId]?.some(box => box.id === context.textBoxId));
+      const slide = editableSlide();
+      if (!slide || context.session !== view.meetingSession || context.date !== state.dateValue ||
+          context.meeting !== state.meetingType || slide.id !== context.slideId) return false;
+      if (!context.infoSlideId && !context.textBoxId && slide.textBoxes.length >= maxTextBoxesPerSlide) {
+        throw new Error(`This slide already has ${maxTextBoxesPerSlide} objects. Remove one or use another slide.`);
+      }
+      return (
+        !context.textBoxId || editor.decks.getDeckForDate().textBoxes?.[context.slideId]?.some(box => box.id === context.textBoxId)
+      );
     },
     apply: usePickedLocalMedia,
     onDone: editor.selection.focusActiveTextElement,
@@ -195,5 +230,5 @@ export function createPresentationLocalMediaActions(editor) {
     return mediaImport.open(kind === 'video' ? 'video' : 'image', options);
   }
 
-  return { cacheLocalMediaAttachment, openLocalMediaPicker };
+  return { cacheLocalMediaAttachment, openLocalMediaPicker, pasteFiles: mediaImport.paste };
 }

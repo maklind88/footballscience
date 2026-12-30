@@ -146,6 +146,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function openVerified({ dateValue, meetingType }, options) {
+    view.meetingSession = Symbol();
     view.slideFinder?.close();
     view.cancelDatePicker?.();
     editor.player.playbackSession.reset();

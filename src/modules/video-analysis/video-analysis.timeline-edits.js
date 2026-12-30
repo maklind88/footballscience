@@ -12,8 +12,9 @@ import { staffTimelineClips, canChangeTag } from "./timeline/timeline.staff.js";
 import { toApiClipPayload } from "./services/clipInstanceService.js";
 import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { eventElement } from "./video-analysis.dom-events.js";
-import { selectedTimelineRowKeys } from "./timeline/timeline.selection.js";
-import { normalizeTimelineLaneMode } from "./services/timelineService.js";
+import { selectedRowsForDeletion } from "./timeline/timeline.selection.js";
+import { runtime, visibleTimelineLanes } from "./video-analysis.context.js";
+import { sameTagSession } from "./services/pendingTagOutcome.js";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { shouldIgnoreShortcutTarget } from "./services/codingTemplateService.js";
 
@@ -91,6 +92,7 @@ function removeArchivedClipIdsFromState(state = {}, clipIds = [], options = {}) 
     timeline: {
       ...(state.timeline || {}),
       selectedClipIds: timelineClipSelection,
+      rowSelection: null,
       editorOpen: timelineClipSelection.length === 1 ? Boolean(state.timeline?.editorOpen) : false,
       pendingArchiveClipIds,
       navigationAnchor: options.navigationAnchor || state.timeline?.navigationAnchor || null,
@@ -128,6 +130,24 @@ export function afterLibraryArchive(state, id) {
   };
 }
 
+function currentSession(run, before) {
+  return runtime === run && sameTagSession(before, run.store.getState());
+}
+
+async function changeArchiveBatches(run, before, ids, action, completed = []) {
+  // Match a single database patch per request so Undo covers exactly the acknowledged batches.
+  for (let i = 0; i < ids.length; i += 100) {
+    if (!currentSession(run, before) || !run.store.getState().canEdit) throw new Error("Timeline access changed.");
+    const batch = ids.slice(i, i + 100);
+    const restore = action === "restore";
+    const result = restore ? await run.clips.restoreMany(batch) : await run.clips.archiveMany(batch);
+    const confirmed = new Set(restore ? result.restoredIds : result.archivedIds);
+    const saved = batch.filter(id => confirmed.has(id));
+    completed.push(...saved);
+    if (saved.length !== batch.length) throw new Error("Not all timeline changes were confirmed.");
+  }
+}
+
 export async function archiveTimelineClips(context = {}, clipIds = [], options = {}) {
   const run = ensureRuntime(context);
   const ids = uniqueClipIds(clipIds);
@@ -136,13 +156,16 @@ export async function archiveTimelineClips(context = {}, clipIds = [], options =
     return false;
   }
   const stateBeforeArchive = run.store.getState();
-  const archivedClips = ids.map((id) => clipByIdFromState(stateBeforeArchive, id)).filter(Boolean);
-  const editable = new Set(staffTimelineClips(stateBeforeArchive).filter(clip => canChangeTag(stateBeforeArchive, clip)).map(clip => clip.id));
-  if (ids.some(id => !editable.has(id))) {
+  const editable = new Map(staffTimelineClips(stateBeforeArchive).filter(clip => canChangeTag(stateBeforeArchive, clip)).map(clip => [clip.id, clip]));
+  if (!stateBeforeArchive.canEdit || ids.some(id => !editable.has(id))) {
     run.store.setState({ message: "Only your own visible tags can be deleted." });
     return false;
   }
   const navigationAnchor = deletedTimelineNavigationAnchor(stateBeforeArchive, ids);
+  const completed = [];
+  const recordArchive = state => pushTimelineHistory(state, {
+    type: "archive", clipIds: completed, clips: completed.map(id => editable.get(id)),
+  });
   try {
     run.store.update((state) => ({
       ...removeArchivedClipIdsFromState(state, ids, { ...options, navigationAnchor }),
@@ -150,8 +173,11 @@ export async function archiveTimelineClips(context = {}, clipIds = [], options =
       message: ids.length === 1 ? "Deleting timeline tag." : `Deleting ${ids.length} timeline tags.`,
       error: "",
     }));
-    if (ids.length === 1) await run.clips.archive(ids[0]);
-    else await run.clips.archiveMany(ids);
+    if (ids.length === 1) {
+      await run.clips.archive(ids[0]);
+      completed.push(ids[0]);
+    } else await changeArchiveBatches(run, stateBeforeArchive, ids, "archive", completed);
+    if (!currentSession(run, stateBeforeArchive)) return false;
     run.store.update((state) => ({
       ...removeArchivedClipIdsFromState(state, ids, { ...options, navigationAnchor }),
       status: "ready",
@@ -159,13 +185,13 @@ export async function archiveTimelineClips(context = {}, clipIds = [], options =
       error: "",
     }));
     await loadClips();
-    run.store.update((state) => pushTimelineHistory(
-      removePendingArchiveClipIdsFromState(state, ids),
-      { type: "archive", clipIds: ids, clips: archivedClips }
-    ));
+    if (!currentSession(run, stateBeforeArchive)) return false;
+    run.store.update(state => recordArchive(removePendingArchiveClipIdsFromState(state, ids)));
     return true;
   } catch (error) {
-    const errorMessage = error.message || "Could not delete timeline tag.";
+    if (!currentSession(run, stateBeforeArchive)) return false;
+    const progress = completed.length ? `${completed.length} of ${ids.length} tags deleted. Undo restores them. ` : "";
+    const errorMessage = progress + (error.message || "Could not delete timeline tag.");
     run.store.update((state) => ({
       ...removePendingArchiveClipIdsFromState(state, ids),
       status: "loading-clips",
@@ -173,8 +199,9 @@ export async function archiveTimelineClips(context = {}, clipIds = [], options =
       error: errorMessage,
     }));
     await loadClips();
+    if (!currentSession(run, stateBeforeArchive)) return false;
     run.store.update((state) => ({
-      ...state,
+      ...(completed.length ? recordArchive(state) : state),
       status: "error",
       message: "",
       error: errorMessage,
@@ -259,7 +286,8 @@ export async function undoTimelineAction(context = {}) {
     run.store.update((current) => ({ ...current, status: "saving-clip", error: "", message: "Undoing timeline change." }));
     let selectedClipIds = [];
     if (entry.type === "archive") {
-      await run.clips.restoreMany(entry.clipIds || []);
+      await changeArchiveBatches(run, currentState, entry.clipIds || [], "restore");
+      if (!currentSession(run, currentState)) return false;
       selectedClipIds = uniqueClipIds(entry.clipIds || []);
     } else if (entry.type === "merge") {
       await run.clips.restoreMany(entry.sourceClipIds || []);
@@ -281,6 +309,7 @@ export async function undoTimelineAction(context = {}) {
       throw new Error("This timeline action cannot be undone.");
     }
     await loadClips();
+    if (!currentSession(run, currentState)) return false;
     run.store.update((current) => {
       const popped = popTimelineHistory(current).state;
       return {
@@ -303,6 +332,7 @@ export async function undoTimelineAction(context = {}) {
     });
     return true;
   } catch (error) {
+    if (!currentSession(run, currentState)) return false;
     run.store.update((current) => ({
       ...current,
       status: "error",
@@ -332,8 +362,8 @@ function timelineDeleteEventTarget(event = {}, context = {}) {
 
 function timelineDeleteIntent(event = {}, state = {}, context = {}) {
   const target = timelineDeleteEventTarget(event, context);
-  const pickedRows = selectedTimelineRowKeys(state.timeline, normalizeTimelineLaneMode(state.timeline?.laneMode));
-  if (pickedRows?.size > 1 && !target?.closest?.(".video-analysis-timeline-module [data-video-analysis-seek]")) return null;
+  const selection = selectedRowsForDeletion(state);
+  if (selection) return { type: "rows", ...selection };
   const categoryButton = target?.closest?.("[data-video-analysis-timeline-category]");
   if (categoryButton) {
     if (categoryButton.dataset.videoAnalysisPlaylistRow) return null;
@@ -364,6 +394,45 @@ function timelineDeleteIntent(event = {}, state = {}, context = {}) {
   return null;
 }
 
+function rowsStillMatch(state, selection) {
+  if (selectedRowsForDeletion(state)?.rows !== selection.rows) return false;
+  const lanes = new Map(visibleTimelineLanes(state).lanes.map(lane => [lane.id, lane]));
+  return selection.rows.every(row => {
+    const lane = lanes.get(row.key);
+    if (!lane || lane.playlistRow || lane.clips.length !== row.clipIds.length) return false;
+    const ids = new Set(row.clipIds);
+    return lane.clips.every(clip => ids.has(clip.id));
+  });
+}
+
+export async function deleteSelectedTimelineRows(context, selection) {
+  const run = ensureRuntime(context);
+  const before = run.store.getState();
+  if (!before.canEdit || !selection?.clipIds.length || before.timeline.pendingArchiveClipIds?.length) return;
+  const { rows, clipIds } = selection;
+  const owned = new Set(staffTimelineClips(before).filter(clip => canChangeTag(before, clip)).map(clip => clip.id));
+  if (clipIds.some(id => !owned.has(id))) {
+    run.store.setState({ message: "Only your own visible tags can be deleted." });
+    return;
+  }
+  const confirmed = await confirmPlatformAction({
+    eyebrow: "Video Analysis",
+    title: `Delete ${rows.length} selected rows?`,
+    message: `${clipIds.length} unique tag${clipIds.length === 1 ? "" : "s"} will be archived. You can undo this in one step.`,
+    confirmLabel: "Delete rows",
+    tone: "danger",
+    win: context.win || window,
+  });
+  if (!confirmed) return;
+  const current = run.store.getState();
+  if (!current.canEdit || !currentSession(run, before) || current.activeAnalysisRoomTab !== "fs-player") return;
+  if (!rowsStillMatch(current, selection)) {
+    run.store.setState({ message: "The timeline changed. Select the rows again." });
+    return;
+  }
+  await archiveTimelineClips(context, clipIds, { clearCategory: true });
+}
+
 function confirmTimelineCategoryDelete(intent = {}, context = {}) {
   const count = intent.clipIds?.length || 0;
   if (!count) return Promise.resolve(false);
@@ -380,11 +449,17 @@ function confirmTimelineCategoryDelete(intent = {}, context = {}) {
 export function deleteTimelineSelectionByKeyboard(event = {}, context = {}) {
   const run = ensureRuntime(context);
   const state = run.store.getState();
-  if (state.activeAnalysisRoomTab !== "fs-player" || !isTimelineDeleteKey(event) || shouldIgnoreShortcutTarget(event.target)) return false;
+  if (!state.canEdit || state.activeAnalysisRoomTab !== "fs-player" || !isTimelineDeleteKey(event)
+    || event.repeat || event.isComposing || event.defaultPrevented || shouldIgnoreShortcutTarget(event.target)
+    || event.target?.closest?.('dialog, [role="dialog"], [role="alertdialog"], [role="textbox"]')) return false;
   const intent = timelineDeleteIntent(event, state, context);
   if (!intent) return false;
   event.preventDefault?.();
   event.stopPropagation?.();
+  if (intent.type === "rows") {
+    void deleteSelectedTimelineRows(context, intent);
+    return true;
+  }
   if (intent.type === "category") {
     void confirmTimelineCategoryDelete(intent, context).then((confirmed) => {
       if (!confirmed) return;

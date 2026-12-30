@@ -25,9 +25,9 @@ import { clipMiniGamePrincipleLabels } from "../services/miniGamePrincipleServic
 import { formatClipEditorTime } from "./timeline.clip-editor.renderer.js";
 import { timelineClipHitInsets } from "./timeline.clip-targets.js";
 import { orderTimelineLanes } from "./timeline.row-order.js";
-import { renderStaffPicker, staffLanes, staffTimelineClips } from "./timeline.staff.js";
+import { canChangeTag, renderStaffPicker, staffLanes, staffTimelineClips } from "./timeline.staff.js";
 import { trainingRows } from "../components/TrainingPlan.js";
-import { timelineReviewPlan, selectedTimelineRowKeys } from "./timeline.selection.js";
+import { timelineReviewPlan, selectedTimelineRowKeys, selectedRowsForDeletion } from "./timeline.selection.js";
 import { observationButton } from "../components/MomentObservations.js";
 import { playerHeaderIcon } from "../components/playerHeaderIcons.js";
 
@@ -323,6 +323,9 @@ function reviewActions(state, clips, visible) {
   const count = selected.length;
   const summary = `${situationCount} ${situationCount === 1 ? "situation" : "situations"} · ${tagCount} ${tagCount === 1 ? "tag" : "tags"} · ${total} video`;
   const skip = state.timeline?.skipRepeats && count > unique.length;
+  const deletion = state.canEdit && selectedRowsForDeletion(state);
+  const canDelete = deletion && !state.timeline.pendingArchiveClipIds?.length
+    && selected.every(clip => canChangeTag(state, clip));
   return `<div class="fs-review-actions" role="group" aria-label="Selected clips">
     <strong class="fs-review-stats${count ? " is-selected" : ""}" role="status"
       title="${count ? "Selected" : "Visible"}: ${summary}">${count ? "Selected: " : ""}${summary}</strong>
@@ -332,6 +335,9 @@ function reviewActions(state, clips, visible) {
       ${playerHeaderIcon("play")}<span>Review${count > unique.length ? " " + (skip ? unique.length : count) : ""}</span>
     </button>
     ${count === 1 ? observationButton(state, true) : ""}
+    ${canDelete ? `<button type="button" data-fs-delete-rows title="Delete ${deletion.rows.length} selected rows" aria-label="Delete ${deletion.rows.length} selected rows" aria-haspopup="dialog">
+      ${playerHeaderIcon("trash2")}
+    </button>` : ""}
     <button type="button" data-video-analysis-timeline-clear-selection title="Clear selection" aria-label="Clear selection" ${count ? "" : "disabled"}>
       ${playerHeaderIcon("x")}
     </button>

@@ -9,8 +9,8 @@ const rows = "#analysisRoomWorkspace [data-video-analysis-row-key]";
 const label = (page, name) => page.locator(`#analysisRoomWorkspace [data-video-analysis-row-drag="Sub-phase / ${name}"]`);
 const order = page => page.locator(rows).evaluateAll(elements => elements.map(row => row.dataset.videoAnalysisRowKey));
 
-async function open(page, count = 4) {
-  await page.addInitScript(count => {
+async function open(page, count = 4, mixedOwners = false) {
+  await page.addInitScript(({ count, mixedOwners }) => {
     const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152", videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
     const names = ["Build Up", "High Press", "Finishing Phase", "Throw-ins"];
     window.__videoAnalysisSmokeClips = Array.from({ length: count }, (_, i) => ({
@@ -24,7 +24,11 @@ async function open(page, count = 4) {
       videoRef: { durationMs: 120000, displayName: "Row order preview" },
       timeline: { laneMode: "all", zoom: 1, playheadMs: 0, selectedClipIds: [], history: [] },
     };
-  }, count);
+    if (mixedOwners) {
+      Object.assign(window.__videoAnalysisSmokeClips[1], { created_by: "other-coach", visibility: "team" });
+      window.__videoAnalysisInitialState.timeline.staffIds = [];
+    }
+  }, { count, mixedOwners });
   await page.goto("/qa/video-analysis-browser-smoke.html?row-order=1");
   await expect(page.locator(rows)).toHaveCount(count);
   await label(page, "High Press").hover({ trial: true });
@@ -93,6 +97,134 @@ test("CMD click and reverse drag add rows without reordering, seeking or saving 
   expect(await order(page)).toEqual(original);
   await expect(page.locator("[data-video-analysis-clip-editor]")).toHaveCount(0);
   expect(await page.evaluate(() => window.__videoAnalysisRequests.filter(request => request.action?.startsWith("save-")))).toEqual([]);
+});
+
+const batchIds = (page, action) => page.evaluate(action => window.__videoAnalysisRequests
+  .filter(request => request.action === action).map(request => request.body.ids), action);
+
+async function undoRows(page, letToastExpire = false) {
+  await expect(page.locator("[data-video-analysis-timeline-undo]")).toBeEnabled();
+  await page.locator("[data-video-analysis-player-settings]").click();
+  if (letToastExpire) {
+    await page.clock.fastForward(2000);
+    await expect(page.locator("[data-video-analysis-timeline-undo]")).toBeVisible();
+  }
+  await page.locator("[data-video-analysis-timeline-undo]").click();
+}
+
+test("multi-row Delete can be cancelled and the trash button archives overlapping rows only once", async ({ page }) => {
+  await page.clock.install();
+  await open(page, 5);
+  const original = await order(page);
+  for (const name of ["Build Up", "High Press", "Player 04"]) {
+    await page.locator(rows + " .video-analysis-lane__label").filter({ hasText: name }).click({ modifiers: ["Meta"] });
+  }
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".platform-confirm-dialog")).toContainText("Delete 3 selected rows?");
+  await expect(page.locator(".platform-confirm-message")).toContainText("3 unique tags");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.locator(".platform-confirm-dialog")).toHaveCount(0);
+  expect(await batchIds(page, "archive-clips")).toEqual([]);
+  await page.getByRole("button", { name: "Delete 3 selected rows" }).click();
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(page.locator(rows)).toHaveCount(2);
+  expect((await batchIds(page, "archive-clips")).flat().sort()).toEqual(["clip-0", "clip-1", "clip-4"]);
+  await expect(page.locator("[data-fs-delete-rows]")).toHaveCount(0);
+  await undoRows(page, true);
+  await expect.poll(() => order(page)).toEqual(original);
+  expect((await batchIds(page, "restore-clips")).flat().sort()).toEqual(["clip-0", "clip-1", "clip-4"]);
+});
+
+test("multi-row modifier drag and Backspace delete the range, not just the last focused row", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 767 });
+  await open(page);
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  await beginRange(page, label(page, "Throw-ins"), label(page, "High Press"), modifier);
+  await expect(page.locator(rows + ".is-row-range-preview")).toHaveCount(2);
+  await page.mouse.up();
+  await page.keyboard.up(modifier);
+  await expect(page.locator("[data-fs-delete-rows]")).toBeVisible();
+  await page.keyboard.press("Backspace");
+  await expect(page.locator(".platform-confirm-dialog")).toContainText("Delete 2 selected rows?");
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect.poll(() => batchIds(page, "archive-clips").then(ids => ids.flat().sort())).toEqual(["clip-1", "clip-3"]);
+  await expect(label(page, "Build Up")).toBeVisible();
+  await expect(label(page, "Finishing Phase")).toBeVisible();
+});
+
+test("multi-row deletion through Settings in Code mode excludes toggled-off rows", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Code mode", exact: true }).click();
+  for (const name of ["Build Up", "High Press", "Throw-ins", "Build Up"]) {
+    await label(page, name).click({ modifiers: ["ControlOrMeta"] });
+  }
+  await page.locator("[data-video-analysis-player-settings]").click();
+  await page.locator("[data-video-analysis-timeline-delete-selection]").click();
+  await expect(page.locator(".platform-confirm-dialog")).toContainText("Delete 2 selected rows?");
+  await page.locator("[data-platform-confirm-ok]").click();
+  await expect(page.locator(rows)).toHaveCount(2);
+  expect((await batchIds(page, "archive-clips")).flat().sort()).toEqual(["clip-1", "clip-3"]);
+});
+
+test("multi-row deletion never archives another coach's tags or silently deletes a subset", async ({ page }) => {
+  await open(page, 4, true);
+  await label(page, "High Press").click({ modifiers: ["Meta"] });
+  await label(page, "Build Up").click({ modifiers: ["Meta"] });
+  await expect(page.locator("[data-fs-delete-rows]")).toHaveCount(0);
+  await page.keyboard.press("Delete");
+  await expect(page.getByText("Only your own visible tags can be deleted.")).toBeVisible();
+  await expect(page.locator(".platform-confirm-dialog")).toHaveCount(0);
+  expect(await batchIds(page, "archive-clips")).toEqual([]);
+  expect(await batchIds(page, "archive-clip")).toEqual([]);
+});
+
+async function openImportedRows(page, interrupt = false) {
+  await page.addInitScript(interrupt => {
+    const matchId = "2a4e615e-f3e7-4fc7-bb70-a02db63c9152", videoId = "26c70a43-5ee1-43f7-9e56-8e1c1be3a725";
+    window.__videoAnalysisSmokeClips = Array.from({ length: 502 }, (_, i) => ({
+      id: `tag-${i}`, match_id: matchId, video_id: videoId, phase: "In Possession",
+      sub_phase: i ? "Tag" : "Build Up", tags: i ? [i % 2 ? "IP.3 | Creating" : "IP.4 | Finishing"] : [],
+      metadata: i ? { source: "sportscode-xml", clipKind: "tag" } : {}, outcome: "Neutral",
+      start_ms: i * 10000, end_ms: i * 10000 + 5000, players: [], descriptors: [],
+    }));
+    window.__videoAnalysisInitialState = {
+      view: "workspace", activeAnalysisRoomTab: "fs-player", match: { id: matchId }, video: { id: videoId, match_id: matchId },
+      source: { id: "source-1", match_id: matchId, video_id: videoId },
+      videoRef: { durationMs: 7200000 }, timeline: { laneMode: "all", selectedClipIds: [], history: [] },
+    };
+    let batch = 0;
+    if (interrupt) window.__videoAnalysisSmokeRequest = url => {
+      if (url.searchParams.get("action") === "archive-clips" && ++batch === 2) {
+        return Response.json({ ok: false, reason: "Interrupted" }, { status: 400 });
+      }
+    };
+  }, interrupt);
+  await page.goto("/qa/video-analysis-browser-smoke.html");
+  await expect(page.locator('[data-video-analysis-timeline-clip-count="502"]')).toBeVisible();
+  for (const name of ["IP.3", "IP.4"]) {
+    await page.locator(rows + " .video-analysis-lane__label").filter({ hasText: name }).click({ modifiers: ["Meta"] });
+  }
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".platform-confirm-message")).toContainText("501 unique tags");
+  await page.locator("[data-platform-confirm-ok]").click();
+}
+
+test("multi-row XML selection over 500 tags deletes and restores in one step", async ({ page }) => {
+  await openImportedRows(page);
+  await undoRows(page);
+  await expect(page.locator('[data-video-analysis-timeline-clip-count="502"]')).toBeVisible();
+  const saved = await batchIds(page, "archive-clips");
+  expect(saved.every(batch => batch.length <= 500)).toBeTruthy();
+  expect(saved.flat().sort()).toEqual(Array.from({ length: 501 }, (_, i) => `tag-${i + 1}`).sort());
+  expect(await batchIds(page, "restore-clips")).toEqual(saved);
+});
+
+test("multi-row interrupted deletion can undo the confirmed batch", async ({ page }) => {
+  await openImportedRows(page, true);
+  await expect(page.getByText("100 of 501 tags deleted", { exact: false })).toBeVisible();
+  await undoRows(page);
+  await expect(page.locator('[data-video-analysis-timeline-clip-count="502"]')).toBeVisible();
+  expect(await batchIds(page, "restore-clips")).toEqual((await batchIds(page, "archive-clips")).slice(0, 1));
 });
 
 test("drag moves the whole row, persists after reload and leaves clip times untouched", async ({ page }, testInfo) => {

@@ -2,6 +2,7 @@ import { timelineSelectedClipIds, clipsForTimelineSelection } from "../services/
 import { staffTimelineClips } from "./timeline.staff.js";
 import { getClipStartMs, getClipEndMs } from "./timeline.selectors.js";
 import { clipSituations, situationStats } from "../services/clipSituations.js";
+import { normalizeTimelineLaneMode } from "./timeline.service.js";
 
 // Use the current staff/exercise projection. A remote removal must not be
 // resurrected from the row snapshot saved when the selection was made.
@@ -74,6 +75,15 @@ function activeRowSelection(timeline, laneMode) {
 export function selectedTimelineRowKeys(timeline, laneMode) {
   const selection = activeRowSelection(timeline, laneMode);
   return selection ? new Set(selection.rows.map(row => row.key)) : null;
+}
+
+export function selectedRowsForDeletion(state) {
+  const timeline = state.timeline;
+  const selection = activeRowSelection(timeline, normalizeTimelineLaneMode(timeline?.laneMode));
+  if (!selection || selection.rows.length < 2) return null;
+  // Only explicitly selected rows count, not extra clips selected for review or a focused button.
+  const clipIds = [...new Set(selection.rows.flatMap(row => row.clipIds))];
+  return { rows: selection.rows, clipIds };
 }
 
 export function selectTimelineRows(state, rows, { laneMode, toggle = false, extend = toggle } = {}) {

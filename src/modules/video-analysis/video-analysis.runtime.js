@@ -347,6 +347,11 @@ export function scheduleToastDismiss(context = {}, state = {}) {
   run.toastDismissTimer = winRef.setTimeout(() => {
     run.toastDismissTimer = null;
     run.toastDismissMessage = "";
+    // Clearing the toast repaints the player and would close Settings while choosing Undo.
+    if (runtime === run && getRoot(context)?.querySelector('[data-video-analysis-player-settings][aria-expanded="true"]')) {
+      scheduleToastDismiss(context, run.store.getState());
+      return;
+    }
     run.store.update((current) => {
       if (current.message !== message || current.error) return current;
       return { ...current, message: "" };

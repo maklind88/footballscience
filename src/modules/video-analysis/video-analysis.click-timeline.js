@@ -7,14 +7,14 @@ import {
 } from "./services/clipEditingService.js";
 import { trimSelectedClipByKeyboard } from "./video-analysis.clip-trim.js";
 import {
-  mergeTimelineSelection, archiveTimelineClips, undoTimelineAction,
+  mergeTimelineSelection, archiveTimelineClips, deleteSelectedTimelineRows, undoTimelineAction,
 } from "./video-analysis.timeline-edits.js";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { selectedClipFromPresentationSources, addClipsToPresentation } from "./video-analysis.clip-preview.js";
 import { timelineClipEditor } from "./video-analysis.runtime.js";
 import { seekVideoToMs } from "./services/videoPlaybackService.js";
 import { activeVideoTimeFromMatchMs } from "./services/mediaProductionService.js";
-import { selectTimelineGroup, selectTimelineRows } from "./timeline/timeline.selection.js";
+import { selectedRowsForDeletion, selectTimelineGroup, selectTimelineRows } from "./timeline/timeline.selection.js";
 import { loadClips } from "./video-analysis.clip-list.js";
 import {
   categoryPayloadFromButton, findTimelineCategoryClips, selectTimelineCategoryClip,
@@ -69,8 +69,13 @@ export function handleTimelineClick({ event, target, context, run }) {
     void mergeTimelineSelection(context);
     return true;
   }
-  if (target.closest("[data-video-analysis-timeline-delete-selection]")) {
+  if (target.closest("[data-fs-delete-rows], [data-video-analysis-timeline-delete-selection]")) {
     const state = run.store.getState();
+    const selection = selectedRowsForDeletion(state);
+    if (target.closest("[data-fs-delete-rows]") || (selection && !state.timeline.rowSelection.individual.length)) {
+      void deleteSelectedTimelineRows(context, selection);
+      return true;
+    }
     const clipIds = timelineSelectedClipIds(state);
     if (!clipIds.length) return true;
     void confirmPlatformAction({

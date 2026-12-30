@@ -18,7 +18,7 @@ function setup({ ownerId = owner.id, account = rawOwner, beforeWrite, readResult
   let current = null;
   const reads = [];
   const writes = [];
-  async function request(actor, method = "GET", body) {
+  async function request(actor, method = "GET", body, url = "/api/support-reports") {
     const handler = createSupportReportsHandler({
       readActor: async () => actor,
       getOwnerId: () => ownerId,
@@ -40,7 +40,7 @@ function setup({ ownerId = owner.id, account = rawOwner, beforeWrite, readResult
       },
     });
     const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), {
-      method, url: "/api/support-reports", headers: actor ? { authorization: "Bearer synthetic" } : {},
+      method, url, headers: actor ? { authorization: "Bearer synthetic" } : {},
     });
     const res = {
       headers: {},
@@ -172,4 +172,39 @@ test("A full support inbox never discards unread reports to acknowledge a new de
   });
   expect((await request(staff, "POST", incident())).statusCode).toBe(503);
   expect(writes).toEqual([]);
+});
+
+test("Only the verified owner can send a standalone support test or request test reports", async () => {
+  const { request, writes } = setup();
+  const probe = { requestId: randomUUID(), issues: ["test"] };
+  for (const actor of [staff, { ...owner, id: randomUUID() }, { ...owner, canPreviewWorkspaces: false }]) {
+    expect((await request(actor, "POST", probe)).statusCode).toBe(403);
+    expect((await request(actor, "GET", undefined, "/api/support-reports?includeTests=1")).statusCode).toBe(403);
+  }
+  for (const issues of [["test", "sync"], ["sync", "test"]]) {
+    expect((await request(owner, "POST", { ...probe, issues })).statusCode).toBe(400);
+  }
+  expect(writes).toEqual([]);
+});
+
+test("A support test survives retry and is visible only to clients that opt in", async () => {
+  const { request, writes } = setup();
+  const regular = await request(staff, "POST", incident());
+  expect(regular.statusCode).toBe(200);
+  const probe = { requestId: randomUUID(), issues: ["test"] };
+  const sent = await request(owner, "POST", probe);
+  expect(sent.statusCode).toBe(200);
+  expect(sent.payload).toEqual({ ok: true, report: {
+    id: expect.stringMatching(/^[a-f0-9]{64}$/), issues: ["test"], createdAt: expect.any(String),
+  } });
+  expect((await request(owner, "POST", probe)).payload).toEqual(sent.payload);
+  expect(writes).toHaveLength(2);
+  const regularRow = { ...regular.payload.report, read: false };
+  const probeRow = { ...sent.payload.report, read: false };
+  const inbox = await request(owner, "GET", undefined, "/api/support-reports?includeTests=1");
+  expect(inbox.payload.reports).toHaveLength(2);
+  expect(inbox.payload.reports).toEqual(expect.arrayContaining([regularRow, probeRow]));
+  expect((await request(owner)).payload.reports).toEqual([regularRow]);
+  expect((await request(owner, "GET", undefined, "/api/support-reports?includeTests=0")).payload.reports)
+    .toEqual([regularRow]);
 });

@@ -13,8 +13,9 @@ const key = "fs-support-reports-v1";
 const categories = ["save", "sync", "periodReview", "libraryReview", "offline"];
 const uuid = value => typeof value === "string" && value.trim() === value && isUuid(value);
 const validId = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-const validIssues = list => Array.isArray(list) && list.length > 0 && list.length <= categories.length
-  && new Set(list).size === list.length && list.every(issue => categories.includes(issue));
+const isTest = list => Array.isArray(list) && list.length === 1 && list[0] === "test";
+const validIssues = list => isTest(list) || (Array.isArray(list) && list.length > 0 && list.length <= categories.length
+  && new Set(list).size === list.length && list.every(issue => categories.includes(issue)));
 const validReport = row => row && Object.keys(row).length === 4 && validId(row.id) && validIssues(row.issues)
   && typeof row.read === "boolean" && typeof row.createdAt === "string"
   && new Date(row.createdAt).toISOString() === row.createdAt;
@@ -49,6 +50,7 @@ async function inbox({ ownerId, actor, method, body, readRecord, writeRecord }) 
       // A retry after a lost response must not create a duplicate or reset the owner's read state.
       if (report) return JSON.stringify(report.issues) === JSON.stringify(body.issues) ? { report } : { error: 409 };
       if (rows.length >= 2000) {
+        if (isTest(body.issues)) return null;
         const oldestRead = rows.findLastIndex(row => row.read);
         if (oldestRead < 0) return null;
         rows.splice(oldestRead, 1);
@@ -94,12 +96,16 @@ function createSupportReportsHandler({
       if (method === "POST") {
         if (!body || Object.keys(body).length !== 2 || !uuid(body.requestId) || !validIssues(body.issues))
           return fail(400, "Invalid report.");
+        if (isTest(body.issues) && (!isOwner(actor) || actor.id !== ownerId)) return fail(403, "Owner required.");
         if (!activeOwner(await readOwner(ownerId), ownerId)) return fail(503);
       }
       if (method === "PATCH" && (!body || Object.keys(body).length !== 1 || !validId(body.id)))
         return fail(400, "Invalid report.");
       const result = await inbox({ ownerId, actor, method, body, readRecord, writeRecord });
       if (!result || result.error) return fail(result?.error || 503);
+      // Older open tabs reject an entire inbox if one report category is unfamiliar.
+      if (method === "GET" && new URL(req.url, "https://footballscience.xyz").searchParams.get("includeTests") !== "1")
+        result.reports = result.reports.filter(row => !isTest(row.issues));
       if (method === "POST") {
         // Retrying a delivery must not reveal when the owner read it.
         const { id, issues, createdAt } = result.report;

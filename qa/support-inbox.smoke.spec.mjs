@@ -45,10 +45,10 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
       ok: true, canPreviewWorkspaces: id === owner,
       user: { id, role, status: "active", appMetadataRole: role, teamId: "team-ncc-first", clubId: "club-ncc" },
     } }));
-    await client.route("**/api/support-reports", async route => {
+    await client.route("**/api/support-reports**", async route => {
       const request = route.request();
       const req = Object.assign(Readable.from([request.postData() || ""]), {
-        url: "/api/support-reports", headers: request.headers(), method: request.method(),
+        url: request.url(), headers: request.headers(), method: request.method(),
       });
       const res = { setHeader() {}, end(value) { this.body = value; } };
       await handler(req, res);
@@ -90,10 +90,23 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
     await admin.locator(".coach-tools-dialog").screenshot({ path: info.outputPath("owner-support.png") });
     await inbox.getByRole("button", { name: "Mark as read " + ref }).click();
     await expect(inbox.locator("summary")).toHaveText("Support reports");
-    await expect(inbox.getByRole("button")).toHaveCount(0);
+    await expect(inbox.getByRole("button", { name: /Mark as read/ })).toHaveCount(0);
     expect(record.revision).toBe(2);
     expect(JSON.parse(record.value)).toMatchObject([{ read: true }]);
     await expect(warning).toContainText("Sync failed");
+    const sendTest = inbox.getByRole("button", { name: "Send test report" });
+    await sendTest.evaluate(button => { button.click(); button.click(); });
+    await expect(inbox.locator("summary")).toContainText("1 new");
+    await expect(bell).toHaveAttribute("data-unread", "");
+    const delivered = inbox.locator("article").filter({ hasText: "Test report" });
+    await expect(delivered).toHaveCount(1);
+    const testRef = (await delivered.innerText()).match(/#[0-9A-F]{8}/)[0];
+    await expect(inbox).toContainText("Test report " + testRef + " delivered.");
+    expect(record.revision).toBe(3);
+    await admin.keyboard.press("Escape");
+    await bell.click();
+    await expect(delivered.getByRole("button", { name: "Mark as read " + testRef })).toBeVisible();
+    expect(JSON.parse(record.value)).toMatchObject([{ read: false, issues: ["test"] }, { read: true, issues: ["sync"] }]);
     await admin.evaluate(() => {
       const store = window.platformAuthStore;
       store.canPreviewWorkspaces = () => false;

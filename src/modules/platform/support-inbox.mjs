@@ -10,7 +10,11 @@ export function createSupportInbox({ dialog, scope, onChange }) {
   const list = doc.createElement("div");
   const status = doc.createElement("div");
   status.setAttribute("aria-live", "polite");
-  inbox.append(summary, status, list);
+  const test = doc.createElement("button");
+  test.type = "button";
+  test.textContent = "Send test report";
+  test.onclick = () => refresh(true, "", true);
+  inbox.append(summary, status, list, test);
   const identity = () => {
     const store = win.platformAuthStore;
     const user = store?.getCurrentUser?.();
@@ -27,6 +31,7 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     list.replaceChildren();
     status.replaceChildren();
     summary.textContent = "";
+    test.hidden = true;
   }
 
   function draw(rows) {
@@ -38,7 +43,7 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     for (const row of [...unread, ...rows.filter(row => row.read).slice(0, 20)]) {
       const item = doc.createElement("article");
       const title = doc.createElement("strong");
-      title.textContent = row.issues.map(issue => supportIssues[issue]).join(" · ");
+      title.textContent = row.issues[0] === "test" ? "Test report" : row.issues.map(issue => supportIssues[issue]).join(" · ");
       const meta = doc.createElement("small");
       meta.textContent = reportReference(row.id) + " · " +
         new Date(row.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -57,8 +62,9 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     if (focus) (list.querySelector('[data-report="' + focus + '"]') || summary).focus({ preventScroll: true });
   }
 
-  async function refresh(force = false, id = "") {
+  async function refresh(force = false, id = "", sendTest = false) {
     const key = identity();
+    if ((sendTest || id) && (!key || key !== state?.key)) return;
     if (key !== state?.key) {
       clear();
       if (!key) return;
@@ -77,6 +83,11 @@ export function createSupportInbox({ dialog, scope, onChange }) {
     inbox.querySelectorAll("button").forEach(button => { button.disabled = true; });
     try {
       let rows;
+      let receipt;
+      if (sendTest) {
+        active.testRequestId ||= win.crypto.randomUUID();
+        receipt = await requestSupport(win, current, "POST", { requestId: active.testRequestId, issues: ["test"] });
+      }
       if (id) {
         const report = await requestSupport(win, current, "PATCH", { id });
         rows = active.rows.map(row => row.id === id ? report : row);
@@ -84,11 +95,23 @@ export function createSupportInbox({ dialog, scope, onChange }) {
         rows = await requestSupport(win, current, "GET");
       }
       if (!current()) return;
+      if (receipt && !rows.some(row => row.id === receipt.id && row.issues[0] === "test"))
+        throw new Error("Test report not confirmed");
       status.replaceChildren();
+      test.hidden = false;
+      if (receipt) {
+        status.textContent = "Test report " + reportReference(receipt.id) + " delivered.";
+        active.testRequestId = null;
+      }
       if (JSON.stringify(active.rows) !== JSON.stringify(rows)) draw(rows);
       active.rows = rows;
     } catch {
       if (!current()) return;
+      if (sendTest) {
+        status.textContent = "Test delivery not confirmed. Try again.";
+        return;
+      }
+      test.hidden = true;
       active.rows = null;
       list.replaceChildren();
       summary.textContent = "Support reports · Unavailable";

@@ -14,7 +14,8 @@ function validReceipt(row) {
   return typeof row?.id === "string" && /^[a-f0-9]{64}$/.test(row.id)
     && typeof row.createdAt === "string" && new Date(row.createdAt).toISOString() === row.createdAt
     && Array.isArray(row.issues) && row.issues.length > 0
-    && row.issues.every(key => typeof key === "string" && Object.hasOwn(supportIssues, key));
+    && (row.issues.length === 1 && row.issues[0] === "test"
+      || row.issues.every(key => typeof key === "string" && Object.hasOwn(supportIssues, key)));
 }
 
 export async function requestSupport(win, current, method, body) {
@@ -24,7 +25,8 @@ export async function requestSupport(win, current, method, body) {
   if (!active() || win.navigator.onLine === false) throw new Error("Unavailable");
   const token = await store.getAccessToken();
   if (!token || !active()) throw new Error("Account changed");
-  const response = await win.fetch("/api/support-reports", {
+  const path = method === "GET" ? "/api/support-reports?includeTests=1" : "/api/support-reports";
+  const response = await win.fetch(path, {
     method, cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
     signal: win.AbortSignal.timeout(15000),
     headers: { Authorization: "Bearer " + token, ...(body && { "Content-Type": "application/json" }) },

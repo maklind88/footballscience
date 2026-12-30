@@ -30,6 +30,7 @@ async function startExperiment(page) {
     reviewDate: formatScheduleDateValue(review),
   };
   await click("New experiment");
+  await fixture.dialog.getByText("More options", {exact:true}).click();
   for (const [name, value] of Object.entries(experiment)) await field(name).fill(value);
   await field("activity").selectOption("any");
   await save("Save experiment");
@@ -110,5 +111,35 @@ test("Access denied while submitting another staff member's review clears the co
   await expect(root).not.toContainText(saved.title);
   expect(attempts).toEqual([{ subject: staffId, type: "reviewExperiment", id: saved.id, version: plan().version }]);
   expect(data.plans).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test("A new experiment reuses editable focus text and needs only three fields on mobile", async ({page}) => {
+  await page.setViewportSize({ width:390, height:844 });
+  const {root, dialog, click, field, save, data, errors} = await setup(page);
+  const title = "Allow a pause after each question.";
+  const evidence = "A player explains the choice.";
+  await click("Staff");
+  await root.getByRole("button", {name:/QA Assistant/}).click();
+  await root.getByRole("button", {name:"Add focus", exact:true}).first().click();
+  await field("name").fill("Interventions");
+  await field("actions").fill(title);
+  await dialog.getByText("Why, support & evidence").click();
+  await field("evidence").fill(evidence);
+  await save();
+  await root.getByText("Focus & experiments", {exact:true}).click();
+  await click("New experiment");
+  await expect(dialog.locator("input:visible, textarea:visible, select:visible")).toHaveCount(3);
+  await expect(field("title")).toHaveValue(title);
+  await expect(field("evidence")).toHaveValue(evidence);
+  const review = parseScheduleDateValue(data.plans[staffId].areas[0].startDate);
+  review.setDate(review.getDate() + 14);
+  await expect(field("reviewDate")).toHaveValue(formatScheduleDateValue(review));
+  if (process.env.SDP_VISUAL_CHECK) await page.screenshot({path:"/private/tmp/fs-sdp-new-experiment.png"});
+  await field("title").fill("Pause before responding.");
+  await save("Save experiment");
+  expect(data.plans[staffId].experiments[0]).toMatchObject({ title:"Pause before responding.",
+    behaviour:"Pause before responding.", evidence, reviewDate:formatScheduleDateValue(review) });
+  expect(data.plans[staffId].areas[0].actions).toBe(title);
   expect(errors).toEqual([]);
 });

@@ -35,7 +35,7 @@ export function leadershipEntries({ managed, privateNotes, actorId }) {
     for (const item of plan.commitments) {
       if (!["open", "completed"].includes(item.status) || !isMyCommitment(item, staff.id, actorId)) continue;
       const date = item.status === "completed" ? item.completedDate : item.dueDate;
-      if (date) items.push({ kind: item.status, date, name: staff.name, text: item.action });
+      if (date) items.push({ kind: item.status, date, name: staff.name, text: item.action, staffId: staff.id, id: item.id });
     }
   }
   return items.sort((a,b) => b.date.localeCompare(a.date));
@@ -61,13 +61,16 @@ export function leadershipSummary(model, selected) {
         <small>${e(item.name)} · ${kind === "open" ? "Due " : ""}${displayDate(item.date)}</small>
         <p>${e(item.text)}</p></article>`).join("") || empty(message)}</section>`;
   }
+  const { priority, details } = leadershipInsights(model, visible, includes);
   return `<span class="sd-eyebrow">Private · Only you</span>
     ${select("leadershipSeason", "Season", [...seasons.map(s => [s.id, s.label]), ...years.map(y => [y, "Calendar year " + y])], key)}
+    ${priority}
     ${monthlyFocus(model, includes)}
-    ${leadershipInsights(model, visible, includes)}
+    <details><summary>Contact & promise details</summary>${details}</details>
+    <details><summary>Reflections & history</summary>
     <p class="sd-hint">Reflections use the conversation date when available. Open commitments use their due date and completed ones use their completion date.</p>
     ${group("reflection", "My reflections", "After a conversation, choose Leadership reflection to add your own notes.")}
     ${group("open", "Still to do", "No open promises due in this period.")}
     ${group("completed", "What I followed through on", "No promises completed in this period.")}
-    <p class="sd-hint">What did you change in how you led these conversations? Which promise needs your attention next?</p>`;
+    </details>`;
 }

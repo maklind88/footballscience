@@ -1,6 +1,6 @@
 import { promiseHistory } from "./leadership-focus.mjs";
 import { reflectionQuestions } from "./guidance.mjs";
-import { displayDate, e, lines } from "./ui.mjs";
+import { button, displayDate, e, lines } from "./ui.mjs";
 
 const themes = [
   ["Listening", /listen|interrupt|lyssn|avbröt|avbryt/i, "Leave room for a full answer before offering your view."],
@@ -20,7 +20,9 @@ export function leadershipSignals(model, entries, includes) {
     const strengths = new Set(plan.areas.filter(a => a.strength).map(a => a.id));
     strength += records.filter(r => strengths.has(r.areaId)).length;
     total += records.length;
-    contacts.push({ name: staff.name, count: records.length, date: records.map(r => r.date).sort().at(-1) || "" });
+    contacts.push({ name: staff.name, id: staff.id,
+      booked: plan.meetings.some(m => m.status === "scheduled" && m.date >= model.today),
+      count: records.length, date: records.map(r => r.date).sort().at(-1) || "" });
   }
   const overdue = entries.filter(r => r.kind === "open" && r.date < model.today);
   const notes = entries.filter(r => r.kind === "reflection").map(r =>
@@ -34,12 +36,24 @@ export function leadershipSignals(model, entries, includes) {
     recurring[0]?.prompt || (quiet.length ? "Arrange a check-in with someone you have no recorded contact with this period." :
       !strength ? "Ask for a strength they want to use more often. Observe it in the next session." :
         "Choose one thing to do differently and revisit it after your next conversation.");
-  return { quiet, oldest, overdue, strength, total, recurring, next };
+  const contact = contacts.filter(c => !c.booked).sort((a,b) => a.date.localeCompare(b.date))[0];
+  const promise = entries.filter(r => r.kind === "open").sort((a,b) => a.date.localeCompare(b.date))[0];
+  return { quiet, oldest, overdue, strength, total, recurring, next, contact, promise };
 }
 
 export function leadershipInsights(model, entries, includes) {
-  const { quiet, oldest, overdue, strength, total, recurring, next } = leadershipSignals(model, entries, includes);
-  return `<section class="sd-insights">
+  const { quiet, oldest, overdue, strength, total, recurring, next, contact, promise } = leadershipSignals(model, entries, includes);
+  const checkIn = contact ? `<div class="sd-line">
+    <div><strong>Check in with ${e(contact.name)}</strong>
+    <small>${contact.date ? "Last recorded contact · " + displayDate(contact.date) : "No recorded contact this period"}</small></div>
+    ${button("meeting", "Schedule meeting", "", "quiet", contact.id)}</div>` : "";
+  const task = promise ? `<div class="sd-line">
+    <div><strong>${e(promise.text)}</strong>
+    <small>My promise · ${e(promise.name)} · ${promise.date < model.today ? "Overdue" : "Due"} ${displayDate(promise.date)}</small></div>
+    ${button("followUp", "Follow up", promise.id, "quiet", promise.staffId)}</div>` : "";
+  const priority = includes(model.today) && (checkIn || task) ?
+    `<section class="sd-stack sd-priorities" aria-label="My next steps">${checkIn}${task}</section>` : "";
+  const details = `<section class="sd-insights">
     <h3>Where did I spend my time?</h3>
     <p>My completed meetings and observations · ${total}</p>
     ${quiet.length ? `<details><summary>No recorded contact · ${quiet.length}</summary>${lines(quiet.map(c => c.name))}</details>` : ""}
@@ -58,4 +72,5 @@ export function leadershipInsights(model, entries, includes) {
     <small>Matches English and Swedish keywords in at least two of your answers. Each reflection counts once per theme.</small>
     <div class="sd-intention"><strong>One thing to try next month</strong><p>${e(next)}</p></div>
   </section>`;
+  return { priority, details };
 }

@@ -22,7 +22,10 @@ export function buildCommand(form, dialog, complete = false) {
   if (type === "reflection") return { type: "private", kind: "reflection", meetingId: ref, body: reflectionBody(input) };
   if (type === "experiment" || type === "observation") {
     const trial = row.plan.experiments.find(item => item.id === ref);
-    if (type === "experiment") return { type, ...input, id: trial?.id, areaId: trial?.areaId || ref };
+    if (type === "experiment") {
+      if (!trial && !input.behaviour?.trim()) input.behaviour = input.title;
+      return { type, ...input, id: trial?.id, areaId: trial?.areaId || ref };
+    }
     return trial ? { type, ...input, areaId: trial.areaId, experimentId: trial.id } : { type, ...input };
   }
   if (type === "retention") return retentionCommand(row, ref, input);

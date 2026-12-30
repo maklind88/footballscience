@@ -317,6 +317,12 @@
 .sdp .sd-report dl { grid-template-columns: 1fr; gap: .8rem; }
 .sdp .sd-report dl > div { display: grid; grid-template-columns: 26% 1fr; gap: 1rem; }
 .sdp .sd-report dd { margin-top: 0; }
+.sdp .sd-priorities .sd-line {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: .55rem; border-bottom: 1px solid var(--sd-border);
+}
+.sdp .sd-priorities small { display: block; margin-top: .22rem; }
+.sdp .sd-priorities strong { overflow-wrap: anywhere; }
 .sdp .sd-insights :is(h3, h4) { margin: 1.4rem 0 .5rem; }
 .sdp .sd-insights small { margin-top: .35rem; }
 .sdp .sd-insights details { margin-block: .3rem; }

@@ -15,7 +15,7 @@ export function experimentList(row, focus, today) {
     <div class="sd-line"><h4>Development experiments</h4>${button("experiment", "New experiment", focus.id, "quiet", staff.id)}</div>
     ${active.map(x => `<article><strong>${e(x.title)}</strong>
       <small>${e(x.period || activities[x.activity])} · Review ${displayDate(x.reviewDate)}</small>
-      <p>${e(x.behaviour)}</p>
+      ${x.behaviour !== x.title ? `<p>${e(x.behaviour)}</p>` : ""}
       <div class="sd-tools">${x.startDate > today ? `<small>Starts ${displayDate(x.startDate)}</small>` :
         button("observation", "Record observation", x.id, "", staff.id)}
         ${button("reviewExperiment", "Review experiment", x.id, "", staff.id)}
@@ -43,7 +43,25 @@ export function experimentEditor(row, type, ref, today) {
       <small>Completing an experiment leaves the development status unchanged.</small>`, "Complete experiment"];
   }
   const required = 'maxlength="1200" required';
-  return [trial ? "Edit experiment" : "New experiment", `<strong>${e(focus.name)}</strong>
+  if (!trial) {
+    // Reuse short, editable focus text only. Never clip or silently save a long plan.
+    const title = focus.actions?.length <= 160 && !/[\r\n]/.test(focus.actions) ? focus.actions : "";
+    const evidence = focus.evidence?.length <= 1200 ? focus.evidence : "";
+    const fortnight = later(x.startDate, 14);
+    const review = focus.reviewDate > x.startDate && focus.reviewDate < fortnight ? focus.reviewDate : fortnight;
+    return ["New experiment", `<strong>${e(focus.name)}</strong>
+      ${field("title", "What will you try?", title, "text", 'maxlength="160" required')}
+      ${area("evidence", "What will you look for?", evidence, required)}
+      ${field("reviewDate", "Review date", review, "date", `min="${e(focus.startDate)}" required`)}
+      <details><summary>More options</summary>
+        ${grid(select("activity", "When to observe", Object.entries(activities), "training") +
+          field("startDate", "Start date", x.startDate, "date", `min="${e(focus.startDate)}" required`))}
+        ${field("period", "Period", "", "text", 'placeholder="Next three sessions" maxlength="180"')}
+        ${area("behaviour", labels.behaviour, "", 'maxlength="1200" placeholder="Defaults to what you will try"')}
+        ${area("support", labels.support, "", 'maxlength="1200"')}
+      </details>`, "Save experiment"];
+  }
+  return ["Edit experiment", `<strong>${e(focus.name)}</strong>
     ${field("title", "What will you try?", x.title, "text", 'maxlength="160" required')}
     ${grid(select("activity", "When to observe", Object.entries(activities), x.activity || "training") +
       field("period", "Period", x.period, "text", 'placeholder="Next three sessions" maxlength="180"'))}

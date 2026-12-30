@@ -100,3 +100,38 @@ test("A due experiment opens from Today and compares the first example with the 
   await expect(root.getByRole("button", { name: "Observe again", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("My leadership puts one unbooked colleague and my earliest promise before the details", async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  const {root, click, dialog, data, errors} = await setup(page);
+  const today = formatScheduleDateValue(new Date());
+  const task = (id, action, offset) => ({id, action, dueDate:later(today,offset), owner:"manager", managerId:data.actorId, status:"open"});
+  const booked = "33333333-3333-4333-8333-333333333333";
+  data.staff.unshift({...data.staff[0], id:booked, name:"Already booked"});
+  data.plans[booked] = { version:1, meetings:[
+    {id:"booked", date:later(today,2), time:"10:00", templateId:"monthly", status:"scheduled", duration:15},
+  ] };
+  data.plans[staffId] = { version:1, commitments:[task("b","Watch training",1),task("a","Send the clips",-2)] };
+  await click("Refresh");
+  await expect(root.getByText("Nothing due today")).toHaveCount(0);
+  await expect(root.locator(".sd-day")).toBeVisible();
+  await click("Staff");
+  const open = () => root.getByRole("button", {name:/My leadership/}).click();
+  await open();
+  const first = dialog.getByRole("region", {name:"My next steps"});
+  await expect(first).toContainText("Check in with QA Assistant");
+  await expect(first).toContainText("Send the clips");
+  await expect(first).not.toContainText("Watch training");
+  await expect(dialog.getByText("Where did I spend my time?")).toBeHidden();
+  if (process.env.SDP_VISUAL_CHECK) await page.screenshot({path:"/private/tmp/fs-sdp-new-leadership.png"});
+  await dialog.getByText("Contact & promise details").click();
+  await expect(dialog.getByText("Where did I spend my time?")).toBeVisible();
+  await click("Follow up", first);
+  await expect(dialog).toContainText("Send the clips");
+  await click("Close", dialog);
+  await open();
+  await click("Schedule meeting", first);
+  await expect(dialog).toContainText("QA Assistant");
+  await expect(dialog).not.toContainText("Already booked");
+  expect(errors).toEqual([]);
+});

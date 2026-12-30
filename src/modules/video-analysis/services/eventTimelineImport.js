@@ -2,14 +2,14 @@ import { videoAnalysisPhases } from "../constants/phases.js";
 import { timelineClipLimit } from "../timeline/timeline.staff-sync.js";
 import { toApiClipPayload } from "./clipInstanceService.js";
 import { previewEventRows } from "./eventXmlPreview.js";
-import { phaseForSubPhase } from "./footballLanguageService.js";
+import { eventDestination } from "./eventDestination.js";
 import { canChangeTag } from "../timeline/timeline.staff.js";
 import { sameTagSession } from "./pendingTagOutcome.js";
 import { withSessionContext } from "./trainingSession.js";
 
-function eventPayload(state, event, tagPhase) {
-  const { start, end, code, kind, players } = event;
-  const phase = kind === "phase" ? code : kind === "subPhase" ? phaseForSubPhase(code) : tagPhase;
+function eventPayload(state, event, mapping) {
+  const { start, end, players } = event;
+  const { code, kind, phase } = eventDestination(event, mapping);
   if (!videoAnalysisPhases.includes(phase)) throw new Error("Choose a phase for custom tags.");
   // XML labels are free text, not verified roster IDs. Never create IDP links from names.
   return toApiClipPayload({
@@ -18,7 +18,7 @@ function eventPayload(state, event, tagPhase) {
     codingMode: "instant", visibility: "team", preRollMs: 0, postRollMs: end - start,
     metadata: {
       source: "sportscode-xml", taggedAtMs: start, clipKind: kind,
-      sportscodePlayers: players, sportscodeEvent: { start, end, code },
+      sportscodePlayers: players, sportscodeEvent: { start, end, code: event.code },
     },
     tags: kind === "tag" ? [code] : [],
     notes: players.length ? [{ note: `Players: ${players.join(", ")}` }] : [],
@@ -64,7 +64,7 @@ export async function saveEventRows({ store, repository, reload, current, stoppe
   if (events.length !== selected.size) throw new Error("Timeline changed. Check the remaining events before saving.");
   if (events.length + state.clips.length > timelineClipLimit) throw new Error("Selection exceeds the timeline limit.");
   const ids = new Set();
-  const payloads = events.map(event => eventPayload(state, event, mapping.phases?.get(event.code) || mapping.tagPhase));
+  const payloads = events.map(event => eventPayload(state, event, mapping));
   const viewer = state.staff?.viewerId;
   const running = () => current() && !stopped();
   let attempted = false;

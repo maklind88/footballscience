@@ -16,7 +16,7 @@ dialog.fs-event-preview {
   overscroll-behavior: contain;
 }
 dialog.fs-event-preview[open] { display: flex; flex-direction: column; }
-dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, calc(100vw - 24px)); }
+dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(912px, calc(100vw - 24px)); }
 .fs-event-preview::backdrop { background: #0d18287a; }
 .fs-event-preview [hidden] { display: none !important; }
 .fs-event-preview :is(button, input, select), .fs-event-preview .fs-event-file label {
@@ -57,7 +57,7 @@ dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, c
   padding: 11px 18px;
   border-bottom: 1px solid var(--line);
 }
-.fs-event-preview :is(header button, [data-settings], .fs-event-pages button, .fs-event-rows button) {
+.fs-event-preview :is(header button, .fs-event-pages button, .fs-event-rows button) {
   width: 34px;
   padding: 0;
 }
@@ -106,7 +106,19 @@ dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, c
   gap: 10px;
   min-width: 0;
 }
-.fs-event-preview fieldset label { display: grid; gap: 4px; }
+.fs-event-preview [data-settings][aria-expanded=true] svg { transform: rotate(180deg); }
+.fs-event-preview fieldset label { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.fs-event-preview [data-example] {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .fs-event-preview .fs-event-toolbar, .fs-event-preview .fs-event-actions,
 .fs-event-preview .fs-event-pages, .fs-event-preview .fs-event-required label {
   display: flex;
@@ -128,7 +140,7 @@ dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, c
 .fs-event-preview .fs-event-table { border-top: 1px solid var(--line); }
 .fs-event-preview .fs-event-head, .fs-event-preview .fs-event-rows > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 70px 184px;
+  grid-template-columns: minmax(0, 1fr) 62px 185px 178px;
   align-items: center;
   gap: 10px;
   min-height: 46px;
@@ -169,7 +181,10 @@ dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, c
 }
 .fs-event-preview .fs-event-players, .fs-event-preview .fs-event-range { font-size: 12px; }
 .fs-event-preview :is([data-quantity], .fs-event-count, .fs-event-range) { text-align: center; }
-.fs-event-preview .fs-event-phase { font-size: 12px; }
+.fs-event-preview :is(.fs-event-destination, .fs-event-phase) { font-size: 12px; }
+.fs-event-preview .fs-event-destination { font-weight: 650; }
+.fs-event-preview .fs-event-mobile-label { display: none; }
+.fs-event-preview span.fs-event-phase { color: #12634d; font-weight: 600; padding-left: 8px; }
 .fs-event-preview .fs-event-rows > div:has(:checked) [data-missing=true] { border-color: #cc8624; }
 .fs-event-preview .fs-event-rows .fs-event-issue { display: flex; color: #982814; }
 .fs-event-preview .fs-event-empty { display: block; padding: 24px 0; color: var(--muted); text-align: center; }
@@ -196,7 +211,7 @@ dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, c
 .fs-event-preview progress { flex: 1; min-width: 32px; max-width: 50%; accent-color: var(--accent); }
 .fs-event-preview p { color: #a32618; margin: 0 0 8px; }
 .fs-event-preview :disabled { opacity: .55; cursor: default; }
-@media (max-width: 610px) {
+@media (max-width: 685px) {
   .fs-event-preview header, .fs-event-preview footer { padding: 8px 10px; }
   .fs-event-preview section { padding-inline: 10px; }
   .fs-event-preview .fs-event-file { flex-wrap: wrap; gap: 6px; padding: 10px 0; }
@@ -206,13 +221,20 @@ dialog.fs-event-preview:has([data-settings]:not([hidden])) { width: min(840px, c
   .fs-event-preview fieldset { grid-template-columns: 1fr; }
   .fs-event-preview [data-view] { padding-inline: 5px; font-size: 12px; }
   .fs-event-preview [role=group] { flex-wrap: wrap; }
-  .fs-event-preview .fs-event-head, .fs-event-preview .fs-event-rows > div {
+  .fs-event-preview :is(.fs-event-head, .fs-event-rows > div) {
     grid-template-columns: minmax(0, 1fr) 48px;
     gap: 4px;
     padding: 6px;
   }
-  .fs-event-preview [data-phase] { display: none; }
-  .fs-event-preview .fs-event-phase { grid-column: 1 / -1; width: calc(100% - 28px); margin-left: 28px; }
+  .fs-event-preview :is([data-destination], [data-phase]) { display: none; }
+  .fs-event-preview [data-mode=codes] .fs-event-rows > div {
+    grid-template-columns: 60px minmax(0, 1fr) 48px;
+    row-gap: 7px;
+    padding-block: 8px;
+  }
+  .fs-event-preview [data-mode=codes] .fs-event-rows label { grid-column: 1 / 3; }
+  .fs-event-preview .fs-event-mobile-label { display: block; font-size: 12px; color: var(--muted); }
+  .fs-event-preview :is(.fs-event-phase, .fs-event-destination) { grid-column: 2 / 4; padding-inline: 6px; }
   .fs-event-preview [data-mode=events] :is(.fs-event-head, .fs-event-rows > div) {
     grid-template-columns: minmax(0, 1fr) 34px;
   }

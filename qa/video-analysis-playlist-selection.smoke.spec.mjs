@@ -206,6 +206,7 @@ test("XML import saves only selected rows, supports editing the original timelin
   await expect(dialog.locator("output")).toHaveText("3 new · 1 duplicate · 1 invalid");
   await expect(dialog.locator("[data-save]")).toBeDisabled();
   await dialog.getByLabel("Phase for custom tags").selectOption("Set Pieces");
+  await dialog.getByRole("button", { name: "Events 3" }).click();
   await dialog.getByLabel("Select row 3: Build Up").uncheck();
   expect(await xmlWrites(page)).toHaveLength(0);
   await dialog.screenshot({ path:testInfo.outputPath("xml-import.png") });
@@ -237,6 +238,76 @@ test("XML import saves only selected rows, supports editing the original timelin
   expect(await xmlWrites(page)).toHaveLength(3);
 });
 
+test("XML import previews the timeline result for each code and retains its original reimport key", async ({ page }, testInfo) => {
+  await setup(page);
+  const creating = "IP.3 | Creating", defending = "OP | Defensive Sequences";
+  const input = [[creating, 1250, 3250], [defending, 3400, 4800]];
+  const modal = await previewXml(page, input);
+  await expect(modal.locator("output")).toContainText("2 invalid");
+  await modal.getByRole("button", { name: "Import options" }).click();
+  await modal.getByLabel("Time unit in file").selectOption("1");
+  await expect(modal.locator("[data-example=time]")).toContainText("0:00:01");
+  await expect(modal.locator("[data-example=notes]")).toHaveText("Players: QA Player");
+  await modal.getByLabel("Player names in notes").selectOption("");
+  await expect(modal.locator("[data-example=notes]")).toHaveText("No player notes");
+  await modal.getByLabel("Player names in notes").selectOption("Player");
+  const target = modal.getByLabel("Save " + creating + " as");
+  await expect(target).toHaveValue("tag");
+  await target.selectOption("Creating Phase");
+  await expect(modal.locator("span.fs-event-phase")).toHaveText("In Possession");
+  await modal.getByLabel("Save " + defending + " as").selectOption("phase");
+  await modal.screenshot({ path: testInfo.outputPath("destinations.png") });
+  await expect(modal.getByLabel("Phase for " + defending)).toHaveValue("Out of Possession");
+  expect(await xmlWrites(page)).toHaveLength(0);
+  await modal.getByRole("button", { name: "Save 2 to timeline" }).click();
+  await expect(modal).toHaveCount(0);
+  expect(await xmlWrites(page)).toMatchObject([
+    { startMs: 1250, endMs: 3250, subPhase: "Creating Phase", phase: "In Possession", tags: [],
+      metadata: { clipKind: "subPhase", sportscodeEvent: { code: creating } }, note: "Players: QA Player" },
+    { phase: "Out of Possession", subPhase: "Out of Possession", tags: [],
+      metadata: { clipKind: "phase", sportscodeEvent: { code: defending } } },
+  ]);
+  const again = await previewXml(page, input);
+  await again.getByRole("button", { name: "Import options" }).click();
+  await again.getByLabel("Time unit in file").selectOption("1");
+  await expect(again.locator("output")).toHaveText("0 new · 2 duplicates · 0 invalid");
+});
+
+test("XML import keeps the file spelling when overriding an automatic sub-phase match", async ({ page }) => {
+  await setup(page);
+  const name = "Build Up With GK";
+  const modal = await previewXml(page, [[name, 1, 3]]);
+  const choice = modal.getByLabel("Save " + name + " as");
+  await expect(choice).toHaveValue("Build With GK");
+  await choice.selectOption("tag");
+  await modal.locator("[data-save]").click();
+  await expect(modal).toHaveCount(0);
+  expect(await xmlWrites(page)).toMatchObject([{ tags: [name], metadata: { sportscodeEvent: { code: name } } }]);
+  const again = await previewXml(page, [[name, 1, 3]]);
+  await expect(again.locator("output")).toHaveText("0 new · 1 duplicate · 0 invalid");
+});
+
+test("XML import applies name matching only to defaults and assigns missing phases without replacing explicit choices", async ({ page }) => {
+  await setup(page);
+  const modal = await previewXml(page, [["Build Up", 1, 2], ["Custom", 2, 3]]);
+  await modal.getByRole("button", { name: "Import options" }).click();
+  const auto = modal.getByLabel("Save Build Up as");
+  await expect(auto).toHaveValue("Build Up");
+  await modal.getByLabel("Save Custom as").selectOption("High Press");
+  await modal.getByLabel("When names match").selectOption("tags");
+  await expect(auto).toHaveValue("tag");
+  await expect(modal.getByLabel("Save Custom as")).toHaveValue("High Press");
+  await expect(modal.locator("[data-save]")).toBeDisabled();
+  await modal.getByLabel("Phase for custom tags").selectOption("Set Pieces");
+  await expect(modal.locator(".fs-event-required")).toBeHidden();
+  await modal.locator("[data-save]").click();
+  await expect(modal).toHaveCount(0);
+  expect(await xmlWrites(page)).toMatchObject([
+    { phase: "Set Pieces", tags: ["Build Up"], metadata: { clipKind: "tag" } },
+    { phase: "Out of Possession", subPhase: "High Press", metadata: { clipKind: "subPhase" } },
+  ]);
+});
+
 test("XML import groups codes, waits for the rate guard and resumes a partial batch without duplicate writes", async ({ page }, testInfo) => {
   await setup(page, { durationMs: 6_600_000 });
   const codes = ["OP | Defensive Sequences", "IP.1 | Building F/ Goalkeeper", "IP | Offensive Sequences",
@@ -247,7 +318,9 @@ test("XML import groups codes, waits for the rate guard and resumes a partial ba
   await expect(modal.locator("[data-save]")).toBeDisabled();
   await expect(modal.getByLabel("Phase for OP | Defensive Sequences")).toHaveValue("Out of Possession");
   await modal.getByLabel("Phase for IP.4 | Goal Attempts").selectOption("Set Pieces");
+  await modal.getByLabel("Save IP.3 | Creating as").selectOption("Creating Phase");
   await modal.getByLabel("Phase for custom tags").selectOption("Offensive Transition");
+  await expect(modal.getByLabel("Phase for OP | Defensive Sequences")).toHaveValue("Out of Possession");
   await modal.screenshot({ path: testInfo.outputPath("codes.png") });
   await modal.getByLabel("Search preview").fill("creating");
   await modal.getByLabel("Select all matching events").uncheck();
@@ -294,6 +367,7 @@ test("XML import groups codes, waits for the rate guard and resumes a partial ba
   expect(new Set(saved.map(item => item.startMs)).size).toBe(669);
   expect(saved[0]).toMatchObject({ phase: "Out of Possession", tags: [codes[0]] });
   expect(saved[1]).toMatchObject({ phase: "In Possession", tags: [codes[1]] });
+  expect(saved[3]).toMatchObject({ phase: "In Possession", subPhase: "Creating Phase", tags: [] });
   expect(saved.at(-1)).toMatchObject({ phase: "In Possession" });
   expect(saved[5].phase).toBe("Set Pieces");
   expect(saved[6].phase).toBe("Offensive Transition");

@@ -1,5 +1,6 @@
 import { videoAnalysisPhases } from "../constants/phases.js";
-import { phaseForSubPhase } from "../services/footballLanguageService.js";
+import { videoAnalysisSubPhases } from "../constants/subPhases.js";
+import { eventDestination } from "../services/eventDestination.js";
 import { formatClipSourceRange } from "../timeline/timeline.clip-review.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
 
@@ -14,21 +15,21 @@ export function groupEvents(events, phases) {
       // Only infer explicit Sportscode prefixes. Preserve the entire original code on save.
       const match = /^(IP|OP)(?:\.\d+)*\s*\|\s*\S/i.exec(code);
       if (kind === "tag" && match && !phases.has(code)) phases.set(code, prefixes[match[1].toUpperCase()]);
-      groups.set(code, { code, kind, items: [] });
+      groups.set(code, { code, matchedCode: event.matchedCode, kind, items: [] });
     }
     groups.get(code).items.push(event);
   }
   return [...groups.values()];
 }
 
-export function eventImportRows(panel, { selected, phases, change, jump }) {
+export function eventImportRows(panel, { selected, phases, destinations, change, jump }) {
   const doc = panel.ownerDocument;
   const find = selector => panel.querySelector(selector);
   const list = find(".fs-event-rows"), toolbar = find(".fs-event-toolbar");
   const search = find("[type=search]"), master = find("[data-master]");
   const pageBar = find(".fs-event-pages"), previous = find("[data-prev]"), next = find("[data-next]");
   const views = [...panel.querySelectorAll("[data-view]")];
-  const fallback = find("[name=tagPhase]");
+  const mapping = { destinations, phases };
   let page = 0, view, data, matches = [], visible = [], checks = [];
   const text = (className, value) => {
     const el = doc.createElement("span");
@@ -53,17 +54,15 @@ export function eventImportRows(panel, { selected, phases, change, jump }) {
     mark(master, visible);
     for (const { box, items } of checks) mark(box, items);
   }
-  function phaseControl(group) {
-    if (group.kind !== "tag") {
-      return text("phase", group.kind === "phase" ? group.code : phaseForSubPhase(group.code));
-    }
+  function phaseControl(group, target) {
+    if (target.kind === "subPhase") return text("phase", target.phase);
     const select = doc.createElement("select");
     select.setAttribute("aria-label", "Phase for " + group.code);
-    select.add(new doc.defaultView.Option(fallback.value || "Choose phase", ""));
+    select.add(new doc.defaultView.Option("Choose phase", ""));
     for (const name of videoAnalysisPhases) select.add(new doc.defaultView.Option(name, name));
-    select.value = phases.get(group.code) || "";
+    select.value = target.phase;
     select.className = "fs-event-phase";
-    const update = () => { select.dataset.missing = String(!select.value && !fallback.value); };
+    const update = () => { select.dataset.missing = String(!select.value); };
     update();
     select.onchange = () => {
       phases.set(group.code, select.value);
@@ -71,6 +70,28 @@ export function eventImportRows(panel, { selected, phases, change, jump }) {
       change();
     };
     return select;
+  }
+  function appendDestination(line, group) {
+    const target = eventDestination(group, mapping);
+    const select = doc.createElement("select");
+    select.setAttribute("aria-label", "Save " + group.code + " as");
+    select.className = "fs-event-destination";
+    const option = (name, value) => new doc.defaultView.Option(name, value);
+    const subPhases = doc.createElement("optgroup");
+    subPhases.label = "FS Player sub-phases";
+    for (const name of videoAnalysisSubPhases) subPhases.append(option(name, name));
+    select.append(option("Keep original tag", "tag"), option("Phase only", "phase"), subPhases);
+    select.value = target.kind === "subPhase" ? target.code : target.kind;
+    let phase = phaseControl(group, target);
+    select.onchange = () => {
+      const code = select.value;
+      destinations.set(group.code, videoAnalysisSubPhases.includes(code) ? { kind: "subPhase", code } : { kind: code });
+      const replacement = phaseControl(group, eventDestination(group, mapping));
+      phase.replaceWith(replacement);
+      phase = replacement;
+      change();
+    };
+    line.append(text("mobile-label", "Save as"), select, text("mobile-label", "Phase"), phase);
   }
   function renderRow(item) {
     const line = doc.createElement("div");
@@ -90,7 +111,8 @@ export function eventImportRows(panel, { selected, phases, change, jump }) {
     label.append(box, name);
     line.append(label);
     if (grouped) {
-      line.append(text("count", items.length), phaseControl(item));
+      line.append(text("count", items.length));
+      appendDestination(line, item);
     } else {
       const go = doc.createElement("button");
       go.type = "button";
@@ -128,7 +150,8 @@ export function eventImportRows(panel, { selected, phases, change, jump }) {
     view = key;
     for (const button of views) button.setAttribute("aria-pressed", String(button.dataset.view === key));
     find(".fs-event-head").hidden = key === "issues";
-    find("[data-title]").textContent = key === "codes" ? "Code" : "Event";
+    find("[data-title]").textContent = key === "codes" ? "Sportscode" : "Event";
+    find("[data-destination]").hidden = key !== "codes";
     find("[data-quantity]").textContent = key === "codes" ? "Events" : "Start & end";
     find("[data-phase]").textContent = key === "codes" ? "Phase" : "";
     find(".fs-event-table").dataset.mode = key;
@@ -151,7 +174,7 @@ export function eventImportRows(panel, { selected, phases, change, jump }) {
         button.hidden = !count;
         button.querySelector("span").textContent = count;
       }
-      switchView(!events.length ? "issues" : events.length > 8 ? "codes" : "events");
+      switchView(!events.length ? "issues" : "codes");
     },
   };
 }

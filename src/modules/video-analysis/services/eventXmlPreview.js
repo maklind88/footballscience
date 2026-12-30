@@ -76,9 +76,12 @@ export function previewEventRows(rows, state, { field, group, scale }) {
       : limit > 0 && end > limit ? "Outside video" : "";
     if (issue) { issues.push({ row: index+1, issue }); return; }
     const id = key(start,end,code,players);
-    if (known.has(id)) { duplicates++; return; }
+    if (known.has(id) || (code !== row.code && known.has(key(start, end, row.code, players)))) {
+      duplicates++;
+      return;
+    }
     known.add(id);
-    events.push({ row: index+1, start, end, code, kind, players });
+    events.push({ row: index+1, start, end, code: row.code, matchedCode: code, kind, players });
   });
   return { events, issues, duplicates };
 }

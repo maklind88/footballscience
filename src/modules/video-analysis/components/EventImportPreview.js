@@ -4,6 +4,8 @@ import { saveEventRows } from "../services/eventTimelineImport.js";
 import { sameTagSession } from "../services/pendingTagOutcome.js";
 import { playerHeaderIcon as icon } from "./playerHeaderIcons.js";
 import { eventImportRows, groupEvents } from "./eventImportRows.js";
+import { eventDestination } from "../services/eventDestination.js";
+import { formatClipSourceRange } from "../timeline/timeline.clip-review.js";
 
 const markup = `<header><strong>Import events</strong>
   <button type="button" title="Close" aria-label="Close">${icon("x")}</button></header>
@@ -12,12 +14,25 @@ const markup = `<header><strong>Import events</strong>
       <span class="fs-event-format">XML</span>
       <div><strong data-file>Sportscode XML</strong><output role="status">Maximum file size: 5 MB</output></div>
       <label><span data-choose>Choose file</span><input aria-label="Sportscode XML" type="file" accept=".xml,application/xml,text/xml"></label>
-      <button type="button" data-settings hidden aria-expanded="false" title="Field mapping" aria-label="Field mapping">${icon("settings")}</button>
+      <button type="button" data-settings hidden aria-expanded="false">Import options ${icon("chevronDown")}</button>
     </div>
-    <fieldset hidden aria-label="Field mapping">
-      <label>Code<select name="code"><option value="subPhase">Sub-phase</option><option value="phase">Phase</option><option value="tags">Tag</option></select></label>
-      <label>Start &amp; end<select name="time"><option value="1000">Seconds</option><option value="1">Milliseconds</option></select></label>
-      <label>Players in notes<select aria-label="Player label" name="label"></select></label>
+    <fieldset hidden aria-label="Import options">
+      <label>When names match
+        <select name="code" aria-label="When names match">
+          <option value="subPhase">Use FS phases &amp; sub-phases</option>
+          <option value="phase">Use FS phases only</option>
+          <option value="tags">Keep Sportscode tags</option>
+        </select>
+        <span data-example="codes"></span>
+      </label>
+      <label>Time unit in file
+        <select name="time" aria-label="Time unit in file"><option value="1000">Seconds</option><option value="1">Milliseconds</option></select>
+        <span data-example="time"></span>
+      </label>
+      <label>Player names in notes
+        <select aria-label="Player names in notes" name="label"></select>
+        <span data-example="notes"></span>
+      </label>
     </fieldset>
     <div class="fs-event-review" hidden>
       <div class="fs-event-toolbar">
@@ -31,7 +46,7 @@ const markup = `<header><strong>Import events</strong>
       <div class="fs-event-table">
         <div class="fs-event-head">
           <label><input type="checkbox" data-master><span data-title></span></label>
-          <span data-quantity></span><span data-phase></span>
+          <span data-quantity></span><span data-destination>Save as</span><span data-phase></span>
         </div>
         <div class="fs-event-rows"></div>
         <div class="fs-event-pages" hidden>
@@ -43,9 +58,9 @@ const markup = `<header><strong>Import events</strong>
     </div>
   </section>
   <footer>
-    <div class="fs-event-required" hidden>
+    <div class="fs-event-required is-missing" hidden>
       <label><span data-phase-summary></span>
-        <select name="tagPhase" aria-label="Phase for custom tags"><option value="">Choose phase</option></select>
+        <select name="tagPhase" aria-label="Phase for custom tags"><option value="">Set missing phases</option></select>
       </label>
     </div>
     <p role="alert" hidden></p>
@@ -74,14 +89,14 @@ export function openEventImport(root, store, seek, { repository, reload, active 
   const initial = store.getState();
   const current = () => panel.open && root.isConnected && active() && store.getState().canEdit
     && sameTagSession(initial, store.getState());
-  const phases = new Map(), selected = new Set();
+  const phases = new Map(), destinations = new Map(), selected = new Set();
   const options = () => ({
     field: find("[name=code]").value, scale: Number(find("[name=time]").value),
-    group: player.value, tagPhase: phase.value, phases,
+    group: player.value, phases, destinations,
   });
-  let parsed, version = 0, busy = false, stop = false, events = [];
+  let parsed, version = 0, busy = false, stop = false, events = [], codes = [], missing = [];
   const rows = eventImportRows(panel, {
-    selected, phases, change: syncSelection,
+    selected, phases, destinations, change: syncSelection,
     jump(start) {
       if (!current() || busy) return;
       panel.close();
@@ -89,13 +104,14 @@ export function openEventImport(root, store, seek, { repository, reload, active 
     },
   });
   function syncSelection() {
-    const missing = events.filter(item => item.kind === "tag" && selected.has(item.row) && !phases.get(item.code));
+    const mapping = { phases, destinations };
+    missing = codes.filter(group => !eventDestination(group, mapping).phase &&
+      group.items.some(item => selected.has(item.row)));
     required.hidden = !missing.length;
-    required.classList.toggle("is-missing", !phase.value);
-    find("[data-phase-summary]").textContent = phase.value
-      ? `Default phase for ${missing.length} custom event${missing.length === 1 ? "" : "s"}`
-      : `${missing.length} event${missing.length === 1 ? " needs" : "s need"} a phase`;
-    save.disabled = busy || !selected.size || (missing.length > 0 && !phase.value);
+    find("[data-phase-summary]").textContent = missing.length === 1 ? "1 code needs a phase" : `${missing.length} codes need a phase`;
+    save.disabled = busy || !selected.size || missing.length > 0;
+    const tags = codes.filter(group => eventDestination(group, mapping).kind === "tag").length;
+    find("[data-example=codes]").textContent = `${codes.length - tags} mapped · ${tags} original tag${tags === 1 ? "" : "s"}`;
     summary.textContent = `${selected.size} of ${events.length} selected`;
     save.textContent = `Save ${selected.size} to timeline`;
   }
@@ -110,7 +126,15 @@ export function openEventImport(root, store, seek, { repository, reload, active 
     review.hidden = !events.length && !issues.length;
     actions.hidden = !events.length;
     status.textContent = `${events.length} new · ${duplicates} duplicate${duplicates === 1 ? "" : "s"} · ${issues.length} invalid`;
-    rows.show(preview, groupEvents(events, phases));
+    codes = groupEvents(events, phases);
+    rows.show(preview, codes);
+    const example = events[0];
+    const note = events.find(item => item.players.length);
+    find("[data-example=time]").textContent = example
+      ? formatClipSourceRange(example.start, example.end)
+      : issues.some(item => item.issue === "Outside video") ? "Outside video" : "No new events";
+    find("[data-example=notes]").textContent = note
+      ? "Players: " + note.players.join(", ") : player.value ? "No names in new events" : "No player notes";
     syncSelection();
   }
   settings.onclick = () => {
@@ -128,6 +152,9 @@ export function openEventImport(root, store, seek, { repository, reload, active 
     find("[data-choose]").textContent = "Change file";
     phase.value = "";
     phases.clear();
+    destinations.clear();
+    find("[name=code]").value = "subPhase";
+    find("[name=time]").value = "1000";
     parsed = null;
     status.textContent = "Reading file...";
     if (source.size > maxXmlBytes) { status.textContent = "Maximum file size: 5 MB."; return; }
@@ -135,7 +162,7 @@ export function openEventImport(root, store, seek, { repository, reload, active 
       const xml = await source.text();
       if (version !== token || !panel.open) return;
       parsed = parseEventXml(xml, win);
-      player.replaceChildren(new win.Option("Ignore", ""));
+      player.replaceChildren(new win.Option("No player names", ""));
       for (const name of parsed.groups) player.add(new win.Option(name, name));
       player.value = parsed.groups.find(name => /^players?$/i.test(name)) || "";
       settings.hidden = false;
@@ -149,6 +176,9 @@ export function openEventImport(root, store, seek, { repository, reload, active 
     render(selected.size !== events.length);
   };
   phase.onchange = () => {
+    if (!phase.value) return;
+    for (const group of missing) phases.set(group.code, phase.value);
+    phase.value = "";
     rows.renderPage();
     syncSelection();
   };

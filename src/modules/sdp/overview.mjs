@@ -1,5 +1,5 @@
 import { dayCard } from "./day-card.mjs";
-import { icon } from "./day-identity.mjs";
+import { icon, personSearch, rosterIdentity } from "./day-identity.mjs";
 import { watchPanel } from "./observation-plan.mjs";
 import { avatar, button, displayDate, e, empty, header, matches, options } from "./ui.mjs";
 
@@ -55,11 +55,9 @@ function agendaFilter(group) {
     ${options(choices, group)}</select>`;
 }
 
-function personChoice({ staff, role, nextBooked }, actorId, today) {
-  const title = [role, staff.id === actorId ? "You" : ""].filter(v => v && !/^\s*[-–—]+\s*$/.test(v)).join(" · ");
-  const booking = nextBooked?.date === today ? nextBooked : null;
-  // Keep each person's initials the same colour when the search changes their position.
-  const tone = [...staff.name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5;
+function personChoice(row, actorId, today) {
+  const { staff } = row;
+  const { title, tone, booking } = rosterIdentity(row, actorId, today);
   return `<div class="sd-choice" data-tone="${tone}">
     <button type="button" class="sd-start-now" data-action="conversation" data-person="${e(staff.id)}"
       data-ref="${e(booking?.id || "new")}" aria-label="Start conversation with ${e(staff.name)}">
@@ -74,9 +72,7 @@ function personChoice({ staff, role, nextBooked }, actorId, today) {
 }
 
 function peopleList({ managed, actorId, today }, filters, firstDate = "") {
-  const search = `<div class="sd-person-search">${icon("search")}
-    <input data-filter type="search" name="search" value="${e(filters.search)}" autocomplete="off"
-      aria-label="Find staff" placeholder="Find by name or role…"></div>`;
+  const search = personSearch(filters);
   let results = "";
   if (firstDate || filters.search?.trim()) {
     const match = r => matches(filters, r.staff.name, r.role);

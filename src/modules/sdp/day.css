@@ -79,10 +79,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .sdp {
   padding: .75rem 1rem; background: var(--sd-mint); border-radius: .8rem;
 }
 .sdp .sd-paused ~ .sd-content [data-action="conversation"] { display: none; }
-.sdp .sd-find details[open] { flex-basis: 100%; }
-.sdp .sd-find summary { font-size: .91rem; color: var(--sd-accent); }
-.sdp .sd-find .sd-tools { gap: 1rem; }
-.sdp .sd-directory .sd-columns:first-of-type { border-top: 0; }
 .sdp .sd-dashboard {
   display: grid;
   grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.9fr);
@@ -145,9 +141,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .sdp {
 .sdp .sd-support .sd-watch { margin: 0; }
 .sdp .sd-support > button { justify-self: start; }
 .sdp .sd-no-selection .sd-support { margin: 0; }
-.sdp .sd-team-tools.sd-line { margin: -.25rem 0 .75rem; align-items: start; gap: .3rem 1.25rem; }
-.sdp .sd-team-tools details { flex: 1 1 15rem; max-width: 30rem; }
-.sdp .sd-team-tools summary { font-size: .89rem; color: var(--sd-muted); }
 .sdp #sd-selection:focus { outline: none; }
 .sdp .sd-sheet {
   background: var(--sd-paper);
@@ -200,7 +193,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .sdp {
 .sdp .sd-recap .sd-recap-actions { border-top: 1px solid var(--sd-border); padding-top: 1rem; }
 
 @media (max-width: 970px) {
-  .sdp .sd-directory .sd-person { grid-column: 1 / -1; }
   .sdp .sd-card-actions .primary { width: 100%; order: -1; }
   .sdp .sd-card-actions { justify-content: space-around; gap: .65rem; }
 }
@@ -232,8 +224,6 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .sdp {
   .sdp .sd-nav nav button { min-height: 3.2rem; font-size: .82rem; }
   .sdp .sd-nav button[data-action="observation"] { border-color: transparent; color: var(--sd-accent); padding: .4rem; width: 2.6rem; }
   .sdp .sd-nav button[data-action="observation"] span { display: none; }
-  .sdp .sd-team-tools.sd-line { align-items: center; }
-  .sdp .sd-team-tools details { flex-basis: auto; }
   .sdp .sd-recap .sd-recap-actions .primary { order: -1; width: 100%; }
 }
 /* Keep the primary action close to the brief under the fixed platform header. */

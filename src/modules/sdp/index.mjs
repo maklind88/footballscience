@@ -208,15 +208,31 @@ export function mount(host, context) {
       return;
     }
     if (action === "refresh") return lock(() => load());
+    if (action === "staffPanel") {
+      if (ref === "clear") state.filters = {};
+      else state.filters.panel = state.filters.panel === ref ? "" : ref;
+      paint();
+      const control = ref === "clear" ? '[name="search"]' : '[data-action="staffPanel"][data-ref="' + ref + '"]';
+      root.querySelector(control)?.focus({ preventScroll: true });
+      return;
+    }
     if (["page", "person", "firstConversations"].includes(action)) {
       const page = action === "page" ? ref : "staff";
       const person = action === "person" ? ref : "";
       const inStaff = state.page === "staff" && page === "staff";
       const saved = inStaff && (state.person ? state.staffFilters : state.filters);
-      const filters = action === "firstConversations" ? { follow: "first" } :
-        inStaff && state.person && !person ? saved || {} : {};
+      const returning = inStaff && state.person && !person && saved ? state.person : "";
+      const filters = action === "firstConversations" ? { follow: "first", panel: "filters" } : returning ? saved : {};
       Object.assign(state, { page, person, filters, staffFilters: person && saved || null });
       paint();
+      if (returning) {
+        const row = [...root.querySelectorAll('.sd-directory [data-action="person"]')].find(el => el.dataset.ref === returning);
+        if (row) {
+          row.focus({ preventScroll: true });
+          row.scrollIntoView({ block: "nearest" });
+          return;
+        }
+      }
       root.querySelector(".sd-content").focus({ preventScroll: true });
       host.scrollIntoView({ block: "start" });
       return;

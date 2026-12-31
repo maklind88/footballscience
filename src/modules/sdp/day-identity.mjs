@@ -1,6 +1,10 @@
 import { avatar, e } from "./ui.mjs";
 
 const icons = {
+  filters: '<path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+  summary: '<path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/>',
+  focus: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>',
   mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
@@ -37,4 +41,19 @@ const pitch = `<svg class="sd-pitch" aria-hidden="true" viewBox="0 0 250 155" fi
 export function personBanner(staff, role = staff.role) {
   return `<div class="sd-identity sd-person">${avatar(staff)}
     <div><h2>${e(staff.name)}</h2>${role ? `<small>${e(role)}</small>` : ""}</div>${pitch}</div>`;
+}
+
+// Today's picker and the directory must choose the same appointment and avatar.
+export function rosterIdentity({ staff, role, nextBooked }, actorId, today) {
+  const title = [role, staff.id === actorId ? "You" : ""].filter(v => v && !/^\s*[-–—]+\s*$/.test(v)).join(" · ");
+  const booking = nextBooked?.date === today ? nextBooked : null;
+  // Keep each person's initials the same colour when the search changes their position.
+  const tone = [...staff.name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5;
+  return { title, tone, booking };
+}
+
+export function personSearch(filters, placeholder = "Find by name or role…") {
+  return `<div class="sd-person-search">${icon("search")}
+    <input data-filter type="search" name="search" value="${e(filters.search)}" autocomplete="off"
+      aria-label="Find staff" placeholder="${e(placeholder)}"></div>`;
 }

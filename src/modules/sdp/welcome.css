@@ -95,16 +95,16 @@ body:is(.is-dark-mode, [data-theme-mode="dark"]) .sd-intro::before { opacity: .5
   text-align: left;
   font-size: .95rem;
 }
-.sdp .sd-roster [data-tone="1"] { --sd-initial: #42669d; }
-.sdp .sd-roster [data-tone="2"] { --sd-initial: #775799; }
-.sdp .sd-roster [data-tone="3"] { --sd-initial: #95602e; }
-.sdp .sd-roster [data-tone="4"] { --sd-initial: #1a7285; }
-.sdp .sd-roster .sd-avatar {
+.sdp :is(.sd-roster, .sd-directory) [data-tone="1"] { --sd-initial: #42669d; }
+.sdp :is(.sd-roster, .sd-directory) [data-tone="2"] { --sd-initial: #775799; }
+.sdp :is(.sd-roster, .sd-directory) [data-tone="3"] { --sd-initial: #95602e; }
+.sdp :is(.sd-roster, .sd-directory) [data-tone="4"] { --sd-initial: #1a7285; }
+.sdp :is(.sd-roster, .sd-directory) .sd-avatar {
   width: 2.55rem; height: 2.55rem; font-size: .82rem;
   background: color-mix(in srgb, var(--sd-initial, #008472) 12%, var(--sd-paper));
   color: color-mix(in srgb, var(--sd-initial, #008472) 75%, var(--sd-ink));
 }
-body:is(.is-dark-mode, [data-theme-mode="dark"]) .sd-roster .sd-avatar {
+body:is(.is-dark-mode, [data-theme-mode="dark"]) :is(.sd-roster, .sd-directory) .sd-avatar {
   background: color-mix(in srgb, var(--sd-initial, #008472) 38%, var(--sd-paper));
   color: var(--sd-ink);
 }

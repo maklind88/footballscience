@@ -1,0 +1,165 @@
+.sdp .sd-content:has(> .sd-staff-list) {
+  max-width: 90rem;
+  padding: clamp(.85rem, 1.6vh, 1.5rem) 0 0;
+}
+.sdp .sd-staff-list {
+  container-type: inline-size;
+  --sd-gutter: clamp(.9rem, 2.15cqi, 2rem);
+}
+.sdp .sd-directory-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  padding: 1rem var(--sd-gutter);
+  background: color-mix(in srgb, var(--sd-mint) 54%, var(--sd-paper));
+  border-bottom: 1px solid var(--sd-border);
+  border-radius: 1rem 1rem 0 0;
+}
+.sdp .sd-staff-list :is(.sd-find, .sd-team-tools, .sd-directory-result, .sd-directory-tools button) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.sdp .sd-staff-list .sd-find { flex: 1; }
+.sdp .sd-staff-list .sd-person-search { flex: 1; max-width: 24rem; }
+.sdp .sd-find button { flex: none; min-height: 2.75rem; }
+.sdp .sd-find b {
+  border-radius: 2rem;
+  min-width: 1.35rem;
+  text-align: center;
+  background: var(--sd-accent);
+  color: var(--sd-paper);
+  font-size: .8rem;
+}
+.sdp .sd-team-tools button, .sdp .sd-directory-result button {
+  background: transparent;
+  border: 0;
+  min-height: 2.75rem;
+  padding: .35rem .5rem;
+}
+.sdp .sd-team-tools button:last-child, .sdp .sd-directory-result button { color: var(--sd-accent); }
+.sdp .sd-directory-tools button:is(:hover, [aria-expanded=true]) {
+  background: var(--sd-paper);
+  color: var(--sd-accent);
+  box-shadow: inset 0 0 0 1px var(--sd-border);
+}
+.sdp .sd-team-tools button[aria-expanded=true] .sd-icon:last-child { transform: rotate(180deg); }
+.sdp .sd-directory-options, .sdp .sd-directory-tools .sd-counts {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+.sdp .sd-directory-tools .sd-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 1rem;
+  background: var(--sd-paper);
+  border-radius: .75rem;
+}
+.sdp .sd-counts div { display: flex; gap: .7rem; align-items: baseline; }
+.sdp .sd-counts dd { order: -1; font-size: 1.1rem; flex: none; min-width: 2ch; }
+.sdp .sd-directory-result { flex: 1 0 100%; font-size: .85rem; color: var(--sd-muted); }
+.sdp .sd-directory-result button { min-height: 2rem; }
+.sdp .sd-staff-list .sd-empty { padding: 3rem 1rem; text-align: center; }
+.sdp .sd-directory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(1.5rem, 3cqi, 3rem);
+  padding: .45rem var(--sd-gutter) .65rem;
+  list-style: none;
+  margin: 0;
+}
+.sdp .sd-directory li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin: 0;
+  padding: .34rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sd-border) 82%, transparent);
+}
+.sdp .sd-directory button {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  text-align: start;
+  border: none;
+  min-height: 2.75rem;
+  background: transparent;
+}
+.sdp .sd-directory .sd-columns { flex: 1; align-self: stretch; align-items: start; padding: .5rem .35rem; }
+.sdp .sd-staff-info { min-height: 2.55rem; display: flex; flex-direction: column; justify-content: center; }
+.sdp .sd-staff-info .sd-context-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.sdp .sd-staff-focus > span:last-child {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sdp .sd-directory .sd-avatar { text-transform: uppercase; }
+.sdp .sd-staff-info strong { font-size: 1rem; letter-spacing: -.017em; line-height: 1.35; }
+.sdp .sd-staff-info small { font-weight: 450; margin-top: .1rem; }
+.sdp .sd-staff-info > span {
+  display: flex;
+  gap: .35rem;
+  align-items: baseline;
+  font-size: .81rem;
+  font-weight: 520;
+  margin-top: .35rem;
+}
+.sdp .sd-staff-info .sd-icon { width: .94rem; height: .94rem; align-self: flex-start; }
+.sdp .sd-staff-date { color: var(--sd-accent); }
+.sdp .sd-staff-due { color: color-mix(in srgb, var(--fs-danger, #a7231a) 78%, var(--sd-ink)); }
+.sdp .sd-directory .sd-talk {
+  justify-content: center;
+  align-self: start;
+  margin-top: .4rem;
+  gap: .4rem;
+  color: var(--sd-accent);
+  font-size: .83rem;
+  padding: 0 .5rem;
+  flex: none;
+}
+.sdp .sd-talk .sd-icon { width: 1.03rem; height: 1.03rem; }
+.sdp .sd-directory .sd-columns:is(:hover, :focus-visible) { background: var(--sd-soft); }
+.sdp .sd-directory .sd-talk:is(:hover, :focus-visible) { background: var(--sd-mint); }
+
+@container (min-width: 68rem) {
+  .sdp .sd-directory li:nth-child(3n+1):nth-last-child(-n+3),
+  .sdp .sd-directory li:nth-child(3n+1):nth-last-child(-n+3) ~ li { border-bottom: 0; }
+}
+@container (width < 68rem) {
+  .sdp .sd-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sdp .sd-directory li:last-child, .sdp .sd-directory li:nth-child(odd):nth-last-child(2) { border-bottom: 0; }
+}
+@container (width < 53rem) {
+  .sdp .sd-directory-tools { gap: .3rem; padding-block: .8rem .35rem; }
+  .sdp .sd-staff-list .sd-person-search { max-width: none; }
+  .sdp .sd-team-tools { flex-basis: 100%; justify-content: space-between; }
+  .sdp .sd-directory-tools .sd-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sdp .sd-directory-options { padding-block: .5rem; }
+}
+@container (width < 45rem) {
+  .sdp .sd-directory { grid-template-columns: minmax(0, 1fr); padding-block: .25rem; }
+  .sdp .sd-directory li:not(:last-child) { border-bottom: 1px solid var(--sd-border); }
+  .sdp .sd-directory .sd-columns { padding-inline: .1rem; scroll-margin-block: 5rem 6rem; }
+  .sdp .sd-team-tools button { font-size: .81rem; gap: .32rem; padding: .25rem .15rem; }
+  .sdp .sd-directory-tools .sd-team-tools { gap: .1rem; }
+  .sdp .sd-team-tools button:first-child .sd-icon:first-child { display: none; }
+}
+@container (width < 32rem) {
+  .sdp .sd-directory-options { grid-template-columns: 1fr; }
+  .sdp .sd-staff-list .sd-find button { padding-inline: .66rem; }
+  .sdp .sd-directory-tools .sd-counts { gap: .8rem; padding: .75rem; }
+  .sdp .sd-directory-tools .sd-counts div { gap: .42rem; }
+  .sdp .sd-counts dt { font-size: .78rem; }
+  .sdp .sd-directory .sd-talk { padding-inline: .25rem; }
+}
+@container (width < 22rem) {
+  .sdp .sd-team-tools button span span { display: none; }
+  .sdp .sd-staff-list .sd-find button { gap: .3rem; padding-inline: .52rem; }
+  .sdp .sd-staff-list .sd-find .sd-icon { display: none; }
+  .sdp .sd-staff-list .sd-person-search input { padding-inline: .6rem; }
+  .sdp .sd-directory .sd-columns { gap: .5rem; }
+}

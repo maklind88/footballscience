@@ -177,7 +177,7 @@ test("A general observation can be linked later and switching focus refreshes co
   await expect(root.locator(".sd-counts dd")).toHaveCount(8);
   await root.getByText("Filters", { exact: true }).click();
   await root.getByRole("combobox", { name: "Follow-up", exact: true }).selectOption("plan");
-  await expect(root.locator(".sd-directory button")).toHaveCount(2);
+  await expect(root.locator(".sd-directory [data-action=person]")).toHaveCount(2);
   await root.getByRole("combobox", { name: "Follow-up", exact: true }).selectOption("first");
   await root.getByRole("button", { name: /QA Assistant/ }).click();
   for (const name of ["Listening", "Review"]) {

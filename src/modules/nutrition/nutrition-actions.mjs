@@ -4,7 +4,7 @@ import { savePersonal } from "./nutrition-personal.mjs";
 import { addDays, weekStart, shiftPeriod, validDate } from "./nutrition-dates.mjs";
 import {
   active, copy, dayDraft, equal, hasMeals, level,
-  labels, planKey, publishClub, saveClubMeal, templateWeek,
+  labels, openRequests, planKey, publishClub, saveClubMeal, templateWeek,
 } from "./nutrition-state.mjs";
 import { shareable } from "./nutrition-calendar.mjs";
 import { templates } from "./nutrition-library.mjs";
@@ -141,6 +141,7 @@ function savePlan(ctx, op, fields, next) {
     if (op === "resolveRequest") resolved.add(i);
     else resolved.delete(i);
     plan.resolved = [...resolved];
+    if (i === plan.chat.length - 1) plan.pending = false;
     return { view: "chat", message: op === "resolveRequest" ? "Adjustment resolved" : "Adjustment reopened" };
   }
   if (op === "clearReview") {
@@ -162,7 +163,7 @@ function savePlan(ctx, op, fields, next) {
       (plan.chat ??= []).push({ type: "Reply", n: date, text: fields.msg });
       plan.reply = true;
     }
-    return { view: "chat", date: op === "readChat" ? temp.replyDate : date, message: op === "send" ? "Reply sent to " + player.name : "" };
+    return { view: "chat", date: op === "readChat" ? temp.replyDate : date, message: op === "send" ? "Reply sent to " + player.name + (openRequests(plan).length ? " · Change request still open" : "") : "" };
   }
 }
 
@@ -204,6 +205,7 @@ export function calendarAction(ctx, action, key) {
     const pairs = day.a ? { [level(day)]: day.a } : {};
     return { view: "daynote", temp: { c: day.c, md: day.md, game: day.game, extra: day.extra, pairs } };
   }
+  if (action === "editDay" && validDate(key)) return { view: action, date: key };
   if (["weekShare", "teamPreview", "editDay", "orders"].includes(action)) return { view: action };
   if (action === "keepTimes") return { write: "confirmTiming" };
   if (action === "share") return hasMeals(day) ? { view: "weekShare", temp: { single: true } } : { view: "withdraw" };

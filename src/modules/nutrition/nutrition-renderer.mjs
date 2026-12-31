@@ -1,4 +1,5 @@
-import { overview, conversations } from "./nutrition-overview.mjs";
+import { overview } from "./nutrition-overview.mjs";
+import { conversations, inInbox } from "./nutrition-inbox.mjs";
 import { education, labels, levelTitle, sections } from "./nutrition-state.mjs";
 import { showDate, weekDays, weekday, dateNumber } from "./nutrition-dates.mjs";
 
@@ -101,24 +102,26 @@ export function previewMeals(rows, data, day) {
 }
 
 export function workspaceShell(ctx, body) {
-  const { alerts, tab, message, view } = ctx;
+  const { tab, message, view } = ctx;
+  const inbox = inInbox(ctx);
+  const waiting = conversations(ctx).filter(row => row.waiting).length;
+  const count = waiting ? tag(waiting, "ni-count") : "";
+  const tool = button("Inbox" + count, "inbox", "", "", pressed(inbox) +
+    ' aria-label="Inbox" aria-description="' + waiting + ' conversations need action across all weeks"');
   const nav = Object.entries(sections).slice(0, 2).map(([key, label]) => {
     const short = { calendar: "Meals", plans: "Players" }[key];
     const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;
-    const pending = key === "plans" && alerts.length;
-    return button(name + (pending ? tag(alerts.length, "wait") : ""), "tab", key, "", pressed(key === tab) +
-      ` aria-label="${label}"` + (pending ? ` aria-description="${alerts.length} to review"` : ""));
+    return button(name, "tab", key, "", pressed(key === tab && !inbox) + ` aria-label="${label}"`);
   }).join("");
   const settings = tab === "education" || tab === "templates";
   const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "defaults", "focus", "catering"].includes(view);
-  const pending = tab === "plans" ? conversations(ctx).filter(row => row.waiting).length : 0;
   const actions = tab === "calendar" && !view ?
     button(icon("upload") + "Import menu", "importMenu", "", "inline") + button(icon("share") + "Share week", "weekShare", "", "inline primary")
-    : tab === "plans" && view !== "inbox" ? button(icon("chat") + "Messages" + (pending ? " (" + pending + ")" : ""), "inbox", "", "inline") : "";
+    : "";
   const tools = actions ? `<div class="pack n-tools">${actions}</div>` : "";
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition"${isCalendar ? ' class="n-planner"' : ""}>
     <div class="nbar">
-      <nav class="ntabs" aria-label="Nutrition sections">${nav}</nav>
+      <nav class="ntabs" aria-label="Nutrition sections">${nav}${tool}</nav>
       ${isCalendar ? "" : tools}
       ${button(icon("settings"), "tab", "education", "n-refresh n-settings", pressed(settings) + ' aria-label="Settings" title="Nutrition settings"')}
       ${button(icon("reload"), "reload", "", "n-refresh", 'aria-label="Refresh" title="Refresh Nutrition"')}

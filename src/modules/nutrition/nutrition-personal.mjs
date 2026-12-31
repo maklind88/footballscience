@@ -176,12 +176,17 @@ function saveMeal(ctx, fields, next, remove) {
   check(labels[slot] && within(date, range), "Choose a day in the plan period.");
   check(remove ? ctx.week?.[indexInWeek(date)][slot] : ptitle && ptime && pplace, "Add time, meal title and location.");
   const dates = fields.repeat && !remove ? matchingDays(ctx) : [date];
+  const selected = remove ? [] : Object.keys(fields).filter(key => key.startsWith("also:") && fields[key]).map(key => key.slice(5));
+  const allowed = weekDays(date);
+  for (const iso of selected) {
+    check(iso !== date && allowed.includes(iso) && within(iso, range), "Choose another day in this week and plan period.");
+  }
   let skipped = 0;
-  for (const iso of dates) {
+  for (const iso of [...dates, ...selected]) {
     const target = record(ctx.data, player.id, iso);
     check(!personal(target) || equal(planDates({ plan: target, date: iso }), range), "Another plan uses this week. Review its dates first.");
     const existing = personal(target)?.[indexInWeek(iso)][slot];
-    if (iso !== date && existing && !fields.replace) { skipped++; continue; }
+    if (iso !== date && existing && !fields.replace && !selected.includes(iso)) { skipped++; continue; }
     const row = draftAt(next, player.id, iso, range);
     if (remove) delete row[slot];
     else row[slot] = [ptime, pplace, ptitle, pnote, pamount, palt];

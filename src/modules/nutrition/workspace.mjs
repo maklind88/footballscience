@@ -1,10 +1,11 @@
 import { addDays, indexInWeek, validDate, weekDays } from "./nutrition-dates.mjs";
-import { getContext, hasMeals, labels, level, record, sections } from "./nutrition-state.mjs";
+import { getContext, labels, level, conversationSubject, record, sections } from "./nutrition-state.mjs";
 import { calendarAction, NutritionInputError, prepareChange } from "./nutrition-actions.mjs";
 import { workspaceShell } from "./nutrition-renderer.mjs";
 import { calendarPage } from "./nutrition-calendar.mjs";
 import { educationPage, templatesPage } from "./nutrition-library.mjs";
-import { plansPage } from "./nutrition-plans.mjs";
+import { bindReplies, inboxAction, inboxPage, inInbox, isConversation } from "./nutrition-inbox.mjs";
+import { bindPlanInteractions, plansPage } from "./nutrition-plans.mjs";
 import { bindNutritionUpdates } from "./nutrition-updates.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
 
@@ -15,7 +16,7 @@ import { personalAction } from "./nutrition-personal.mjs";
 
 const pages = { calendar: calendarPage, plans: plansPage, templates: templatesPage, education: educationPage };
 
-function createPersistence({ props, root, ui, query, render, signal }) {
+function createPersistence({ props, root, ui, query, render, signal, replies }) {
   let saving = false, conflict = false;
   function problem(message) {
     const area = query(".nflash");
@@ -59,7 +60,8 @@ function createPersistence({ props, root, ui, query, render, signal }) {
     try {
       const updated = change ? await props.save(change.next, change.op) : await props.reload();
       if (signal.aborted) return;
-      const next = change?.ui || { message: "Nutrition refreshed" };
+      if (change?.op === "send") replies.sent();
+      const next = change?.ui || { view: isConversation(ui) ? ui.view : "", message: "Nutrition refreshed" };
       const players = props.getRoster?.() || ui.roster;
       const selected = players.find(row => row.id === ui.player?.id);
       conflict = false;
@@ -94,15 +96,23 @@ export function mountNutritionWorkspace(root, props) {
     format: "week",
     edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
   };
-  const io = createPersistence({ props, root, ui, query, render, signal });
+  const replies = bindReplies({ on, ui, query, signal });
+  const io = createPersistence({ props, root, ui, query, render, signal, replies });
   const editor = createEditor({ query, on, ui, render, blocked: io.blocked });
+  bindPlanInteractions({ on, query, ui });
 
   function render(state = {}) {
     if (signal.aborted) return;
     const scroll = query(".squadlist")?.scrollTop || 0;
+    if (!inInbox(ui) && (state.view === "inbox" || (state.view === "chat" && state.fromInbox))) {
+      ui.inboxReturn = { id: ui.player?.id, date: ui.date };
+    }
     Object.assign(ui, { undo: null, view: "", temp: {}, message: "", wide: false }, state);
+    if (!isConversation(ui)) ui.fromInbox = false;
+    if (!inInbox(ui)) ui.inboxReturn = null;
     const ctx = getContext(ui);
-    const body = ["inbox", "checks"].includes(ctx.view) ? "" : ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
+    const body = isConversation(ctx) ? inboxPage(ctx) : ctx.view === "checks" ? "" :
+      ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
     root.innerHTML = workspaceShell(ctx, body);
     const list = query(".squadlist");
     if (list) {
@@ -113,6 +123,7 @@ export function mountNutritionWorkspace(root, props) {
       }
     }
     editor.reset();
+    replies.restore();
     afterRender?.();
     clearTimeout(feedbackTimer);
     const feedback = query(".nflash");
@@ -133,16 +144,17 @@ export function mountNutritionWorkspace(root, props) {
   // The bell and the all-weeks inbox both resolve an explicit thread click
   // to a player and date. Only the existing chat action can clear pending.
   async function openThread(next) {
-    render({ ...next, view: "chat" });
+    render({ ...next, fromInbox: true, view: "chat" });
     if (record(ui.data, ui.player.id, ui.date)?.pending) await dispatch("chat");
-    if (!signal.aborted && !io.blocked()) query(".pbody .xform")?.scrollIntoView({ block: "nearest" });
+    if (!signal.aborted && !io.blocked()) query(".ni-detail")?.scrollIntoView({ block: "nearest" });
   }
 
   function dispatch(action, key = "", submit = false) {
     if (signal.aborted || (io.blocked() && action !== "reload")) return;
+    if (["toggleRoster", "planMeals", "mealPreview"].includes(action)) return;
     const values = fields(query("form"));
     if (editor.localControl(action, key, values)) return;
-    if (!submit && !["close", "removeMeal", "remove"].includes(action) && !editor.confirmLeave()) return;
+    if (!submit && !isConversation(ui) && !["close", "removeMeal", "remove"].includes(action) && !editor.confirmLeave()) return;
     if (action === "reload") return io.exchange();
     const ctx = getContext(ui);
     try {
@@ -152,8 +164,9 @@ export function mountNutritionWorkspace(root, props) {
         return io.exchange(change);
       }
       if (!result) return;
-      if (action === "thread") return openThread(result);
+      if (action === "thread" && result.player) return openThread(result);
       render(result);
+      if (action === "openPersonal") query('[name="ptitle"]')?.focus({ preventScroll: true });
       if (action === "openSlot" || action === "edit" || action === "add") {
         query('[name="title"]')?.focus({ preventScroll: true });
       }
@@ -207,15 +220,15 @@ function plansAction(ctx, action, key) {
   }
   if (action === "review") return { view: action, date: ctx.plan.alerts[0] };
   if (action === "chat") {
-    const latest = ctx.plan?.chat?.at(-1);
-    const date = latest?.type !== "Reply" && weekDays(ctx.date).includes(latest?.n) ? latest.n : ctx.date;
-    return ctx.plan?.pending ? { write: "readChat", temp: { replyDate: date } } : { view: "chat", date };
+    const subject = conversationSubject(ctx.plan);
+    const date = isConversation(ctx) || subject?.type === "Reply" || !weekDays(ctx.date).includes(subject?.n) ? ctx.date : subject.n;
+    return ctx.plan?.pending ? { write: "readChat", temp: { replyDate: date } } : { view: "chat", date, fromInbox: false };
   }
   if (["day", "saveWeek", "reviewShare", "discard", "end"].includes(action)) return { view: action };
 }
 
 function navigation(ctx, action, key, values) {
-  const result = overviewAction(ctx, action, key) || bulkAction(ctx, action, key, values) || cateringAction(ctx, action, key, values)
+  const result = inboxAction(ctx, action, key) || overviewAction(ctx, action, key) || bulkAction(ctx, action, key, values) || cateringAction(ctx, action, key, values)
     || (ctx.tab === "plans" && personalAction(ctx, action, key, values));
   if (result) return result;
   if (action === "tab" && Object.hasOwn(sections, key)) {

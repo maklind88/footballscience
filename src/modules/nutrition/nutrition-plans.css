@@ -6,7 +6,7 @@
   border-radius: 9px;
   font-size: 13px;
 }
-#fs-nutrition-suite .nx .private-strip .pack { flex: 1 1 160px; min-width: 0; }
+#fs-nutrition-suite .nx .private-strip svg { width: 14px; height: 14px; }
 #fs-nutrition-suite .nx .private-tools { margin: 12px 0; }
 #fs-nutrition-suite .nx .private-tools .pack { gap: 4px; }
 #fs-nutrition-suite .nx .fullplans .detailmeal time svg { display: block; margin: 0 auto 4px; }
@@ -39,21 +39,71 @@
 #fs-nutrition-suite .nx .plan-filters button.amber[aria-pressed=false] { color: var(--amber); }
 #fs-nutrition-suite .nx .fullplans .no-match { text-align: center; }
 #fs-nutrition-suite .nx .fullplans .person[data-follow=true] small { font-weight: 590; }
-#fs-nutrition-suite .nx .player-heading > div:first-child > small { margin-top: 5px; }
+#fs-nutrition-suite .nx .player-heading .tip { flex-basis: 100%; }
 #fs-nutrition-suite .nx .player-heading .flag svg { height: 13px; width: 13px; }
 #fs-nutrition-suite .nx .fullplans .plan-alert {
   margin-top: 10px;
   padding: 7px 10px 7px 13px;
 }
 #fs-nutrition-suite .nx .plan-alert b { font-weight: 580; }
+#fs-nutrition-suite .nx .plan-question { flex: 1 1 225px; min-width: 0; }
+#fs-nutrition-suite .nx .plan-question small { color: var(--ink); margin-top: 4px; }
 #fs-nutrition-suite .nx .plan-alert button { color: var(--ink); }
 #fs-nutrition-suite .nx .fullplans .toolsline { margin: 15px 0 10px; }
 
 /* Keep the day and individual meal actions separate for pointer and keyboard users. */
-#fs-nutrition-suite .nx .fullplans .weekrow.slot-row {
-  align-items: stretch;
-  padding: 5px;
-  gap: 4px;
+#fs-nutrition-suite .nx .fullplans .topweek { padding: 12px var(--space); }
+#fs-nutrition-suite .nx .fullplans .rostergrid:has(.roster[hidden]) { grid-template-columns: minmax(0,1fr); }
+#fs-nutrition-suite .nx .fullplans .plan-selector {
+  display: inline-flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  background: transparent;
+  padding: 3px 6px 3px 0;
+  border-color: transparent;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+#fs-nutrition-suite .nx .fullplans .plan-selector .avatar {
+  color: var(--action);
+  background: var(--selected);
+  width: 38px;
+  height: 38px;
+  border: 0;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+#fs-nutrition-suite .nx .plan-selector[aria-expanded=true] svg { transform: rotate(180deg); }
+#fs-nutrition-suite .nx .plan-selector:enabled:hover { color: var(--action); }
+#fs-nutrition-suite .nx .personal-table .weekrow {
+  padding: 5px 10px;
+  gap: 6px;
+  align-items: center;
+  min-height: 60px;
+}
+#fs-nutrition-suite .nx .personal-table .whead {
+  font-size: 12px;
+  min-height: 36px;
+}
+#fs-nutrition-suite .nx .personal-table .whead > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 5px;
+}
+#fs-nutrition-suite .nx .personal-table .weekdate b { font-size: 13.5px; }
+#fs-nutrition-suite .nx .personal-table .weekrow small { font-size: 11.5px; }
+#fs-nutrition-suite .nx .plan-today { color: var(--action); font-size: 11px; margin-left: 6px; }
+#fs-nutrition-suite .nx .plan-key { display: flex; gap: 6px; margin-top: 10px; }
+@container (min-width:631px) {
+  #fs-nutrition-suite .nx .personal-table .weekrow {
+    grid-template-columns: minmax(84px,.8fr) repeat(4,minmax(0,1.1fr));
+  }
+  #fs-nutrition-suite .nx .personal-table.three .weekrow {
+    grid-template-columns: minmax(84px,.8fr) minmax(0,1.5fr) repeat(2,minmax(0,1.25fr));
+  }
 }
 #fs-nutrition-suite .nx .slot-row button {
   display: block;
@@ -69,9 +119,9 @@
   line-height: 1.35;
 }
 #fs-nutrition-suite .nx .slot-row button.weekdate {
-  align-self: start;
-  color: var(--action);
+  color: var(--ink);
 }
+#fs-nutrition-suite .nx .slot-row.current button.weekdate { color: var(--action); }
 #fs-nutrition-suite .nx .slot-row button.weekdate small {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -83,10 +133,16 @@
   font-variant-numeric: tabular-nums;
 }
 #fs-nutrition-suite .nx .slot-row button.dishline.own {
-  background: var(--selected);
   color: var(--action);
   font-weight: 590;
 }
+#fs-nutrition-suite .nx .personal-table.only .dishline.own { color: var(--ink); font-size: 13.5px; }
+#fs-nutrition-suite .nx .personal-table.only .dishline.own:has(.n-meal-art) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#fs-nutrition-suite .nx .personal-table .dishline svg.n-meal-art { width: 36px; height: 36px; margin: 0; }
 #fs-nutrition-suite .nx .dishline svg,
 #fs-nutrition-suite .nx .nlegend svg,
 #fs-nutrition-suite .nx .editor .tip svg {
@@ -145,6 +201,14 @@
   #fs-nutrition-suite .nx .fullplans .roster :is(.squadlist,.no-match) { grid-column: 1/-1; }
 }
 @container (max-width:630px) {
+  #fs-nutrition-suite .nx .fullplans .plan-selector { font-size: 16px; }
+  #fs-nutrition-suite .nx .fullplans .topweek { gap: 8px; padding: 10px 13px; }
+  #fs-nutrition-suite .nx .fullplans .weeknav { gap: 6px; }
+  #fs-nutrition-suite .nx .fullplans .weeknav b { font-size: 13px; }
+  #fs-nutrition-suite .nx .personal-table .weekrow { padding: 9px; gap: 4px; align-items: start; }
+  #fs-nutrition-suite .nx .personal-table .dishline svg.n-meal-art { display: none; }
+  #fs-nutrition-suite .nx .personal-table.only .dishline.own:has(.n-meal-art) { display: block; }
+  #fs-nutrition-suite .nx .plan-today { display: none; }
   #fs-nutrition-suite .nx .fullplans .player-heading > .pack { gap: 5px; }
   #fs-nutrition-suite .nx .fullplans .player-heading > .pack button { font-size: 12px; padding-inline: 7px; }
   #fs-nutrition-suite .nx .slot-row .weekdate:has(+.nomenus) { grid-row: 1; }
@@ -155,7 +219,82 @@
   #fs-nutrition-suite .nx .slot-row .wc .dishline + .dishline::before { content: none; }
   #fs-nutrition-suite .nx .fullplans .weeknav b span { display: block; text-align: center; }
 }
+/* The edited meal and the live player view use the same menu renderer. */
+#fs-nutrition-suite .nx .personal-editor {
+  display: grid;
+  grid-template-columns: minmax(0,1.25fr) minmax(0,1fr);
+  gap: var(--space);
+  align-items: start;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-block: 5px;
+}
+#fs-nutrition-suite .nx .personal-editor .xform { width: 100%; }
+#fs-nutrition-suite .nx .personal-editor .editor { gap: 10px; }
+#fs-nutrition-suite .nx .personal-editor .plan-baseline {
+  background: var(--light);
+  border-radius: 9px;
+  padding: 9px 12px;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+#fs-nutrition-suite .nx .personal-editor .repeat-days summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--action);
+  padding: 5px 0;
+}
+#fs-nutrition-suite .nx .personal-editor .repeat-options {
+  margin: 5px 0;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit,minmax(min(132px,100%),1fr));
+}
+#fs-nutrition-suite .nx .repeat-options .checkline {
+  min-height: 40px;
+  padding: 7px 10px;
+  background: var(--light);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+#fs-nutrition-suite .nx .personal-editor .projection-pane {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--light);
+}
+#fs-nutrition-suite .nx .personal-editor .projection-pane .segment button { font-size: 12px; padding: 4px 9px; }
+#fs-nutrition-suite .nx .personal-editor .meal-projection {
+  background: var(--paper);
+  padding: 14px;
+  margin: 12px auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+#fs-nutrition-suite .nx .meal-projection .mobilemeal {
+  padding: 9px 7px;
+  border: 0;
+}
+#fs-nutrition-suite .nx .meal-projection .mobilemeal + .mobilemeal { margin-top: 4px; }
+#fs-nutrition-suite .nx .meal-projection .mobilemeal.mine { background: var(--selected); border-radius: 8px; }
+#fs-nutrition-suite .nx .meal-projection .mobilemeal.mine .flag { background: var(--paper); }
+#fs-nutrition-suite .nx .meal-projection .mobilemeal b { font-size: 14px; }
+#fs-nutrition-suite .nx .meal-projection .context { margin-bottom: 9px; }
+@container (max-width:1040px) {
+  #fs-nutrition-suite .nx .rostergrid:has(.roster:not([hidden])) .personal-editor { grid-template-columns: minmax(0,1fr); }
+}
+@container (max-width:760px) {
+  #fs-nutrition-suite .nx .fullplans .personal-editor { grid-template-columns: minmax(0,1fr); }
+  #fs-nutrition-suite .nx .personal-editor .projection-pane { max-width: 560px; width: 100%; margin: 0 auto; }
+  #fs-nutrition-suite .nx .personal-editor .meal-projection { padding: 10px; }
+  #fs-nutrition-suite .nx .personal-editor .projection-pane { padding: 10px; }
+  #fs-nutrition-suite .nx .personal-table .whead > span { padding-left: 1px; gap: 4px; }
+}
 @media (pointer:coarse) {
+  #fs-nutrition-suite .nx .personal-editor .repeat-days summary { padding: 12px 0; }
+  #fs-nutrition-suite .nx .personal-editor .repeat-options .checkline,
   #fs-nutrition-suite .nx .slot-row button,
   #fs-nutrition-suite .nx .plan-filters button { min-height: 44px; }
 }

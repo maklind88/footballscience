@@ -1,32 +1,34 @@
-import { active, labels, mealRows, openRequests, planStatus, record, times } from "./nutrition-state.mjs";
+import { active, labels, levelTitle, mealRows, conversationSubject, planStatus, record } from "./nutrition-state.mjs";
 import { dateNumber, indexInWeek, shortDate, showDate, weekDays, weekName, weekStart, weekday } from "./nutrition-dates.mjs";
-import { area, button, clean, context, form, hint, icon, input, lockIcon, mealInfo, notice, pressed, previewMeals, select, tag, weekStrip, why } from "./nutrition-renderer.mjs";
+import { button, checkbox, clean, context, form, hint, icon, input, lockIcon, mealInfo, notice, pressed, previewMeals, tag, weekStrip, why } from "./nutrition-renderer.mjs";
+import { bindPlanControls, personalForm } from "./nutrition-plan-editor.mjs";
+import { mealArt } from "./nutrition-meal-art.mjs";
 import { kitForm } from "./nutrition-library.mjs";
-import { checkbox } from "./nutrition-renderer.mjs";
 import { due, linkedWeeks, needsCheck, planDates, profileOf, within } from "./nutrition-personal.mjs";
-import { dateEditor, dateFields, periodName, profileEditor, profileStrip, repeatFields, reusePage, termination } from "./nutrition-personal-forms.mjs";
+import { dateEditor, dateFields, periodName, profileEditor, profileStrip, reusePage, termination } from "./nutrition-personal-forms.mjs";
 
 function requestLabel(plan) {
-  const latest = plan?.chat?.at(-1);
-  if (openRequests(plan).length) return "Adjustment requested";
+  const latest = conversationSubject(plan);
   if (latest?.type === "Question") return "Question";
+  if (latest?.type === "Adjustment" && latest.index != null) return "Adjustment requested";
   return plan?.pending ? "New message" : "";
 }
 
 const displayedStatus = plan => plan?.live && plan.draft ? "Draft changes" : planStatus(plan);
 
-function rosterList({ roster, player, shared, data, date, today }) {
+const initials = player => clean(player.number || String(player.name).split(" ").slice(0, 2).map(word => word[0]).join(""));
+
+function rosterList({ roster, player, shared, data, date, today }, open) {
   let follow = 0;
   const people = roster.map(({ id, name, number }) => {
     const plan = record(data, id, date);
-    const alert = requestLabel(plan) || (plan?.alerts?.length ? "Review menu" : due({ data, player: { id }, today }) ? "Review due" : "");
+    const alert = plan?.alerts?.length ? "Review menu" : due({ data, player: { id }, today }) ? "Review due" : "";
     if (alert) follow++;
-    const initials = String(name).split(" ").slice(0, 2).map(word => word[0]).join("");
     const flags = `data-plans="${!!(plan?.draft || plan?.live)}" data-follow="${!!alert}"`;
-    return button(`<span class="avatar">${clean(number || initials)}</span><span><b>${clean(name)}</b>
-      <small class="${alert ? "amber" : ""}">${alert || displayedStatus(plan)}</small></span>`, "pick", id, "person", pressed(player.id === id) + " " + flags);
+    return button(`<span class="avatar">${initials({ name, number })}</span><span><b>${clean(name)}</b>
+      <small class="${alert ? "amber" : ""}">${alert || requestLabel(plan) || displayedStatus(plan)}</small></span>`, "pick", id, "person", pressed(player.id === id) + " " + flags);
   }).join("");
-  return `<div class="roster"><div class="between"><h4>Squad</h4><small>${shared} of ${roster.length} shared</small></div>
+  return `<div class="roster" id="n-plan-roster" ${open ? "" : "hidden"}><div class="between"><h4>Squad</h4><small>${shared} of ${roster.length} shared</small></div>
     <input class="player-search" type="search" aria-label="Find a player" placeholder="Name or number" autocomplete="off">
     <div class="plan-filters segment" role="group" aria-label="Filter players">
       ${button("All", "planFilter", "all", "", pressed(true))}
@@ -47,14 +49,16 @@ function weekNav({ date, today }) {
     ${weekStart(date) !== weekStart(today) ? button("This week", "move", 0, "ghost") : ""}</div>`;
 }
 
-function weekCell(rows, slot, iso, editable) {
+function weekCell(rows, slot, iso, editable, compact, personalOnly) {
   const pieces = rows.filter(x => slot < 0 ? ![0, 1, 3].includes(x.k) : x.k === slot);
   const meals = pieces.map(({ meal, own, k }) => {
     const cls = "dishline" + (own ? " own" : "");
-    const content = (own ? lockIcon : "") + clean(meal[2]) + `<small>${clean(meal[0])}</small>`;
+    const location = !compact && meal[1] ? " · " + clean(meal[1]) : "";
+    const detail = (own && !personalOnly ? lockIcon : "") + clean(meal[2]) + `<small>${clean(meal[0])}${location}</small>`;
+    const content = k === 1 && personalOnly ? mealArt(k) + "<span>" + detail + "</span>" : detail;
     if (!editable) return `<span class="${cls}">${content}</span>`;
     const action = own ? "Edit personal" : "Adapt club";
-    const description = clean(`${action} ${labels[k]} for ${showDate(iso)}, ${meal[2]} at ${meal[0]}`);
+    const description = clean(`${action} ${labels[k]} for ${showDate(iso)}, ${meal[2]} at ${meal[0]}, ${meal[1]}`);
     return button(content, "openPersonal", iso + "/" + k, cls, `aria-label="${description}" title="${action} meal"`);
   }).join("");
   const index = slot < 0 ? 2 : slot;
@@ -66,27 +70,39 @@ function weekCell(rows, slot, iso, editable) {
 
 function weekTable(ctx, compact = false) {
   const { data, date, week, schedule } = ctx;
+  const personalOnly = !compact && active(week) && !ctx.planFullMenu;
+  const slots = personalOnly && !week.some(day => day[0]) ? [1, -1, 3] : [0, 1, -1, 3];
+  const bounds = planDates(ctx);
   const rows = weekDays(date).map(iso => {
-    const editable = !compact && within(iso, planDates(ctx));
+    const editable = !compact && within(iso, bounds);
     const day = data.p[iso];
-    const items = mealRows(iso, week, day);
+    const items = mealRows(iso, week, personalOnly ? null : day);
     const event = day || (!compact && schedule(iso)) || {};
-    const activity = event.away ? "Away game" : event.md ? "MD−1" : event.activity?.split(" · ")[0];
-    const stamp = `<b>${day && day.c >= 0 ? `<span class="dot color${day.c}"></span> ` : ""}
-      ${weekday(iso)} ${dateNumber(iso)}</b>${activity ? `<small>${clean(activity)}</small>` : ""}`;
+    const activity = event.away ? "Away game" : event.game ? "Match day" : event.md ? "MD−1" :
+      event.extra ? levelTitle(event.extra) : event.c >= 0 ? levelTitle(event.c) : event.activity?.split(" · ")[0];
+    const dot = event.c >= 0 ? `<span class="dot color${event.c}"></span> ` : "";
+    const current = iso === ctx.today && !compact ? '<span class="plan-today">Today</span>' : "";
+    const stamp = `<b>${weekday(iso)} ${dateNumber(iso)}${current}</b>${activity ? `<small>${dot}${clean(activity)}</small>` : ""}`;
     const cls = "weekrow" + (iso === date ? " current" : "");
-    const empty = editable ? button(icon("add") + " Add a meal", "openPersonal", iso + "/0", "inline nomenus", `aria-label="Add a meal for ${showDate(iso)}"`) : '<span class="nomenus">No meals posted</span>';
-    const meals = items.length ? [0, 1, -1, 3].map(slot => weekCell(items, slot, iso, editable)).join("") : empty;
+    const reason = personalOnly && day ? "Follows team menu" : "No meals posted";
+    const empty = editable ? button(icon("add") + (personalOnly && day ? " Personal meal" : " Add a meal"), "openPersonal", iso + "/" + slots[0], "inline nomenus", `aria-label="Add a meal for ${showDate(iso)}"`) : `<span class="nomenus">${reason}</span>`;
+    const meals = items.length ? slots.map(slot => weekCell(items, slot, iso, editable, compact, personalOnly)).join("") : empty;
     if (editable) {
       const dayLink = button(stamp, "pickDay", iso, "weekdate", `aria-label="Open ${showDate(iso)}"`);
       return `<div class="${cls} slot-row">${dayLink}${meals}</div>`;
     }
-    const label = showDate(iso) + " · " + (items.map(x => (x.own ? "Personal " : "") + x.meal[2]).join(", ") || "No meals");
+    const label = showDate(iso) + " · " + (items.map(x => (x.own ? "Personal " : "") + x.meal[2]).join(", ") || reason);
     return button(`<span class="weekdate">${stamp}</span>` + meals, "pickDay", iso, cls, `aria-label="${clean(label)}"`);
   }).join("");
-  return `<div class="wtable${compact ? " handheld" : ""}"><div class="weekrow whead">
-    <span>Day</span><span>Breakfast</span><span>Lunch</span><span>Snacks</span><span>Dinner</span>
-    </div>${rows}</div>`;
+  const mode = compact ? "handheld" : "personal-table" + (personalOnly ? " only" : "") + (slots.length === 3 ? " three" : "");
+  const heads = slots.map(k => `<span>${icon(labels[k] || "Snack")}${labels[k] || "Snacks"}</span>`).join("");
+  const legend = !compact && active(week) ? `<small class="plan-key">${lockIcon}${personalOnly ?
+    "All other meals follow the team menu." : "Personal meals are marked with a lock."}</small>` : "";
+  return `<div class="wtable ${mode}"><div class="weekrow whead"><span>Day</span>${heads}</div>${rows}</div>${legend}`;
+}
+
+export function bindPlanInteractions(handlers) {
+  bindPlanControls(handlers, weekTable);
 }
 
 function preview(ctx) {
@@ -130,20 +146,22 @@ function linkNotice(player) {
 }
 
 function playerHeading(ctx) {
-  const { player, plan, week } = ctx;
-  const name = clean(player.name);
-  const visible = plan?.live ? (plan.draft ? "The previous plan stays published until you share changes." :
-    "Personal meals are private to this player.") : (week ? "The club menu stays published until you share the draft." :
-    "Create a private plan only if needed.");
+  const { plan, week, date, published, view } = ctx;
   const ready = plan?.draft && linkedWeeks(ctx).some(row => active(row.plan.draft) || row.plan.live);
+  const canAdd = week && view !== "day" && within(date, planDates(ctx)) && mealRows(date, week, published).length < labels.length;
   const share = plan?.draft ? button("Review &amp; share", "reviewShare", "", "primary", ready ? "" : "disabled") :
     week ? "" : button(icon("add") + " Create plan", "create", "", "primary inline");
-  return `<div class="between player-heading">
-    <div><div class="pack"><h3>${name}</h3>${tag(displayedStatus(plan), plan?.draft ? "wait" : plan?.live ? "" : "plain")}
-      ${plan?.ack && plan.live && !plan.draft ? tag(icon("ordered") + " Received", "away") : ""}</div>
-      <small>${visible}</small></div>
-    <div class="pack">${button(icon("eye") + " Published view", "livePreview", "", "ghost")}
-      ${plan?.draft ? button("Preview", "previewPlan") : ""}${share}</div></div>`;
+  const add = canAdd ? button(icon("add") + " Add meal", "newMeal", "", share ? "inline" : "inline primary") : "";
+  const status = plan?.ack && plan.live && !plan.draft ? tag(icon("ordered") + " Received", "shared") :
+    tag(displayedStatus(plan), plan?.draft ? "wait" : plan?.live ? "shared" : "plain");
+  const count = week?.reduce((n, day) => n + Object.keys(day).length, 0);
+  const info = week ? count + (count === 1 ? " personal meal" : " personal meals") :
+    "Personal plans are optional.";
+  const scope = plan?.draft ? (plan.live ? "The previous plan stays in the app until shared." : "Only staff can see this draft.") : "";
+  return `<div class="between player-heading"><div class="pack">${status}<small>${info}</small>${scope ? hint(scope) : ""}</div>
+    <div class="pack">${button(lockIcon + " Profile", "profile", "", "ghost")}
+      ${button(icon("eye") + " Published view", "livePreview", "", "ghost")}
+      ${plan?.draft ? button("Preview", "previewPlan") : ""}${add}${share}</div></div>`;
 }
 
 function overview(ctx) {
@@ -151,50 +169,29 @@ function overview(ctx) {
   const mode = view === "day";
   const alerts = plan?.alerts || [];
   const messages = plan?.chat || [];
-  const latest = openRequests(plan)[0] || messages.at(-1);
+  const latest = conversationSubject(plan);
   const request = requestLabel(plan);
-  const chat = plan?.live || messages.length ? button(request ? "Reply" : messages.length ? "Conversation" : "Message player", "chat", "", request ? "" : "ghost") : "";
+  const chat = plan?.live || messages.length ? button(icon("chat") + " Conversation", "chat", "", request ? "inline" : "ghost") : "";
+  const filter = !mode && active(week) ? `<div class="segment" role="group" aria-label="Menu view">
+    ${button("Personal only", "planMeals", "personal", "", pressed(!ctx.planFullMenu))}
+    ${button("Full menu", "planMeals", "full", "", pressed(ctx.planFullMenu))}</div>` : "";
   return `${playerHeading(ctx)}${linkNotice(player)}${profileStrip(ctx)}
-    ${request ? notice(`<div class="between"><b>${request}${latest ? " · " + shortDate(latest.n) : ""}</b><div class="pack">${latest?.type === "Adjustment" ? button("View meals", "pickDay", latest.n, "ghost") : ""}${chat}</div></div>`, "warnbox plan-alert") : ""}
+    ${request ? notice(`<div class="between"><div class="plan-question"><b>${request}${latest ? " · " + shortDate(latest.n) : ""}</b>
+      ${latest ? `<small>${clean(latest.text)}</small>` : ""}</div>
+      <div class="pack">${latest ? button("View meals", "pickDay", latest.n, "ghost") : ""}${chat}</div></div>`, "warnbox plan-alert") : ""}
     ${alerts.length ? notice(`<div class="between"><b>Club menu changed · ${alerts.map(shortDate).join(", ")}</b>${button("Review", "review", alerts[0])}</div>`, "warnbox plan-alert") : ""}
-    <div class="between private-tools"><div class="pack">
-      ${week ? button(icon("pending") + periodName(planDates(ctx)), "planDates", "", "ghost", 'aria-label="Edit plan dates"') : ""}
-      ${button("Copy week", "reuse", "", "ghost")}
-      ${request ? "" : chat}
-    </div>
+    <div class="between private-tools"><div class="pack">${filter}${request ? "" : chat}</div>
     <div class="segment" role="group" aria-label="Plan view">
       ${button("Week", "close", "", "", pressed(!mode))}${button("Day", "day", "", "", pressed(mode))}
     </div></div>
-    ${mode ? dayView(ctx) : weekTable(ctx)}
-    ${week ? `<div class="between tail"><div class="pack">
-      ${data.saved.length ? button("Use template", "create", "", "ghost") : ""}
+    ${mode ? dayView(ctx) : `<div class="plan-table">${weekTable(ctx)}</div>`}
+    <div class="between tail"><div class="pack">
+      ${week ? button(icon("pending") + periodName(planDates(ctx)), "planDates", "", "ghost", 'aria-label="Edit plan dates"') : ""}
+      ${button("Copy week", "reuse", "", "ghost")}
+      ${week && data.saved.length ? button("Use template", "create", "", "ghost") : ""}
       ${active(week) ? button("Save as template", "saveWeek", "", "ghost") : ""}</div>
-      <div class="pack">${plan.draft ? button("Discard draft", "discard", "", "ghost") : ""}
-      ${plan.live ? button("End plan", "end", "", "ghost red") : ""}</div></div>` : ""}`;
-}
-
-function personalForm(ctx) {
-  const { date, week, temp, player, published } = ctx;
-  const profile = profileOf(ctx);
-  const day = week?.[indexInWeek(date)] || {};
-  const k = temp.slot;
-  const own = day[k];
-  const club = published?.m[k];
-  const v = own || club || [times[k], "", "", ""];
-  const list = labels.flatMap((title, i) => day[i] && i !== k ? [] : [[i, title + (published?.m[i] ? " · replaces club" : "")]]);
-  const name = clean(player.name);
-  const reminder = [profile.diet, profile.allergy, profile.alternative].filter(Boolean).join(" · ");
-  const fields = (reminder ? notice(lockIcon + " " + clean(reminder), "warnbox") : "") +
-    (own ? `<h4>${labels[k]}</h4>` : select("Meal", "personalSlot", list, k)) +
-    (club ? notice("Replaces " + clean(club[2]) + " at " + clean(club[0]) + " for " + name + " only.") : "") +
-    input("Meal title", "ptitle", v[2], 60) +
-    `<div class="spread">${input("Time", "ptime", v[0], 5, "time")}${input("Location or pickup", "pplace", v[1], 58)}</div>
-    <div class="spread">${input("Portion · optional", "pamount", v[4], 38)}${input("Alternative · optional", "palt", v[5], 75)}</div>` +
-    area("Note to " + name + " · optional", "pnote", own ? v[3] : "", 200, 2) +
-    repeatFields(ctx) + hint(lockIcon + (week ? " Only this player will see the meal and note after sharing." :
-      " Saving creates a private draft for " + weekName(date) + ". The player app stays unchanged."));
-  return form(own ? "Edit personal meal" : club ? "Adapt club meal" : "Add personal meal", name + " · " + showDate(date), fields,
-    "Save to draft", "savePersonal", own ? button(club ? "Restore club meal" : "Remove", "removeMeal", k, "danger") : "", "day");
+      <div class="pack">${plan?.draft ? button("Discard draft", "discard", "", "ghost") : ""}
+      ${plan?.live ? button("End plan", "end", "", "ghost red") : ""}</div></div>`;
 }
 
 function reviewClub({ plan, player, date, published }) {
@@ -262,33 +259,6 @@ function reviewShare(ctx) {
     warn ? "Review menu" : "Share with " + name, warn ? "review" : "confirmShare", button("Player preview", "previewPlan"));
 }
 
-function chat({ player, plan, date }) {
-  const name = clean(player.name);
-  const messages = plan.chat || [];
-  const latest = messages.at(-1);
-  const open = openRequests(plan);
-  const requests = open.map(({ text, n, index }) =>
-    `<div class="bubble adjustment"><small>Adjustment requested · ${shortDate(n)}</small>${clean(text)}
-      <div class="pack">${button("View " + shortDate(n) + " meals", "pickDay", n, "ghost")}
-        ${button("Mark resolved", "resolveRequest", index)}</div></div>`).join("");
-  const items = messages.flatMap(({ type, n, text }, i) => {
-    if (type === "Adjustment") {
-      if (!plan.resolved?.includes(i)) return [];
-      return `<div class="bubble"><small>Adjustment resolved · ${shortDate(n)}</small>${clean(text)}
-        ${button("Reopen", "reopenRequest", i, "ghost")}</div>`;
-    }
-    const reply = type === "Reply";
-    const from = reply ? "Nutrition staff" : name + " · " + clean(type);
-    return `<div class="bubble ${reply ? "ownmsg" : ""}"><small>${from} · ${shortDate(n)}</small>${clean(text)}</div>`;
-  });
-  const older = items.length > 3 ? `<details class="older-replies"><summary>Earlier messages (${items.length - 3})</summary>${items.slice(0, -3).join("")}</details>` : "";
-  const day = latest?.type === "Question" ? button("View " + shortDate(latest.n) + " meals", "pickDay", latest.n, "ghost") : "";
-  const canReply = plan.live || messages.length;
-  const fields = requests + older + (messages.length ? items.slice(-3).join("") : notice("No messages this week.")) +
-    (canReply ? area("Private message to " + name + " · " + shortDate(date), "msg", "", 320, 3) : "");
-  return form("Messages", name + " · " + weekName(date), fields, canReply ? "Send" : "", "send", day);
-}
-
 function content(ctx) {
   const { date, view, player } = ctx;
   const sub = clean(player.name) + " · " + weekName(date);
@@ -309,14 +279,16 @@ function content(ctx) {
   if (view === "end" || view === "discard") return termination(ctx, view === "end");
   if (view === "saveWeek") return form("Save a weekly template", sub, input("Template name", "tplName", "", 45) +
     notice("Meal titles, times, locations, portions and alternatives will be copied. Private notes and messages are excluded. Check meals for identifying details before reuse."), "Save template", "storeWeek");
-  if (view === "chat") return chat(ctx);
   return overview(ctx);
 }
 
 export function plansPage(ctx) {
   if (!ctx.player) return '<div class="pad"><h3>Player plans</h3>' + notice("No players are available for this team.") + "</div>";
   if (["livePreview", "previewPlan"].includes(ctx.view)) return preview(ctx);
+  const open = ctx.planRosterOpen ?? (!ctx.view && !ctx.week);
+  const heading = `<span class="avatar">${initials(ctx.player)}</span><span>${clean(ctx.player.name)}</span>${icon("down")}`;
+  const attributes = `aria-label="Choose player, ${clean(ctx.player.name)}" aria-expanded="${open}" aria-controls="n-plan-roster"`;
   return `<div class="fullplans"><div class="between topweek">
-    <h3>Player plans</h3>${weekNav(ctx)}</div>
-    <div class="rostergrid">${rosterList(ctx)}<div class="pbody">${content(ctx)}</div></div></div>`;
+    ${button(heading, "toggleRoster", "", "plan-selector", attributes)}${weekNav(ctx)}</div>
+    <div class="rostergrid">${rosterList(ctx, open)}<div class="pbody">${content(ctx)}</div></div></div>`;
 }

@@ -28,6 +28,7 @@ export function monthDays(iso, offset = 0) {
 }
 
 export function shiftPeriod(iso, mode, offset) {
+  if (mode === "day") return addDays(iso, offset);
   if (mode === "week") return addDays(iso, offset * 7);
   const range = monthDays(iso, offset);
   return range[Math.min(dateNumber(iso), range.length) - 1];

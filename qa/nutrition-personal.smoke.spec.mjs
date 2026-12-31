@@ -1,0 +1,94 @@
+import { test, expect } from "@playwright/test";
+import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
+import contract from "../api/_lib/nutrition-contract.js";
+import { newWeek, dayDraft, publicDay, planKey } from "../src/modules/nutrition/nutrition-state.mjs";
+import { weekDays } from "../src/modules/nutrition/nutrition-dates.mjs";
+
+const date = "2027-01-13";
+const id = "player-test";
+const key = planKey(id, date);
+const roster = [{ id, name:"Test Athlete", number:"17" }, { id:"other", name:"Team Athlete", number:"8" }];
+
+async function fixture(page) {
+  const { server } = await installSdpAppFixture(page, { role:"admin" });
+  const live = newWeek();
+  const menu = { d:{}, p:{}, plans:{ [key]:{ live, ack:true } }, t:{}, b:null, saved:[], foods:[],
+    profiles:{ [id]:{ diet:"Private preference", notes:"Never share", allergy:"", source:"", focus:"", alternative:"", review:"" } } };
+  for (const [i, iso] of weekDays(date).entries()) {
+    menu.d[iso] = dayDraft(menu, iso, () => ({}));
+    menu.d[iso].m = { 0:["07:30", "Club", "Team breakfast", "", 1], 1:["12:00", "Club", "Team lunch", "", 1] };
+    menu.p[iso] = publicDay(menu, iso, () => ({}));
+    live[i][1] = ["12:15", "Reception", "Personal lunch", "Pickup", "One bowl", ""];
+  }
+  expect(contract.validDocument(menu)).toBe(true);
+  const state = { ok:true, data:menu, version:1, today:date, roster,
+    actorId:server.actor.id, teamId:"22222222-3333-4444-8555-666666666666" };
+  await page.route("**/api/nutrition**", async route => {
+    if (route.request().method() === "POST") {
+      const { data } = route.request().postDataJSON();
+      expect(contract.validDocument(data)).toBe(true);
+      expect(contract.validChanges(state.data, data, roster)).toBe(true);
+      state.data = data;
+      state.version++;
+    }
+    return route.fulfill({ json:state });
+  });
+  await page.goto("/?workspace=nutrition");
+  await waitForStorageHealthApp(page);
+  const pane = page.locator("#fs-nutrition-suite");
+  const click = async name => {
+    await pane.getByRole("button", { name, exact:typeof name === "string" }).click();
+    await expect(pane).not.toHaveAttribute("aria-busy", "true");
+  };
+  await click("Player Plans");
+  return { click, pane, state };
+}
+
+for (const width of [1440, 390]) {
+  test("Private week, draft preview, repeat and team-only player at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height:900 });
+    const { pane, click, state } = await fixture(page);
+    const fits = () => expect.poll(() => pane.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    const table = pane.locator(".plan-table");
+    const view = pane.locator(".meal-projection");
+    await expect(table).toContainText("Personal lunch");
+    await expect(table).not.toContainText("Team breakfast");
+    await fits();
+    await click("Full menu");
+    await expect(table).toContainText("Team breakfast");
+    await expect(table).not.toContainText("Team lunch");
+    await fits();
+    await click("Personal only");
+    await click(/Edit personal Lunch for Wednesday/);
+    await pane.locator('[name="ptitle"]').fill("New lunch <private>");
+    await pane.locator('[name="pplace"]').fill("Hotel");
+    await expect(view).toContainText("New lunch <private>");
+    await expect(view).toContainText("Hotel");
+    await expect(view).not.toContainText("Private preference");
+    await expect(view).not.toContainText("Never share");
+    await click("In app now");
+    await expect(view).toContainText("Personal lunch");
+    await expect(view).not.toContainText("Hotel");
+    await click("Draft");
+    await expect(view).toContainText("New lunch <private>");
+    await pane.locator(".repeat-days summary").click();
+    await pane.locator('[name="also:2027-01-15"]').check();
+    await fits();
+    expect(state.version).toBe(1);
+    await click("Save to draft");
+    const week = state.data.plans[key];
+    expect(week.draft[2][1][2]).toBe("New lunch <private>");
+    expect(week.draft[4][1][2]).toBe("New lunch <private>");
+    expect(week.draft[3][1][2]).toBe("Personal lunch");
+    expect(week.live[2][1][2]).toBe("Personal lunch");
+    await click(/Choose player, Test Athlete/);
+    await click(/Team Athlete/);
+    await expect(pane.locator(".pbody")).toContainText("Team breakfast");
+    await expect(pane.locator(".pbody")).not.toContainText("New lunch");
+    await expect(pane.locator("[data-act=planMeals]")).toHaveCount(0);
+    await expect(pane.getByRole("button", { name:"Create plan" })).toBeVisible();
+    expect(Object.keys(state.data.plans)).toEqual([key]);
+    expect(state.version).toBe(2);
+    await fits();
+  });
+}

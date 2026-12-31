@@ -71,6 +71,19 @@ export function saveClubMeal(day, slot, meal) {
 export const openRequests = plan => (plan?.chat || []).flatMap((message, index) =>
   message.type === "Adjustment" && !plan.resolved?.includes(index) ? [{ ...message, index }] : []);
 
+// One reply covers the outstanding questions on its date only. A request
+// remains open independently until its own adjustment index is resolved.
+export function unansweredQuestions(plan) {
+  const questions = new Map();
+  (plan?.chat || []).forEach((item, index) => {
+    if (item.type === "Question") questions.set(item.n, { ...item, index });
+    if (item.type === "Reply") questions.delete(item.n);
+  });
+  return [...questions.values()].sort((a, b) => b.index - a.index);
+}
+
+export const conversationSubject = plan => unansweredQuestions(plan)[0] || openRequests(plan)[0] || plan?.chat?.at(-1);
+
 export const planKey = (id, iso) => id + "/" + weekStart(iso);
 export const record = (data, id, iso) => data.plans[planKey(id, iso)];
 export const personal = plan => plan?.draft || plan?.live;

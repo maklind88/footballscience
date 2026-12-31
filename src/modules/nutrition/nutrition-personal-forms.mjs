@@ -1,6 +1,6 @@
-import { checkbox, clean, form, hint, input, area, notice, button, lockIcon, pen, tag } from "./nutrition-renderer.mjs";
+import { checkbox, clean, form, hint, input, area, notice, button, lockIcon, tag } from "./nutrition-renderer.mjs";
 import { labels, active, record, personal } from "./nutrition-state.mjs";
-import { addDays, indexInWeek, shortDate, showDate, weekName } from "./nutrition-dates.mjs";
+import { addDays, indexInWeek, shortDate, showDate, weekDays, weekday, weekName } from "./nutrition-dates.mjs";
 import { datesIn, due, linkedWeeks, matchingDays, planDates, profileOf, reuseOptions, within } from "./nutrition-personal.mjs";
 
 export const periodName = bounds => {
@@ -11,9 +11,8 @@ export const periodName = bounds => {
 export function profileStrip(ctx) {
   const profile = profileOf(ctx);
   const text = [profile.diet, profile.allergy].filter(Boolean).join(" · ");
-  return `<div class="between private-strip">
-    <div class="pack">${lockIcon}${clean(text || "Private nutrition profile")}${due(ctx) ? tag("Review due", "wait") : ""}</div>
-    ${button("Profile" + pen, "profile", "", "ghost")}</div>`;
+  if (!text && !due(ctx)) return "";
+  return `<div class="pack private-strip">${lockIcon}${clean(text || "Private nutrition profile")}${due(ctx) ? tag("Review due", "wait") : ""}</div>`;
 }
 
 export function profileEditor(ctx) {
@@ -61,11 +60,20 @@ export function dateEditor(ctx) {
 
 export function repeatFields(ctx) {
   const choices = matchingDays(ctx);
-  if (choices.length < 2) return "";
-  const count = choices.length - 1;
   const slot = ctx.temp.slot;
+  const dates = weekDays(ctx.date).filter(iso => iso !== ctx.date && within(iso, planDates(ctx)));
+  const sameWeek = dates.length ? `<details class="repeat-days">
+    <summary>Apply to other days this week</summary>
+    <div class="repeat-options">${dates.map(iso => {
+      const existing = ctx.week?.[indexInWeek(iso)][slot];
+      const label = weekday(iso) + " " + shortDate(iso);
+      return checkbox(label + (existing ? " · Replace " + clean(existing[2]) : ""), "also:" + iso, false);
+    }).join("")}</div>
+    ${hint("Selected days use this meal, time, pickup and note in the private draft.")}</details>` : "";
+  if (choices.length < 2) return sameWeek;
+  const count = choices.length - 1;
   const hasExisting = choices.slice(1).some(iso => personal(record(ctx.data, ctx.player.id, iso))?.[indexInWeek(iso)][slot]);
-  return checkbox("Repeat weekly through " + shortDate(choices.at(-1)) + " · " + count + " more", "repeat", !hasExisting) +
+  return sameWeek + checkbox("Repeat " + weekday(ctx.date) + " weekly through " + shortDate(choices.at(-1)) + " · " + count + " more", "repeat", !hasExisting) +
     (hasExisting ? checkbox("Also replace existing personal meals in this slot when repeating", "replace", false) : "");
 }
 

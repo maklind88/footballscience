@@ -105,6 +105,7 @@ test("Player Nutrition lets a player acknowledge their plan and send private que
   await expect(panel.getByText("✓ Received")).toBeVisible();
   const question = "Can I bring this? <img src=x onerror=alert(1)>";
   for (const [button, message] of [["Ask nutritionist", question], ["Request adjustment", "Please change the time."]]) {
+    await panel.getByRole("button", { name: /Private conversation/ }).click();
     await panel.getByRole("button", { name: button }).click();
     await panel.getByLabel("Private message to the nutritionist").fill(message);
     await panel.getByRole("button", { name: "Send" }).click();
@@ -165,4 +166,94 @@ test("signing out during a read discards the pending private response", async ({
   await aborted;
   await expect(panel).toBeEmpty();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("Player Nutrition keeps private meals in chronological order and separates them on demand", async ({ page }) => {
+  const data = fixture(true);
+  data.focus = ["Travel week", "Lunch is packed for the bus."];
+  data.days[2].meals.unshift(meal("Travel snack", "Banana", { time: "14:00", place: "Bus" }));
+  data.days[2].meals.push(meal("Evening snack", "Smoothie", { time: "21:00", place: "Hotel", personal: true }));
+  const panel = await signIn(page, route => route.fulfill({ json: data }));
+  await expect(panel.locator(".pn-name")).toHaveText(["Breakfast buffet", "Lemon chicken", "Fruit and yogurt"]);
+  await expect(panel.locator(".pn-own")).toContainText("Your portion · One pot");
+  await panel.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(panel.getByText("Travel week")).toBeVisible();
+  await expect(panel.locator(".pn-week-item time")).toHaveText(["07:30", "12:15", "15:30", "12:15", "14:00", "19:30", "21:00"]);
+  await panel.getByRole("button", { name: "Personal only" }).click();
+  await expect(panel.locator(".pn-week-item b")).toHaveText(["Fruit and yogurt", "Smoothie"]);
+  await expect(panel.locator(".pn-week-row")).toHaveCount(7);
+  await expect(panel.getByText("Team menu")).toBeVisible();
+  await panel.getByRole("button", { name: "Full menu" }).click();
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const width of [320, 375, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await panel.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await panel.evaluate(el => el.clientWidth));
+  }
+  await panel.getByRole("button", { name: /Sat, Jan 2/ }).click();
+  await expect(panel.locator(".pn-name")).toHaveText(["Banana", "Team dinner", "Smoothie"]);
+  await expect(panel.locator(".pn-own")).toContainText("Smoothie");
+});
+
+test("a player on the team menu can ask privately about a published day without receiving plan actions", async ({ page }) => {
+  const data = { ...fixture(false), messages: [] };
+  const requests = [];
+  const panel = await signIn(page, route => {
+    if (route.request().method() === "POST") {
+      const { change, week } = route.request().postDataJSON();
+      requests.push({ change, week });
+      data.messages.push({ type: "Question", date: change.date, text: change.text });
+    }
+    return route.fulfill({ json: data });
+  });
+  await panel.getByRole("button", { name: "Tomorrow" }).click();
+  await panel.getByRole("button", { name: "Ask about this menu" }).click();
+  await expect(panel.locator(".pn-reference")).toContainText("Thursday, Dec 31");
+  await expect(panel.locator(".pn-reference")).toContainText("Rice bowl");
+  await panel.getByLabel("Private message to the nutritionist").fill("Can I collect lunch early?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel).toContainText("Message sent.");
+  expect(requests).toEqual([{ week: monday, change: {
+    action: "question", version: "menu", date: "2026-12-31", text: "Can I collect lunch early?",
+  } }]);
+  await panel.getByRole("button", { name: /View meals/ }).click();
+  await expect(panel).not.toContainText(/For you|My plan|Request adjustment|Got it/);
+  await panel.getByRole("button", { name: "Next day", exact: true }).click();
+  await expect(panel.getByText("Ask about this menu")).toHaveCount(0);
+  await panel.getByRole("button", { name: /Private conversation/ }).click();
+  await expect(panel).toContainText("Can I collect lunch early?");
+});
+
+test("a meal request keeps the selected day, pickup context and draft across a revision conflict", async ({ page }) => {
+  const data = fixture(true);
+  const writes = [];
+  const panel = await signIn(page, route => {
+    if (route.request().method() === "POST") {
+      const { change } = route.request().postDataJSON();
+      writes.push(change);
+      if (writes.length === 1) {
+        data.plan.version = "pub-02";
+        return route.fulfill({ status: 409, json: { ok: false } });
+      }
+      data.plan.messages.push({ date: today, type: "Adjustment", text: change.text });
+    }
+    return route.fulfill({ json: data });
+  });
+  await panel.getByRole("button", { name: /Private conversation/ }).click();
+  await panel.getByRole("button", { name: "Request adjustment" }).click();
+  const select = panel.getByRole("combobox", { name: "Meal" });
+  await select.selectOption({ label: "Snack · 15:30 · Fruit and yogurt" });
+  await expect(panel.getByText("Pickup · Club restaurant")).toBeVisible();
+  const message = panel.getByLabel("Private message to the nutritionist");
+  await message.fill("Can I pick it up at reception?");
+  await panel.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(panel).toContainText("Your plan changed.");
+  await expect(message).toHaveValue("Can I pick it up at reception?");
+  await expect(select).toHaveValue("Snack · 15:30 · Fruit and yogurt\n");
+  await panel.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(panel).toContainText("Message sent.");
+  await panel.getByRole("button", { name: "Back" }).click();
+  await expect(panel).toContainText("Awaiting response");
+  expect(writes).toEqual(["pub-01", "pub-02"].map(version => ({
+    action: "adjustment", version, date: today, text: "Snack · 15:30 · Fruit and yogurt\nCan I pick it up at reception?",
+  })));
 });

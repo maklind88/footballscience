@@ -48,7 +48,8 @@ export function bindNutritionUpdates({ props, root, ui, query, render, signal, i
     const form = query("form");
     const confirming = ui.view === "catering" && ui.temp.mode === "confirm";
     if (!form && !confirming) return true;
-    if (form && ui.view === "chat" && !form.contains(root.ownerDocument.activeElement) &&
+    if (ui.view === "inbox" && form?.matches(".ni-compose") && !form.getClientRects().length) return true;
+    if (form && ["chat", "inbox"].includes(ui.view) && !form.contains(root.ownerDocument.activeElement) &&
         !form.elements.namedItem("msg")?.value) return true;
     const banner = query(".nflash");
     if (banner && !banner.classList.contains("problem") && (target || banner.hidden)) {

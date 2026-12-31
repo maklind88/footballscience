@@ -54,6 +54,7 @@ test("A new receipt and request update the selected week without replacing searc
   await button("Player Plans").click();
   await button("Next week").click();
   await page.locator(".person").filter({ hasText: "QA Player" }).click();
+  await button("Choose player, QA Player").click();
   await button("Plans").click();
   const search = page.getByRole("searchbox");
   await search.fill("QA");
@@ -98,7 +99,7 @@ test("Only an explicit matching click opens the latest request on the correct da
   await push();
   await expect(draft).toHaveValue("Unsaved text");
   await expect(page.locator(".nflash")).toContainText("Nutrition has changed");
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "View plan" }).click();
   await expect(page.locator(".pbody")).toContainText("Received");
   expect(requests.writes).toBe(1);
 });
@@ -117,22 +118,26 @@ test("Incomplete and behind responses keep the previous snapshot until a complet
   await push(++state.version, target);
   await expect(page.locator(".bubble")).toContainText("Can I change my snack?");
   expect(requests.writes).toBe(1);
+  await page.getByRole("button", { name: "Meal Planner" }).click();
+  await expect(page.locator(".period")).toContainText("Dec 28");
 });
 
 test("The all-weeks inbox updates in place and clears unread only when the conversation opens", async ({ page }) => {
   const { state, requests, push, requestChange } = await setup(page);
-  await page.getByRole("button", { name: "Messages · 0" }).click();
-  await expect(page.locator(".n-queue")).toContainText("No private messages yet.");
+  await page.getByRole("button", { name: "Inbox" }).click();
+  await expect(page.locator(".ni-blank")).toContainText("No private messages yet.");
   requestChange();
   await push();
-  await expect(page.locator(".n-queue")).toContainText("Can I change my snack?");
+  await expect(page.locator(".ni-list")).toContainText("Can I change my snack?");
   expect(requests.writes).toBe(0);
   await page.locator(".n-thread").click();
   await expect(page.locator("textarea[name=msg]")).toHaveAccessibleName(/Private message to QA Player.*Jan 4/);
   await expect.poll(() => state.data.plans[key].pending).toBe(false);
-  await page.getByRole("button", { name: "Messages (1)" }).click();
-  await expect(page.locator(".n-thread")).toContainText("1 open");
+  await page.getByRole("button", { name: "Inbox" }).click();
+  await expect(page.locator(".n-thread")).toContainText("Change requested");
   await page.locator(".n-thread").click();
   await expect(page.locator(".bubble")).toContainText("Can I change my snack?");
   expect(requests.writes).toBe(1);
+  await page.getByRole("button", { name: "Meal Planner" }).click();
+  await expect(page.locator(".period")).toContainText("Dec 28");
 });

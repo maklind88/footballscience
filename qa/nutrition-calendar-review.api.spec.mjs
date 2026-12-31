@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { calendarPage, shareable } from "../src/modules/nutrition/nutrition-calendar.mjs";
 import { calendarAction, prepareChange } from "../src/modules/nutrition/nutrition-actions.mjs";
+import { overview } from "../src/modules/nutrition/nutrition-overview.mjs";
 import { dayDraft, getContext, publishClub, scheduleChanged } from "../src/modules/nutrition/nutrition-state.mjs";
 
 const date = "2027-01-06";
@@ -71,4 +72,49 @@ test("Changed schedules are flagged before sharing and staff review metadata sta
   expect(result.p[date].activity).toBe(later().activity);
   expect(result.p[date]).not.toHaveProperty("reviewed");
   expect(result.p[date].m[1]).toEqual(["12:15", "Club", "Lunch", ""]);
+});
+
+test("The weekly planner shows extra meals only when present and checks all services in order status", () => {
+  const ctx = setup();
+  ctx.data.d[tomorrow].m[3] = ["19:30", "Team hotel", "Pasta & salad", "", 0];
+  ctx.data.d[tomorrow].m[7] = ["17:00", "Bus", "Fruit", "", 2];
+  const html = calendarPage(ctx);
+  expect(html.match(/class="extra-services"/g)).toHaveLength(1);
+  expect(html).not.toContain("Add dinner · Jan 6");
+  expect(html).toContain("Edit lunch · Jan 6 · Lunch · 12:15");
+  expect(html).toContain("Check orders · Jan 6 · Ordered");
+  expect(html).toContain("Check orders · Jan 7 · 1 to review");
+  expect(html.indexOf("Edit travel snack")).toBeLessThan(html.indexOf("Edit dinner"));
+  expect(html).toContain("Pasta &amp; salad");
+  expect(html).toContain('data-act="editDay" data-key="' + monday + '"');
+  expect(calendarAction(ctx, "editDay", monday)).toEqual({ view: "editDay", date: monday });
+  expect(overview(ctx)).toContain("To order · 1");
+  expect(overview(ctx)).toContain("Needs review · 1");
+  expect(overview(ctx)).not.toContain("Messages");
+});
+
+test("Day view moves one date at a time and its team preview excludes drafts, staff notes and personal details", () => {
+  const ctx = setup();
+  ctx.data.d[date].m[1][2] = "Unshared lunch";
+  ctx.data.profiles = { x: { note: "Private profile" } };
+  ctx.data.plans["x/" + monday] = { chat: [{ text: "Private reply" }] };
+  const day = getContext({ ...ctx, ...calendarAction(ctx, "format", "day") });
+  expect(calendarAction(day, "period", "1")).toEqual({ date: tomorrow });
+  const html = calendarPage(day);
+  expect(html.match(/class="date[ "]/g)).toHaveLength(7);
+  expect(html).toContain("Unshared lunch");
+  const comparison = html.split('class="club-preview"')[1];
+  expect(comparison).toContain("Team menu · In app now");
+  expect(comparison).toContain("<b>Lunch</b>");
+  expect(comparison).not.toMatch(/Unshared lunch|Private profile|Private reply|New focus/);
+  expect(comparison).toContain("Earlier focus");
+});
+
+test("Monthly breakfast shortcut reuses a planned meal or existing defaults and never manufactures one", () => {
+  const ctx = { ...setup(), format: "month" };
+  expect(calendarPage(ctx)).not.toContain("Repeat breakfast");
+  ctx.data.b = ["07:30", "Club", "Breakfast", "", 0];
+  expect(calendarPage(ctx)).toContain('data-act="copyMenu" data-key="standard"');
+  ctx.day.m[0] = ["07:00", "Hotel", "Buffet", "", 1];
+  expect(calendarPage(ctx)).toContain('data-act="copyMenu" data-key="0"');
 });

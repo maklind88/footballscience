@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 import contract from "../api/_lib/nutrition-contract.js";
 import { savePersonal, personalAction, reuseOptions } from "../src/modules/nutrition/nutrition-personal.mjs";
-import { getContext, newWeek, planKey, record } from "../src/modules/nutrition/nutrition-state.mjs";
+import { conversationSubject, getContext, newWeek, planKey, record } from "../src/modules/nutrition/nutrition-state.mjs";
 import { plansPage } from "../src/modules/nutrition/nutrition-plans.mjs";
+
+import { conversations } from "../src/modules/nutrition/nutrition-inbox.mjs";
 
 const first = "2027-01-11";
 const second = "2027-01-18";
@@ -13,6 +15,19 @@ const fields = { ptime: "12:30", pplace: "Club", ptitle: "Special", pnote: "Priv
 const create = { kit: "-1", from: "2027-01-13", to: "2027-01-31" };
 const fixture = () => ({ d: {}, p: {}, plans: {}, t: {}, saved: [], foods: [], b: null });
 const current = (data, day=first) => record(data, player.id, day);
+
+test("Answering and resolving Tuesday's request leaves Monday's question in the inbox", () => {
+  const data = fixture();
+  const question = { type: "Question", n: first, text: "Where is lunch?" };
+  const reply = { type: "Reply", n: "2027-01-12", text: "Changed." };
+  const plan = { resolved: [1], chat: [question, { type: "Adjustment", n: reply.n, text: "Earlier?" }, reply] };
+  data.plans[planKey(player.id, first)] = plan;
+  const thread = () => conversations({ data, roster: [player] })[0];
+  expect(thread()).toMatchObject({ waiting: true, subject: question, open: [] });
+  expect(conversationSubject(plan)).toMatchObject(question);
+  plan.chat.push({ ...reply, n: first, text: "At the club." });
+  expect(thread().waiting).toBe(false);
+});
 const context = (data, date=first, extra={}) => getContext({
   data, player, roster:[player], date, today:first, schedule:()=>({}), tab:"plans", temp:{ slot:1 }, ...extra,
 });
@@ -119,4 +134,28 @@ test("Week reuse fills empty slots without copying private notes, other players 
   expect(current(reused,second).draft[2][7][3]).toBe("");
   expect(current(reused).live[2][7][3]).toBe("Note");
   expect(reused.p).toEqual({});
+});
+
+test("Applying a meal to selected days respects plan bounds and keeps future weekday repeats separate", () => {
+  const date = "2027-01-13";
+  const created = save(fixture(), "build", create);
+  const prior = save(created, "savePersonal", { ...fields, ptitle:"Existing", repeat:"" }, "2027-01-15");
+  const editor = plansPage(context(prior, date, { view:"meal" }));
+  expect(editor).toContain('name="also:2027-01-15"');
+  expect(editor).not.toContain('name="also:2027-01-12"');
+  expect(editor).toContain("Replace Existing");
+  for (const other of [date, first, "2027-01-12", second, "not-a-date"]) {
+    expect(() => save(prior, "savePersonal", { ...fields, ["also:" + other]:"on" }, date)).toThrow(/period/);
+  }
+  const edited = save(prior, "savePersonal", { ...fields, "also:2027-01-15":"on", "also:2027-01-17":"on" }, date);
+  for (const i of [2,4,6]) expect(current(edited).draft[i][1][2]).toBe("Special");
+  for (const i of [0,1,3,5]) expect(current(edited).draft[i]).toEqual({});
+  expect(current(edited, second).draft[2][1][2]).toBe("Special");
+  expect(current(edited, second).draft[4]).toEqual({});
+  expect(current(edited).live).toBeUndefined();
+  const live = save(edited, "confirmShare", {}, date);
+  const updated = save(live, "savePersonal", { ...fields, repeat:"", ptitle:"New", "also:2027-01-15":"on" }, date);
+  expect(current(updated).live[4][1][2]).toBe("Special");
+  expect(current(updated).draft[4][1][2]).toBe("New");
+  expect(current(updated).draft[6][1][2]).toBe("Special");
 });

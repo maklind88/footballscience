@@ -122,7 +122,7 @@ test("Workspace access runtime preserves view and edit permission behavior", () 
   expect(service.canUserAccessWorkspace(admin, { id: "another-admin", role: "admin" })).toBe(false);
   expect(service.canUserAccessWorkspace(transferRoom, { role: "scout" })).toBe(false);
   expect(service.canUserEditWorkspace("transfer-room", { role: "scout" })).toBe(false);
-  const owner = { id: "preview-owner", role: "admin" };
+  const owner = { id: "preview-owner", role: "admin", status: "active" };
   for (const id of platformSidebarMoreOrder) {
     expect(service.canUserAccessWorkspace({ id }, owner)).toBe(true);
     expect(service.canUserEditWorkspace(id, owner)).toBe(id !== "performance-room");

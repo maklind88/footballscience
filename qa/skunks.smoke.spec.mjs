@@ -8,7 +8,7 @@ test("Skunk Room: private mobile rehearsal, live count, review, follow-up and fi
   const { server } = await installSdpAppFixture(page);
   const rows = new Map();
   const id = randomUUID();
-  const ctx = { team: { id: randomUUID(), organizationId: randomUUID() }, role: "admin", actor: { id, firstName: "Coach" },
+  const ctx = { privateOnly: true, team: { id: randomUUID(), organizationId: randomUUID() }, role: "admin", actor: { id, firstName: "Coach" },
     deps: { readRecord: async key => ({ ok: true, entry: rows.get(key) }) } };
   const fromDatabase = data => JSON.parse(JSON.stringify(data).replaceAll(id, server.actor.id));
   await page.route("**/api/skunks**", async route => {
@@ -18,7 +18,7 @@ test("Skunk Room: private mobile rehearsal, live count, review, follow-up and fi
     expect(query.get("teamId")).toBeTruthy();
     expect(req.headers().authorization).toMatch(/^Bearer /);
     if (query.has("setup")) return route.fulfill({ json: { ok: true, staff: [], blocks: [{ title: "Build Up", time: "10:12" }] } });
-    if (req.method() === "GET") return route.fulfill({ json: fromDatabase({ ok: true, canAssign: true, today: "2026-11-10",
+    if (req.method() === "GET") return route.fulfill({ json: fromDatabase({ ok: true, privateOnly: true, canAssign: true, today: "2026-11-10",
       items: [...rows.values()].map(r => ({ ...JSON.parse(r.value), revision: r.revision })) }) });
     const body = JSON.parse(req.postData().replaceAll(server.actor.id, id));
     ctx.now = Date.now();
@@ -45,6 +45,11 @@ test("Skunk Room: private mobile rehearsal, live count, review, follow-up and fi
   await expect(root.locator(".workspace-top-card .platform-masthead")).toHaveCount(1);
   await expect(root.locator(".workspace-top-card__title")).toHaveText("Skunk Room");
   await expect(root.getByRole("heading", {name:"New assignment"})).toBeVisible();
+  await expect(root.getByLabel("Assign to")).toHaveCount(0);
+  await expect(root.getByText("Private · Only you")).toBeVisible();
+  await expect(root.getByRole("button", { name: "Send assignment", exact: true })).toHaveCount(0);
+  await expect(root.locator('.sk-panel form [type="submit"]')).toHaveText("Start private practice");
+  await expect(root.locator('.sk-panel input[type="hidden"][name="analystId"]')).toHaveValue(server.actor.id);
   await check("mobile");
   await act("Practice");
   await check("create");
@@ -97,56 +102,24 @@ test("Skunk Room: private mobile rehearsal, live count, review, follow-up and fi
   await expect(root.locator('[name="time"]')).toHaveValue("10:12");
 });
 
-test("Skunk Room: a coach and analyst on separate mobile sessions share only their assignment", async ({ browser, page }) => {
-  const team = { id: randomUUID(), organizationId: randomUUID() };
-  const users = { analyst: randomUUID(), coach: randomUUID() };
-  const rows = new Map();
-  async function phone(tab, role) {
-    await tab.setViewportSize({ width: 375, height: 812 });
-    const { server } = await installSdpAppFixture(tab, { role });
-    const actor = { id: users[role], firstName: role === "analyst" ? "Alex" : "Charlie" };
-    const ctx = { actor, team, role, deps: { readRecord: async key => ({ ok: true, entry: rows.get(key) }) } };
-    await tab.route("**/api/skunks**", async route => {
-      const req = route.request();
-      const respond = data => route.fulfill({ json: JSON.parse(JSON.stringify({ ok:true, ...data }).replaceAll(actor.id, server.actor.id)) });
-      if (new URL(req.url()).searchParams.has("setup"))
-        return respond({ staff:[{ id:users.analyst, name:"Alex", role:"analyst" }], blocks:[{ title:"Build Up", time:"10:12" }] });
-      if (req.method() === "GET") return respond({ canAssign: role === "coach", today:"2026-11-10",
-        items: await store.list(ctx, async () => ({ ok:true, rows:[...rows.values()].map(r => ({ ...r, state_key:r.key })) })) });
-      ctx.now = Date.now();
-      const body = JSON.parse(req.postData().replaceAll(server.actor.id,actor.id));
-      const item = await store.save(ctx,body, async entry => {
-        rows.set(entry.key, entry);
-        return { ok:true, entry };
-      }, async () => [{ id:users.analyst, name:"Alex" }]);
-      return respond({ item });
-    });
-    await tab.goto("/?workspace=skunks");
-    await waitForStorageHealthApp(tab);
-    return tab.locator("#skunksWorkspace");
-  }
-  const other = await browser.newPage();
-  try {
-    const coach = await phone(page,"coach");
-    const analyst = await phone(other,"analyst");
-    await expect(analyst).toContainText("No active assignments.");
-    await expect(analyst.locator(".sk-tabs")).not.toContainText("Practice");
-    await coach.getByLabel("What do you want to find out?").fill("Spelar vi genom pressen?");
-    await coach.getByLabel("Assign to").selectOption(users.analyst);
-    await coach.getByRole("button",{ name:"Send assignment" }).click();
-    await expect(analyst).toContainText("From Charlie");
-    await expect(analyst.getByText("Private practice")).toHaveCount(0);
-    await analyst.getByText("Accept assignment").click();
-    await analyst.getByRole("button",{ name:"Yes", exact:true }).click();
-    await expect(coach).toContainText("1 of 1");
-    await expect(coach.getByRole("button",{ name:"Yes", exact:true })).toHaveCount(0);
-    await analyst.getByText("Finish and review").click();
-    await analyst.getByLabel("Your feedback").fill("Fortsätt så.");
-    await analyst.getByRole("button",{ name:"Send feedback" }).click();
-    await expect(coach).toContainText("Fortsätt så.");
-    await coach.getByRole("button",{name:"Complete"}).click();
-    await expect(analyst.locator(".sk-state")).toHaveText("Completed");
-  } finally {
-    await other.close();
+test("Only the verified owner can open Skunk Room from More on desktop and mobile", async ({ page }) => {
+  await installSdpAppFixture(page);
+  await page.route("**/api/skunks**", route => route.fulfill({ json: {
+    ok: true, canAssign: true, privateOnly: true, items: [], blocks: [], staff: [], today: "2026-11-10",
+  } }));
+  const nav = page.locator("#workspaceList");
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    await page.goto("/?workspace=home");
+    await waitForStorageHealthApp(page);
+    await expect(nav.locator(':scope > [data-open-workspace="skunks"], [data-sidebar-pin="skunks"]')).toHaveCount(0);
+    await nav.locator(".platform-nav-more-trigger").click();
+    const entry = nav.getByRole("menu").getByRole("button", { name: "Skunk Room", exact: true });
+    await expect(entry).toBeVisible();
+    await entry.click();
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "skunks");
+    await expect(nav.locator(".platform-nav-more-trigger")).toHaveClass(/is-active/);
+    await expect(page.getByRole("heading", { name: "New assignment" })).toBeVisible();
+    await expect(nav.locator(".platform-nav-more[open]")).toHaveCount(0);
   }
 });

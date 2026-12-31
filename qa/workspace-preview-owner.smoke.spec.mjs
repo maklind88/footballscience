@@ -107,8 +107,9 @@ test("personal More access opens just the named room while role denials cover de
     await expect(page.locator('#workspaceList [data-open-workspace="' + name + '"]')).toHaveCount(0);
   }
   await expect(page.locator("#dashboardChatWidgetRoot")).toHaveJSProperty("hidden", true);
-  await page.locator("#workspaceList .platform-nav-more-trigger").click();
-  const target = page.locator('#workspaceList [data-open-workspace="scouting"]');
+  await expect(page.locator("#workspaceList .platform-nav-more-trigger")).toHaveCount(0);
+  await expect(page.locator('[data-open-workspace="skunks"]')).toHaveCount(0);
+  const target = page.locator('#workspaceList > [data-open-workspace="scouting"]');
   await expect(target).toBeVisible();
   await target.click();
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "scouting");
@@ -550,6 +551,26 @@ test("Admin hides unused panels and keeps recent activity collapsed until opened
   await expect(activity).toHaveJSProperty("open", false);
   await expect(activity.getByText(auditSummary, { exact: true })).toBeHidden();
 });
+
+for (const role of ["admin", "team-admin", "club-admin", "coach", "analyst"]) {
+  test("Skunk Room: a non-owner " + role + " cannot use a link, cached selection or navigation event", async ({ page }) => {
+    const id = "qa-not-owner-" + role;
+    await page.setViewportSize({ width: role === "analyst" ? 390 : 1180, height: 763 });
+    await installAuthFixture(page, { id, role, canPreviewWorkspaces: false, rememberedWorkspace: "skunks" });
+    const requests = [];
+    await page.route("**/api/skunks**", route => {
+      requests.push(route.request().method());
+      return route.fulfill({ status: 403, json: { ok: false } });
+    });
+    await openAsFixture(page, "/?workspace=skunks", id);
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+    await expect(page.locator('#workspaceList .platform-nav-more, [data-open-workspace="skunks"], [data-sidebar-open="skunks"]')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "skunks" } })));
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "home");
+    await expect(page.locator("#skunksWorkspace")).toBeHidden();
+    expect(requests).toEqual([]);
+  });
+}
 
 for (const [id, role] of [["qa-other-platform-admin", "admin"], ["qa-coach", "coach"]]) {
   test(`${role} without the account grant cannot open preview workspaces through other navigation`, async ({ page }) => {

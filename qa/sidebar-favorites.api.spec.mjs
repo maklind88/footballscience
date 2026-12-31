@@ -38,6 +38,21 @@ test("Sidebar pins keep one canonical trigger, promote up to three items and pre
   expect(model.arrange(primary, more).primaryWorkspaces).toEqual(primary);
 });
 
+test("Skunk Room cannot be promoted to the rail by a saved pin or recent shortcut", () => {
+  const { model, create, keys } = fixture();
+  const overflow = [...more, { id: "skunks", title: "Skunk Room" }];
+  model.arrange(primary, overflow, "schedule");
+  expect(model.toggle("scouting", items)).toBe(true);
+  keys.set([...keys.keys()][0], JSON.stringify(["skunks"]));
+  const restored = create();
+  restored.arrange(primary, overflow, "skunks");
+  const layout = restored.arrange(primary, overflow, "schedule");
+  expect(layout.primaryWorkspaces).toEqual(primary);
+  expect(layout.favorites.pins).toEqual([]);
+  expect(layout.favorites.recent).toEqual([]);
+  expect(restored.toggle("skunks", overflow)).toBe(false);
+});
+
 test("A saved Squad Room pin stays above newer favorites without duplicating the destination", () => {
   const { model, create } = fixture();
   const squad = { id: "player-profiles", title: "Squad Room" };

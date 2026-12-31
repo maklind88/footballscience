@@ -3,7 +3,7 @@ import { platformSidebarPrimaryOrder, platformSidebarMoreOrder } from "../../cor
 
 // Private workspaces are available exclusively in More.
 const destinations = new Set(["home", ...platformSidebarPrimaryOrder,
-  ...platformSidebarMoreOrder.filter(id => !["sdp", "season-review"].includes(id))]);
+  ...platformSidebarMoreOrder.filter(id => !["sdp", "season-review", "skunks"].includes(id))]);
 // Split punctuation in names while keeping date and time fragments like 2027-03 and 10:30 intact.
 function clean(value) {
   const folded = String(value ?? "").normalize("NFKD").replace(/[\p{M}'’]/gu, "").toLowerCase();

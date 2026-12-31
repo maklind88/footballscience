@@ -129,12 +129,9 @@ if (!workspace) {
 return false;
 }
 if (workspace.id === nutritionWorkspace.id) return options.canAccessNutrition?.(user) === true;
-if (workspace.id === skunks.id) {
-  return Boolean(user?.id && user.status === "active" && !user.playerOnly && !user.staffIdentityUnknown &&
-    ["admin", "club-admin", "team-admin", "coach", "analyst"].includes(normalizePlatformRole(user.role, "")) &&
-    canUserEditWorkspace("analysis-room", user, accessConfig));
-}
-if (workspace.id === seasonReview.id || workspace.id === "sdp") {
+if (workspace.id === skunks.id && (!user?.id || user.status !== "active" || user.playerOnly ||
+    user.staffIdentityUnknown || normalizePlatformRole(user.role, "") !== "admin")) return false;
+if (workspace.id === skunks.id || workspace.id === seasonReview.id || workspace.id === "sdp") {
 return !win.platformAuthStore?.isDevMode?.() && win.platformAuthStore?.canPreviewWorkspaces?.(user) === true;
 }
 if (workspace.id === "academy") return hasAcademySourceAccess(user, accessConfig);

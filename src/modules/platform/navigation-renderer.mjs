@@ -93,7 +93,7 @@ export function createPlatformNavigationRenderer(options = {}) {
 
   function renderPlatformWorkspaceList({ primaryWorkspaces = [], overflowWorkspaces = [], activeWorkspaceId = "", favorites, canReviewCoaches } = {}) {
     const hasActiveOverflowWorkspace = overflowWorkspaces.some((workspace) => workspace.id === activeWorkspaceId);
-    const overflowMarkup = overflowWorkspaces.length || favorites || canReviewCoaches
+    const overflowMarkup = overflowWorkspaces.length || favorites
       ? `
         <details class="platform-nav-more">
           <summary class="platform-nav-item platform-nav-more-trigger${hasActiveOverflowWorkspace ? " is-active" : ""}" aria-label="More sections" title="More sections">
@@ -112,15 +112,15 @@ export function createPlatformNavigationRenderer(options = {}) {
           <div class="platform-nav-more-menu${favorites ? " sidebar-favorites" : ""}" role="menu" aria-label="More platform sections">
             ${favorites ? renderSidebarGroups(favorites, primaryWorkspaces, activeWorkspaceId)
               : overflowWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId, " platform-nav-more-item")).join("")}
-            ${canReviewCoaches ? `<button type="button" class="platform-nav-item platform-nav-more-item" data-review-coaches aria-haspopup="dialog">
-              <span class="platform-nav-icon" aria-hidden="true">${getTopIconSvg("season-review")}</span>
-              <span class="platform-nav-text"><strong>Season Review · Coaches</strong></span>
-            </button>` : ""}
           </div>
         </details>
       `
       : "";
-    return `${primaryWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId)).join("")}${overflowMarkup}`;
+    const review = canReviewCoaches ? `<button type="button" class="platform-nav-item" data-review-coaches aria-haspopup="dialog" aria-label="Season Review · Coaches">
+      <span class="platform-nav-icon" aria-hidden="true">${getTopIconSvg("season-review")}</span>
+      <span class="platform-nav-text"><strong>Season Review · Coaches</strong></span>
+    </button>` : "";
+    return `${primaryWorkspaces.map((workspace) => renderPlatformNavItem(workspace, activeWorkspaceId)).join("")}${review}${overflowMarkup}`;
   }
 
   function renderWorkspaceList({ visibleWorkspaces = [], activeWorkspaceId = "", isPlatformNav = false, primaryWorkspaces = [], overflowWorkspaces = [], favorites, canReviewCoaches } = {}) {

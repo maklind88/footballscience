@@ -81,7 +81,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
         }
       }
       const stable = selected && selected.revision === item()?.revision;
-      Object.assign(vm, { items, canAssign: data.canAssign, today: data.today });
+      Object.assign(vm, { items, canAssign: data.canAssign, privateOnly: data.privateOnly === true, today: data.today });
       if (initial && !vm.id && vm.canAssign) {
         draw();
         return await setup("create", false, null, version);

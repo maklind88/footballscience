@@ -80,10 +80,7 @@ export function bindCoachTools(options) {
   const workspaceList = doc.getElementById("workspaceList");
   let canReviewCoaches = false;
   workspaceList?.addEventListener("click", event => {
-    const more = event.target.closest("[data-review-coaches]")?.closest("details");
-    if (!more?.open) return;
-    more.open = false;
-    more.querySelector("summary")?.focus();
+    if (!canReviewCoaches || !event.target.closest("[data-review-coaches]")) return;
     feed.reviewCoaches();
   });
   const canOpenReflections = () => api.getActive() === "session-planner" && Boolean(feed.status().canReflect);

@@ -49,6 +49,18 @@ test("Skunks checks both participants, team, write rights, current recipient and
     expect(store.allowed(actor,{})).toBe(false);
   }
 });
+test("Private mode has no staff targets, rejects shared writes and allows only self assignment", async () => {
+  const { coach, request, send } = fixture();
+  const shared = await send(coach, request);
+  const ctx = { ...coach, privateOnly: true };
+  expect(await store.people(ctx)).toEqual([]);
+  const write = async entry => ({ ok: true, entry });
+  await expect(store.save(ctx, request, write)).rejects.toMatchObject({ status: 403 });
+  await expect(store.save(ctx, { id: shared.id, revision: 1, type: "cancel" }, write)).rejects.toMatchObject({ status: 403 });
+  const own = await store.save(ctx, { ...request, analystId: ctx.actor.id }, write);
+  expect(own.analyst.id).toBe(own.coach.id);
+});
+
 test("Only the analyst can submit; coach can decide or reassign to the same analyst", async () => {
   const { coach, analyst, stranger, request, send } = fixture();
   let task = await send(coach, request);

@@ -14,6 +14,7 @@ function allowed(actor, access) {
 async function people(ctx, selected) {
   if (!canAssign(ctx)) deny();
   if (selected === ctx.actor.id) return [{ id: ctx.actor.id }];
+  if (ctx.privateOnly) return [];
   if (selected && !isUuid(selected)) deny();
   const members = await fetchRows("platform_memberships", {
     select: "user_id,role", organization_id: "eq." + ctx.team.organizationId, team_id: "eq." + ctx.team.id,
@@ -92,6 +93,7 @@ async function save(ctx, input, write = writeAppStateRecord, recipients = people
     if (!entry || entry.removed || entry.key !== stateKey || entry.organizationId !== organizationId ||
       entry.moduleId !== "skunks") deny();
     const item = decode(ctx, stateKey, entry.value, entry.revision);
+    if (ctx.privateOnly && item.coach.id !== item.analyst.id) deny();
     previous = item.revision;
     next = transition(ctx, item, input);
     if (input.type === "follow" && !(await recipients(ctx, next.analyst.id)).some(p => p.id === next.analyst.id)) deny();

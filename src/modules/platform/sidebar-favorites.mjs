@@ -2,7 +2,7 @@ export const sidebarPinLimit = 3;
 
 // Preserve the owner-only More entry and its module-managed reminder.
 export function canPinSidebarItem(id) {
-  return !["sdp", "season-review", "home", "nutrition"].includes(id);
+  return !["sdp", "season-review", "skunks", "home", "nutrition"].includes(id);
 }
 
 export function sidebarSections(workspaces) {

@@ -54,7 +54,7 @@ function dateFields(draft, blocks) {
 function editor(vm, item) {
   const { draft, staff, blocks } = vm;
   const follow = vm.mode === "follow";
-  const practice = vm.tab === "practice";
+  const practice = vm.tab === "practice" || vm.privateOnly;
   const options = staff.map(p => `<option value="${esc(p.id)}" ${p.id === draft.analystId ? "selected" : ""}>${esc(p.name)} · ${p.role === "analyst" ? "Analyst" : "Coach"}</option>`);
   const recipient = follow ? `<p>Assigned to <strong>${esc(item.analyst.name)}</strong></p>` :
     practice ? `<input type="hidden" name="analystId" value="${esc(vm.actorId)}"><p class="sk-sub">Private · Only you</p>` :
@@ -62,7 +62,7 @@ function editor(vm, item) {
       <option value="">${staff.length ? "Select a staff member" : "No eligible staff available"}</option>${options.join("")}
     </select></label>`;
   return `<form data-task="${vm.mode}">
-    <div class="sk-bar"><h2>${follow ? "Follow-up assignment" : practice ? "Private practice" : "New assignment"}</h2></div>
+    <div class="sk-bar"><h2>${follow ? "Follow-up assignment" : vm.tab === "practice" ? "Private practice" : "New assignment"}</h2></div>
     <div class="sk-columns">
       <section class="sk-block">
         <h3>${icons["calendar-days"]}Training session</h3>
@@ -177,13 +177,15 @@ function brief(vm, item) {
           `<p class="sk-sub">${analyst ? "From " + esc(item.coach.name) : "Assigned to " + esc(item.analyst.name)}</p>`}
         ${item.criterion && item.state === "assigned" ? `<div class="sk-note"><b>What counts as a yes</b><p>${esc(item.criterion)}</p></div>` : ""}
         ${item.criterion && item.state === "live" ? `<details class="sk-rule"><summary>What counts as a yes</summary><p>${esc(item.criterion)}</p></details>` : ""}
-        ${!analyst && ["assigned","live"].includes(item.state) ? button("cancel","Cancel assignment","sk-quiet") : ""}
+        ${!analyst && (test || !vm.privateOnly) && ["assigned","live"].includes(item.state) ? button("cancel","Cancel assignment","sk-quiet") : ""}
       </section>
       <section class="sk-block">
         ${test && vm.mode === "show" && !historic ? `<div class="sk-test" role="group" aria-label="Practice role">
           ${button("coach","Head coach","","",'aria-pressed="'+!analyst+'"')}
           ${button("analyst","Analyst","","",'aria-pressed="'+analyst+'"')}</div>` : ""}
-        ${stage(vm, item, analyst)}
+        ${vm.privateOnly && !test && !historic
+          ? (item.state === "sent" ? report(item, true) : score(item))
+          : stage(vm, item, analyst)}
       </section>
     </div>
     ${item.previous.slice().reverse().map(round => `<details class="sk-round"><summary>Previous round · ${when(round)}</summary>

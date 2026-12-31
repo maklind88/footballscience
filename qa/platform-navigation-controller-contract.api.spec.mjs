@@ -62,6 +62,8 @@ test("Platform navigation controller renders top icons, sidebar lists, quick swi
   };
   const controller = createPlatformNavigationController({
     renderer,
+    window: { platformAuthStore: { canPreviewWorkspaces: user => user?.id === "owner" } },
+    getCurrentUser: () => ({ id: "owner" }),
     getUi: () => ui,
     getHubState: () => hubState,
     setHubState: (nextState) => {

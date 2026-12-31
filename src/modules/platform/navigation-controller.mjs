@@ -244,11 +244,12 @@ export function createPlatformNavigationController(options = {}) {
     let visibleWorkspaces = getVisibleWorkspaces();
     const isPlatformNav = ui.workspaceList.classList.contains("platform-nav");
     if (isPlatformNav) {
-      const arranged = favorites.arrange(
-        visibleSidebarItems(sidebarPrimaryOrder),
-        visibleSidebarItems(sidebarMoreOrder),
-        repairedState?.activeWorkspaceId,
-      );
+      const owner = win?.platformAuthStore?.canPreviewWorkspaces?.(options.getCurrentUser?.()) === true;
+      const primary = visibleSidebarItems(sidebarPrimaryOrder);
+      const extra = visibleSidebarItems(sidebarMoreOrder);
+      // Individually granted rooms stay reachable without exposing the owner's More menu.
+      const arranged = favorites.arrange(owner ? primary : [...primary, ...extra],
+        owner ? extra : [], repairedState?.activeWorkspaceId);
       if (repairedState?.activeWorkspaceId === "settings") {
         settingsFavorites = arranged.favorites;
         settings?.updateFavorites(settingsFavorites);

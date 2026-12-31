@@ -15,9 +15,12 @@ module.exports = async (req, res) => {
   if (!["GET", "POST"].includes(req.method)) return fail(405, "Method not allowed.");
   try {
     const write = req.method === "POST";
-    const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization);
+    const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization, { fresh: true });
     if (!guardApiRequest(req, res, { actor, route: "/api/skunks", moduleId: "video-analysis",
       action: write ? "write" : "read", requireAuth: true }).ok) return;
+    // The verified preview owner is a single account, not every admin or video editor.
+    if (actor?.canPreviewWorkspaces !== true || actor.appMetadataRole !== "admin" ||
+        actor.role !== "admin" || actor.status !== "active" || actor.playerOnly || actor.staffIdentityUnknown) deny();
     const query = new URL(req.url, "https://localhost").searchParams;
     if (query.get("actorId") !== actor.id || !query.get("teamId")) deny();
     let access;
@@ -25,6 +28,7 @@ module.exports = async (req, res) => {
       config: () => [], getAccess: async read => (access = await workspaceAccess(read)),
     });
     if (!ctx || !allowed(ctx.actor, access)) deny();
+    ctx.privateOnly = true;
     ctx.access = access;
     if (write) {
       const maxBytes = 8192;
@@ -38,7 +42,7 @@ module.exports = async (req, res) => {
       const [staff, blocks] = await Promise.all([people(ctx), exercises(ctx, date(query.get("date")))]);
       return success({ staff, blocks });
     }
-    return success({ canAssign: canAssign(ctx), today: ctx.date, items: await list(ctx) });
+    return success({ canAssign: canAssign(ctx), privateOnly: ctx.privateOnly, today: ctx.date, items: await list(ctx) });
   } catch (error) {
     if (error instanceof BriefError) return fail(error.status, error.message);
     return fail(503, "Skunk Room could not confirm the update. Check your connection and try again.");

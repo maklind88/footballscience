@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { getCurrentActor } = require("../api/_lib/supabase-admin.js");
 const adminUsersHandler = require("../api/admin-users.js");
+const skunks = require("../api/skunks.js");
 
 const ownerId = "9a722159-f2dc-4ff5-a69f-249d91b22983";
 const otherAdminId = "1607903f-55fe-4742-a373-c5fc4d457307";
@@ -94,6 +95,24 @@ for (const { title, id, allowed } of [accessCases[0], accessCases[2]]) {
       expect(body.payload).toEqual({ user: body.user });
       expect(body.user).not.toHaveProperty("canPreviewWorkspaces");
       if (!allowed) expect(JSON.stringify(body)).not.toContain(ownerId);
+    });
+  });
+}
+
+for (const role of ["admin", "club-admin", "team-admin", "coach", "analyst"]) {
+  test("Skunk Room refuses non-owner " + role + " before team or assignment lookups", async () => {
+    const other = { id: otherAdminId, owner: ownerId, appMetadata: { role, status: "active" },
+      userMetadata: { canPreviewWorkspaces: true } };
+    await withMockAuth(other, async calls => {
+      for (const [method, query] of [["GET", ""], ["GET", "&setup=1"], ["POST", ""]]) {
+        const req = { method, url: "/api/skunks?actorId=" + other.id + "&teamId=" + ownerId + query,
+          headers: { authorization: "Bearer skunk-test-" + role }, body: { type: "create", canPreviewWorkspaces: true } };
+        const res = { setHeader() {}, end(value) { this.body = JSON.parse(value); } };
+        await skunks(req, res);
+        expect(res.statusCode).toBe(403);
+        expect(res.body.ok).toBe(false);
+      }
+      expect(calls.map(c => c.url)).toEqual(Array(3).fill(authUrl + "/auth/v1/user"));
     });
   });
 }

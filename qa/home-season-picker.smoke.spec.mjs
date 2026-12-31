@@ -811,7 +811,7 @@ test("Training feedback survives dismissal, reload and failed saves until the te
   await expect(review).toHaveCount(0);
 });
 
-const coachReviewShortcut = page => page.locator(".platform-nav-more-menu button").filter({ hasText: "Season Review · Coaches" });
+const coachReviewShortcut = page => page.locator("#workspaceList [data-review-coaches]");
 
 test("The owner writes team and personal reflections in Sessions and uses Season Review for coaches", async ({ page, baseURL }) => {
   const feed = { readers: true, reads: 0, canReflect: true, writes: [], notices: [] };
@@ -841,7 +841,7 @@ for (const role of ["admin", "performance"]) {
       await expect(editor.locator(".reflection-modes button")).toHaveText(["Team", "My reflection"]);
       await editor.getByRole("button", { name: "Close" }).click();
     }
-    await page.locator(".platform-nav-more-trigger").click();
+    await expect(page.locator(".platform-nav-more-trigger")).toHaveCount(0);
     await expect(page.locator('[data-open-workspace="season-review"]')).toHaveCount(0);
     expect(feed.reads).toBe(0);
     await coachReviewShortcut(page).click();

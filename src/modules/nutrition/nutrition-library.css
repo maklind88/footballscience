@@ -36,6 +36,9 @@
 }
 
 #fs-nutrition-suite .n-type svg { margin-left: auto; color: var(--action); }
+#fs-nutrition-suite .n-library .color6 { --tone: var(--green, var(--action)); }
+#fs-nutrition-suite .n-library .color7 { --tone: var(--away); }
+#fs-nutrition-suite .n-library .color8 { --tone: var(--sub); }
 #fs-nutrition-suite .n-library .n-type:hover { background: var(--paper); }
 #fs-nutrition-suite .n-library .n-type[aria-pressed=true] {
   background: var(--selected);
@@ -103,7 +106,7 @@
 @container (max-width: 470px) {
   #fs-nutrition-suite .n-type-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #fs-nutrition-suite .nx .n-library .librarycards section { grid-template-columns: minmax(0, 1fr); justify-items: start; }
-  #fs-nutrition-suite .n-library-head .segment { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  #fs-nutrition-suite .n-library-head .segment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   #fs-nutrition-suite .n-library-head .segment button { padding-inline: 6px; }
 }
 

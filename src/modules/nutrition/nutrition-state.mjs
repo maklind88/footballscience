@@ -1,25 +1,27 @@
 import { indexInWeek, shortDate, validDate, weekStart } from "./nutrition-dates.mjs";
 
-export const sections = { calendar: "Meal Calendar", plans: "Player Plans", education: "Education", templates: "Templates" };
+export const sections = { calendar: "Meal Planner", plans: "Player Plans", education: "Education", templates: "Templates" };
 export const names = ["Breakfast", "Lunch", "Snack", "Dinner"];
 export const labels = [...names, "Morning snack", "Evening snack", "Extra meal", "Travel snack"];
 export const times = ["07:30", "12:15", "15:30", "18:30", "09:30", "20:30", "11:15", "20:00"];
-export const levels = ["Green", "Yellow", "Orange", "Red", "MD−1", "Match day"];
+export const levels = ["Green", "Yellow", "Orange", "Red", "MD−1", "Match day", "MD+1", "Travel", "Off day"];
 export const levelTitle = k => levels[k] + (k < 4 ? " day" : "");
 export const orderNames = ["To order", "Ordered", "Review order"];
 export const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const copy = value => structuredClone(value);
 export const hasMeals = day => !!day && Object.keys(day.m).length > 0;
-export const level = day => day.game ? 5 : day.md ? 4 : day.c;
+export const level = day => day.game ? 5 : day.md ? 4 : day.extra || day.c;
 
 export function dayDraft(data, iso, schedule) {
   const context = schedule(iso) || {};
   const day = data.d[iso];
   return {
+    ...(day?.reviewed && { reviewed: day.reviewed }),
     m: day?.m ?? {},
     c: day?.c ?? context.c ?? -1,
     md: day?.md ?? !!context.md,
     game: day?.game ?? !!context.game,
+    extra: day?.extra ?? context.extra ?? 0,
     a: day?.a ?? null,
     activity: context.activity || "",
     away: !!context.away,
@@ -32,14 +34,22 @@ export function publicDay(data, iso, schedule) {
   const day = dayDraft(data, iso, schedule);
   if (!hasMeals(day)) return null;
   const m = Object.fromEntries(Object.entries(day.m).map(([k, meal]) => [k, meal.slice(0, 4)]));
+  delete day.reviewed;
   return { ...day, m, a: [...education(data, day)] };
+}
+
+export function scheduleChanged(data, iso, schedule) {
+  const shown = data.p[iso];
+  const current = schedule(iso) || {};
+  const prior = data.d[iso]?.reviewed ?? shown;
+  return !!shown && ((prior.activity || "") !== (current.activity || "") || !!prior.away !== !!current.away);
 }
 
 export function changed(data, iso, schedule) {
   const live = data.p[iso];
   const next = publicDay(data, iso, schedule);
   if (!hasMeals(live)) return !!next;
-  return !next || ["c", "md", "game", "a", "m", "activity", "away"].some(key =>
+  return !next || (live.extra || 0) !== next.extra || ["c", "md", "game", "a", "m", "activity", "away"].some(key =>
     !equal(next[key], live[key] ?? (key === "away" ? false : ""))
   );
 }
@@ -98,6 +108,7 @@ export function publishClub(data, iso, schedule) {
   for (const plan of affectedPlans(data, iso, next)) {
     plan.alerts = [...new Set([...(plan.alerts || []), iso])].sort();
   }
+  if (data.d[iso]) delete data.d[iso].reviewed;
   if (next) data.p[iso] = next;
   else delete data.p[iso];
 }
@@ -131,8 +142,10 @@ export function templateWeek(source) {
 export function discardPlan(data, key, end) {
   const plan = data.plans[key];
   delete plan.draft;
+  delete plan.draftRange;
   if (end) {
     delete plan.live;
+    delete plan.range;
     plan.ack = false;
     plan.pending = false;
     plan.reply = false;

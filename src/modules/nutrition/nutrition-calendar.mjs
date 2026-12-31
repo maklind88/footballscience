@@ -1,9 +1,10 @@
-import { editDay, orderList, planImpact, shareWeek, withdrawals } from "./nutrition-review.mjs";
+import { editDay, focusInfo, orderList, planImpact, scheduleWarning, shareWeek, withdrawals } from "./nutrition-review.mjs";
 import {
   changed, dayDraft, dayOrder, hasMeals, level, levels, mealRows, names, orderNames, publicDay, times,
 } from "./nutrition-state.mjs";
 import { dateNumber, indexInWeek, monthDays, monthName, shortDate, showDate, weekDays, weekday, weekName } from "./nutrition-dates.mjs";
 import { area, button, checkbox, clean, context, form, hint, icon, input, pen, pressed, previewMeals, select, tag, why } from "./nutrition-renderer.mjs";
+import { defaultMeal } from "./nutrition-bulk-model.mjs";
 
 const sign = state => state < 0 ? "" :
   `<span class="sign status${state}" title="${orderNames[state]}">${icon(["pending", "ordered", "reload"][state])}</span>`;
@@ -28,7 +29,7 @@ function calendarCell(ctx, iso, first) {
   const dish = meal?.[2] || "";
   const order = dayOrder(day);
   const draft = changed(data, iso, schedule);
-  const marker = day.game ? (day.away ? "Away game" : "Match day") : day.md ? "MD−1" : "";
+  const marker = day.game ? (day.away ? "Away game" : "Match day") : day.md ? "MD−1" : day.extra ? levels[day.extra] : "";
   const color = day.c >= 0 ? `<span class="dot color${day.c}" title="${levels[day.c]} day"></span>` : "";
   const live = hasMeals(data.p[iso]);
   const state = draft ? (live ? (meal ? "Unshared changes" : "Still live") : "Draft") : meal ? "Shared" : "";
@@ -41,15 +42,16 @@ function calendarCell(ctx, iso, first) {
     ? `<span class="num">${number}${extra}</span>`
     : `<span class="num">${number}${sign(order)}</span><span class="dish">${clean(dish || state)}</span>${extra}`;
   const cell = button(body, "date", iso, classes, `aria-label="${clean(label)}" ${pressed(iso === date)}${pos}${iso === today ? ' aria-current="date"' : ""}`);
-  const status = draft ? tag(meal ? (live ? "Changes" : "Draft") : state, "wait") :
-    live ? `<span class="sent">${icon("ordered")} Shared</span>` : "—";
+  const status = draft ? `<span class="app-draft">${pen}</span>` :
+    live ? `<span class="sent">${icon("ordered")}</span>` : "—";
   return week ? `<div class="weekline">${cell}${weekMeals(day, iso)}
-    ${button(status, "date", iso, "state", `aria-label="Open ${shortDate(iso)} · ${state || "No menu"}"`)}</div>` : cell;
+    ${button(status, "teamPreview", iso, "state",
+      `aria-label="Preview ${shortDate(iso)} · ${state || "No menu"}" title="${state || "No menu"}"`)}</div>` : cell;
 }
 
 function weekColumns() {
   return `<div class="columns" aria-hidden="true"><span>Day</span>
-    ${names.map(label => `<span>${icon(label)}${label}</span>`).join("")}<span>Team app</span></div>`;
+    ${names.map(label => `<span>${icon(label)}${label}</span>`).join("")}<span>App</span></div>`;
 }
 
 function calendarGrid(ctx) {
@@ -57,19 +59,22 @@ function calendarGrid(ctx) {
   const week = format === "week";
   const days = week ? weekDays(date) : monthDays(date);
   const header = week ? weekName(date) : monthName(date);
-  const meals = days.flatMap(iso => Object.values(data.d[iso]?.m || {}));
+  const focus = focusInfo(data, date);
+  const summary = focus.draft?.[0] || (focus.live ? "Remove focus on next share" : "Add a short message");
+  const pending = shareable(ctx).length || focus.edited;
+  const removed = withdrawals(ctx).length;
+  const meals = week ? days.flatMap(iso => Object.values(data.d[iso]?.m || {})) : [];
   const ordered = meals.filter(meal => meal[4] === 1).length;
-  const pending = meals.filter(meal => meal[4] === 2).length;
-  const shared = days.filter(iso => hasMeals(data.p[iso])).length;
-  const drafts = week ? shareable(ctx).length : 0;
-  const removed = week ? withdrawals(ctx).length : 0;
-  const orders = meals.length ? button(icon("orders") + ordered + " of " + meals.length + " ordered", "orders", "", "inline ghost",
-    'title="View catering orders for this week"') : button("Import lunches", "paste", "", "ghost");
-  const summary = week
-    ? `${orders}${pending ? `<span class="status2">${pending} to review</span>` : ""}
-       <span class="shared-count">${shared} of 7 days shared</span>
-       ${drafts || removed ? button(drafts ? "Share changes" : "Review removals", "weekShare", "", "primary") : ""}`
-    : `<span>${sign(1)}Ordered</span><span>${sign(0)}To order</span><span>${sign(2)}Review</span><span class="dotted">Draft</span>`;
+  const actions = `<div class="between planner-shortcuts">
+    ${button("Copy &amp; repeat", "copyMenu", "", "ghost")}
+    ${button("Club templates", "clubTemplates", "", "ghost")}
+    ${meals.length ? button(`${ordered} of ${meals.length} ordered`, "orders", "", "ghost quick-orders") : ""}
+    ${button(icon("orders") + "Catering", "catering", "all", "ghost")}
+  </div>`;
+  const topic = `<div class="week-focus">
+    ${button(`<span><b>Focus of the week</b><small>${clean(summary)}</small></span>
+      ${focus.edited ? tag("Draft", "wait") : pen}`, "focus", "", "topic")}
+    ${pending || removed ? button(pending ? "Share changes" : "Review removals", "weekShare", "", "primary") : ""}</div>`;
   return `<div class="left">
     <div class="headbar between">
       <div class="pack">
@@ -89,7 +94,7 @@ function calendarGrid(ctx) {
           ${button("Tools" + icon("down"), "tools", "", "inline", 'aria-expanded="false"')}
           <div class="pop toolpop" hidden>
             ${button("Copy breakfast", "repeat")}${button("Paste catering menu", "paste")}
-            ${button("Meal templates", "mealTemplates")}${button("Share week", "weekShare")}
+            ${button("Meal templates", "mealTemplates")}${button("Meal defaults", "defaults")}
           </div>
         </div>
       </div>
@@ -98,11 +103,11 @@ function calendarGrid(ctx) {
       ${week ? weekColumns() : '<div class="weekdays"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>'}
       <div class="days ${format}" aria-label="Meal calendar">${days.map((iso, i) => calendarCell(ctx, iso, !i)).join("")}</div>
     </div>
-    <div class="pack legend">${summary}</div>
+    ${actions}${topic}
   </div>`;
 }
 
-function clubMeal([slot, meal]) {
+function clubMeal([slot, meal], date) {
   const [time, place, title, , order] = meal;
   const help = ["Mark as ordered with caterer", "Mark as still to order", "Check order with caterer"][order];
   const state = button(icon(["pending", "ordered", "reload"][order]) + orderNames[order], "order", slot,
@@ -112,7 +117,8 @@ function clubMeal([slot, meal]) {
     <b>${clean(title)}</b><small>${clean(place)}</small></span>`;
   return `<div class="menurow">
     ${button(label, "edit", slot, "food", `aria-label="Edit ${names[slot]}" title="Edit ${names[slot].toLowerCase()}"`)}
-    ${state}
+    <div class="order-tools">${state}
+      ${button(icon("orders"), "catering", date + "/" + slot, "ghost", `aria-label="${names[slot]} catering" title="Order details"`)}</div>
   </div>`;
 }
 
@@ -132,9 +138,13 @@ function calendarDay({ date, day, data, published, edited, alerts, schedule }) {
   </div>`;
   const rows = empty ? `<div class="empty-note"><b>No meals planned</b>
     ${hint("Plan the day in one go or add a single meal below.")}</div>` :
-    `<div class="menurows">${entries.map(clubMeal).join("")}</div>`;
+    `<div class="menurows">${entries.map(entry => clubMeal(entry, date)).join("")}</div>`;
   return `<div class="daytitle">
-      <div class="between"><h3>${showDate(date)}</h3>${state}</div>${context(day)}
+      <div class="between"><h3>${showDate(date)}</h3>${state}</div>
+      <div class="event-box between"><div>${context(day)}
+        ${day.c < 0 && !day.extra && !day.game && !day.md && !day.activity ? "<small>Set day type or message</small>" : ""}</div>
+        ${button(pen, "daynote", "", "ghost", 'aria-label="Change day type or message" title="Change day type or message"')}</div>
+      ${scheduleWarning({ data, date, schedule })}
       ${message}${impact}${actions}
     </div>
     ${alerts.length ? button("Review player updates (" + alerts.length + ")", "reviewRoster", "", "urgent") : ""}
@@ -145,32 +155,40 @@ function calendarDay({ date, day, data, published, edited, alerts, schedule }) {
 
 function preview({ date, data, schedule, edited, temp }) {
   const draft = publicDay(data, date, schedule);
-  const live = !edited || !!temp.live;
+  const focus = focusInfo(data, date);
+  const different = edited || focus.edited;
+  const live = !different || !!temp.live;
+  const topic = live ? focus.live : focus.draft;
   const day = live ? data.p[date] : draft;
   const meals = mealRows(date, null, day);
-  const toggle = edited ? `<div class="segment" role="group" aria-label="Preview version">
+  const toggle = different ? `<div class="segment" role="group" aria-label="Preview version">
     ${button("Players see now", "previewMode", "live", "", pressed(live))}
-    ${button("Draft", "previewMode", "draft", "", pressed(!live))}</div>` : tag("Shared", "shared");
+    ${button("Draft", "previewMode", "draft", "", pressed(!live))}</div>` : day ? tag("Shared", "shared") : tag("No menu", "plain");
   return `<div class="playerzone team-check">
     <div class="preview-nav between">${button(icon("left") + "Back to planner", "close", "", "ghost")}${toggle}</div>
     <div class="phone"><div class="between"><h3>${showDate(date)}</h3></div>
       <small>${live ? "Team menu in the player app" : "Team draft · Only staff can see this"}</small>
       ${context(day)}${previewMeals(meals, data, day)}
+      ${topic ? `<section class="why"><small>Focus of the week</small><b>${clean(topic[0])}</b><div class="one">${clean(topic[1])}</div></section>` : ""}
     </div><div class="reviewbar">
-    ${edited && !live ? planImpact(data, date, draft) + button(draft ? "Share day" : "Unpublish day", "share", "", "primary") : ""}
+    ${hint("Team menu only. Personal meals are visible to each player privately.")}
+    ${edited && !live ? planImpact(data, date, draft) + button(draft ? "Share day" : "Unpublish day", "share", "", "primary") :
+      focus.edited && !live ? button("Review weekly focus", "weekShare", "", "primary") : ""}
     </div></div>`;
 }
 
 function editMeal({ date, data, day, temp }) {
   const k = temp.slot;
   const old = day.m[k];
-  const value = old || [times[k], "", "", ""];
+  const value = old || defaultMeal(data, k) || [times[k], "", "", ""];
   const options = names.flatMap((title, i) => day.m[i] ? [] : [[i, title]]);
   const fields = (old ? "" : select("Meal", "kind", options, k)) +
-    input("Meal title", "title", value[2], 60) + area("What’s served · optional", "details", value[3], 240, 2) +
-    `<div class="spread">${input("Time", "time", value[0], 5, "time")}${input("Location", "place", value[1], 54)}</div>` +
+    input("Meal title", "title", value[2], 100) + area("What’s served · optional", "details", value[3], 400, 2) +
+    `<div class="spread">${input("Time", "time", value[0], 5, "time")}${input("Location", "place", value[1], 100)}</div>` +
     (k === 0 && data.b ? button("Use regular breakfast", "standard", "", "ghost") : "") +
     (k === 0 ? checkbox("Save as regular breakfast", "regular", false) : "") +
+    (old ? `<div class="between">${button("Repeat saved meal", "copyMenu", k, "ghost")}
+      ${button(icon("orders") + "Order details", "catering", date + "/" + k, "ghost")}</div>` : "") +
     (old?.[4] ? hint("Changing this meal flags the catering order for review.") : "");
   return form(old ? "Edit " + names[k].toLowerCase() : "Add meal", shortDate(date), fields, "Save meal", "saveMeal",
     old ? button("Remove", "remove", k, "danger") : "");
@@ -183,15 +201,17 @@ function dayNote({ data, temp, date }) {
   const tones = levels.slice(0, 4).map((title, i) => button(title, "tone", i, "daylabel color" + i, pressed(c === i))).join("");
   const content = `<fieldset><legend>Training day</legend><div class="tones">${tones}</div></fieldset>
     ${checkbox("Match tomorrow · MD−1", "md", md)}${checkbox("Match day", "game", game)}
-    ${hint(game ? "The match day message takes priority." : md ? "The MD−1 message takes priority. The color stays visible." : "Choose a color to link its education message.")}
-    ${area("One sentence · visible to everyone", "one", pair[0], 145, 3)}
-    ${area("Learn more · optional", "long", pair[1], 340, 4)}
+    ${select("Other day type", "extra", [[0, "None"], ...levels.slice(6).map((name, i) => [i + 6, name])], temp.extra || 0)}
+    ${hint(index >= 4 ? `${levels[index]} sets the message. The color stays visible.` : "Choose a color to link its education message.")}
+    ${area("One sentence · visible to everyone", "one", pair[0], 160, 3)}
+    ${area("Learn more · optional", "long", pair[1], 400, 4)}
     ${data.t[index] ? button("Use template wording", "resetNote", "", "ghost") : ""}`;
   return form("Why today?", shortDate(date), content, "Save day", "saveNote");
 }
 
-export const shareable = ({ date, data, schedule }) =>
-  weekDays(date).filter(iso => hasMeals(data.d[iso]) && changed(data, iso, schedule));
+export const shareable = ({ date, data, schedule, view, temp }) =>
+  (view === "weekShare" && temp?.single ? [date] : weekDays(date))
+    .filter(iso => hasMeals(data.d[iso]) && changed(data, iso, schedule));
 
 function bulkPanel(ctx) {
   const { date, data, day, view } = ctx;
@@ -225,7 +245,8 @@ function panel(ctx) {
     const row = day.m[temp.slot];
     return form("Review order", shortDate(date),
       `<div class="message">${clean(row[2])} · ${clean(row[0])} · ${clean(row[1])}</div>` +
-      hint("Confirm the revised order with your caterer before marking it ordered."), "Mark ordered", "ordered", button("To order", "pending"));
+      hint("Confirm the revised order with your caterer before marking it ordered.") +
+      button("Order details", "catering", date + "/" + temp.slot, "ghost"), "Mark ordered", "ordered", button("To order", "pending"));
   }
   if (view === "remove") return form("Remove " + names[temp.slot].toLowerCase() + "?", shortDate(date),
     hint(clean(day.m[temp.slot][2])) + hint("The team menu stays live until you share this change.") +

@@ -1,0 +1,119 @@
+#fs-nutrition-suite .nutrition-catering {
+  grid-column: 1 / -1;
+  min-width: 0;
+  container-type: inline-size;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+}
+#fs-nutrition-suite .nutrition-catering :is(.ca-tools,.ca-filters,.ca-group,.ca-row,.ca-head,.ca-warning) {
+  padding: 10px var(--space);
+}
+#fs-nutrition-suite .nutrition-catering .ca-tools { border-bottom: 1px solid var(--line); }
+#fs-nutrition-suite .nutrition-catering .ca-tools:first-child { padding-block: 16px; gap: 12px; }
+#fs-nutrition-suite .nutrition-catering .ca-tools h2 { font-size: 18px; margin-bottom: 2px; }
+#fs-nutrition-suite .nutrition-catering .ca-filters { padding-bottom: 0; gap: 5px; }
+#fs-nutrition-suite .nutrition-catering .ca-filters button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; border-color: transparent; background: transparent; color: var(--sub);
+}
+#fs-nutrition-suite .nutrition-catering .ca-filters button[aria-pressed=true] {
+  color: var(--action); background: var(--selected);
+}
+#fs-nutrition-suite .nutrition-catering .ca-group {
+  background: var(--light); border-block: 1px solid var(--line); padding-block: 6px;
+}
+#fs-nutrition-suite .nutrition-catering :is(.ca-head,.ca-row) {
+  display: grid; align-items: center; gap: 12px;
+  grid-template-columns: 32px minmax(0,1.4fr) minmax(0,1fr) 65px 104px 88px 36px;
+}
+#fs-nutrition-suite .nutrition-catering .ca-head { color: var(--sub); font-size: 12px; padding-block: 8px; }
+#fs-nutrition-suite .nutrition-catering .ca-row + .ca-row { border-top: 1px solid var(--line); }
+#fs-nutrition-suite .nutrition-catering .ca-row.is-picked { background: var(--ice); }
+#fs-nutrition-suite .nutrition-catering .ca-row small { margin-top: 2px; }
+#fs-nutrition-suite .nutrition-catering .ca-qty { text-align: center; }
+#fs-nutrition-suite .nutrition-catering .ca-qty span { display: none; }
+#fs-nutrition-suite .nutrition-catering .ca-toggle {
+  display: grid; place-items: center; background: transparent; padding: 0; border: 0;
+}
+#fs-nutrition-suite .nutrition-catering .ca-toggle span {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px;
+  color: var(--sub); border: 1px solid currentColor;
+}
+#fs-nutrition-suite .nutrition-catering .ca-toggle[aria-pressed=true] span {
+  background: var(--deep); color: var(--inv); border-color: transparent;
+}
+#fs-nutrition-suite .nutrition-catering .ca-editbtn { min-height: 36px; }
+#fs-nutrition-suite .nutrition-catering .ca-state .ca-review {
+  font-size: 12px; min-height: 32px; color: var(--amber); background: var(--cream);
+}
+#fs-nutrition-suite .nutrition-catering .ca-due.today { color: var(--amber); }
+#fs-nutrition-suite .nutrition-catering .ca-due.late { color: var(--rose); }
+#fs-nutrition-suite .nutrition-catering .ca-due:is(.late,.today) small { color: inherit; }
+#fs-nutrition-suite .nutrition-catering .ca-empty {
+  padding: 36px 12px; display: grid; gap: 10px; justify-items: center; text-align: center;
+}
+#fs-nutrition-suite .nutrition-catering .ca-edit {
+  max-width: 560px; margin: auto; padding: var(--space); gap: 14px;
+}
+#fs-nutrition-suite .nutrition-catering .ca-info { padding: 12px; border-radius: 8px; background: var(--light); }
+#fs-nutrition-suite .nutrition-catering .ca-info small { margin-top: 5px; }
+#fs-nutrition-suite .nutrition-catering .ca-warning { color: var(--amber); background: var(--cream); }
+#fs-nutrition-suite .nutrition-catering .ca-fields { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
+#fs-nutrition-suite .nutrition-catering .ca-sheet { padding: clamp(10px,3cqw,24px); background: var(--light); }
+#fs-nutrition-suite .nutrition-catering .ca-paper {
+  padding: clamp(12px,4cqw,32px); background: var(--paper); border: 1px solid var(--line);
+  max-width: 720px; margin: auto; border-radius: 4px;
+}
+#fs-nutrition-suite .nutrition-catering .ca-paper :is(header,h3) {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap;
+}
+#fs-nutrition-suite .nutrition-catering .ca-paper header { border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+#fs-nutrition-suite .nutrition-catering .ca-paper h3 { margin: 18px 0 5px; font-size: 16px; }
+#fs-nutrition-suite .nutrition-catering .ca-print-row {
+  display: grid; grid-template-columns: 104px minmax(0,1fr) auto; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+#fs-nutrition-suite .nutrition-catering .ca-grid {
+  width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; background: var(--paper);
+}
+#fs-nutrition-suite .nutrition-catering .ca-grid :is(th,td) {
+  padding: 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; white-space: normal;
+}
+#fs-nutrition-suite .nutrition-catering .ca-grid th { background: var(--deep); color: var(--inv); }
+#fs-nutrition-suite .nutrition-catering .ca-grid th:nth-child(2) { width: 21%; }
+#fs-nutrition-suite .nutrition-catering .ca-grid th:nth-child(5) { width: 11%; }
+#fs-nutrition-suite .nutrition-catering .ca-grid td small { display: none; }
+
+@container (max-width: 735px) {
+  #fs-nutrition-suite .nutrition-catering .ca-head { display: none; }
+  #fs-nutrition-suite .nutrition-catering .ca-row {
+    grid-template-columns: 32px minmax(0,1fr) auto; gap: 6px 8px; padding: 10px;
+  }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-editbtn { grid-area: 1/3; justify-self: end; min-width: 36px; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-label { grid-area: 1/2; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-vendor { grid-area: 2/2; color: var(--sub); }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-qty { grid-area: 2/3; text-align: right; font-size: 12px; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-qty span { display: inline; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-due { grid-area: 3/2; font-size: 12px; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-due::before { content: "Order by "; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-due small { display: inline; }
+  #fs-nutrition-suite .nutrition-catering .ca-row .ca-state { grid-area: 3/3; justify-self: end; }
+  #fs-nutrition-suite .nutrition-catering .ca-grid thead { display: none; }
+  #fs-nutrition-suite .nutrition-catering .ca-grid :is(tbody,tr) { display: block; }
+  #fs-nutrition-suite .nutrition-catering .ca-grid tr { border: 1px solid var(--line); border-top: 3px solid var(--action); }
+  #fs-nutrition-suite .nutrition-catering .ca-grid td {
+    display: grid; grid-template-columns: 32% 1fr; gap: 6px; border: none;
+    border-bottom: 1px solid var(--line); padding: 6px 9px;
+  }
+  #fs-nutrition-suite .nutrition-catering .ca-grid td small { display: block; }
+}
+@container (max-width: 460px) {
+  #fs-nutrition-suite .nutrition-catering :is(.ca-tools,.ca-filters,.ca-group) { padding: 8px; }
+  #fs-nutrition-suite .nutrition-catering .ca-tools:first-child { flex-wrap: nowrap; }
+  #fs-nutrition-suite .nutrition-catering .ca-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  #fs-nutrition-suite .nutrition-catering .ca-fields { grid-template-columns: minmax(0,1fr); }
+  #fs-nutrition-suite .nutrition-catering .ca-print-row { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+  #fs-nutrition-suite .nutrition-catering .ca-print-row > div:first-child { grid-column: 1/-1; }
+  #fs-nutrition-suite .nutrition-catering .ca-print-row > div:first-child small { display: inline; }
+}

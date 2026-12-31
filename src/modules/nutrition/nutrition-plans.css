@@ -1,4 +1,26 @@
 /* Player Plans shares FS controls, colours and breakpoints with the staff workspace. */
+#fs-nutrition-suite .nx .private-strip {
+  margin-top: 12px;
+  padding: 6px 10px 6px 13px;
+  background: var(--light);
+  border-radius: 9px;
+  font-size: 13px;
+}
+#fs-nutrition-suite .nx .private-strip .pack { flex: 1 1 160px; min-width: 0; }
+#fs-nutrition-suite .nx .private-tools { margin: 12px 0; }
+#fs-nutrition-suite .nx .private-tools .pack { gap: 4px; }
+#fs-nutrition-suite .nx .fullplans .detailmeal time svg { display: block; margin: 0 auto 4px; }
+#fs-nutrition-suite .nx .fullplans .detailmeal time { text-align: center; }
+#fs-nutrition-suite .nx .review-week summary,
+#fs-nutrition-suite .nx .copy-personal summary { cursor: pointer; color: var(--action); font-size: 13px; padding: 7px 0; }
+#fs-nutrition-suite .nx .review-week summary { font-weight: 600; border-top: 1px solid var(--line); }
+#fs-nutrition-suite .nx .copy-personal { background: var(--light); border-radius: 9px; padding: 12px; }
+#fs-nutrition-suite .nx .copy-personal button { margin-top: 8px; }
+#fs-nutrition-suite .nx .copy-personal small { margin-top: 4px; }
+#fs-nutrition-suite .nx .fullplans .editor .spread { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@container (max-width:500px) {
+  #fs-nutrition-suite .nx .fullplans .editor .spread { grid-template-columns: minmax(0,1fr); }
+}
 #fs-nutrition-suite .nx .fullplans .weeknav b span {
   color: var(--sub);
   font-size: 12px;

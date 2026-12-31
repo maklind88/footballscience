@@ -11,6 +11,9 @@ export const suggestedText = [
   ["Plan ahead for lunch after today’s training.", "Check the location and bring anything listed in your personal plan."],
   ["Check today’s menu and prepare for tomorrow’s match.", "Review the times and pickup points for match day."],
   ["Check your meal times before kick-off and after the match.", "Check where to collect dinner before leaving the stadium."],
+  ["Check breakfast times after the match.", "Review any changes to the usual serving location."],
+  ["Check the pickup point before departure.", "Open the meal details for times and collection instructions."],
+  ["Check today’s menu for available meals.", "See the meal details for serving times and locations."],
 ];
 
 export function templates(data) {
@@ -28,7 +31,7 @@ export function templateContent(kit, target, source) {
   return week;
 }
 
-export function kitForm({ player, date, data, temp, week }) {
+export function kitForm({ player, date, data, temp, week }, extraFields = "") {
   const choices = templates(data);
   const kit = choices[temp.k];
   const items = options(choices.map(row => row.name));
@@ -45,7 +48,7 @@ export function kitForm({ player, date, data, temp, week }) {
     (kit ? hint((week ? "Existing personal meals stay in place. " : "") +
       "A personal meal can replace a club meal for this player. Review the draft before sharing.") : "");
   return form(week ? "Apply a template" : "Create a personal plan", clean(player.name) + " · " + weekName(date),
-    fields, week ? "Add to draft" : "Create draft", "build");
+    fields + extraFields, week ? "Add to draft" : "Create draft", "build");
 }
 
 export function educationPage({ date, data, day, edu }) {
@@ -57,7 +60,8 @@ export function educationPage({ date, data, day, edu }) {
   }).join("");
   const current = level(day);
   const info = [current >= 0 && levelTitle(current), day.activity, day.a && "Custom message"].filter(Boolean);
-  const appliesTo = edu === 4 ? "the day before a match" : levelTitle(edu).toLowerCase() + "s";
+  const appliesTo = ({ 4: "the day before a match", 6: "the day after a match", 7: "travel days" })[edu] ||
+    levelTitle(edu).toLowerCase() + "s";
   return `<div class="n-library n-education">
     <div class="n-types">
       <h3>Day type</h3>
@@ -145,6 +149,7 @@ export function templatesPage(ctx) {
       <div class="segment" role="group" aria-label="Template type">
         ${button("Player plans", "lib", "plans", "", pressed(plans))}
         ${button("Club meals", "lib", "food", "", pressed(!plans))}
+        ${button("Club weeks", "clubTemplates")}
       </div>
       ${list && !plans ? newMeal : ""}
     </div>

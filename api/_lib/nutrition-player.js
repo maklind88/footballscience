@@ -1,6 +1,7 @@
 const { isUuid } = require("./leaderboard-contract.js");
 const { fail, errorBody, nutritionRpc, readNutritionRoster } = require("./nutrition-data.js");
-const { validDay, hasPlan, messages, only, validPlayer, validDate, monday, shift, during, text } = require("./nutrition-contract.js");
+const { playerNotices } = require("./nutrition-notices.js");
+const { rangeFits, validDay, hasPlan, messages, only, validPlayer, validDate, monday, shift, during, text } = require("./nutrition-contract.js");
 
 const mealTypes = ["Breakfast", "Lunch", "Snack", "Dinner", "Morning snack", "Evening snack", "Extra meal", "Travel snack"];
 const colors = ["green", "yellow", "orange", "red"];
@@ -12,6 +13,7 @@ function dayForPlayer(date, publicDay, overrides = {}) {
     return { time, place, title, details, portion, alternative, type: mealTypes[key], personal: Object.hasOwn(overrides, key) };
   }).sort((a, b) => a.time.localeCompare(b.time));
   return {
+    ...(publicDay?.extra && { extra: publicDay.extra }),
     date, color: colors[publicDay?.c] || "", mdMinusOne: !!publicDay?.md, matchDay: !!publicDay?.game,
     activity: publicDay?.activity || "", why: publicDay?.a?.[0] || "", learnMore: publicDay?.a?.[1] || "", meals,
   };
@@ -20,20 +22,29 @@ function dayForPlayer(date, publicDay, overrides = {}) {
 function project(snapshot, week) {
   const data = snapshot.plan;
   if (data && (!hasPlan(data.live) || !isUuid(data.version) || !messages(data.chat, week))) fail(503);
+  if (data?.range && !rangeFits(data.range, week, data.live)) fail(503);
+  const chat = data?.chat || snapshot.conversation || [];
+  if (!messages(chat, week)) fail(503);
+  const conversation = chat.map(({ type, n, text: body }) => ({ type, date: n, text: body }));
+  const focus = snapshot.focus;
+  if (focus && (!Array.isArray(focus) || focus.length !== 2 || !text(focus[0], 70, true) || !text(focus[1], 400))) fail(503);
   const plan = data ? {
+    ...(data.range && { range: data.range }),
     ack: data.ack === true,
     version: data.version,
-    messages: data.chat.map(({ type, n, text: body }) => ({ type, date: n, text: body })),
+    messages: conversation,
   } : null;
   const days = Array.from({ length: 7 }, (_, offset) => {
     const date = shift(week, offset);
     return dayForPlayer(date, snapshot.p?.[date], data?.live[offset]);
   });
-  return { ok: true, week, days, plan, awayDate: validDate(snapshot.awayDate) ? snapshot.awayDate : "" };
+  return { ok: true, week, days, plan, messages: conversation, focus: focus || null,
+    notifications: playerNotices(snapshot.notices), awayDate: validDate(snapshot.awayDate) ? snapshot.awayDate : "" };
 }
 
 function validAction(change, week) {
-  if (!only(change, ["action", "version", "date", "text"]) || !isUuid(change.version) || !during(change.date, week)) return false;
+  if (!only(change, ["action", "version", "date", "text"]) ||
+      !(isUuid(change.version) || (change.version === "menu" && change.action === "question")) || !during(change.date, week)) return false;
   if (change.action === "ack") return !change.text;
   return ["question", "adjustment"].includes(change.action) && text(change.text, 320, true);
 }
@@ -53,7 +64,8 @@ async function playerNutrition(input, { rpc = nutritionRpc, readRoster = readNut
     };
     const scoped = await call();
     if (!(await readRoster()).some(row => row.id === playerId)) fail(403);
-    if (change && scoped.plan?.version !== change.version) fail(409);
+    if (change && (scoped.plan?.version || "menu") !== change.version) fail(409);
+    if (change?.version === "menu" && !Object.keys(scoped.p?.[change.date]?.m || {}).length) fail(409);
     return { status: 200, body: project(change ? await call(change) : scoped, week) };
   } catch (error) {
     return errorBody(error);

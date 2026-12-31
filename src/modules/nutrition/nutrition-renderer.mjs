@@ -1,3 +1,4 @@
+import { overview, conversations } from "./nutrition-overview.mjs";
 import { education, labels, levelTitle, sections } from "./nutrition-state.mjs";
 import { showDate, weekDays, weekday, dateNumber } from "./nutrition-dates.mjs";
 
@@ -19,6 +20,11 @@ export const select = (label, name, items, value) => `<label>${label}<select nam
   `<option value="${clean(id)}" ${id === value ? "selected" : ""}>${clean(text)}</option>`).join("")}</select></label>`;
 export const options = items => items.map((value, i) => [i, value]);
 const paths = {
+  done: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 12l3 3 5-6",
+  chat: "M21 12a9 9 0 0 1-13 8l-5 1 1-5a9 9 0 1 1 17-4M8 12h.1M12 12h.1M16 12h.1",
+  settings: "M4 7h8m4 0h4M4 17h4m4 0h8M16 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  upload: "M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6",
+  share: "M21 3 10 14m11-11-7 18-4-7-7-4z",
   orders: "M9 4H5v17h14V4h-4M9 2h6v4H9zM8 11h8M8 16h5",
   left: "M20 12H4m7-7-7 7 7 7",
   right: "M4 12h16m-7-7 7 7-7 7",
@@ -60,7 +66,7 @@ export function weekStrip(date) {
 export function context(day) {
   if (!day) return "";
   const color = day.c >= 0 ? `<span class="daylabel color${day.c}">${levelTitle(day.c)}</span>` : "";
-  const match = day.game ? (day.away ? "Away game" : "Match day") : day.md ? "MD−1" : "";
+  const match = day.game ? (day.away ? "Away game" : "Match day") : day.md ? "MD−1" : day.extra ? levelTitle(day.extra) : "";
   return `<div class="context">${color}${match ? tag(match, "away") : ""}
     ${day.activity ? `<small>${clean(day.activity)}</small>` : ""}</div>`;
 }
@@ -96,20 +102,32 @@ export function previewMeals(rows, data, day) {
 
 export function workspaceShell(ctx, body) {
   const { alerts, tab, message, view } = ctx;
-  const nav = Object.entries(sections).map(([key, label]) => {
+  const nav = Object.entries(sections).slice(0, 2).map(([key, label]) => {
     const short = { calendar: "Meals", plans: "Players" }[key];
     const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;
     const pending = key === "plans" && alerts.length;
     return button(name + (pending ? tag(alerts.length, "wait") : ""), "tab", key, "", pressed(key === tab) +
       ` aria-label="${label}"` + (pending ? ` aria-description="${alerts.length} to review"` : ""));
   }).join("");
-  const isCalendar = tab === "calendar" && view !== "teamPreview";
+  const settings = tab === "education" || tab === "templates";
+  const isCalendar = tab === "calendar" && !["teamPreview", "importMenu", "copyMenu", "clubTemplates", "defaults", "focus", "catering"].includes(view);
+  const pending = tab === "plans" ? conversations(ctx).filter(row => row.waiting).length : 0;
+  const actions = tab === "calendar" && !view ?
+    button(icon("upload") + "Import menu", "importMenu", "", "inline") + button(icon("share") + "Share week", "weekShare", "", "inline primary")
+    : tab === "plans" && view !== "inbox" ? button(icon("chat") + "Messages" + (pending ? " (" + pending + ")" : ""), "inbox", "", "inline") : "";
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition">
     <div class="nbar">
       <nav class="ntabs" aria-label="Nutrition sections">${nav}</nav>
+      ${actions ? `<div class="pack n-tools">${actions}</div>` : ""}
+      ${button(icon("settings"), "tab", "education", "n-refresh n-settings", pressed(settings) + ' aria-label="Settings" title="Nutrition settings"')}
       ${button(icon("reload"), "reload", "", "n-refresh", 'aria-label="Refresh" title="Refresh Nutrition"')}
     </div>
     <div role="status" class="nflash" ${message ? "" : "hidden"}>${clean(message)}</div>
-    <div class="${isCalendar ? "plan" : "nx"}">${body}</div>
+    ${settings && !["inbox", "checks"].includes(view) ? `<div class="pack n-config">
+      ${button("Education", "tab", "education", "ghost", pressed(tab === "education"))}
+      ${button("Meal defaults", "defaults", "", "ghost")}
+      ${button("Templates", "tab", "templates", "ghost", pressed(tab === "templates"))}</div>` : ""}
+    ${overview(ctx)}
+    ${body ? `<div class="${isCalendar ? "plan" : "nx"}">${body}</div>` : ""}
   </section>`;
 }

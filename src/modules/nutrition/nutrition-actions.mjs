@@ -1,10 +1,13 @@
-import { dateRange, indexInWeek, shiftPeriod, validDate } from "./nutrition-dates.mjs";
+import { saveBulk } from "./nutrition-bulk.mjs";
+import { saveCatering } from "./nutrition-catering.mjs";
+import { savePersonal } from "./nutrition-personal.mjs";
+import { addDays, weekStart, dateRange, indexInWeek, shiftPeriod, validDate } from "./nutrition-dates.mjs";
 import {
-  active, addTemplate, copy, dayDraft, discardPlan, draftPlan, equal, hasMeals, labels, level,
+  active, copy, dayDraft, equal, hasMeals, level,
   lunchRows, names, planKey, publishClub, saveClubMeal, templateWeek,
 } from "./nutrition-state.mjs";
 import { shareable } from "./nutrition-calendar.mjs";
-import { templateContent, templates } from "./nutrition-library.mjs";
+import { templates } from "./nutrition-library.mjs";
 
 export class NutritionInputError extends Error {}
 function check(value, warning) {
@@ -47,9 +50,15 @@ function submitBatch(ctx, op, fields, next) {
   }
   if (op === "shareSelected") {
     const days = shareable(ctx).filter(iso => fields["publish" + iso]);
-    check(days.length, "Select a day to share.");
+    check(days.length || fields.shareFocus, "Select at least one change to share.");
+    if (fields.shareFocus) {
+      const monday = weekStart(ctx.date);
+      next.focusLive ??= {};
+      if (next.focus?.[monday]) next.focusLive[monday] = [...next.focus[monday]];
+      else delete next.focusLive[monday];
+    }
     for (const iso of days) publishClub(next, iso, schedule);
-    return { message: "Club menus shared · " + days.length };
+    return { message: days.length ? "Club menus shared · " + days.length : "Weekly focus updated" };
   }
 }
 
@@ -63,6 +72,10 @@ function saveDay(ctx, op, fields, next) {
     return { message: op === "publish" ? "Club menu shared with the team" : "Club menu unpublished" };
   }
   next.d[date] = day;
+  if (op === "confirmTiming") {
+    day.reviewed = { activity: day.activity, away: day.away };
+    return { message: "Times checked · Share to update the schedule shown to players" };
+  }
   if (op === "saveDayMeals") {
     let changed = 0;
     let flagged = 0;
@@ -71,7 +84,7 @@ function saveDay(ctx, op, fields, next) {
       const title = fields["dish" + slot];
       const time = fields["at" + slot];
       const place = fields["venue" + slot];
-      if (!title && !old && !place) continue;
+      if (!title && !old) continue;
       check(title, name + " needs a title. Use the individual meal editor to remove an existing meal.");
       check(time && (place || (!old && fields.defaultVenue)), "Enter a time and location for " + name.toLowerCase() + ".");
       const meal = [time, place || fields.defaultVenue, title, old?.[3] || ""];
@@ -93,9 +106,13 @@ function saveDay(ctx, op, fields, next) {
   if (op === "removeYes") {
     check(!day.m[k][4] || fields.catering, "Check the existing order with the caterer before removing it.");
     delete day.m[k];
+    if (next.catering?.[date]) delete next.catering[date][k];
     return { message: "Removed from draft · Check with caterer" };
   }
   if (op === "updateOrder") {
+    if (temp.order === 1 && next.serviceDefaults?.[k] && !next.catering?.[date]?.[k]) {
+      ((next.catering ??= {})[date] ??= {})[k] = { ...next.serviceDefaults[k], deadlineDate: addDays(date, -1) };
+    }
     day.m[k][4] = temp.order;
     return { message: "Order status updated · Menu unchanged" };
   }
@@ -104,6 +121,7 @@ function saveDay(ctx, op, fields, next) {
     day.c = temp.c;
     day.md = !!fields.md;
     day.game = !!fields.game;
+    day.extra = day.md || day.game ? 0 : Number(fields.extra || 0);
     const pair = [fields.one, fields.long];
     day.a = equal(pair, next.t[level(day)]) ? null : pair;
     return { message: "Day message saved" };
@@ -138,48 +156,11 @@ function savePlan(ctx, op, fields, next) {
   const { player, date, temp, week } = ctx;
   check(player && ctx.roster.some(row => row.id === player.id), "Choose a player.");
   const key = planKey(player.id, date);
-  if (op === "build") {
-    const kit = templates(next)[Number(fields.kit)];
-    check(kit || (!week && fields.kit === "-1"), "Choose a template.");
-    const single = !!kit && fields.sourceDay !== "week";
-    check(!single || kit.days.includes(Number(fields.sourceDay)), "Choose a day in the template.");
-    const target = single ? fields.targetDay : date;
-    check(validDate(target) && planKey(player.id, target) === key, "Choose a valid day this week.");
-    const plan = next.plans[key] ??= {};
-    const count = addTemplate(draftPlan(plan), templateContent(kit, target, fields.sourceDay));
-    check(!week || count, "No new slots to add. Edit individual meals in Day.");
-    return { view: !kit || single ? "day" : "", date: target,
-      message: count ? "Private draft · Check the new entries before sharing" : "Private draft · Add or adapt a meal" };
-  }
   const plan = next.plans[key];
   check(plan, "Open the player plan first.");
-  const j = indexInWeek(date);
-  if (op === "savePersonal") {
-    const { ptime, pplace, ptitle, pnote, pamount, palt } = fields;
-    check(week && labels[temp.slot] && ptime && pplace && ptitle, "Add time, meal title and location.");
-    draftPlan(plan)[j][temp.slot] = [ptime, pplace, ptitle, pnote, pamount, palt];
-    return { view: "day", message: "Saved to draft · Player app unchanged" };
-  }
-  if (op === "removeYes") {
-    const draft = draftPlan(plan);
-    delete draft[j][temp.slot];
-    return { view: "day", message: active(draft) ? "Draft updated" :
-      plan.live ? "No personal entries left · Use End plan to return to the club menu" : "Draft empty · Add a meal" };
-  }
-  if (op === "confirmShare") {
-    check(active(plan.draft) && !plan.alerts?.length, "Review the plan before sharing.");
-    plan.live = plan.draft;
-    delete plan.draft;
-    plan.ack = false;
-    return { message: "Shared privately with " + player.name };
-  }
   if (op === "clearReview") {
     plan.alerts = plan.alerts.filter(iso => iso !== date);
     return { message: "Personal meals kept" };
-  }
-  if (op === "discardYes" || op === "endYes") {
-    discardPlan(next, key, op === "endYes");
-    return { message: op === "endYes" ? "Plan ended · Only the team menu is visible" : "Draft discarded" };
   }
   if (op === "storeWeek") {
     const name = fields.tplName;
@@ -192,7 +173,7 @@ function savePlan(ctx, op, fields, next) {
     plan.pending = false;
     if (op === "send") {
       check(!(plan.chat?.length >= 100), "This week’s conversation has reached its message limit.");
-      check(plan.live && fields.msg, "Write a message for an active plan.");
+      check((plan.live || plan.chat?.length) && fields.msg, "Write a reply to this player.");
       (plan.chat ??= []).push({ type: "Reply", n: date, text: fields.msg });
       plan.reply = true;
     }
@@ -205,7 +186,8 @@ export function prepareChange(ctx, op, fields) {
   const next = copy(ctx.data);
   const action = ["copyBreakfast", "pasteLunch", "shareSelected"].includes(op) ? submitBatch :
     ctx.tab === "calendar" ? saveDay : ctx.tab === "plans" ? savePlan : saveLibrary;
-  const ui = action(ctx, op, fields, next);
+  const ui = saveBulk(ctx, op, fields, next) || saveCatering(ctx, op, fields, next)
+    || (ctx.tab === "plans" && savePersonal(ctx, op, fields, next)) || action(ctx, op, fields, next);
   check(ui, "Check the current selection and try again.");
   return { next, ui };
 }
@@ -213,6 +195,8 @@ export function prepareChange(ctx, op, fields) {
 export function calendarAction(ctx, action, key) {
   const { date, day, format } = ctx;
   const k = Number(key);
+  if (action === "teamPreview" && validDate(key)) return { date: key, view: "teamPreview" };
+  if (action === "weekShare") return { view: action, temp: { all: key === "all" } };
   if (action === "format") return { format: key };
   if (action === "date" && validDate(key)) return { date: key };
   if (action === "period") return { date: shiftPeriod(date, format, k) };
@@ -232,8 +216,9 @@ export function calendarAction(ctx, action, key) {
   if (action === "remove") return { view: "remove", temp: { slot: k } };
   if (action === "daynote") {
     const pairs = day.a ? { [level(day)]: day.a } : {};
-    return { view: "daynote", temp: { c: day.c, md: day.md, game: day.game, pairs } };
+    return { view: "daynote", temp: { c: day.c, md: day.md, game: day.game, extra: day.extra, pairs } };
   }
   if (["repeat", "paste", "weekShare", "teamPreview", "editDay", "orders"].includes(action)) return { view: action };
-  if (action === "share") return hasMeals(day) ? { write: "publish" } : { view: "withdraw" };
+  if (action === "keepTimes") return { write: "confirmTiming" };
+  if (action === "share") return hasMeals(day) ? { view: "weekShare", temp: { single: true } } : { view: "withdraw" };
 }

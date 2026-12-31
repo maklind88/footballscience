@@ -80,9 +80,13 @@ export function createEditor({ query, on, ui, render, blocked }) {
     const t = ui.temp;
     t.pairs[level(t)] = [values.one, values.long];
     if (action === "tone") t.c = Number(key);
+    if (action === "extra") {
+      t.extra = Number(values.extra);
+      if (t.extra) t.md = t.game = false;
+    }
     if (action === "game" || action === "md") {
       t[action] = !!values[action];
-      if (t[action]) t[action === "game" ? "md" : "game"] = false;
+      if (t[action]) { t.extra = 0; t[action === "game" ? "md" : "game"] = false; }
     }
     if (action === "resetNote") delete t.pairs[level(t)];
     render({ view: "daynote", temp: t });
@@ -95,6 +99,11 @@ export function createEditor({ query, on, ui, render, blocked }) {
       return true;
     }
     const editor = query("form")?.elements;
+    if (action === "caSuggested" && ui.view === "catering") {
+      editor.namedItem("caCount").value = key;
+      dirty = true;
+      return true;
+    }
     if (action === "standard") {
       ["time", "place", "title", "details"].forEach((name, i) => { editor.namedItem(name).value = ui.data.b[i]; });
       dirty = true;
@@ -113,9 +122,12 @@ export function createEditor({ query, on, ui, render, blocked }) {
   function change({ target }) {
     if (blocked() || !target.closest("form")) return;
     const { name, value } = target;
-    if (ui.view === "daynote" && ["game", "md"].includes(name)) return updateNote(name, "", fields(target.form));
-    if (name === "sourceDay") render({ view: "create", temp: { ...ui.temp, source: value } });
-    if (name === "kit") render({ view: "create", temp: { k: Number(value) } });
+    if (ui.view === "daynote" && ["game", "md", "extra"].includes(name)) return updateNote(name, "", fields(target.form));
+    if (name === "sourceDay" || name === "kit") {
+      const { from, to } = fields(target.form);
+      const selection = name === "kit" ? { k: Number(value) } : { source: value };
+      render({ view: "create", temp: { ...ui.temp, from, to, ...selection } });
+    }
     if (name === "kind" || name === "personalSlot") {
       const editor = target.form.elements;
       const slot = Number(value);

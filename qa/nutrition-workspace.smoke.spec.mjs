@@ -75,9 +75,60 @@ async function setup(page, { populated = false, personal = false } = {}) {
   return { state, pane, click, b, field };
 }
 
+test("Private profiles and repeated meals require deliberate review, sharing and expiry", async ({ page }) => {
+  const { pane, state, click, field } = await setup(page);
+  await click("Player Plans");
+  await click("Profile");
+  await field("allergy").fill("Example restriction");
+  await field("notes").fill("Private profile text");
+  await click("Save profile");
+  await expect(pane.locator(".error")).toContainText("source");
+  await field("source").fill("Private conversation");
+  await field("verified").check();
+  await click("Save profile");
+  expect(state.data.plans).toEqual({});
+  expect(state.data.profiles[roster[0].id].source).toBe("Private conversation");
+  await click("Create plan");
+  await field("to").fill("2027-01-17");
+  await click("Create draft");
+  await click("Add meal");
+  await field("ptitle").fill("Special pickup");
+  await field("pplace").fill("Kitchen");
+  await expect(field("repeat")).toBeChecked();
+  await click("Save to draft");
+  const last = "club/77/2027-01-11";
+  expect(state.data.plans[last].draft[2][0][2]).toBe("Special pickup");
+  await click("Review & share");
+  expect(state.data.plans[last].live).toBeUndefined();
+  await click("Share with QA Player");
+  await expect(pane.locator(".error")).toContainText("profile");
+  await field("reviewed").check();
+  await click("Share with QA Player");
+  expect(state.data.plans[last].live[2][0][2]).toBe("Special pickup");
+  await click("Published view");
+  await expect(pane.locator(".phone")).not.toContainText("Example restriction");
+  await expect(pane.locator(".phone")).not.toContainText("Private profile text");
+  await click("Back to plans");
+  await click("Edit plan dates");
+  await field("to").fill("2027-01-10");
+  await click("Review dates");
+  await click("Save dates to draft");
+  expect(state.data.plans[last].live).toBeTruthy();
+  await click("Review & share");
+  await expect(pane.locator(".review-week")).toContainText(["Dec 28", "Jan 4", "Return to club menu"]);
+  await field("reviewed").check();
+  await click("Share with QA Player");
+  expect(state.data.plans[last]).toBeUndefined();
+  await click("End plan");
+  await click("End plan");
+  expect(state.data.plans).toEqual({});
+});
+
 test("Nutrition staff calendar separates ordering and sharing, reviews edits and preserves saved menus", async ({ page }) => {
   const { pane, state, click, field, b } = await setup(page);
   await expect(pane.locator(".menurow")).toHaveCount(0);
+  await expect(b("Week")).toHaveAttribute("aria-pressed", "true");
+  await click("Month");
   await expect(b("Month")).toHaveAttribute("aria-pressed", "true");
   await click("Next period");
   await expect(pane.locator(".period")).toHaveText("January 2027");
@@ -92,7 +143,7 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await click("Save meal");
   await click("Breakfast · To order");
   expect(state.data.p).toEqual({});
-  await click("Education");
+  await click("Settings");
   await field("shortText").fill("Team education");
   await click("Save message");
   await click("Review day in calendar");
@@ -105,6 +156,8 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await click("Preview");
   await expect(pane.locator(".phone")).toContainText("Test <eggs>");
   await click("Share day");
+  expect(state.data.p[today]).toBeUndefined();
+  await click("Share selected");
   expect(state.data.p["2026-12-30"].m[0]).toEqual(["07:30", "Kitchen", "Test <eggs>", ""]);
   await click("Edit Breakfast");
   await field("title").fill("New breakfast");
@@ -123,12 +176,12 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await field("place").fill("Club");
   await click("Add to drafts");
   expect(state.data.d["2026-12-31"].m[1][2]).toBe("Pasta");
-  await click(/Tools/);
   await click("Share week");
   await field("publish2026-12-30").uncheck();
   await click("Share selected");
   expect(state.data.p["2026-12-30"].m[0][2]).toBe("Test <eggs>");
   expect(state.data.p["2027-01-01"].m[1][2]).toBe("Soup");
+  await click("Settings");
   await click("Templates");
   await click("Club meals");
   await click(/New meal template/);
@@ -213,7 +266,7 @@ for (const width of [1440, 1024, 390]) {
     await expect(pane.locator(".no-match")).toBeVisible();
     await search.clear();
     await expect(pane.locator(".person:visible")).toHaveCount(2);
-    await click("Meal Calendar");
+    await click("Meal Planner");
     await expect(heading).toBeVisible();
     await expect(heading).toHaveText("Nutrition");
     await expect(pane.locator("aside")).toContainText("Edited lunch");
@@ -228,6 +281,7 @@ test("Nutrition staff shares optional private weeks and preserves changes and fe
   await field("place").fill("Buffet");
   await click("Save meal");
   await click("Share day");
+  await click("Share selected");
   await click("Player Plans");
   expect(state.data.plans).toEqual({});
   await click(/Create plan/);
@@ -251,11 +305,13 @@ test("Nutrition staff shares optional private weeks and preserves changes and fe
   await expect(pane.locator(".pbody")).toContainText("No linked FS Player account");
   await expect(pane.locator(".pbody")).not.toContainText("Private meal");
   await expect(pane.locator(".pbody")).toContainText("Team main");
-  await click("Meal Calendar");
+  await click("Meal Planner");
   await click("Edit Lunch");
   await field("time").fill("14:00");
   await click("Save meal");
   await click("Share day");
+  expect(state.data.plans[key].alerts).toBeUndefined();
+  await click("Share selected");
   expect(state.data.plans[key].alerts).toEqual(["2026-12-30"]);
   await click(/Review player updates/);
   await click("Review");
@@ -263,7 +319,7 @@ test("Nutrition staff shares optional private weeks and preserves changes and fe
   Object.assign(state.data.plans[key], { pending: true, ack: true, chat: [{ type: "Question", text: "Where?", n: "2027-01-01" }] });
   state.version++;
   await click("Refresh");
-  await click(/Messages/);
+  await click("Reply");
   await field("msg").fill("Lobby");
   await click("Send");
   expect(state.data.plans[key].chat.at(-1).n).toBe("2027-01-01");
@@ -273,6 +329,7 @@ test("Nutrition staff shares optional private weeks and preserves changes and fe
   expect(state.data.plans[key].live).toBeUndefined();
   expect(state.data.plans[key].chat.map(m => m.text)).toEqual(["Where?", "Lobby"]);
   await expect(pane.locator(".pbody")).toContainText("Team main");
+  await click("Settings");
   await click("Templates");
   await pane.locator(".librarycards section").filter({ hasText: "Custom week" }).getByRole("button").click();
   await field("recipient").selectOption("player-2");
@@ -302,6 +359,7 @@ test("Nutrition conflicts keep unsaved form fields without silently replacing an
 
 test("A staff member can create and reuse a private day before sharing any player plans", async ({ page }) => {
   const { click, state, pane, field } = await setup(page);
+  await click("Settings");
   await click("Templates");
   await expect(pane.locator(".librarycards section")).toHaveCount(0);
   await click(/Open Player Plans/);
@@ -316,6 +374,7 @@ test("A staff member can create and reuse a private day before sharing any playe
   await click("Save as template");
   await field("tplName").fill("Travel");
   await click("Save template");
+  await click("Settings");
   await click("Templates");
   await click(/Use template/);
   await field("recipient").selectOption("player-2");
@@ -354,6 +413,7 @@ test("Plan all four meals in one draft and compare the team menu before sharing"
   expect(state.data.d[today].m[1][1]).toBe("Club");
   expect(state.data.d[today].m[3][1]).toBe("Hotel");
   await click("Share day");
+  await click("Share selected");
   await click("Lunch · To order");
   await click("Edit day");
   await field("at1").fill("14:00");
@@ -385,6 +445,7 @@ test("A removed ordered meal stays visible to players pending deliberate unpubli
   await field("place").fill("Club");
   await click("Save meal");
   await click("Share day");
+  await click("Share selected");
   await click("Breakfast · To order");
   await click("Edit Breakfast");
   await click("Remove");
@@ -418,4 +479,54 @@ test("A personal slot opens directly from the week and plan impact is shown befo
   await expect(field("ptitle")).toHaveValue("Personal pickup");
   await click("Cancel");
   expect(state.writes).toBe(1);
+  await click("Next week");
+  await click("Copy week");
+  await click("Use previous week");
+  const next = state.data.plans["club/77/2027-01-04"];
+  expect(next.draft[2][1]).toEqual(["12:45", "Reception", "Personal pickup", "", "One box", ""]);
+  expect(next.live).toBeUndefined();
+  expect(state.data.plans[key].live[2][1][3]).toBe("Ask at the front desk");
+});
+
+test("Importing and ordering meals leaves the player menu untouched until sharing", async ({ page }) => {
+  const { pane, state, click, field } = await setup(page);
+  await click("Import menu");
+  await field("menuTable").fill("2026-12-30 | Porridge | Bean bowl | Banana | Pasta");
+  await field("menuPlace").fill("Club");
+  await click("Preview import");
+  await expect(pane).toContainText("Bean bowl");
+  expect(state.writes).toBe(0);
+  await click("Add to drafts");
+  expect(Object.keys(state.data.d[today].m)).toHaveLength(4);
+  await click("Breakfast catering");
+  await field("caSupplier").fill("Fixture catering");
+  await field("caCount").fill("32");
+  await field("caDate").fill("2026-12-29");
+  await field("caTime").fill("14:30");
+  await click("Mark ordered");
+  expect(state.data.catering[today][0]).toEqual({
+    supplier: "Fixture catering", count: 32, deadlineDate: "2026-12-29", deadline: "14:30",
+  });
+  expect(state.data.d[today].m[0][4]).toBe(1);
+  expect(state.data.p).toEqual({});
+  await click("Back");
+  await click("Share day");
+  await click("Share selected");
+  expect(state.data.p[today].m[0]).toEqual(["07:30", "Club", "Porridge", ""]);
+  expect(JSON.stringify(state.data.p)).not.toContain("Fixture catering");
+});
+
+test("Staff can answer a club meal question without creating a player plan", async ({ page }) => {
+  const { click, state, pane, field } = await setup(page);
+  state.data.plans[key] = { pending: true, chat: [{ type: "Question", n: today, text: "When is lunch?" }] };
+  state.version++;
+  await click("Refresh");
+  await click(/Messages/);
+  await click(/QA Player/);
+  await expect(pane.locator(".bubble")).toContainText("When is lunch?");
+  await field("msg").fill("At 12:15");
+  await click("Send");
+  expect(state.data.plans[key].chat.at(-1)).toEqual({ type: "Reply", n: today, text: "At 12:15" });
+  expect(state.data.plans[key].live).toBeUndefined();
+  expect(state.data.plans[key].draft).toBeUndefined();
 });

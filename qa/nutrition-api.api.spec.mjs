@@ -103,3 +103,58 @@ test("personal overrides, questions and receipts require the currently published
   expect(body.days[0].meals).toHaveLength(1);
   expect(body.days[0].meals[0]).toMatchObject({ personal: true, title: "Dinner", portion: "Portion" });
 });
+
+test("a team menu question requires a published meal, never a personal plan or a receipt", async () => {
+  const conversation = [];
+  const rpc = async (_, { p_change }) => {
+    if (p_change) conversation.push({ type: "Question", n: week, text: p_change.text });
+    return { ...player, ...document(), conversation, focus: ["Travel", "Meet by the bus."], notices: [
+      { id: "2-1", kind: "personal", player: "wrong", date: week, title: "Hidden" },
+      { id: "2-2", kind: "weekly", date: week, title: "Week shared", notes: "Hidden" },
+    ] };
+  };
+  const run = fields => playerNutrition({ ...player, change: { version: "menu", action: "question",
+    date: week, text: "Lunch · Where?", ...fields } }, { rpc, readRoster });
+  expect((await run({ action: "ack" })).status).toBe(400);
+  expect((await run({ action: "adjustment" })).status).toBe(400);
+  expect((await run({ date: "2027-01-05" })).status).toBe(409);
+  const { status, body } = await run({});
+  expect(status).toBe(200);
+  expect(body.plan).toBeNull();
+  expect(body.focus[0]).toBe("Travel");
+  expect(body.messages).toEqual([{ date: week, text: "Lunch · Where?", type: "Question" }]);
+  expect(body.notifications).toEqual([{ id: "2-2", kind: "weekly", date: week, title: "Week shared" }]);
+  expect(JSON.stringify(body)).not.toContain("Hidden");
+});
+
+test("only the server creates scoped notices and staff can answer a menu-only player", async () => {
+  const chat = [{ n: week, text: "Where?", type: "Question" }];
+  const initial = { ...state(), data: { ...document(), plans: { [key]: { chat, pending: true } } } };
+  let persisted;
+  const rpc = async (_, args) => {
+    if (!args.p_document) return initial;
+    persisted = args.p_document;
+    return { ...initial, version: 1, data: persisted };
+  };
+  const body = structuredClone(initial);
+  body.data.plans[key] = { chat: [...structuredClone(chat), { n: week, text: "Reception", type: "Reply" }] };
+  body.data.p[week].m[1][0] = "13:15";
+  expect((await invoke({ rpc, body: { ...body, data: { ...body.data, noticeLog: [] } } })).status).toBe(422);
+  const result = await invoke({ rpc, body });
+  expect(result.status).toBe(200);
+  expect(result.body.data).not.toHaveProperty("noticeLog");
+  expect(persisted.noticeLog.map(n => n.kind)).toEqual(["messages", "updates"]);
+  expect(persisted.noticeLog[0].player).toBe(playerId);
+  expect(persisted.noticeLog[1]).not.toHaveProperty("player");
+  expect(JSON.stringify(persisted.noticeLog)).not.toContain("Reception");
+  body.data.plans[key].chat[0].text = "Changed";
+  expect((await invoke({ rpc, body })).status).toBe(422);
+});
+
+test("private profiles reject unknown players, missing sources and out-of-period meals", async () => {
+  const profile = { diet: "", focus: "", alternative: "", allergy: "Example", notes: "", review: "", source: "Player" };
+  const save = patch => invoke({ body: { ...state(), data: { ...document(), ...patch } } });
+  expect((await save({ profiles: { outsider: profile } })).status).toBe(422);
+  expect((await save({ profiles: { [playerId]: { ...profile, source: "" } } })).status).toBe(422);
+  expect((await save({ plans: { [key]: { live: live(), range: ["2027-01-05", "2027-01-09"] } } })).status).toBe(422);
+});

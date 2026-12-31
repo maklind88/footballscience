@@ -7,6 +7,11 @@ import { educationPage, templatesPage } from "./nutrition-library.mjs";
 import { plansPage } from "./nutrition-plans.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
 
+import { bulkAction, renderBulk } from "./nutrition-bulk.mjs";
+import { cateringAction, renderCatering } from "./nutrition-catering.mjs";
+import { overviewAction } from "./nutrition-overview.mjs";
+import { personalAction } from "./nutrition-personal.mjs";
+
 const pages = { calendar: calendarPage, plans: plansPage, templates: templatesPage, education: educationPage };
 
 function createPersistence({ props, root, ui, query, render, signal }) {
@@ -85,7 +90,7 @@ export function mountNutritionWorkspace(root, props) {
   const player = roster.find(p => record(data, p.id, today)?.live) || roster[0];
   const ui = {
     data, today, roster, schedule, date: today, player, tab: "calendar",
-    format: weekDays(today).some(day => hasMeals(data.d[day])) ? "week" : "month",
+    format: "week",
     edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
   };
   const io = createPersistence({ props, root, ui, query, render, signal });
@@ -96,7 +101,8 @@ export function mountNutritionWorkspace(root, props) {
     const scroll = query(".squadlist")?.scrollTop || 0;
     Object.assign(ui, { view: "", temp: {}, message: "", wide: false }, state);
     const ctx = getContext(ui);
-    root.innerHTML = workspaceShell(ctx, pages[ctx.tab](ctx));
+    const body = ["inbox", "checks"].includes(ctx.view) ? "" : ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
+    root.innerHTML = workspaceShell(ctx, body);
     const list = query(".squadlist");
     if (list) {
       list.scrollTop = scroll;
@@ -136,6 +142,9 @@ export function mountNutritionWorkspace(root, props) {
         query('[name="title"]')?.focus({ preventScroll: true });
       }
       if (action === "editDay") query('.day-entry input[type=text]')?.focus({ preventScroll: true });
+      if (["checks", "inbox", "thread", "catering", "importMenu", "copyMenu", "focus", "defaults", "clubTemplates", "tab"].includes(action)) {
+        query(".nbar")?.scrollIntoView({ block: "nearest" });
+      }
       const width = root.clientWidth;
       const stacked = width <= 930 && (width > 620 || ui.format === "month");
       if (query(".plan") && width <= 930 && (result.view || (stacked && action === "date") || action === "orderDay")) {
@@ -151,7 +160,7 @@ export function mountNutritionWorkspace(root, props) {
   });
   on("submit", event => {
     event.preventDefault();
-    if (event.target.dataset.submit) dispatch(event.target.dataset.submit, "", true);
+    if (event.target.dataset.submit) dispatch(event.submitter?.dataset.submit || event.target.dataset.submit, "", true);
   });
   render();
   return () => { controller.abort(); root.replaceChildren(); };
@@ -186,6 +195,9 @@ function plansAction(ctx, action, key) {
 }
 
 function navigation(ctx, action, key, values) {
+  const result = overviewAction(ctx, action, key) || bulkAction(ctx, action, key, values) || cateringAction(ctx, action, key, values)
+    || (ctx.tab === "plans" && personalAction(ctx, action, key, values));
+  if (result) return result;
   if (action === "tab" && Object.hasOwn(sections, key)) {
     const ui = { tab: key };
     if (key === "plans" && !record(ctx.data, ctx.player?.id, ctx.date)) {

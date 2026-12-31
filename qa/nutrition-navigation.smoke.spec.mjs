@@ -72,7 +72,7 @@ test("An assigned staff member sees Nutrition in the primary menu after verifica
   await expect(entry.locator("svg circle")).toHaveCount(2);
   await entry.click();
   await expect(page.locator(pane + " #fs-nutrition-suite")).toBeVisible();
-  await expect(page.locator(pane + ' [aria-current="date"] b')).toHaveText("14");
+  await expect(page.locator(pane + ' [aria-current="date"] b')).toHaveText("Thu 14");
   await page.locator('#workspaceList > [data-open-workspace="home"]').click();
   await expect(page.locator(pane)).toBeEmpty();
   stats.rejectRead = true;
@@ -92,7 +92,10 @@ test("A direct Nutrition link opens with the team's training context on desktop 
   await expect(suite.locator(".daytitle")).toContainText("MD−1");
   await expect(suite).not.toContainText("Confidential");
   await suite.locator('button.date[data-key="2027-01-16"]').click();
-  await expect(suite.locator(".daytitle .context")).toHaveText("");
+  // The previous public match is visible. The private training and its time stay hidden.
+  await expect(suite.locator(".daytitle .context")).toHaveText("MD+1");
+  await expect(suite).not.toContainText("One on one");
+  await expect(suite).not.toContainText("11:15");
   await suite.locator('button.date[data-key="2027-01-17"]').click();
   await expect(suite.locator(".daytitle .context")).toHaveText("");
   for (const width of [1280, 390]) {

@@ -4,6 +4,8 @@ const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { MAX_BYTES, only, validDocument, validChanges } = require("./_lib/nutrition-contract.js");
 const { nutritionRpc, readNutritionRoster, fail, errorBody } = require("./_lib/nutrition-data.js");
 
+const { noticeLog } = require("./_lib/nutrition-notices.js");
+
 const policy = { route: "/api/nutrition", moduleId: "nutrition", requireAuth: true };
 const clubDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
@@ -33,7 +35,8 @@ async function mutation(req, actor, teamId, snapshot, roster) {
   for (const plan of Object.values(body.data.plans)) {
     if (plan.chat?.length === 0) delete plan.chat;
   }
-  return { p_expected: body.version, p_document: body.data };
+  const events = noticeLog(snapshot, body.data);
+  return { p_expected: body.version, p_document: events.length ? { ...body.data, noticeLog: events } : body.data };
 }
 
 function createNutritionHandler({ readActor = getCurrentActor, rpc = nutritionRpc, readRoster = readNutritionRoster } = {}) {
@@ -54,7 +57,13 @@ function createNutritionHandler({ readActor = getCurrentActor, rpc = nutritionRp
           p_actor: actor.id, p_role: actor.role, p_team: teamId, p_access: access, ...extra,
         });
         if (result?.actorId !== actor.id || !isUuid(result.teamId) || (teamId && result.teamId !== teamId)) fail(403);
-        if (!access && (!Number.isSafeInteger(result.version) || !validDocument(result.data))) fail(503);
+        if (!access && result.data) {
+          const { noticeLog: events, ...data } = result.data;
+          if (events !== undefined && !Array.isArray(events)) fail(503);
+          if (!Number.isSafeInteger(result.version) || !validDocument(data)) fail(503);
+          return { ...result, data, noticeLog: events };
+        }
+        if (!access) fail(503);
         return result;
       };
       const snapshot = await read();

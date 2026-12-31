@@ -67,6 +67,9 @@ export function nutritionSchedule({ schedule, periodization } = {}) {
     const times = double ? training.map(event => time(event.time)).filter(Boolean).sort().join(" / ")
       : game && !match(iso) ? "" : time(main?.time);
     const c = double ? 2 : loadColors.get(source?.physicalLoad) ?? (main?.type === "recovery" ? 0 : -1);
-    return { activity: [label, times].filter(Boolean).join(" · "), c, md, game, away };
+    const previous = validDate(iso) ? addDays(iso, -1) : "";
+    const extra = game || md ? 0 : main?.type === "travel" || label === "Travel Day" ? 7 :
+      main?.type === "off" || label === "Off" ? 8 : match(previous) || isGame(day(previous)) ? 6 : 0;
+    return { ...(extra && { extra }), activity: [label, times].filter(Boolean).join(" · "), c, md, game, away };
   };
 }

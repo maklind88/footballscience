@@ -60,6 +60,20 @@ test("Training choices prioritize the team date, ignore rest, staff and cancelle
   expect(await store.trainingPlan(ctx)).toMatchObject({ date: ctx.date, blocks: [] });
 });
 
+test("Exercise principles stay individual, including bracketed lists, numbered duels and separate coaching notes", async () => {
+  const { ctx, sessions } = planningFixture();
+  sessions[ctx.date] = { blocks: [
+    { title: "Passing", principles: "MG Principles: LRT (Left, Right & Through), Open body shape, 1v1 (away from toes).\nCoaching Points: Scan early, play forward." },
+    { title: "Game", principles: "Team Principles: Create space, Attack the box.\nMG Principles: Pass and move, Third player." },
+    { title: "Game 2", principles: "Make sure everyone is ready, reset after each goal." },
+  ] };
+  expect((await store.trainingPlan(ctx)).blocks).toMatchObject([
+    { principles: ["LRT (Left, Right & Through)", "Open body shape", "1v1 (away from toes)"], coaching: "Scan early, play forward." },
+    { principles: ["Create space", "Attack the box", "Pass and move", "Third player"] },
+    { principles: [], coaching: "Make sure everyone is ready, reset after each goal." },
+  ]);
+});
+
 test("Skunk Room requires the verified team and source permissions before exposing training details", async () => {
   const { ctx, reads, days, reviews } = planningFixture();
   days[ctx.date] = { daySchedule: "Training", teamPrinciples: "Support" };

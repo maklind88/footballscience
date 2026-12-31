@@ -8,7 +8,7 @@ function principleGroups(plan, block) {
   const seen = new Set();
   return [["Exercise", block?.principles], ["Team", plan.team], ["Mini-game", plan.miniGame]]
     .map(([label, items]) => [label, (items || []).filter(p => {
-      const key = p.toLowerCase();
+      const key = p.toLowerCase().replace(/\.$/, "").replaceAll("\u2019", "'");
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -18,8 +18,11 @@ function principleGroups(plan, block) {
 export function setPrinciple(draft, principle) {
   draft.principle = principle;
   if (!draft.editedQuestion) {
-    draft.question = !principle || principle.endsWith("?") ? principle :
-      `Did we apply “${principle}” on this attempt?`;
+    const action = principle.replace(/\.$/, "");
+    if (!action || action.endsWith("?")) draft.question = action;
+    else if (/^(attack|create|drive|find|move|pass|play|press|protect|recover|scan|support|disorganise)\b/i.test(action)) {
+      draft.question = `Did we ${action[0].toLowerCase() + action.slice(1)}?`;
+    } else draft.question = `Did we use “${action}” on this attempt?`;
   }
 }
 
@@ -99,10 +102,21 @@ export function trainingFields(vm) {
 export function observationFields({ plan, draft }) {
   const block = plan.blocks[draft.block];
   const groups = principleGroups(plan, block);
+  const count = groups.reduce((n, [, items]) => n + items.length, 0);
+  const context = `${block?.objective ? `<p class="sk-focus"><span>Exercise objective</span>${esc(block.objective)}</p>` : ""}
+    ${block?.coaching ? `<details class="sk-cues"><summary>Coaching points</summary><p>${esc(block.coaching)}</p></details>` : ""}`;
+  if (count > 5) {
+    const choice = value => `<option value="${esc(value)}" ${draft.principle === value ? "selected" : ""}>
+      ${esc(value || "Own observation")}</option>`;
+    return `${context}<label>Principle to observe (${count})<select name="principle">
+      ${groups.map(([label, items]) => `<optgroup label="${label === "Exercise" ? label : label + " · Day plan"}">
+        ${items.map(choice).join("")}</optgroup>`).join("")}
+      ${choice("")}</select></label>`;
+  }
   const option = value => `<label class="sk-option">
     <input type="radio" name="principle" value="${esc(value)}" ${draft.principle === value ? "checked" : ""}>
     <span>${esc(value || "Own observation")}</span></label>`;
-  return `${block?.objective ? `<p class="sk-focus"><span>Exercise objective</span>${esc(block.objective)}</p>` : ""}
+  return `${context}
     ${groups.length ? `<fieldset class="sk-choices sk-principles"><legend>Principle to observe</legend>
       ${groups.map(([label, items]) => `<div class="sk-group"><small>${label}</small>${items.map(option).join("")}</div>`).join("")}
       ${option("")}</fieldset>` : ""}`;

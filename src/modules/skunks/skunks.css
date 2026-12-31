@@ -150,6 +150,8 @@
 .sk-app .sk-group > small { flex: 0 0 5rem; font-weight: 600; }
 .sk-app .sk-group + .sk-group { margin-top: .125rem; border-top: 1px solid var(--fs-border); }
 .sk-app .sk-principles label { max-width: 100%; }
+.sk-app .sk-cues { font-size: .875rem; }
+.sk-app .sk-cues p { white-space: pre-line; }
 @media (max-width: 820px) {
   .sk-app .sk-group > small { flex-basis: 100%; margin-top: .25rem; }
 }

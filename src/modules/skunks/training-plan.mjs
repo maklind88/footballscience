@@ -67,12 +67,44 @@ function exercises(session, day) {
   return rows;
 }
 
+// Only labelled lists use commas as separators. Keep commas in e.g. "LRT (Left, Right & Through)".
+function listedCues(value) {
+  const parts = [""];
+  let depth = 0;
+  for (const char of value) {
+    if (char === "(") depth++;
+    if (char === ")") depth = Math.max(0, depth - 1);
+    if (!depth && char === ",") parts.push("");
+    else parts[parts.length - 1] += char;
+  }
+  return parts;
+}
+
+function exerciseCues(value) {
+  const raw = Array.isArray(value) ? value.join("\n") : text(value, 6000);
+  const principles = [], notes = [];
+  const sections = raw.split(/\b((?:(?:team|mg|mini[- ]game) )?principles?|coaching points?)\s*:/i);
+  for (let i = 0; i < sections.length; i += 2) {
+    const section = sections[i].trim();
+    if (/^coaching/i.test(sections[i - 1])) {
+      notes.push(section);
+      continue;
+    }
+    for (const line of section.split(/[\n|;\u2022]+/)) {
+      for (const part of i ? listedCues(line) : [line]) {
+        const cue = part.trim().replace(/^(?:[-*]|\d+[.)])\s+/, "").replace(/\.$/, "").trim();
+        if (cue.length > 180 || (!i && (cue.length > 100 || /^make sure\b/i.test(cue)))) notes.push(part.trim());
+        else if (cue) principles.push(cue);
+      }
+    }
+  }
+  return { principles: unique(principles), coaching: notes.join("\n") };
+}
+
 function detail(row, times) {
   const b = row.source;
-  const cues = typeof b?.principles === "string" ? b.principles.split(/[\n|;]+/) : b?.principles;
-  const principles = entries(cues).map(s => s.replace(/^[-*\u2022]\s+/, "")).filter(Boolean);
   return { title: text(row.title, 120), minutes: row.minutes, time: times.get(b) || "",
-    source: b ? "Session Planner" : "Periodization", principles: unique(principles),
+    source: b ? "Session Planner" : "Periodization", ...exerciseCues(b?.principles),
     focus: entries(b?.subPhase).join(" / ") || text(b?.focus) || text(b?.phase),
     objective: text(b?.objective, 300) };
 }

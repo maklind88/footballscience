@@ -8,7 +8,8 @@ test("Training day to exercise to observation: use a plan, keep edits and start 
   const today = "2027-01-04", next = "2027-01-06";
   const days = [{ date: today, time: "09:00", count: 0 }, { date: next, time: "10:00", count: 2 }];
   const blocks = [
-    { title: "4v2", time: "10:10", minutes: 15, focus: "Build Up", source: "Session Planner", principles: ["Find the free player"] },
+    { title: "4v2", time: "10:10", minutes: 15, focus: "Build Up", source: "Session Planner",
+      principles: ["Find the free player", "Open body shape", "Play forward"], coaching: "Scan early, play forward." },
     { title: "7v7 + 2", time: "10:25", minutes: 20, focus: "Creating Phase", source: "Session Planner",
       objective: "Create a free player between the lines", principles: ["Pass and move", "Third player"] },
   ];
@@ -40,11 +41,15 @@ test("Training day to exercise to observation: use a plan, keep edits and start 
   await root.getByRole("button", { name: /Next with exercises/ }).click();
   await expect(day).toHaveValue(next);
   await expect(root.getByLabel("Start time")).toHaveValue("10:10");
-  await expect(question).toHaveValue(/Find the free player/);
+  await expect(question).toHaveValue("Did we find the free player?");
+  await root.getByLabel("Principle to observe").selectOption("Play forward");
+  await expect(question).toHaveValue("Did we play forward?");
+  await root.getByText("Coaching points", { exact: true }).click();
+  await expect(root.getByText("Scan early, play forward.")).toBeVisible();
   await root.getByRole("radio", { name: /7v7/ }).check();
   await expect(root.getByLabel("Start time")).toHaveValue("10:25");
   await expect(root.getByText("Pass and move", { exact: true })).toHaveCount(1);
-  await expect(question).toHaveValue(/Pass and move/);
+  await expect(question).toHaveValue("Did we pass and move?");
   await page.screenshot({ path: info.outputPath("plan.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await question.fill("Did our No. 6 receive beyond the press?");

@@ -1,7 +1,8 @@
 import { dayCard } from "./day-card.mjs";
-import { icon, personSearch, rosterIdentity } from "./day-identity.mjs";
+import { conversationRoster } from "./roster.mjs";
+import { icon, personSearch } from "./day-identity.mjs";
 import { watchPanel } from "./observation-plan.mjs";
-import { avatar, button, displayDate, e, empty, header, matches, options } from "./ui.mjs";
+import { avatar, button, displayDate, e, empty, header, options } from "./ui.mjs";
 
 export function groupAttention(model, filterBy = "") {
   const { today, horizon, attention } = model;
@@ -55,37 +56,13 @@ function agendaFilter(group) {
     ${options(choices, group)}</select>`;
 }
 
-function personChoice(row, actorId, today) {
-  const { staff } = row;
-  const { title, tone, booking } = rosterIdentity(row, actorId, today);
-  return `<div class="sd-choice" data-tone="${tone}">
-    <button type="button" class="sd-start-now" data-action="conversation" data-person="${e(staff.id)}"
-      data-ref="${e(booking?.id || "new")}" aria-label="Start conversation with ${e(staff.name)}">
-      ${avatar(staff)}<span class="sd-choice-name"><strong>${e(staff.name)}</strong>${title ? `<small>${e(title)}</small>` : ""}</span>
-      <span class="sd-go">Start${booking ? `<time>${e(booking.time)}</time>` : ""}</span>
-    </button>
-    <button type="button" class="sd-person" data-action="person" data-ref="${e(staff.id)}"
-      aria-label="Open profile for ${e(staff.name)}" title="View profile">
-      ${icon("profile")}<span class="sd-paused-person">${e(staff.name)}</span>
-    </button>
-  </div>`;
-}
-
-function peopleList({ managed, actorId, today }, filters, firstDate = "") {
+function peopleList(model, filters, firstDate = "") {
   const search = personSearch(filters);
-  let results = "";
-  if (firstDate || filters.search?.trim()) {
-    const match = r => matches(filters, r.staff.name, r.role);
-    const people = managed.filter(r => r.staff.id !== actorId && match(r));
-    const own = managed.find(r => r.staff.id === actorId);
-    if (own && match(own)) people.push(own);
-    results = `<div class="sd-roster">${people.map(r => personChoice(r, actorId, today)).join("") ||
-      empty("No staff match your search.")}</div>`;
-  }
+  const results = firstDate || filters.search?.trim() ? conversationRoster(model, filters) : "";
   if (!firstDate) return `<section class="sd-people sd-compact" aria-label="Find a staff member">${search}${results}</section>`;
   return `<section class="sd-people sd-welcome sd-sheet" aria-label="Find a staff member">
     <div class="sd-day sd-intro">
-      <time datetime="${today}">${e(firstDate)}</time>
+      <time datetime="${model.today}">${e(firstDate)}</time>
       <h2>Who would you like to talk to first?</h2>
       <div class="sd-intro-tools">${search}
         <button type="button" data-action="meeting">${icon("calendar")}Schedule meeting</button>

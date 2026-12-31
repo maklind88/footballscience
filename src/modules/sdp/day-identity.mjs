@@ -52,8 +52,8 @@ export function rosterIdentity({ staff, role, nextBooked }, actorId, today) {
   return { title, tone, booking };
 }
 
-export function personSearch(filters, placeholder = "Find by name or role…") {
+export function personSearch(filters, placeholder = "Find by name or role…", key = "search") {
   return `<div class="sd-person-search">${icon("search")}
-    <input data-filter type="search" name="search" value="${e(filters.search)}" autocomplete="off"
+    <input data-filter type="search" name="${e(key)}" value="${e(filters[key])}" autocomplete="off"
       aria-label="Find staff" placeholder="${e(placeholder)}"></div>`;
 }

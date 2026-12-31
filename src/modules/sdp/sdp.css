@@ -1,6 +1,7 @@
 @import "./day.css";
 @import "./welcome.css";
 @import "./directory.css";
+@import "./meetings.css";
 @import "./conversation.css";
 
 .platform-content > .platform-sdp-view {
@@ -86,9 +87,8 @@
 .sdp .sd-day details { margin-top: 1rem; padding-top: .55rem; border-top: 1px solid var(--sd-border); }
 .sdp .sd-day summary { font-size: .88rem; }
 .sdp .sd-dashboard .sd-empty { padding: .8rem 0; border-top: 1px solid var(--sd-border); }
-.sdp .sd-grid, .sdp .sd-stack, .sdp .sd-split { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.sdp .sd-grid, .sdp .sd-stack { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 .sdp .sd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sdp .sd-split { grid-template-columns: minmax(0, 1.85fr) minmax(18.5rem, 1fr); }
 .sdp .sd-panel {
   background: var(--sd-paper);
   border: 0;
@@ -127,31 +127,9 @@
   font-weight: 430;
 }
 .sdp .sd-row > span:not(.sd-avatar) { flex: 1; }
-.sdp .sd-past-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .4rem;
-  align-items: center;
-  border-top: 1px solid var(--sd-border);
-}
-.sdp .sd-past-item .sd-row { border-top: none; }
-.sdp .sd-past-item button[data-action="deleteMeeting"] {
-  display: grid;
-  place-items: center;
-  color: var(--sd-muted);
-  background: transparent;
-  padding: 0;
-  border: none;
-  width: 2.75rem;
-  height: 2.75rem;
-}
-.sdp .sd-past-item button[data-action="deleteMeeting"]:is(:hover, :focus-visible) {
-  color: color-mix(in srgb, var(--fs-danger, #a7231a) 80%, var(--sd-ink));
-  background: color-mix(in srgb, currentColor 8%, var(--sd-paper));
-}
 .sdp .sd-row > span > span { display: block; color: var(--sd-muted); margin-top: .12rem; }
 .sdp .sd-row > small { text-align: end; max-width: 36%; }
-.sdp .sd-row small.late, .sdp [data-error]:not(:empty) { color: color-mix(in srgb, var(--fs-danger, #a7231a) 78%, var(--sd-ink)); font-weight: 620; }
+.sdp [data-error]:not(:empty) { color: color-mix(in srgb, var(--fs-danger, #a7231a) 78%, var(--sd-ink)); font-weight: 620; }
 .sdp .sd-fact { margin-block: .7rem; }
 .sdp .sd-fact small { margin-bottom: .18rem; font-weight: 570; }
 .sdp .sd-tag { display: inline-block; border-radius: .4rem; padding: .25rem .5rem; background: var(--sd-soft); margin-block: .4rem; font-size: .8rem; }
@@ -206,21 +184,12 @@
 .sdp fieldset { border: 1px solid var(--sd-border); padding: 1rem; margin: .9rem 0; border-radius: .9rem; }
 .sdp legend { font-weight: 650; }
 @media (max-width: 970px) {
-  .sdp .sd-split { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .sdp .sd-panel > .sd-line label { max-width: 8rem; }
   .sdp .sd-grid { grid-template-columns: minmax(0, 1fr); }
   .sdp .sd-tools.sd-filters > label { flex-basis: 7.5rem; }
   .sdp .sd-row { flex-wrap: wrap; }
-  .sdp .sd-past-item .sd-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: .25rem .65rem;
-  }
-  .sdp .sd-past-item .sd-avatar { align-self: start; grid-row: span 2; }
-  .sdp .sd-past-item .sd-row > span > span { text-wrap: balance; }
-  .sdp .sd-past-item .sd-row > span > span > span { white-space: nowrap; }
   .sdp .sd-row > small { max-width: 100%; text-align: left; flex: 1 1 100%; }
   .sdp :is(input, textarea, select) { font-size: 1rem; }
   .sdp .sd-fields, .sdp dialog header, .sdp dialog footer { padding: .85rem; }

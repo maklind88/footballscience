@@ -147,10 +147,13 @@ test("Library, editable templates and quick observation on a narrow screen", asy
   await expect(dialog).toContainText("Test behaviours");
   await click("Close", dialog);
   await click("Conversations");
-  await root.getByRole("button", { name: /Monthly Check-in/ }).click();
+  await click("Meeting templates");
+  const monthly = root.getByRole("button", { name: /Monthly Check-in/ });
+  await monthly.click();
   await field("duration").fill("20");
   await save();
-  await expect(root).toContainText("20 min");
+  await expect(monthly).toBeVisible();
+  await expect(monthly).toContainText("20 min");
   await click("Add observation");
   await expect(field("staffSelector")).toHaveValue("");
   await expect(field("observation")).toHaveCount(0);

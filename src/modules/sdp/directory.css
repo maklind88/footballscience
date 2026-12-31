@@ -1,8 +1,8 @@
-.sdp .sd-content:has(> .sd-staff-list) {
+.sdp .sd-content:has(> .sd-list-sheet) {
   max-width: 90rem;
   padding: clamp(.85rem, 1.6vh, 1.5rem) 0 0;
 }
-.sdp .sd-staff-list {
+.sdp .sd-list-sheet {
   container-type: inline-size;
   --sd-gutter: clamp(.9rem, 2.15cqi, 2rem);
 }
@@ -17,13 +17,13 @@
   border-bottom: 1px solid var(--sd-border);
   border-radius: 1rem 1rem 0 0;
 }
-.sdp .sd-staff-list :is(.sd-find, .sd-team-tools, .sd-directory-result, .sd-directory-tools button) {
+.sdp .sd-list-sheet :is(.sd-find, .sd-team-tools, .sd-directory-result, .sd-directory-tools button) {
   display: flex;
   align-items: center;
   gap: .5rem;
 }
-.sdp .sd-staff-list .sd-find { flex: 1; }
-.sdp .sd-staff-list .sd-person-search { flex: 1; max-width: 24rem; }
+.sdp .sd-list-sheet .sd-find { flex: 1; }
+.sdp .sd-list-sheet .sd-person-search { flex: 1; max-width: 24rem; }
 .sdp .sd-find button { flex: none; min-height: 2.75rem; }
 .sdp .sd-find b {
   border-radius: 2rem;
@@ -63,7 +63,7 @@
 .sdp .sd-counts dd { order: -1; font-size: 1.1rem; flex: none; min-width: 2ch; }
 .sdp .sd-directory-result { flex: 1 0 100%; font-size: .85rem; color: var(--sd-muted); }
 .sdp .sd-directory-result button { min-height: 2rem; }
-.sdp .sd-staff-list .sd-empty { padding: 3rem 1rem; text-align: center; }
+.sdp .sd-list-sheet .sd-empty { padding: 3rem 1rem; text-align: center; }
 .sdp .sd-directory {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -135,7 +135,7 @@
 }
 @container (width < 53rem) {
   .sdp .sd-directory-tools { gap: .3rem; padding-block: .8rem .35rem; }
-  .sdp .sd-staff-list .sd-person-search { max-width: none; }
+  .sdp .sd-list-sheet .sd-person-search { max-width: none; }
   .sdp .sd-team-tools { flex-basis: 100%; justify-content: space-between; }
   .sdp .sd-directory-tools .sd-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sdp .sd-directory-options { padding-block: .5rem; }
@@ -150,7 +150,7 @@
 }
 @container (width < 32rem) {
   .sdp .sd-directory-options { grid-template-columns: 1fr; }
-  .sdp .sd-staff-list .sd-find button { padding-inline: .66rem; }
+  .sdp .sd-list-sheet .sd-find button { padding-inline: .66rem; }
   .sdp .sd-directory-tools .sd-counts { gap: .8rem; padding: .75rem; }
   .sdp .sd-directory-tools .sd-counts div { gap: .42rem; }
   .sdp .sd-counts dt { font-size: .78rem; }
@@ -158,8 +158,8 @@
 }
 @container (width < 22rem) {
   .sdp .sd-team-tools button span span { display: none; }
-  .sdp .sd-staff-list .sd-find button { gap: .3rem; padding-inline: .52rem; }
-  .sdp .sd-staff-list .sd-find .sd-icon { display: none; }
-  .sdp .sd-staff-list .sd-person-search input { padding-inline: .6rem; }
+  .sdp .sd-list-sheet .sd-find button { gap: .3rem; padding-inline: .52rem; }
+  .sdp .sd-list-sheet .sd-find .sd-icon { display: none; }
+  .sdp .sd-list-sheet .sd-person-search input { padding-inline: .6rem; }
   .sdp .sd-directory .sd-columns { gap: .5rem; }
 }

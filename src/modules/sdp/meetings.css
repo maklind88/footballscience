@@ -1,0 +1,191 @@
+.platform-content > .platform-sdp-view:has(.sd-conversations) { min-height: 100dvh; }
+.sdp .sd-conversations {
+  --sd-row-height: clamp(3.65rem, 7.8vh, 4.8rem);
+  --sd-line: 1px solid var(--sd-border);
+}
+.sdp .sd-conversations :is(.sd-meeting-actions, .sd-meeting-actions button, .sd-template-toggle, .sd-meeting-start) {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.sdp .sd-conversations button { min-height: 2.75rem; }
+.sdp .sd-meeting-actions button { justify-content: center; white-space: nowrap; }
+.sdp .sd-meeting-actions .primary:is(:hover, :focus-visible) {
+  color: var(--sd-on-primary);
+  background: var(--sd-primary);
+  box-shadow: none;
+}
+.sdp .sd-meeting-intro {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  min-height: clamp(14rem, 23.6cqi, 20rem);
+  padding: 2.2rem clamp(1.5rem, 4cqi, 4rem);
+  border-radius: 1rem 1rem 0 0;
+  background: var(--sd-mint);
+}
+.sdp .sd-meeting-intro::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 64%;
+  border-top-right-radius: 1rem;
+  background: url("./touchline.svg") right bottom / cover no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 34%);
+}
+body:is(.is-dark-mode, [data-theme-mode=dark]) .sd-meeting-intro::before { filter: brightness(.7) saturate(.86); }
+.sdp .sd-meeting-intro h2 { font-size: clamp(1.7rem, 2.5cqi, 2.4rem); letter-spacing: -.045em; }
+.sdp .sd-meeting-intro p { color: var(--sd-muted); margin-top: .55rem; max-width: 43%; text-wrap: pretty; }
+.sdp .sd-meeting-intro .sd-meeting-actions { margin-top: 1.55rem; gap: .75rem; }
+.sdp .sd-meeting-intro button { padding-inline: 1rem; min-height: 2.95rem; }
+.sdp .sd-conversations .sd-template-toggle {
+  background: transparent;
+  border: 0;
+}
+.sdp .sd-template-toggle .sd-icon:last-child { margin-left: auto; }
+.sdp .sd-template-toggle[aria-expanded=true] .sd-icon:last-child { transform: rotate(180deg); }
+.sdp .sd-meeting-library .sd-template-toggle {
+  width: 100%;
+  padding: 1.25rem clamp(1.5rem, 4cqi, 4rem);
+  gap: .75rem;
+  font-size: .94rem;
+  border-radius: inherit;
+}
+.sdp .sd-meeting-library .sd-template-toggle:is(:hover, [aria-expanded=true]) { color: var(--sd-accent); }
+.sdp #sd-templates { padding: .25rem var(--sd-gutter) 1rem; }
+.sdp .sd-meeting-library #sd-templates { padding: 0 clamp(1.5rem, 4cqi, 4rem) 1rem; }
+.sdp .sd-template-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; }
+.sdp .sd-template-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  border: 0;
+  border-top: var(--sd-line);
+  border-radius: 0;
+  padding: .95rem 0;
+  text-align: left;
+}
+.sdp .sd-template-list strong { font-size: .96rem; }
+.sdp .sd-template-list small { font-weight: 450; margin-top: .2rem; }
+.sdp #sd-templates .sd-hint { padding: .35rem 0; }
+.sdp .sd-meeting-picker button .sd-icon { transform: rotate(180deg); }
+.sdp .sd-conversations .sd-directory-options { grid-template-columns: 1fr 1fr; }
+.sdp .sd-conversations .sd-meeting-group {
+  background: transparent;
+  padding: 1.4rem var(--sd-gutter) .45rem;
+}
+.sdp .sd-meeting-group h3 { font-size: 1.1rem; margin-bottom: .95rem; }
+.sdp .sd-meeting-group:last-child { padding-bottom: .85rem; }
+.sdp .sd-meeting-item {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  border-top: var(--sd-line);
+  padding: .28rem 0;
+}
+.sdp .sd-meeting-item button { border: 0; }
+.sdp .sd-meeting-link {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .9rem;
+  text-align: left;
+  padding: .65rem .25rem;
+}
+.sdp .sd-meeting-link > .sd-icon { color: var(--sd-muted); }
+.sdp .sd-meeting-link strong { font-size: 1rem; letter-spacing: -.017em; }
+.sdp .sd-meeting-link small { font-weight: 450; margin-top: .12rem; }
+.sdp .sd-meeting-person small span { white-space: nowrap; }
+.sdp .sd-meeting-link time { text-align: right; font-variant-numeric: tabular-nums; }
+.sdp .sd-meeting-today { color: var(--sd-accent); }
+.sdp .sd-meeting-overdue { color: color-mix(in srgb, var(--fs-danger, #a7231a) 78%, var(--sd-ink)); }
+@container (width >= 49rem) {
+  .sdp .sd-meeting-item .sd-meeting-start { width: 5.25rem; justify-content: center; padding-inline: .4rem; white-space: nowrap; }
+  .sdp .sd-meeting-item [data-action=deleteMeeting] { margin-left: 2.5rem; }
+  .sdp .sd-meeting-link:has(> .sd-icon) { grid-template-columns: auto minmax(0, 1fr) auto 5.25rem; }
+  .sdp .sd-meeting-link > .sd-icon { justify-self: end; margin-right: .55rem; }
+}
+.sdp .sd-meeting-item .sd-meeting-start { color: var(--sd-accent); background: var(--sd-mint); }
+.sdp .sd-meeting-item .sd-meeting-start:hover { box-shadow: inset 0 0 0 1px var(--sd-accent); }
+.sdp .sd-meeting-item [data-action=deleteMeeting] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  width: 2.75rem;
+  color: var(--sd-muted);
+  background: transparent;
+}
+.sdp .sd-meeting-item [data-action=deleteMeeting]:is(:hover, :focus-visible) {
+  color: color-mix(in srgb, var(--fs-danger, #a7231a) 80%, var(--sd-ink));
+  background: color-mix(in srgb, currentColor 8%, var(--sd-paper));
+}
+@container (width < 61rem) {
+  .sdp .sd-conversations .sd-find { flex-basis: 100%; }
+  .sdp .sd-conversations .sd-person-search { max-width: none; }
+  .sdp .sd-meeting-intro::before { width: 58%; background-position: 85% 100%; }
+}
+@container (width < 49rem) {
+  .sdp .sd-meeting-intro {
+    padding: 0 var(--sd-gutter) 1.5rem;
+    text-align: center;
+  }
+  .sdp .sd-meeting-intro::before {
+    position: static;
+    width: auto;
+    height: clamp(8rem, 37cqi, 16rem);
+    margin: 0 calc(-1 * var(--sd-gutter)) .75rem;
+    mask-image: linear-gradient(to top, transparent, black 18%);
+    border-radius: 1rem 1rem 0 0;
+    background-position: 83% center;
+  }
+  .sdp .sd-meeting-intro p { max-width: 38ch; margin-inline: auto; text-wrap: balance; }
+  .sdp .sd-meeting-intro .sd-meeting-actions { justify-content: center; margin-top: 1.1rem; gap: .55rem; }
+  .sdp .sd-meeting-actions button { padding-inline: .76rem; }
+  .sdp .sd-meeting-library .sd-template-toggle, .sdp .sd-meeting-library #sd-templates { padding-inline: var(--sd-gutter); }
+  .sdp .sd-template-list { grid-template-columns: 1fr; }
+  .sdp .sd-meeting-link {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .2rem .7rem;
+  }
+  .sdp .sd-meeting-link .sd-avatar { align-self: start; grid-row: span 2; }
+  .sdp .sd-meeting-link > .sd-icon { display: none; }
+  .sdp .sd-meeting-link time { text-align: left; font-size: .83rem; }
+  .sdp .sd-conversations .sd-meeting-group { padding-block: 1rem .3rem; }
+  .sdp .sd-meeting-group h3 { margin-bottom: .65rem; }
+  .sdp .sd-meeting-link time small { display: inline; }
+  .sdp .sd-meeting-link time small::before { content: " · "; }
+}
+@container (width < 34rem) {
+  .sdp .sd-conversations .sd-directory-tools { gap: .55rem; padding-bottom: .75rem; }
+  .sdp .sd-conversations .sd-directory-tools .sd-template-toggle {
+    width: 2.75rem;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .sdp .sd-directory-tools .sd-template-toggle .sd-icon:last-child { display: none; }
+  .sdp .sd-meeting-actions { flex: 1; }
+  .sdp .sd-meeting-actions button { flex: 1 1 auto; white-space: normal; padding-inline: .4rem; font-size: .82rem; gap: .35rem; }
+  .sdp .sd-conversations .sd-directory-options { grid-template-columns: 1fr; }
+  .sdp .sd-meeting-picker button { flex-basis: 100%; }
+  .sdp .sd-meeting-picker .sd-person-search { flex: 1 1 100%; }
+  .sdp .sd-meeting-item { gap: .25rem; }
+  .sdp .sd-meeting-item .sd-meeting-start { padding-inline: .6rem; }
+  .sdp .sd-meeting-start .sd-icon { display: none; }
+  .sdp .sd-meeting-link { padding-inline: 0; }
+  .sdp .sd-meeting-link .sd-avatar { width: 2.3rem; height: 2.3rem; font-size: .75rem; }
+}
+@container (width < 23rem) {
+  .sdp .sd-meeting-actions button .sd-icon { display: none; }
+  .sdp .sd-meeting-actions button { padding-inline: .24rem; }
+  .sdp .sd-conversations .sd-meeting-actions { gap: .38rem; }
+  .sdp .sd-meeting-intro h2 { font-size: 1.44rem; }
+  .sdp .sd-meeting-intro p { font-size: .87rem; }
+}

@@ -208,11 +208,19 @@ export function mount(host, context) {
       return;
     }
     if (action === "refresh") return lock(() => load());
-    if (action === "staffPanel") {
+    if (action === "pickConversation") {
+      if (state.paused || !model.managed.length) return;
+      state.filters.picking = !state.filters.picking;
+      delete state.filters.picker;
+      paint();
+      root.querySelector(state.filters.picking ? '[name="picker"]' : '[data-action="pickConversation"]')?.focus();
+      return;
+    }
+    if (action === "listPanel") {
       if (ref === "clear") state.filters = {};
       else state.filters.panel = state.filters.panel === ref ? "" : ref;
       paint();
-      const control = ref === "clear" ? '[name="search"]' : '[data-action="staffPanel"][data-ref="' + ref + '"]';
+      const control = ref === "clear" ? '[name="search"]' : '[data-action="listPanel"][data-ref="' + ref + '"]';
       root.querySelector(control)?.focus({ preventScroll: true });
       return;
     }

@@ -10,7 +10,7 @@ function findThread(ui, { id, playerId, date, week }) {
   const latest = plan?.chat?.at(-1);
   if (!plan?.live || !plan.pending || latest?.type !== "Adjustment" || latest.n !== date ||
       id !== week + "/" + playerId + "/" + plan.chat.length) return;
-  return { tab: "plans", player, date };
+  return { tab: "plans", player, date, replyTarget: plan.chat.length - 1 };
 }
 
 function preservePosition(root, query, redraw) {
@@ -48,7 +48,6 @@ export function bindNutritionUpdates({ props, root, ui, query, render, signal, i
     const form = query("form");
     const confirming = ui.view === "catering" && ui.temp.mode === "confirm";
     if (!form && !confirming) return true;
-    if (ui.view === "inbox" && form?.matches(".ni-compose") && !form.getClientRects().length) return true;
     if (form && ["chat", "inbox"].includes(ui.view) && !form.contains(root.ownerDocument.activeElement) &&
         !form.elements.namedItem("msg")?.value) return true;
     const banner = query(".nflash");
@@ -64,10 +63,10 @@ export function bindNutritionUpdates({ props, root, ui, query, render, signal, i
   function apply(data) {
     const roster = props.getRoster();
     const player = roster.find(row => row.id === ui.player?.id);
-    const view = player || ui.tab !== "plans" ? ui.view : "";
-    const keepChat = view !== "chat" || !!record(data, player.id, ui.date);
+    const keep = player && (ui.view !== "chat" || record(data, player.id, ui.date));
+    const view = keep || ui.tab !== "plans" ? ui.view : ui.fromInbox ? "inbox" : "";
     preservePosition(root, query, () => render({
-      data, roster, player: player || roster[0], view: keepChat ? view : "",
+      data, roster, player: player || roster[0], view,
       today: props.getToday(), schedule: props.getSchedule(), temp: ui.temp, wide: ui.wide,
     }));
   }

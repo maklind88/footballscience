@@ -4,7 +4,8 @@ import { calendarAction, NutritionInputError, prepareChange } from "./nutrition-
 import { workspaceShell } from "./nutrition-renderer.mjs";
 import { bindPlannerControls, calendarPage } from "./nutrition-calendar.mjs";
 import { educationPage, templatesPage } from "./nutrition-library.mjs";
-import { bindReplies, inboxAction, inboxPage, inInbox, isConversation } from "./nutrition-inbox.mjs";
+import { bindReplies, inboxAction, inboxPage } from "./nutrition-inbox.mjs";
+import { inboxPlayers, inInbox, isConversation } from "./nutrition-inbox-model.mjs";
 import { bindPlanInteractions, plansPage } from "./nutrition-plans.mjs";
 import { bindNutritionUpdates } from "./nutrition-updates.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
@@ -62,13 +63,16 @@ function createPersistence({ props, root, ui, query, render, signal, replies }) 
       if (signal.aborted) return;
       if (change?.op === "send") replies.sent();
       const next = change?.ui || { view: isConversation(ui) ? ui.view : "", message: "Nutrition refreshed" };
+      if (change?.op === "confirmShare" && ui.reviewInbox) {
+        Object.assign(next, { view: "chat", date: ui.date, fromInbox: true, reviewInbox: false, replyTarget: null, declining: false });
+      }
       const players = props.getRoster?.() || ui.roster;
       const selected = players.find(row => row.id === ui.player?.id);
       conflict = false;
       render({
         ...next, data: updated, roster: players, player: selected || players[0],
         today: props.getToday?.() || ui.today, schedule: props.getSchedule?.() || ui.schedule,
-        view: selected || ui.tab !== "plans" ? next.view || "" : "",
+        view: selected || ui.tab !== "plans" ? next.view || "" : inInbox(ui) ? "inbox" : "",
       });
     } catch (error) {
       if (!signal.aborted) showError(error);
@@ -109,15 +113,22 @@ export function mountNutritionWorkspace(root, props) {
       ui.inboxReturn = { id: ui.player?.id, date: ui.date };
     }
     Object.assign(ui, { undo: null, view: "", temp: {}, message: "", wide: false }, state);
+    if (ui.view !== "reviewShare") ui.reviewInbox = false;
+    const editingFromInbox = ui.reviewInbox || (ui.planFromInbox && ["meal", "removeMeal"].includes(ui.view));
+    if (ui.view === "chat" && ui.fromInbox && !record(ui.data, ui.player?.id, ui.date)?.chat?.some(m => m.n === ui.date)) {
+      ui.view = "inbox";
+    }
     if (!isConversation(ui)) {
       ui.fromInbox = false;
-      if (!["meal", "removeMeal"].includes(ui.view)) {
+      if (!ui.reviewInbox && !["meal", "removeMeal"].includes(ui.view)) {
         ui.replyTarget = null;
         ui.declining = false;
       }
     }
-    if (!inInbox(ui) && !(ui.planFromInbox && ["meal", "removeMeal"].includes(ui.view))) ui.inboxReturn = null;
+    if (!inInbox(ui) && !editingFromInbox) ui.inboxReturn = null;
+    if (!editingFromInbox && !(ui.view === "chat" && ui.fromInbox)) ui.inboxOrder = null;
     const ctx = getContext(ui);
+    if (inInbox(ui)) ctx.inboxRows = inboxPlayers(ctx);
     const body = isConversation(ctx) ? inboxPage(ctx) : ctx.view === "checks" ? "" :
       ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
     root.innerHTML = workspaceShell(ctx, body);
@@ -151,9 +162,19 @@ export function mountNutritionWorkspace(root, props) {
   // The bell and the all-weeks inbox both resolve an explicit thread click
   // to a player and date. Only the existing chat action can clear pending.
   async function openThread(next) {
+    const expanding = ui.view !== "chat" || !ui.fromInbox || ui.player?.id !== next.player.id;
     render({ replyTarget: null, declining: false, ...next, fromInbox: true, view: "chat" });
-    if (record(ui.data, ui.player.id, ui.date)?.pending) await dispatch("chat");
-    if (!signal.aborted && !io.blocked()) query(".ni-detail")?.scrollIntoView({ block: "nearest" });
+    const row = query(".ni-open");
+    if (!row) return;
+    if (expanding) {
+      row.scrollIntoView({ block: row.offsetHeight > window.innerHeight * .8 ? "start" : "nearest" });
+      row.querySelector(".ni-detail")?.classList.add("ni-enter");
+    }
+    const plan = record(ui.data, ui.player.id, ui.date);
+    if (plan?.pending && plan.chat?.at(-1)?.n === ui.date) await dispatch("chat");
+    if (signal.aborted || io.blocked()) return;
+    const focus = expanding ? ".ni-open .n-thread" : ".ni-open .ni-topics [aria-pressed=true]";
+    query(focus)?.focus({ preventScroll: true });
   }
 
   function dispatch(action, key = "", submit = false) {
@@ -171,8 +192,13 @@ export function mountNutritionWorkspace(root, props) {
         return io.exchange(change);
       }
       if (!result) return;
-      if (action === "thread" && result.player) return openThread(result);
+      if (["thread", "threadDate"].includes(action) && result.view === "chat") return openThread(result);
       render(result);
+      if (action === "thread") {
+        const row = Array.from(root.querySelectorAll(".n-thread")).find(b => b.dataset.key === key);
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "nearest" });
+      }
       if (action === "answer" || action === "decline") query(".ni-compose textarea")?.focus();
       if (action === "openPersonal") query('[name="ptitle"]')?.focus({ preventScroll: true });
       if (action === "openSlot" || action === "edit" || action === "add") {
@@ -194,6 +220,12 @@ export function mountNutritionWorkspace(root, props) {
     const b = event.target.closest("button[data-act]");
     if (!b) return;
     if (!b.disabled) dispatch(b.dataset.act, b.dataset.key);
+  });
+  on("keydown", event => {
+    if (event.key !== "Escape" || !inInbox(ui) || ui.view !== "chat" || event.defaultPrevented) return;
+    event.preventDefault();
+    if (ui.declining) dispatch("cancelDecline");
+    else dispatch("thread", ui.player.id);
   });
   on("submit", event => {
     event.preventDefault();

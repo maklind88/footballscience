@@ -7927,7 +7927,7 @@ test("Medical metrics use current-month and planned-session averages", async ({ 
   await openWorkspace(page, "medical-team");
 
   await expect(page.locator(".medical-availability-workspace .medical-metrics-grid")).toHaveCount(0);
-  await page.locator('[data-medical-ops-tab="season"]').click();
+  await page.locator('[data-medical-ops-tab="history"]').click();
   await expect(page.locator("[data-medical-reports-workspace]")).toBeVisible();
 
   const metricCards = page.locator("[data-medical-reports-workspace] .medical-metric-card");
@@ -8588,11 +8588,15 @@ test("Medical operations board integrates squad flags into Cases and keeps Inbox
   await expect(exerciseOverlay).toBeHidden();
 
   await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
-  await expect(operations).toContainText("Plan days by player");
+  await expect(operations.locator('[data-medical-wellness-team="checkins"]')).toHaveCount(1);
+  await expect(operations).not.toContainText("Plan days by player");
+  await operationsMenu.locator('[data-medical-ops-tab="history"]').click();
+  await expect(historyFilterForm.locator("[data-medical-history-player-filter]")).toHaveValue("qa-risk");
+  await operations.getByText("Squad summary", { exact: true }).click();
+  await expect(operations.getByText("Plan days by player", { exact: true })).toBeVisible();
   await operations.locator(".medical-report-details summary").click();
   await expect(operations.getByText("Elapsed plan days", { exact: true })).toBeVisible();
   await expect(operations).toContainText("Major");
-  await operationsMenu.locator('[data-medical-ops-tab="history"]').click();
   await page.locator('[data-medical-subtab="recovery"]').click();
   await expect(page.locator('[data-medical-recovery-mode="full"]')).toContainText("No recovery copies on this device.");
   await expect(operations).toHaveCount(0);
@@ -8706,7 +8710,7 @@ test("Medical availability list keeps participation states after overview remova
   expect(await order()).toEqual(before);
   await expectParticipationStates();
 
-  await operationsMenu.locator('[data-medical-ops-tab="season"]').click();
+  await operationsMenu.locator('[data-medical-ops-tab="history"]').click();
   const reports = page.locator("[data-medical-reports-workspace]");
   await expect(reports).toBeVisible();
   await reports.getByLabel("Report date").fill("2026-05-15");

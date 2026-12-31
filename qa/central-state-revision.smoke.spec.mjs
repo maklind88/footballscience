@@ -1738,7 +1738,7 @@ test(`central hydration keeps Session Planner and Medical view dates local while
     await expect(tab.page.locator("[data-medical-availability-workspace] .medical-metric-card")).toHaveCount(0);
 
     await tab.page.clock.setFixedTime(new Date("2026-07-21T12:00:00Z"));
-    await tab.page.locator('[data-medical-ops-tab="season"]').click();
+    await tab.page.locator('[data-medical-ops-tab="history"]').click();
     const reports = tab.page.locator("[data-medical-reports-workspace]");
     await expect(reports).toBeVisible();
     await expect(reports.getByLabel("Report date")).toHaveValue("2026-07-21");

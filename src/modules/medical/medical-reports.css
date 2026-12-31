@@ -12,13 +12,27 @@
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 0;
-  margin-bottom: 3rem;
   color: var(--medical-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+#medicalTeamWorkspace .medical-operations-system > .medical-reports-v2 {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   background: var(--medical-surface);
   border: 1px solid var(--medical-line);
   border-radius: 8px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+}
+#medicalTeamWorkspace .medical-report-history .medical-reports-v2,
+#medicalTeamWorkspace .medical-history-summary {
+  border-top: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace .medical-history-summary > summary {
+  padding: 0.8rem var(--report-inset);
+  font-size: var(--medical-text-label);
+  font-weight: 600;
+  color: var(--medical-action);
+  cursor: pointer;
 }
 #medicalTeamWorkspace .medical-reports-v2 :is(h3, h4, p, dl, dd) { margin: 0; }
 #medicalTeamWorkspace .medical-reports-v2 :is(h3, h4) { font-weight: 650; letter-spacing: 0; color: var(--medical-ink); }
@@ -258,7 +272,6 @@
   #medicalTeamWorkspace .medical-report-squad { border-right: 0; border-bottom: 1px solid var(--medical-line); }
 }
 @container (max-width: 31rem) {
-  #medicalTeamWorkspace .medical-reports-workspace.medical-reports-v2 { margin-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
   #medicalTeamWorkspace .medical-report-distribution { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #medicalTeamWorkspace .medical-report-ring {
     width: 100%;

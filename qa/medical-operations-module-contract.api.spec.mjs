@@ -372,7 +372,11 @@ test("Medical operations renderer owns operations tabs, private system, and coac
   expect(historyMarkup).toContain("data-medical-history-date-filter");
   expect(historyMarkup).toContain("data-medical-history-player-filter");
   expect(historyMarkup).toContain("Recommendation");
-  const reportsMarkup = renderer.renderPrivateSystem(summary, "season", "2026-05-31");
+  const checkins = renderer.renderPrivateSystem(summary, "season", "2026-05-31");
+  expect(checkins).toContain('data-medical-wellness-team="checkins"');
+  expect(checkins).not.toContain("data-medical-reports-workspace");
+  const reportsMarkup = renderer.renderPrivateSystem(summary, "history", "2026-05-31");
+  expect(reportsMarkup).not.toContain('data-medical-wellness-team="checkins"');
   expect(reportsMarkup).toContain("data-medical-reports-workspace");
   expect(reportsMarkup).toContain("Availability report");
   expect(reportsMarkup).toContain("31 May");

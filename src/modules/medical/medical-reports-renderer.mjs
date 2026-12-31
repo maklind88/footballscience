@@ -1,5 +1,15 @@
 import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
 
+export function renderPlayerCheckins() {
+  return `
+<div class="medical-reports-workspace medical-reports-v2">
+  <section class="medical-checkins" data-medical-wellness-team="checkins" aria-label="Player check-ins" hidden></section>
+  <div class="medical-inbox-placeholder medical-empty-inline" role="status">
+    <span>Loading player check-ins...</span><span>Player check-ins unavailable.</span>
+  </div>
+</div>`;
+}
+
 export function createMedicalReportsRenderer({
   escapeHtml, formatMedicalDateLabel, getMedicalDailyStats,
   getMedicalMonthAverageStats, getMedicalWindowAverage, renderReportMetric,
@@ -125,7 +135,6 @@ export function createMedicalReportsRenderer({
     const reportDate = selectedDate || clinicalDate;
     return `
 <div class="medical-reports-workspace medical-reports-v2" data-medical-reports-workspace>
-  <section class="medical-checkins" data-medical-wellness-team="checkins" aria-label="Player check-ins" hidden></section>
   <div class="medical-report-squad">
     ${renderAvailability(reportDate)}
     ${renderParticipation(clinicalDate, reportDate)}

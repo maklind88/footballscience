@@ -1343,23 +1343,22 @@ test("Medical History reveals only dates with visible entries across pages", asy
   await expectPageFits(page);
 });
 
-test("Medical Reports starts today independently of Availability and keeps only an explicit report date during the visit", async ({ page }) => {
+test("Medical History summary starts today independently of Availability and retains its date through Recovery", async ({ page }) => {
   await openMedical(page);
   const availabilityDate = page.locator("[data-medical-date-picker]");
   const reportDate = page.getByLabel("Report date", { exact: true });
-  const reports = page.locator('[data-medical-ops-tab="season"]');
+  const history = page.locator('[data-medical-ops-tab="history"]');
   const availability = page.locator('[data-medical-ops-tab="availability"]');
   await availabilityDate.fill("2026-09-01");
-  await reports.click();
+  await history.click();
   await expect(reportDate).toHaveValue("2026-09-08");
   await expect(page.locator(".medical-report-coverage")).toContainText("6 of");
   await reportDate.fill("2026-08-31");
   await expect(page.locator(".medical-report-coverage")).toContainText("0 of");
   await reportDate.fill("2026-09-07");
   await expect(page.locator(".medical-report-coverage")).toContainText("1 of");
-  await page.locator('[data-medical-ops-tab="history"]').click();
   await page.locator('[data-medical-subtab="recovery"]').click();
-  await reports.click();
+  await page.getByRole("button", { name: "Back to history" }).click();
   await expect(reportDate).toHaveValue("2026-09-07");
   await reportDate.fill("");
   await expect(reportDate).toHaveValue("2026-09-08");
@@ -1367,14 +1366,14 @@ test("Medical Reports starts today independently of Availability and keeps only 
   await availability.click();
   await expect(availabilityDate).toHaveValue("2026-09-01");
   await page.clock.setFixedTime(new Date("2026-09-09T16:00:00Z"));
-  await reports.click();
+  await history.click();
   await expect(reportDate).toHaveValue("2026-09-09");
   await page.locator("[data-medical-remaining]").click();
   await expect(availabilityDate).toHaveValue("2026-09-09");
 });
 
 for (const width of [1418, 820, 390, 320]) {
-  test(`Medical Reports separates dates, participation and plans at ${width}px`, async ({ page }, testInfo) => {
+  test(`Medical History places availability, participation and plans below search at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await openMedical(page, { photoPath: "/assets/pwa/icon-192.png" });
     const clinicalData = () => page.evaluate(() => {
@@ -1391,10 +1390,16 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(navigation.locator(".medical-submenu")).toHaveCount(0);
     await expect(tabs.getByRole("button")).toHaveText(["Availability", "Inbox", "Cases", "Rehab", "Reports", "History"]);
     await expect(tabs.locator('[aria-pressed="true"]')).toHaveText("Reports");
+    await expect(page.locator('[data-medical-wellness-team="checkins"]')).toHaveCount(1);
+    await expect(reports).toHaveCount(0);
     await expect(navigation.getByRole("button", { name: "Recovery", exact: true })).toHaveCount(0);
     const history = tabs.getByRole("button", { name: "History", exact: true });
     await expect(history).toBeInViewport({ ratio: 1 });
     expect((await navigation.boundingBox()).height).toBeLessThanOrEqual((await history.boundingBox()).height + 1);
+    await history.click();
+    await expect(tabs.locator('[aria-pressed="true"]')).toHaveText("History");
+    await expect(page.locator('[data-medical-wellness-team="checkins"]')).toHaveCount(0);
+    await expect(page.locator("#medicalHistoryFilterForm + [data-medical-reports-workspace] + [data-medical-history-table]")).toBeVisible();
     await expect(reports.locator(".medical-report-avatar img")).toHaveAttribute("alt", "Design Player 1");
     await expect(reports.locator(".medical-report-columns span")).toHaveText(["Recommendation", "Load", "Players"]);
     await expect(reports.locator(".medical-report-section")).toHaveCount(3);
@@ -1792,6 +1797,15 @@ for (const width of [1418, 820, 390, 320]) {
     expect(formBox.x + formBox.width - buttonBox.x - buttonBox.width).toBeLessThan(16);
     await input.fill("Design Player 2");
     await search.click();
+    const squad = history.locator("[data-medical-reports-workspace]");
+    await expect(squad).toBeHidden();
+    const toggle = history.getByText("Squad summary", { exact: true });
+    await toggle.click();
+    await expect(squad).toBeVisible();
+    await squad.getByLabel("Report date").fill("2026-09-07");
+    await expect(squad.getByLabel("Report date")).toBeVisible();
+    await expect(squad.getByLabel("Report date")).toHaveValue("2026-09-07");
+    await toggle.click();
     await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(1);
     await expect(page.locator("[data-medical-history-row]:visible")).toContainText("Design Player 2");
     await expect(form.getByRole("button", { name: "Clear filters" })).toBeVisible();
@@ -1819,6 +1833,7 @@ for (const width of [1418, 820, 390, 320]) {
     await expect(page.locator("[data-medical-history-row]:visible")).toHaveCount(0);
     await expect(groups).toHaveCount(0);
     await history.getByRole("button", { name: "Clear filters" }).click();
+    await expect(history.locator("[data-medical-reports-workspace]")).toBeVisible();
     await expect(groups).toHaveCount(2);
     await history.locator("[data-medical-history-date-filter]").selectOption("2026-09-01");
     await expect(groups).toHaveCount(1);
@@ -2213,7 +2228,7 @@ for (const width of [1470, 820, 390, 320]) {
     await dialog.locator(".medical-modal-close").click();
     await expect(dialog).toHaveCount(0);
 
-    for (const tab of ["signals", "cases", "programs", "history", "rtp-library", "season"]) {
+    for (const tab of ["signals", "cases", "programs", "season", "rtp-library", "history"]) {
       if (tab === "rtp-library") {
         await page.locator('[data-medical-ops-tab="programs"]').click();
         await page.locator(`[data-medical-subtab="${tab}"]`).click();

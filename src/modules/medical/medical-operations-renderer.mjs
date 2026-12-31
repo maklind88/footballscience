@@ -4,7 +4,7 @@ import { medicalRtpLibraryProfiles as defaultMedicalRtpLibraryProfiles } from ".
 import { createMedicalRtpLibraryRenderer } from "./medical-rtp-library-renderer.mjs";
 import { createMedicalRtpProgramWorkspaceRenderer } from "./medical-rtp-program-workspace-renderer.mjs";
 import { createMedicalRtpProgramRenderer } from "./medical-rtp-program-renderer.mjs";
-import { createMedicalReportsRenderer } from "./medical-reports-renderer.mjs";
+import { createMedicalReportsRenderer, renderPlayerCheckins } from "./medical-reports-renderer.mjs";
 import { createMedicalHistoryRenderer } from "./medical-history-renderer.mjs";
 
 export function createMedicalOperationsRenderer({
@@ -267,14 +267,14 @@ ${summary.activeCases.length
 
   const renderRtpLibrary = () => rtpLibraryRenderer.renderRtpLibrary();
 
-  const renderHistory = createMedicalHistoryRenderer({
-    escapeHtml, formatMedicalDateLabel, getMedicalHistoryEvents, getMedicalHistorySearchQuery,
-    getMedicalHistoryDateFilter, getMedicalHistoryPlayerFilter, renderMedicalPlayerAvatar,
-  });
-
   const renderSeason = createMedicalReportsRenderer({
     escapeHtml, formatMedicalDateLabel, getMedicalDailyStats,
     getMedicalMonthAverageStats, getMedicalWindowAverage, renderReportMetric, renderMedicalPlayerAvatar,
+  });
+
+  const renderHistory = createMedicalHistoryRenderer({
+    escapeHtml, formatMedicalDateLabel, getMedicalHistoryEvents, getMedicalHistorySearchQuery,
+    getMedicalHistoryDateFilter, getMedicalHistoryPlayerFilter, renderMedicalPlayerAvatar, renderSeason,
   });
 
   const renderCoachSafeSummary = (selectedDate) => {
@@ -311,11 +311,11 @@ ${renderOpsStat("Coach notes", String(items.length), "approved", items.length ? 
           : activeTab === "programs"
             ? renderPrograms(summary)
             : activeTab === "history"
-              ? renderHistory(summary)
+              ? renderHistory(summary, selectedDate)
               : activeTab === "rtp-library"
                 ? renderRtpLibrary(summary)
                 : activeTab === "season"
-                  ? renderSeason(summary, selectedDate)
+                  ? renderPlayerCheckins()
                 : "";
     return `
 <section class="medical-operations-system" data-medical-operations-system aria-label="${activeTab === "signals" ? "Inbox" : "Medical operations intelligence board"}">

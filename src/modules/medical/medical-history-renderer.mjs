@@ -2,7 +2,7 @@ import { createMedicalDisplayHelpers } from "./medical-display-helpers.mjs";
 
 export function createMedicalHistoryRenderer({
   escapeHtml, formatMedicalDateLabel, getMedicalHistoryEvents, getMedicalHistorySearchQuery,
-  getMedicalHistoryDateFilter, getMedicalHistoryPlayerFilter,
+  getMedicalHistoryDateFilter, getMedicalHistoryPlayerFilter, renderSeason,
   renderMedicalPlayerAvatar = createMedicalDisplayHelpers({ escapeHtml }).renderMedicalPlayerAvatar,
 }) {
   const historyDateLabel = date => {
@@ -103,7 +103,7 @@ ${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${playe
 </form>
 `;
 
-  return function renderHistory() {
+  return function renderHistory(summary, reportDate) {
     const historyPageSize = 25;
     const allEvents = getMedicalHistoryEvents(300);
     const dateOptions = getHistoryDateOptions(allEvents);
@@ -121,9 +121,11 @@ ${playerOptions.map((player) => `<option value="${escapeHtml(player.id)}"${playe
       .filter((event) => eventMatchesHistorySearch(event, normalizedQuery));
     const initialVisibleCount = Math.min(filteredEvents.length, historyPageSize);
     const filtered = normalizedQuery || selectedDate !== "all" || selectedPlayerId !== "all";
+    const squad = summary ? renderSeason(summary, reportDate) : "";
     return `
 <section class="medical-report-history" aria-label="Medical history">
   ${renderHistoryFilters({ dateOptions, playerOptions, selectedDate, selectedPlayerId, searchQuery, filtered })}
+  ${filtered && squad ? `<details class="medical-history-summary"><summary>Squad summary</summary>${squad}</details>` : squad}
   <div class="medical-ops-history-table" data-medical-history-table data-medical-history-page-size="${historyPageSize}">
     ${filteredEvents.length
       ? renderDays(filteredEvents, initialVisibleCount)

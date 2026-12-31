@@ -10,7 +10,7 @@
   font-variant-numeric: tabular-nums;
   container: report / inline-size;
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-draft-recovery) :is(h4, h5) {
+#medicalTeamWorkspace :is(.medical-history-day, .medical-draft-recovery) :is(h4, h5) {
   font-size: var(--medical-text-label);
   font-weight: 600;
   line-height: 1.4;
@@ -31,7 +31,7 @@
 #medicalTeamWorkspace .medical-report-history .medical-history-empty {
   border-top: 1px solid var(--medical-line);
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-recovery-actions) button:not(.medical-history-entry) {
+#medicalTeamWorkspace :is(.medical-history-filter-actions, .medical-ops-history-pager, .medical-recovery-actions) button {
   min-width: 0;
   max-width: 100%;
   min-height: 2.75rem;
@@ -44,13 +44,13 @@
   margin: 0;
   box-shadow: none;
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-recovery-actions) button:not(.medical-history-entry, .medical-ops-history-search-button) {
+#medicalTeamWorkspace :is(.medical-history-filter-actions, .medical-ops-history-pager, .medical-recovery-actions) button:not(.medical-ops-history-search-button) {
   background: var(--medical-surface);
   color: var(--medical-action);
   border: 1px solid var(--medical-line);
 }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-recovery-actions) button:disabled { opacity: 0.6; }
-#medicalTeamWorkspace :is(.medical-report-history, .medical-recovery-actions) button:not(:disabled):hover { filter: brightness(0.96); }
+#medicalTeamWorkspace :is(.medical-history-filter-actions, .medical-ops-history-table, .medical-recovery-actions) button:disabled { opacity: 0.6; }
+#medicalTeamWorkspace :is(.medical-history-filter-actions, .medical-ops-history-table, .medical-recovery-actions) button:not(:disabled):hover { filter: brightness(0.96); }
 #medicalTeamWorkspace .medical-history-entry::after,
 #medicalTeamWorkspace .medical-recovery-copy summary::after {
   content: "";

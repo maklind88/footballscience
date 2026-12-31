@@ -74,16 +74,17 @@ export function createMedicalWorkspaceRuntimeRenderer(deps = {}) {
         canViewPrivateDetails(), deps.canEditMedicalTeam?.()]);
       const sameScope = renderedScope === scope && (Boolean(readScope) || typeof bridge?.getReadScope !== "function");
       if (!sameScope || !canViewPrivateDetails()) selectMedicalProgram(workspace, null);
-      // Keep a manual date only for this visit to Reports, never in the saved roster state.
-      if (!sameScope || showAvailabilityWorkspace || !["season", "history", "recovery"].includes(operationsTab)) {
+      // The squad summary date belongs to History, not the saved Availability date.
+      if (!sameScope || showAvailabilityWorkspace || !["history", "recovery"].includes(operationsTab)) {
         availabilityReportDate = "";
       }
-      if (operationsTab === "season" && options.availabilityReportDate !== undefined) {
+      if (operationsTab === "history" && options.availabilityReportDate !== undefined) {
         availabilityReportDate = options.availabilityReportDate;
       }
       const exerciseDrafts = sameScope ? captureMedicalExerciseForms(workspace) : [];
       const previousPlan = sameScope ? workspace.querySelector?.(".medical-modal-body-plan") : null;
       const previousHistory = sameScope ? workspace.querySelector?.("[data-history-player]") : null;
+      const summaryOpen = sameScope && operationsTab === "history" && workspace.querySelector?.(".medical-history-summary[open]");
       const showCases = operationsTab === "cases" && !showAvailabilityWorkspace;
       const caseFilters = showCases && sameScope && workspace.querySelector?.(".medical-rtp-case-layout .rehab-filters");
       const showPrograms = operationsTab === "programs" && !showAvailabilityWorkspace;
@@ -145,6 +146,7 @@ ${modal}
       renderedScope = scope;
       deps.mountWellnessReports?.(null);
       workspace.innerHTML = markup;
+      if (summaryOpen) workspace.querySelector?.(".medical-history-summary")?.setAttribute("open", "");
       renderedView = reusable ? { tab: operationsTab, root: workspace.firstElementChild, key: programs || markup } : null;
       restoreMedicalExerciseForms(workspace, exerciseDrafts);
       mountPlanNavigation(workspace.querySelector?.(".medical-modal-body-plan"), previousPlan, options.planSavedFor);

@@ -2,6 +2,45 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import store from "../api/_lib/skunks-store.js";
 import domain from "../api/_lib/skunks.js";
+import { suggestObservation } from "../src/modules/skunks/observation.mjs";
+import { periodizationTeamPrinciplesBySubPhase, periodizationMiniGamePrinciplesBySubPhase } from "../src/modules/periodization/periodization-options.mjs";
+
+test("Observation suggestions pair a countable event with the relevant exercise cue only", () => {
+  const exercise = "Technical & Passing";
+  const block = { coaching: "Scan early before receiving, adjust position constantly, open body shape to see multiple options." };
+  const body = suggestObservation({ exercise, block, principle: "Open body shape" });
+  expect(body.question).toContain("In Technical & Passing");
+  expect(body.criterion).toMatch(/^Count each reception once\. Yes if/);
+  expect(body.criterion).toContain("multiple options");
+  expect(body.criterion).not.toContain("adjust position");
+  const move = suggestObservation({ exercise, block, principle: "Pass n’ Move" });
+  expect(move.criterion).toContain("each completed pass");
+  expect(move.criterion).not.toContain("multiple options");
+  expect(suggestObservation({ exercise, block })).toEqual({ question: "", criterion: "" });
+});
+
+test("Use the exercise context for duels and respect a coach's explicit condition", () => {
+  const duel = { principle: "1v1" };
+  expect(suggestObservation({ ...duel, exercise: "Attacking" }).criterion).toContain("attacking duel");
+  expect(suggestObservation({ ...duel, exercise: "Box Defending" }).criterion).toContain("defensive duel");
+  const block = { coaching: "Yes if the No. 6 finds the free player in two touches." };
+  expect(suggestObservation({ exercise: "4v2", principle: "Find the free player", block }).criterion)
+    .toBe("Count each possession once. Yes if the No. 6 finds the free player in two touches.");
+  expect(suggestObservation({ principle: "SOP with Rytm" }).criterion).toContain("two touches");
+  expect(suggestObservation({ principle: "Air Gate" }).criterion).toContain("onside");
+});
+
+test("Suggestions fit the assignment fields, including custom principles and long session titles", () => {
+  const exercise = "x".repeat(120);
+  const catalog = [periodizationTeamPrinciplesBySubPhase, periodizationMiniGamePrinciplesBySubPhase];
+  for (const principle of [...catalog.flatMap(group => Object.values(group).flat()), "y".repeat(180)]) {
+    const { question, criterion } = suggestObservation({ exercise, principle, block: { coaching: "x".repeat(800) } });
+    expect(question.endsWith("?")).toBe(true);
+    expect(question.length).toBeLessThanOrEqual(240);
+    expect(criterion).toMatch(/^Count each .*once\. Yes if/);
+    expect(criterion.length).toBeLessThanOrEqual(300);
+  }
+});
 
 function planningFixture() {
   const team = { id: randomUUID(), organizationId: randomUUID(), status: "active" };

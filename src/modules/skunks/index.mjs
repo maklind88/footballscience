@@ -1,5 +1,5 @@
 import { view, shell, tabs, sectionOf } from "./view.mjs";
-import { applyPlan, setExercise, setPrinciple } from "./plan-fields.mjs";
+import { applyPlan, setExercise, updateObservation } from "./plan-fields.mjs";
 
 const open = x => !["done","cancelled"].includes(x.state);
 const stamp = items => items.map(x => x.id + "/" + x.revision).join("|");
@@ -106,7 +106,8 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
   }
   async function setup(mode, test = vm.tab === "practice", fields, version = generation) {
     const old = item();
-    const base = mode === "follow" ? { exercise: old.exercise, criterion: old.criterion, date: vm.today } : {
+    const base = mode === "follow" ? { exercise: old.exercise, criterion: old.criterion, date: vm.today,
+      edited: { criterion: Boolean(old.criterion) } } : {
       analystId: test ? actorId : "", date: vm.today,
       ...(test ? { exercise: "Build With GK", question: "Can we play through the first press using our No. 6?",
         criterion: "Count a yes when our No. 6 receives beyond the first line of pressure." } : {}),
@@ -198,6 +199,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
     if (type === "tab" && button.dataset.tab === vm.tab && vm.tab !== "history" && vm.mode === "show") return;
     if (type === "tab" && panel.querySelector("form[data-changed]") && !confirm("Discard your unsaved changes?")) return;
     if (type === "refresh") return refresh(true);
+    if (type === "suggest") return updateObservation(vm, button.form, button.dataset.field, true);
     if (type === "planned") return changeDay(button.dataset.date);
     if (type === "seek") return review(button);
     if (type === "cancel" && !confirm("Cancel this assignment?")) return;
@@ -229,7 +231,10 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
   }, { signal });
   root.addEventListener("input", event => {
     if (event.target.form) event.target.form.dataset.changed = "true";
-    if (event.target.name === "question") vm.draft.editedQuestion = true;
+    const { name, form } = event.target;
+    if (["question", "criterion"].includes(name) || (name === "exercise" && form?.elements.principle)) {
+      updateObservation(vm, form, name);
+    }
     if (event.target.name === "note") vm.draft.note = event.target.value;
   }, { signal });
   root.addEventListener("change", event => {
@@ -256,10 +261,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
       panel.querySelector("form").dataset.changed = "true";
       panel.querySelector('[name="block"]:checked').focus({ preventScroll: true });
     }
-    if (name === "principle") {
-      setPrinciple(vm.draft, value);
-      if (!vm.draft.editedQuestion) form.elements.question.value = vm.draft.question;
-    }
+    if (name === "principle") updateObservation(vm, form, name);
     if (name === "trainingDay" || (name === "date" && value)) changeDay(value);
   }, { signal });
   root.addEventListener("submit", event => {

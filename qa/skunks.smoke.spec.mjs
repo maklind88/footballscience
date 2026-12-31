@@ -41,15 +41,32 @@ test("Training day to exercise to observation: use a plan, keep edits and start 
   await root.getByRole("button", { name: /Next with exercises/ }).click();
   await expect(day).toHaveValue(next);
   await expect(root.getByLabel("Start time")).toHaveValue("10:10");
-  await expect(question).toHaveValue("Did we find the free player?");
+  await expect(question).toHaveValue("In 4v2, did we find a free player beyond pressure?");
+  await expect(criterion).toHaveValue(/^Count each possession once\. Yes if/);
+  await question.fill("Did we find the No. 6?");
   await root.getByLabel("Principle to observe").selectOption("Play forward");
-  await expect(question).toHaveValue("Did we play forward?");
+  await expect(question).toHaveValue("Did we find the No. 6?");
+  await expect(criterion).toHaveValue(/^Count each controlled reception/);
+  await criterion.fill("Keep this criterion.");
+  await root.getByRole("button", { name: "Use suggested question" }).click();
+  await expect(question).toHaveValue("In 4v2, did the next action move play forward?");
+  await expect(criterion).toHaveValue("Keep this criterion.");
+  await root.getByLabel("Principle to observe").selectOption("Open body shape");
+  await expect(criterion).toHaveValue("Keep this criterion.");
+  await root.getByRole("button", { name: "Use suggested yes criterion" }).click();
+  await expect(criterion).toHaveValue(/^Count each reception once\./);
+  await expect(question).toHaveValue(/open up before the first touch/);
   await root.getByText("Coaching points", { exact: true }).click();
   await expect(root.getByText("Scan early, play forward.")).toBeVisible();
   await root.getByRole("radio", { name: /7v7/ }).check();
   await expect(root.getByLabel("Start time")).toHaveValue("10:25");
   await expect(root.getByText("Pass and move", { exact: true })).toHaveCount(1);
-  await expect(question).toHaveValue("Did we pass and move?");
+  await expect(question).toHaveValue("In 7v7 + 2, did the passer move into a new passing lane?");
+  await expect(criterion).toHaveValue(/^Count each completed pass once\./);
+  await root.getByRole("radio", { name: "Own observation" }).check();
+  await expect(question).toHaveValue("");
+  await expect(criterion).toHaveValue("");
+  await root.getByRole("radio", { name: "Pass and move" }).check();
   await page.screenshot({ path: info.outputPath("plan.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await question.fill("Did our No. 6 receive beyond the press?");
@@ -66,7 +83,9 @@ test("Training day to exercise to observation: use a plan, keep edits and start 
   await root.getByRole("button", { name: "Start private practice" }).click();
   await expect(root.getByRole("button", { name: "Accept assignment" })).toBeVisible();
   expect(created).toMatchObject({ analystId: server.actor.id, exercise: "7v7 + 2", principle: "Third player",
-    time: "10:25", date: next, question: "Did our No. 6 receive beyond the press?" });
+    time: "10:25", date: next, question: "Did our No. 6 receive beyond the press?", criterion: "First touch behind the line." });
+  expect(created).not.toHaveProperty("suggestion");
+  expect(created).not.toHaveProperty("coaching");
   await expect(root.getByText("Third player", { exact: true })).toBeVisible();
 });
 

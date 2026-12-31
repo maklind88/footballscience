@@ -2,7 +2,7 @@ import { getTopIconSvg } from "../../../top-icons.js";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
 import { icons } from "./icons.mjs";
-import { trainingFields, observationFields } from "./plan-fields.mjs";
+import { trainingFields, observationFields, suggestedField } from "./plan-fields.mjs";
 
 const states = { assigned: "Assigned", live: "Live", sent: "For review", done: "Completed", cancelled: "Cancelled" };
 const button = (type, text, style = "", icon = "", extra = "") =>
@@ -62,8 +62,8 @@ function editor(vm, item) {
       <section class="sk-block">
         <h3>${icons["notebook-pen"]}Observation</h3>
         ${observationFields(vm)}
-        ${field("What do you want to find out?", "question", 240, draft.question, "What should we look for on each attempt?", true)}
-        ${field("What counts as a yes? (optional)", "criterion", 300, draft.criterion, "Describe the action that counts as a success.")}
+        ${suggestedField(draft, "question")}
+        ${suggestedField(draft, "criterion")}
       </section>
     </div>
     <div class="sk-footer">

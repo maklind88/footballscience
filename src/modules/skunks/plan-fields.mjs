@@ -1,4 +1,6 @@
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
+import { suggestObservation } from "./observation.mjs";
+import { icons } from "./icons.mjs";
 
 const calendar = new Intl.DateTimeFormat("en-GB",
   { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -15,15 +17,47 @@ function principleGroups(plan, block) {
     })]).filter(([, items]) => items.length);
 }
 
-export function setPrinciple(draft, principle) {
+function setPrinciple(draft, principle, block) {
   draft.principle = principle;
-  if (!draft.editedQuestion) {
-    const action = principle.replace(/\.$/, "");
-    if (!action || action.endsWith("?")) draft.question = action;
-    else if (/^(attack|create|drive|find|move|pass|play|press|protect|recover|scan|support|disorganise)\b/i.test(action)) {
-      draft.question = `Did we ${action[0].toLowerCase() + action.slice(1)}?`;
-    } else draft.question = `Did we use “${action}” on this attempt?`;
+  draft.suggestion = suggestObservation({ exercise: draft.exercise, principle, block });
+  for (const name of ["question", "criterion"]) {
+    if (!draft.edited?.[name]) draft[name] = draft.suggestion[name];
   }
+}
+
+function canRestore(draft, name) {
+  return draft.edited?.[name] && draft.suggestion?.[name];
+}
+
+export function suggestedField(draft, name) {
+  const question = name === "question";
+  const label = question ? "What do you want to find out?" : "What counts as a yes? (optional)";
+  const placeholder = question ? "What should we look for on each attempt?" : "Describe the action that counts as a success.";
+  const restore = question ? "Use suggested question" : "Use suggested yes criterion";
+  return `<div class="sk-suggest">
+    <label for="sk-${name}">${label}</label>
+    <button type="button" data-do="suggest" data-field="${name}" aria-label="${restore}" title="${restore}"
+      ${canRestore(draft, name) ? "" : "hidden"}>${icons["refresh-cw"]}</button>
+    <textarea id="sk-${name}" name="${name}" maxlength="${question ? 240 : 300}" rows="${question ? 2 : 4}"
+      placeholder="${placeholder}" ${question ? "required" : ""}>${esc(draft[name] ?? "")}</textarea>
+  </div>`;
+}
+
+export function updateObservation(vm, form, name, restore = false) {
+  const { draft, plan } = vm;
+  if (name === "principle" || name === "exercise") {
+    draft.exercise = form.elements.exercise.value;
+    setPrinciple(draft, form.elements.principle?.value || "", plan.blocks[draft.block]);
+  } else {
+    draft.edited = { ...draft.edited, [name]: !restore };
+    draft[name] = restore ? draft.suggestion[name] : form.elements[name].value;
+  }
+  for (const key of ["question", "criterion"]) {
+    const input = form.elements[key];
+    if (input.value !== draft[key] && !draft.edited?.[key]) input.value = draft[key] || "";
+    form.querySelector(`[data-field="${key}"]`).hidden = !canRestore(draft, key);
+  }
+  if (restore) form.elements[name].focus();
 }
 
 export function setExercise(draft, plan, index) {
@@ -33,7 +67,7 @@ export function setExercise(draft, plan, index) {
   draft.time = block ? block.time : plan.blocks.length ? "" : plan.time || "";
   const groups = principleGroups(plan, block);
   const only = groups.length === 1 && groups[0][1].length === 1 && groups[0][1][0];
-  setPrinciple(draft, block?.principles?.[0] || only || "");
+  setPrinciple(draft, block?.principles?.[0] || only || "", block);
 }
 
 export function applyPlan(draft, plan, follow) {
@@ -46,6 +80,7 @@ export function applyPlan(draft, plan, follow) {
   setExercise(draft, plan, index);
   if (index === "") {
     draft.exercise = exercise;
+    setPrinciple(draft, draft.principle);
     if (!follow && time) draft.time = time;
   }
 }

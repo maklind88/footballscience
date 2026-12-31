@@ -152,6 +152,17 @@
 .sk-app .sk-principles label { max-width: 100%; }
 .sk-app .sk-cues { font-size: .875rem; }
 .sk-app .sk-cues p { white-space: pre-line; }
+.sk-app .sk-suggest {
+  display: grid;
+  grid-template-columns: 1fr 36px;
+  grid-template-rows: minmax(34px, auto) auto;
+  gap: 3px 6px;
+  align-items: center;
+}
+.sk-app .sk-suggest textarea { grid-column: 1 / -1; field-sizing: content; line-height: 1.4; }
+.sk-app .sk-suggest button { min-height: 34px; padding: 0; }
+.sk-app .sk-suggest button svg { width: 16px; height: 16px; }
+.sk-app .sk-suggest [name="criterion"] { min-height: 7rem; }
 @media (max-width: 820px) {
   .sk-app .sk-group > small { flex-basis: 100%; margin-top: .25rem; }
 }

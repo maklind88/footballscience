@@ -35,6 +35,7 @@ const operations = new Map([
   ["nutrition-notification-status", { methods: ["POST"], handler: require("../apps/player/server/nutrition-notification-status.cjs").status, logLifecycle: false }],
   ["lift", { methods: ["GET", "POST"], handler: require("./_lib/performance-lift.cjs").player, logLifecycle: false }],
   ["idp-feedback", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-feedback.cjs") }],
+  ["archive", { methods: ["GET"], handler: require("../apps/player/server/archive.cjs") }],
   ["idp-goal-attempts", { methods: ["GET", "POST"], handler: require("../apps/player/server/idp-goal-attempts.cjs") }],
   ["idp-goal-seen", { methods: ["POST"], handler: require("../apps/player/server/idp-goal-seen.cjs") }],
   ["idp-exercise-seen", { methods: ["POST"], handler: require("../apps/player/server/idp-exercise-seen.cjs") }],
@@ -68,6 +69,7 @@ module.exports = async function playerApp(req, res) {
 
   const allowedParams = operation === "checkins" ? ["operation", "view", "week"]
     : ["lift", "rehab", "nutrition"].includes(operation) && req.method === "GET" ? ["operation", "week"]
+    : operation === "archive" ? ["operation", "offset"]
     : operation === "idp-feedback" && req.method === "GET" ? ["operation", "clipId", "sharedAt"]
     : operation === "videos" && params.get("library") === "1" ? ["operation", "library", "id"]
     : operation === "video-playback" ? ["operation", "id"] : ["operation"];

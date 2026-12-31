@@ -17,6 +17,12 @@ export async function verifyRehabSelection(page, testInfo, width) {
   const names = rows.locator(".rehab-movement strong");
   const mod = width === 1470 ? "Meta" : "Control";
   const key = letter => page.keyboard.press(mod + "+" + letter);
+  const clipboard = type => page.evaluate(type => {
+    const data = new DataTransfer();
+    const event = new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(event);
+    return { handled: event.defaultPrevented, text: data.getData("text/plain") };
+  }, type);
   await expect(rows).toHaveCount(4);
   await key("a");
   await expect(selected).toHaveCount(4);
@@ -41,11 +47,13 @@ export async function verifyRehabSelection(page, testInfo, width) {
   await expect(names).toHaveText(["Squat", "Side step", "Step up", "Balance"]);
   await expect(selected).toHaveCount(2);
   await expect(panel.locator(".rx-date[aria-busy]")).toHaveCount(0);
-  if (width >= 820) await key("c");
+  if (width === 820) expect(await clipboard("copy")).toEqual({ handled: true, text: "Football Science" });
+  else if (width > 820) await key("c");
   else await btn("Copy (2)").click();
   await expect(panel.locator(".rx-clipboard")).toContainText("2 selected exercises");
   await day("09").click();
-  if (width >= 820) await key("v");
+  if (width === 820) expect((await clipboard("paste")).handled).toBe(true);
+  else if (width > 820) await key("v");
   else await panel.locator("[data-rx=paste]").click();
   await expect(names).toHaveText(["Existing", "Step up", "Balance"]);
   await expect(panel.locator("[data-rx=paste]")).toBeDisabled();
@@ -74,6 +82,8 @@ export async function verifyRehabSelection(page, testInfo, width) {
   const dose = panel.locator(".rx-dialog [name=dose]");
   await dose.focus();
   await key("a");
+  expect((await clipboard("copy")).handled).toBe(false);
+  expect((await clipboard("paste")).handled).toBe(false);
   await expect(selected).toHaveCount(1);
   await btn("Cancel").click();
   expect(api.writes.map(([row]) => row.day)).toEqual(["2026-09-08", "2026-09-09", "2026-09-10", "2026-09-20"]);

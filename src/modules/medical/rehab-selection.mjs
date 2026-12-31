@@ -1,7 +1,7 @@
 import { copySelection, outsidePlan, pasteBlock } from "./rehab-calendar.mjs";
 import { attachRehabOrder } from "./rehab-order.mjs";
 
-// Only references to work in this mounted player/plan are kept. Never use the system clipboard.
+// The copied exercises stay in this mounted player/plan, not on the system clipboard.
 export function mountRehabSelection({ head, dayPanel, state, active, save, updateClipboard, signal }) {
   const doc = dayPanel.ownerDocument;
   const current = () => state.days.find(x => x.day === state.date);
@@ -66,6 +66,7 @@ export function mountRehabSelection({ head, dayPanel, state, active, save, updat
     updateClipboard();
     head.querySelector('.rx-day[aria-pressed="true"]')?.focus({ preventScroll: true });
     head.scrollIntoView({ block: "nearest" });
+    return true;
   }
 
   function paste() {
@@ -99,32 +100,37 @@ export function mountRehabSelection({ head, dayPanel, state, active, save, updat
     if (!target.matches("input")) row.querySelector("[data-rx-select]").focus({ preventScroll: true });
   });
 
-  doc.addEventListener("keydown", event => {
+  function shortcut(event) {
     if (event.defaultPrevented || event.isComposing || event.altKey || !available() ||
         !dayPanel.getClientRects().length || outsidePlan(state.date, state.plan)) return;
-    const target = event.target;
+    const target = event.target === doc.body ? doc.activeElement : event.target;
+    if (!target?.closest) return;
     if (target !== doc.body && !head.contains(target) && !dayPanel.contains(target) &&
         !target.closest("[data-medical-programs-back]")) return;
     if (target.closest('textarea, select, input:not([type="checkbox"]), [contenteditable], [role="textbox"], dialog, [role="dialog"]') ||
         [...doc.querySelectorAll('dialog[open], [role="dialog"]:not([hidden])')].some(el => el.getClientRects().length)) return;
-    const key = event.key.toLowerCase();
+    const keyboard = event.type === "keydown";
+    const key = keyboard ? event.key.toLowerCase() : event.type === "copy" ? "c" : "v";
     if (key === "escape") {
       if (!order.cancel()) {
         if (!whole && !selected.size) return;
         selectAll(false, false);
       }
     } else {
-      if (!(event.metaKey || event.ctrlKey) || order.dragging || !doc.getSelection()?.isCollapsed) return;
+      if ((keyboard && !event.metaKey && !event.ctrlKey) || order.dragging || !doc.getSelection()?.isCollapsed) return;
       if (key === "a" && current()?.exercises.length) selectAll();
       else if (key === "c" && (whole || selected.size || target.closest(".rx-day"))) {
-        if (!event.repeat) copy();
+        if (!event.repeat && !copy()) return;
+        // Some hosts only enable Paste after a non-empty native Copy. No player or exercise data.
+        if (!keyboard) event.clipboardData?.setData("text/plain", "Football Science");
       } else if (key === "v" && state.clipboard) {
         if (!event.repeat) void paste();
       } else return;
     }
     event.preventDefault();
     event.stopPropagation();
-  }, { signal });
+  }
+  for (const type of ["keydown", "copy", "paste"]) doc.addEventListener(type, shortcut, { signal });
 
   return {
     refresh(daySelected = false) {

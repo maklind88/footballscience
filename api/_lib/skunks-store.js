@@ -2,6 +2,8 @@ const { isUuid } = require("./leaderboard-contract.js");
 const { fetchRows } = require("./leaderboard-database.js");
 const { writeAppStateRecord } = require("./app-state-records-database.js");
 const { trainingAccess } = require("./home-training-notices.js");
+const { validDate } = require("./periodization-history.js");
+const { deliveryKey } = require("./periodization-templates.js");
 const { accessAllowed } = require("./workspace-people.js");
 const { deny, conflict, BriefError, canAssign, key, prefix, participant, newBrief, transition } = require("./skunks.js");
 
@@ -43,22 +45,27 @@ async function people(ctx, selected) {
   return result.sort((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
 }
 
-async function exercises(ctx, date) {
+async function trainingPlan(ctx, requested) {
   if (!canAssign(ctx)) deny();
-  if (!await trainingAccess(ctx, ctx.deps)) return [];
-  const planKey = "football-session-planner-v3";
-  const { ok, entry } = await ctx.deps.readRecord(planKey);
-  if (!ok) throw new Error("Planner unavailable");
-  if (!entry || entry.removed || entry.organizationId !== "global" || entry.key !== planKey) return [];
-  const session = JSON.parse(entry.value)?.sessions?.[date];
-  if (!session || (session.date && session.date !== date) || !Array.isArray(session.blocks)) return [];
-  let start = /^([01]\d|2[0-3]):[0-5]\d$/.test(session.startTime)
-    ? Number(session.startTime.slice(0, 2)) * 60 + Number(session.startTime.slice(3)) : NaN;
-  return session.blocks.map(block => {
-    const time = Number.isFinite(start) ? new Date(start * 60000).toISOString().slice(11, 16) : "";
-    start += Number(block?.minutes);
-    return { title: String(block?.title || block?.label || "").trim().slice(0, 120), time };
-  }).filter(b => b.title);
+  if (!await trainingAccess(ctx, ctx.deps)) return { date: requested || ctx.date, days: [], blocks: [] };
+  async function read(key) {
+    const { ok, entry } = await ctx.deps.readRecord(key);
+    if (!ok) throw new Error("Planner unavailable");
+    if (!entry || entry.removed) return {};
+    if (entry.organizationId !== "global" || entry.key !== key) throw new Error("Wrong planning source");
+    return JSON.parse(entry.value) || {};
+  }
+  const { scheduleStorageKey } = await import("../../src/modules/schedule/events.mjs");
+  const [{ assignmentPlan }, schedule, planner, plan] = await Promise.all([
+    import("../../src/modules/skunks/training-plan.mjs"),
+    read(scheduleStorageKey), read("football-session-planner-v3"),
+    ctx.canView("periodization") ? read("football-periodization-v2") : {},
+  ]);
+  const reviews = plan[deliveryKey];
+  if (reviews && (reviews.teamId !== ctx.team.id || reviews.organizationId !== ctx.team.organizationId ||
+      !reviews.days)) throw new Error("Invalid team plan");
+  return assignmentPlan({ today: ctx.date, requested, validDate, schedule: schedule.events || [],
+    sessions: planner.sessions || {}, days: plan.days || {}, reviews: reviews?.days || {} });
 }
 
 function decode(ctx, stateKey, value, revision) {
@@ -108,4 +115,4 @@ async function save(ctx, input, write = writeAppStateRecord, recipients = people
     entry.revision !== record.revision || entry.value !== record.value) throw new Error("Save unconfirmed");
   return { ...next, revision: entry.revision };
 }
-module.exports = { allowed, people, exercises, list, save };
+module.exports = { allowed, people, trainingPlan, list, save };

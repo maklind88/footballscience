@@ -3,7 +3,7 @@ const { guardApiRequest } = require("./_lib/platform-security.js");
 const { staffContext } = require("./_lib/home-staff-context.js");
 const { workspaceAccess } = require("./_lib/home-training-notices.js");
 const { BriefError, date, canAssign, deny } = require("./_lib/skunks.js");
-const { allowed, exercises, people, list, save } = require("./_lib/skunks-store.js");
+const { allowed, trainingPlan, people, list, save } = require("./_lib/skunks-store.js");
 
 module.exports = async (req, res) => {
   sendCorsHeaders(res);
@@ -39,8 +39,9 @@ module.exports = async (req, res) => {
     }
     if (query.has("setup")) {
       if (!canAssign(ctx)) deny();
-      const [staff, blocks] = await Promise.all([people(ctx), exercises(ctx, date(query.get("date")))]);
-      return success({ staff, blocks });
+      const requested = query.has("date") ? date(query.get("date")) : null;
+      const [staff, plan] = await Promise.all([people(ctx), trainingPlan(ctx, requested)]);
+      return success({ staff, ...plan });
     }
     return success({ canAssign: canAssign(ctx), privateOnly: ctx.privateOnly, today: ctx.date, items: await list(ctx) });
   } catch (error) {

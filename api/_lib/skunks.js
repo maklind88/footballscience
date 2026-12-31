@@ -31,6 +31,7 @@ function exercise(input) {
   const time = text(input.time ?? "", 5, false);
   if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid();
   return { date: date(input.date), time, exercise: text(input.exercise, 120), question: text(input.question, 240),
+    principle: text(input.principle ?? "", 180, false),
     criterion: text(input.criterion ?? "", 300, false) };
 }
 function newBrief(ctx, input, recipient) {

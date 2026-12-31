@@ -3,6 +3,68 @@ import { randomUUID } from "node:crypto";
 import store from "../api/_lib/skunks-store.js";
 import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
 
+test("Training day to exercise to observation: use a plan, keep edits and start privately", async ({ page }, info) => {
+  const { server } = await installSdpAppFixture(page);
+  const today = "2027-01-04", next = "2027-01-06";
+  const days = [{ date: today, time: "09:00", count: 0 }, { date: next, time: "10:00", count: 2 }];
+  const blocks = [
+    { title: "4v2", time: "10:10", minutes: 15, focus: "Build Up", source: "Session Planner", principles: ["Find the free player"] },
+    { title: "7v7 + 2", time: "10:25", minutes: 20, focus: "Creating Phase", source: "Session Planner",
+      objective: "Create a free player between the lines", principles: ["Pass and move", "Third player"] },
+  ];
+  let created;
+  await page.route("**/api/skunks**", route => {
+    const req = route.request();
+    const query = new URL(req.url()).searchParams;
+    if (query.has("setup")) {
+      const date = query.get("date") || today;
+      const details = date === next ? { blocks, focus: "In Possession", team: ["Width"], miniGame: ["Pass and move", "Drive past pressure"] } : { blocks: [] };
+      return route.fulfill({ json: { ok: true, staff: [], days, date, ...details } });
+    }
+    if (req.method() === "POST") {
+      created = req.postDataJSON();
+      const coach = { id: server.actor.id, name: "Coach" };
+      const item = { ...created, coach, analyst: coach, id: "1", state: "assigned", previous: [], events: [], revision: 1 };
+      return route.fulfill({ json: { ok: true, item } });
+    }
+    return route.fulfill({ json: { ok: true, privateOnly: true, canAssign: true, today, items: [] } });
+  });
+  await page.setViewportSize({ width: 1180, height: 763 });
+  await page.goto("/?workspace=skunks");
+  await waitForStorageHealthApp(page);
+  const root = page.locator("#skunksWorkspace");
+  const day = root.getByLabel("Training day");
+  const question = root.getByLabel("What do you want to find out?");
+  const criterion = root.getByLabel("What counts as a yes?");
+  await expect(day).toHaveValue(today);
+  await root.getByRole("button", { name: /Next with exercises/ }).click();
+  await expect(day).toHaveValue(next);
+  await expect(root.getByLabel("Start time")).toHaveValue("10:10");
+  await expect(question).toHaveValue(/Find the free player/);
+  await root.getByRole("radio", { name: /7v7/ }).check();
+  await expect(root.getByLabel("Start time")).toHaveValue("10:25");
+  await expect(root.getByText("Pass and move", { exact: true })).toHaveCount(1);
+  await expect(question).toHaveValue(/Pass and move/);
+  await page.screenshot({ path: info.outputPath("plan.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await question.fill("Did our No. 6 receive beyond the press?");
+  await criterion.fill("First touch behind the line.");
+  await day.selectOption("");
+  await expect(root.getByLabel("Date", { exact: true })).toBeVisible();
+  await day.selectOption(next);
+  await root.getByRole("radio", { name: /7v7/ }).check();
+  await root.getByRole("radio", { name: "Third player" }).check();
+  await expect(question).toHaveValue("Did our No. 6 receive beyond the press?");
+  await expect(criterion).toHaveValue("First touch behind the line.");
+  expect(await root.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("mobile-plan.png"), fullPage: true });
+  await root.getByRole("button", { name: "Start private practice" }).click();
+  await expect(root.getByRole("button", { name: "Accept assignment" })).toBeVisible();
+  expect(created).toMatchObject({ analystId: server.actor.id, exercise: "7v7 + 2", principle: "Third player",
+    time: "10:25", date: next, question: "Did our No. 6 receive beyond the press?" });
+  await expect(root.getByText("Third player", { exact: true })).toBeVisible();
+});
+
 test("Skunk Room: private mobile rehearsal, live count, review, follow-up and final decision", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { server } = await installSdpAppFixture(page);

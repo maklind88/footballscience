@@ -3,6 +3,75 @@ import { randomUUID } from "node:crypto";
 import store from "../api/_lib/skunks-store.js";
 import domain from "../api/_lib/skunks.js";
 
+function planningFixture() {
+  const team = { id: randomUUID(), organizationId: randomUUID(), status: "active" };
+  const owner = { teamId: team.id, organizationId: team.organizationId };
+  const actor = { id: randomUUID(), role: "admin", status: "active" };
+  const member = { ...owner, role: actor.role, relationship: "staff", status: "active", scope: "team" };
+  const platform = { ok: true, actor, scope: { memberships: [member], teams: [team] } };
+  const events = [], days = {}, sessions = {}, reviews = { ...owner, days: {} }, reads = [];
+  const records = {
+    "football-workspace-hub-v3": { workspaceAccess: {} }, "football-schedule-v1": { events },
+    "football-periodization-v2": { days, periodizationDeliveryV1: reviews },
+    "football-session-planner-v3": { sessions },
+  };
+  const ctx = { team, actor, platform, role: actor.role, date: "2027-01-04", canView: () => true,
+    deps: { resolveTeam: () => owner, readRecord(key) {
+      reads.push(key);
+      return { ok: true, entry: { key, organizationId: "global", value: JSON.stringify(records[key]) } };
+    } } };
+  return { ctx, events, days, sessions, reviews, reads };
+}
+
+test("Training choices prioritize the team date, ignore rest, staff and cancelled days, and project only one plan", async () => {
+  const { ctx, events, days, sessions, reviews } = planningFixture();
+  const date = "2027-01-08";
+  const practice = { type: "training", title: "Training", date, time: "9:00 - 09:45" };
+  events.push(practice, { ...practice, date: "2027-01-03" }, { ...practice, date: ctx.date, title: "Lift" },
+    { ...practice, date: "2027-01-05", title: "IDP" }, { ...practice, date: "2027-01-06" },
+    { ...practice, date: "2027-01-07" }, { ...practice, date: "2027-01-10", type: "match" },
+    { ...practice, date: "2027-01-11", title: "Staff conference" });
+  reviews.days["2027-01-06"] = { events: [{ result: { status: "cancelled" } }] };
+  days["2027-01-07"] = { daySchedule: "Off" };
+  days[date] = { daySchedule: "Training", subPhases: ["Build Up"], teamPrinciples: "Width|Depth",
+    miniGamePrinciples: ["Third player"], sessionNotes: "Private" };
+  days["2027-01-09"] = { daySchedule: "Training", block1: "Press" };
+  sessions[date] = { date, blocks: [
+    { label: "Warm Up", title: "Warm up", minutes: 10 },
+    { title: "4v2", minutes: 15, principles: "Play forward\nPlay forward\nSupport", postSessionNotes: "Private" },
+    { title: "6v6", minutes: 20, objective: "Break the press" },
+  ] };
+  sessions["2027-01-12"] = { blocks: [{ title: "New exercise" }] };
+  sessions["2027-01-13"] = { blocks: [{ title: "Private" }] };
+  const data = await store.trainingPlan(ctx);
+  expect(data.days.map(d => d.date)).toEqual(["2027-01-03", date, "2027-01-09", "2027-01-13"]);
+  expect(data).toMatchObject({ date, focus: "Build Up", team: ["Width", "Depth"], miniGame: ["Third player"] });
+  expect(data.blocks).toMatchObject([{ title: "4v2", time: "09:10", principles: ["Play forward", "Support"] },
+    { title: "6v6", time: "09:25", objective: "Break the press" }]);
+  expect(JSON.stringify(data)).not.toContain("Private");
+  expect((await store.trainingPlan(ctx, "2027-01-09")).blocks).toMatchObject([{ title: "Press", source: "Periodization" }]);
+  expect((await store.trainingPlan(ctx, "2027-01-06")).blocks).toEqual([]);
+  ctx.date = date;
+  events.push({ ...practice, time: "15:00 - 15:45" });
+  expect(await store.trainingPlan(ctx)).toMatchObject({ date, time: "", blocks: [{ time: "" }, { time: "" }] });
+  sessions[date].startTime = "15:00";
+  expect((await store.trainingPlan(ctx)).blocks[1].time).toBe("15:25");
+  ctx.date = "2027-02-01";
+  expect(await store.trainingPlan(ctx)).toMatchObject({ date: ctx.date, blocks: [] });
+});
+
+test("Skunk Room requires the verified team and source permissions before exposing training details", async () => {
+  const { ctx, reads, days, reviews } = planningFixture();
+  days[ctx.date] = { daySchedule: "Training", teamPrinciples: "Support" };
+  const other = { ...ctx, deps: { ...ctx.deps, resolveTeam: () => ({ teamId: randomUUID() }) } };
+  expect((await store.trainingPlan(other)).days).toEqual([]);
+  expect(reads).toEqual([]);
+  expect((await store.trainingPlan({ ...ctx, canView: () => false })).days).toEqual([]);
+  expect(reads).not.toContain("football-periodization-v2");
+  reviews.teamId = randomUUID();
+  await expect(store.trainingPlan(ctx)).rejects.toThrow("Invalid team plan");
+});
+
 function fixture() {
   const team = { id: randomUUID(), organizationId: randomUUID() };
   const rows = new Map();
@@ -57,13 +126,16 @@ test("Private mode has no staff targets, rejects shared writes and allows only s
   const write = async entry => ({ ok: true, entry });
   await expect(store.save(ctx, request, write)).rejects.toMatchObject({ status: 403 });
   await expect(store.save(ctx, { id: shared.id, revision: 1, type: "cancel" }, write)).rejects.toMatchObject({ status: 403 });
-  const own = await store.save(ctx, { ...request, analystId: ctx.actor.id }, write);
+  const own = await store.save(ctx, { ...request, analystId: ctx.actor.id, principle: "Third player" }, write);
   expect(own.analyst.id).toBe(own.coach.id);
+  expect(own.principle).toBe("Third player");
+  await expect(store.save(ctx, { ...request, analystId: ctx.actor.id, principle: "x".repeat(181) }, write))
+    .rejects.toMatchObject({ status: 400 });
 });
 
 test("Only the analyst can submit; coach can decide or reassign to the same analyst", async () => {
   const { coach, analyst, stranger, request, send } = fixture();
-  let task = await send(coach, request);
+  let task = await send(coach, { ...request, principle: "Play forward" });
   const act = (ctx,type,extra) => send(ctx,{ id: task.id, revision: task.revision, type, ...extra });
   task = await act(analyst,"accept");
   await expect(act(analyst,"send",{ summary:"Too soon" })).rejects.toMatchObject({ status: 400 });
@@ -78,6 +150,8 @@ test("Only the analyst can submit; coach can decide or reassign to the same anal
   task = await act(coach,"follow",{ ...request, type:"follow", analystId:stranger.actor.id, question:"Ny fråga?" });
   expect(task.analyst.id).toBe(analyst.actor.id);
   expect(task.previous[0].events[0].marked).toBe(true);
+  expect(task.previous[0].principle).toBe("Play forward");
+  expect(task.principle).toBe("");
   expect(task.events).toHaveLength(0);
   task = await act(coach,"cancel");
   expect(() => domain.transition(analyst,task,{ type:"accept", revision:task.revision })).toThrow();

@@ -117,6 +117,42 @@
 .sk-app button[aria-pressed="true"] { color: var(--fs-control-selection-text); background: var(--fs-control-selection); border-color: var(--fs-button-selected-border); }
 .sk-app :is(.sk-split, .sk-actions, .sk-tally) { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sk-app .sk-split { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.sk-app .sk-focus { font-weight: 600; font-size: .9375rem; }
+.sk-app .sk-focus span, .sk-app .sk-choices small, .sk-app .sk-empty {
+  display: block;
+  font-size: .8125rem;
+  color: var(--fs-text-muted);
+  font-weight: 500;
+}
+.sk-app .sk-empty button { display: flex; color: var(--fs-control-action); padding: 0; }
+.sk-app .sk-choices { margin: 0; padding: 0; border: 0; }
+.sk-choices legend { padding: 0 0 .375rem; font-size: .875rem; font-weight: 600; }
+.sk-app label.sk-option {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .5rem .625rem;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sk-app label.sk-option:hover { background: var(--fs-button-bg-hover); }
+.sk-app label.sk-option:has(:checked) {
+  background: var(--fs-control-selection);
+  color: var(--fs-control-selection-text);
+  border-color: var(--fs-button-selected-border);
+}
+.sk-option time { font-variant-numeric: tabular-nums; margin-left: auto; flex: none; }
+.sk-app .sk-option input { appearance: auto; margin: 0; padding: 0; flex: none; width: 16px; height: 16px; min-height: 0; accent-color: var(--fs-control-action); }
+.sk-group { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
+.sk-app .sk-group > small { flex: 0 0 5rem; font-weight: 600; }
+.sk-app .sk-group + .sk-group { margin-top: .125rem; border-top: 1px solid var(--fs-border); }
+.sk-app .sk-principles label { max-width: 100%; }
+@media (max-width: 820px) {
+  .sk-app .sk-group > small { flex-basis: 100%; margin-top: .25rem; }
+}
 .sk-app .sk-meta { font-size: .875rem; color: var(--fs-text-muted); flex-wrap: wrap; }
 .sk-app .sk-state { color: var(--fs-control-action); font-weight: 650; }
 .sk-app .sk-state:is([data-state="live"],[data-state="done"]) { color: var(--fs-success); }

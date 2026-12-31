@@ -2,6 +2,7 @@ import { getTopIconSvg } from "../../../top-icons.js";
 import { renderWorkspaceTopCardIdentity } from "../platform/workspace-top-card.mjs";
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
 import { icons } from "./icons.mjs";
+import { trainingFields, observationFields } from "./plan-fields.mjs";
 
 const states = { assigned: "Assigned", live: "Live", sent: "For review", done: "Completed", cancelled: "Cancelled" };
 const button = (type, text, style = "", icon = "", extra = "") =>
@@ -40,19 +41,8 @@ function field(label, name, size, value, example, required = false) {
     ${required ? "required" : ""}>${esc(value ?? "")}</textarea></label>`;
 }
 
-function dateFields(draft, blocks) {
-  return `<div class="sk-split">
-    <label>Date<input name="date" type="date" required value="${esc(draft.date)}"></label>
-    <label>Start time<input name="time" type="time" value="${esc(draft.time ?? "")}"></label></div>
-    ${blocks.length ? `<label>Planned exercise<select name="block">
-      <option value="">Other exercise</option>
-      ${blocks.map((b,i) => `<option value="${i}" ${draft.block === String(i) ? "selected" : ""}>${esc([b.time,b.title].filter(Boolean).join(" · "))}</option>`).join("")}
-      </select></label>` : ""}
-    <label ${draft.block ? "hidden" : ""}>Exercise<input name="exercise" required maxlength="120" value="${esc(draft.exercise ?? "")}" placeholder="Build With GK"></label>`;
-}
-
 function editor(vm, item) {
-  const { draft, staff, blocks } = vm;
+  const { draft, staff } = vm;
   const follow = vm.mode === "follow";
   const practice = vm.tab === "practice" || vm.privateOnly;
   const options = staff.map(p => `<option value="${esc(p.id)}" ${p.id === draft.analystId ? "selected" : ""}>${esc(p.name)} · ${p.role === "analyst" ? "Analyst" : "Coach"}</option>`);
@@ -66,13 +56,14 @@ function editor(vm, item) {
     <div class="sk-columns">
       <section class="sk-block">
         <h3>${icons["calendar-days"]}Training session</h3>
-        ${dateFields(draft, blocks)}
+        ${trainingFields(vm)}
         ${recipient}
       </section>
       <section class="sk-block">
         <h3>${icons["notebook-pen"]}Observation</h3>
-        ${field("What do you want to find out?", "question", 240, draft.question, "Can we play through the first press using our No. 6?", true)}
-        ${field("What counts as a yes? (optional)", "criterion", 300, draft.criterion, "Our No. 6 receives the ball beyond the first line of pressure.")}
+        ${observationFields(vm)}
+        ${field("What do you want to find out?", "question", 240, draft.question, "What should we look for on each attempt?", true)}
+        ${field("What counts as a yes? (optional)", "criterion", 300, draft.criterion, "Describe the action that counts as a success.")}
       </section>
     </div>
     <div class="sk-footer">
@@ -88,7 +79,7 @@ function history(vm) {
   return `<div class="sk-bar"><h2>History</h2></div>${items.length ? `
     <div class="sk-row sk-legend" aria-hidden="true"><span>Exercise / Date</span><span>Analyst</span><span>Yes / Total</span><span>Status</span></div>
     ${items.map(x => `<button type="button" class="sk-row" data-do="open" data-id="${esc(x.id)}">
-      <span><strong>${esc(x.exercise)}</strong><small>${when(x)}</small></span>
+      <span><strong>${esc(x.exercise)}</strong><small>${when(x)}</small>${x.principle ? `<small>${esc(x.principle)}</small>` : ""}</span>
       <span>${privateTest(x) ? "Private practice" : esc(x.analyst.name)}</span>
       <span>${result(x)} / ${x.events.length}</span>${badge(x)}${icons["chevron-right"]}
     </button>`).join("")}` : '<p class="sk-block sk-sub">No completed assignments yet.</p>'}`;
@@ -172,6 +163,7 @@ function brief(vm, item) {
       <section class="sk-block">
         <div class="sk-meta">${badge(item)} ${when(item)}</div>
         <strong class="sk-exercise">${esc(item.exercise)}</strong>
+        ${item.principle && !item.question.includes(item.principle) ? `<p class="sk-sub">${esc(item.principle)}</p>` : ""}
         <h2>${esc(item.question)}</h2>
         ${test ? "" :
           `<p class="sk-sub">${analyst ? "From " + esc(item.coach.name) : "Assigned to " + esc(item.analyst.name)}</p>`}
@@ -189,6 +181,7 @@ function brief(vm, item) {
       </section>
     </div>
     ${item.previous.slice().reverse().map(round => `<details class="sk-round"><summary>Previous round · ${when(round)}</summary>
+      <p>${esc(round.exercise)}${round.principle ? " · " + esc(round.principle) : ""}</p>
       <p>${esc(round.question)}</p>${report({ ...round, analyst: item.analyst }, false)}</details>`).join("")}`;
 }
 

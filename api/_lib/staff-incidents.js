@@ -29,7 +29,13 @@ function change(rows, method, body, id) {
   const prior = rows[index];
   const now = new Date().toISOString();
   const updatedAt = prior && prior.updatedAt > now ? prior.updatedAt : now;
-  if (method === "PATCH") {
+  if (method === "POST" && body.status === "resolved") {
+    // A confirmed replay can have had no conflict. Only transition this
+    // actor's own exact library signal, never synthesize a history entry.
+    if (!prior) return { ok: true };
+    if (prior.source !== body.source || prior.diagnosis !== body.diagnosis) return error(409);
+  }
+  if (method === "PATCH" || body.status === "resolved") {
     if (!prior) return error(404);
     if (prior.status !== "attention") return { ok: true };
     rows[index] = { ...prior, updatedAt, status: "closed" };

@@ -2,7 +2,7 @@ import { applyLibraryChange, createLibraryChange, isDeletedLibraryExercise, libr
 import { createLibrarySaveStore } from "./library-save-store.mjs";
 
 export function createLibrarySaveClient({ getScope, canWrite, send, store = createLibrarySaveStore(),
-  makeId = () => crypto.randomUUID(), onState = () => {} }) {
+  makeId = () => crypto.randomUUID(), onState = () => {}, onConflict = () => {} }) {
   let scope = "", serial = Promise.resolve(), lastCreatedAt = 0;
   const baselines = new Map(), deniedReads = new Set();
   // A different module's refresh can trigger replay before we have read the
@@ -10,6 +10,10 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
   const awaitingRead = new Map(), reviewKeys = new Set();
   const current = expected => Boolean(expected) && expected === getScope();
   const failed = (reason, extra = {}) => ({ saved: false, reason, ...extra });
+  function signal(row, expected, resolved = false) {
+    if (!current(expected) || row.scope !== expected || row.imported || row.status === "review" || !row.id) return;
+    try { void Promise.resolve(onConflict(expected, row.change.id, resolved)).catch(() => {}); } catch {}
+  }
   function activate(expected) {
     if (scope !== expected) { baselines.clear(); deniedReads.clear(); awaitingRead.clear(); reviewKeys.clear(); scope = expected; }
   }
@@ -35,7 +39,7 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     });
   }
 
-  async function project(key, expected = getScope()) {
+  async function project(key, expected = getScope(), observed = null) {
     if (!current(expected)) return null;
     activate(expected);
     const baseline = baselines.get(key);
@@ -43,12 +47,23 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     const rows = await store.list(expected).catch(() => null);
     if (!current(expected)) return null;
     if (!rows) return { value: baseline.value, revision: baseline.revision, pending: null, storageUnavailable: true, conflicts: [] };
-    let value = baseline.value; const conflicts = [];
+    let value = baseline.value; const conflicts = [], blocked = new Set();
     for (const row of rows.filter(row => row.key === key)) {
-      if (row.status === "review") { conflicts.push(row.change.id); continue; }
+      if (row.status === "review") {
+        conflicts.push(row.change.id);
+        for (const record of row.change.records) blocked.add(record.id);
+        continue;
+      }
       const applied = applyLibraryChange(value, row.change);
       if (applied.ok) value = applied.value;
-      if (!applied.ok || awaitingRead.has(row.id)) conflicts.push(row.change.id);
+      if (!applied.ok || awaitingRead.has(row.id)) {
+        conflicts.push(row.change.id);
+        // One blocked edit can hold its dependents. A stale offline projection,
+        // import or dependent edit is not independent evidence of a conflict.
+        if (observed === baseline && baselines.get(key) === baseline && baseline.revision >= row.baseRevision &&
+            !applied.ok && !row.change.records.some(record => blocked.has(record.id))) signal(row, expected);
+        for (const record of row.change.records) blocked.add(record.id);
+      }
     }
     return { value, revision: baseline.revision, pending: rows.some(row => row.key === key), conflicts };
   }
@@ -64,7 +79,7 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     let cached = false;
     try { cached = (await store.cache(expected, key, value, revision)).cached; } catch {}
     if (!current(expected)) return null;
-    const view = await project(key, expected);
+    const view = await project(key, expected, revision >= (previous?.revision ?? 0) ? baselines.get(key) : null);
     publish(key, { ...view, cached, serverBacked: true }, expected);
     return view;
   }
@@ -97,6 +112,7 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     if (deniedReads.has(row.key)) return failed("Library read access was denied. Local work was retained.", { denied: true });
     if (row.id && !result?.ok && result?.status === 409 && result.conflicts?.length) {
       awaitingRead.set(row.id, { key: row.key, revision: Number.isSafeInteger(result.currentRevision) ? result.currentRevision : row.baseRevision });
+      signal(row, expected);
     }
     if (!result?.ok) return failed(result?.reason || "Central saving is unavailable.", {
       conflict: result?.status === 409, denied: result?.status === 401 || result?.status === 403,
@@ -117,10 +133,10 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     return { saved: true, centrallySaved: true, cached, cleanupPending, value: result.value };
   }
 
-  function save(key, beforeValue, afterValue) {
+  function save(key, beforeValue, afterValue, { reviewed = null } = {}) {
     const expected = getScope();
     let change;
-    try { change = createLibraryChange(key, beforeValue, afterValue, makeId()); }
+    try { change = createLibraryChange(key, beforeValue, afterValue, makeId(), { fieldMerge: !reviewed && key === librarySaveKeys[0] }); }
     catch (error) { return Promise.resolve(failed(error.message)); }
     const work = serial.then(async () => {
       if (!current(expected) || !canWrite(key)) return failed("Library editing is unavailable for this account.");
@@ -130,17 +146,29 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
         const view = await project(key, expected);
         return view ? { saved: true, centrallySaved: !view.pending, ...view } : failed("Account or team changed.");
       }
-      if (reviewKeys.has(key)) {
+      if (reviewed) {
+        // The reviewed original already holds the user's work. A second
+        // queued replacement could replay after the user chooses "keep team".
+        const rows = await store.list(expected).catch(() => null);
+        if (!current(expected) || !canWrite(key) || baselines.get(key)?.value !== beforeValue ||
+            !rows?.some(pending => pending.id === reviewed.id && pending.key === key &&
+              JSON.stringify(pending.change) === JSON.stringify(reviewed.change))) {
+          return failed("The review changed. Reopen it before choosing a version.");
+        }
+      } else if (reviewKeys.has(key)) {
         const existing = await repeatedConflict(key, change, expected);
         if (!current(expected) || !canWrite(key) || !baselines.has(key)) return failed("Account, team or edit permission changed.");
         if (existing) { publish(key, existing, expected); return existing; }
       }
       let row = { scope: expected, key, change, baseRevision: baselines.get(key).revision, createdAt: (lastCreatedAt = Math.max(Date.now(), lastCreatedAt + 1)) };
       let durable = false;
-      try { row = await store.putPending(row); durable = true; } catch {}
+      if (!reviewed) {
+        try { row = await store.putPending(row); durable = true; } catch {}
+      }
       if (!current(expected)) return failed("Account or team changed. Local work was retained.", { staleContext: true });
       const result = await transmit(row, expected);
       if (result.staleContext) return result;
+      if (reviewed && !result.centrallySaved) return failed("The reviewed edit was not confirmed. The original is retained.");
       const view = await project(key, expected);
       if (!current(expected)) return failed("Account or team changed.", { staleContext: true });
       if (result.saved) {
@@ -181,6 +209,8 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
         }
         const result = await transmit(row, expected);
         const view = current(expected) ? await project(row.key, expected) : null;
+        if (result.centrallySaved && result.cached && !result.cleanupPending && view && !view.storageUnavailable &&
+            !view.conflicts.includes(row.change.id)) signal(row, expected, true);
         publish(row.key, { ...result, ...view }, expected);
         if (result.conflict) { for (const id of ids) blockedRecords.add(id); }
         else if (!result.saved) return;
@@ -202,8 +232,11 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
       }
       const records = new Map(libraryRecords(before).map(record => [record.id, record]));
       for (const record of row.change.records) records.set(record.id, record.after);
-      const result = await save(row.key, before, JSON.stringify([...records.values()]));
-      if (!result.saved || !current(expected)) return result;
+      const result = await save(row.key, before, JSON.stringify([...records.values()]), { reviewed: row });
+      if (!result.saved) return result;
+      if (!current(expected) || !canWrite(row.key)) return failed("Account or edit permission changed.");
+      if (!result.centrallySaved || result.storageUnavailable || result.cleanupPending ||
+          result.cached === false) return failed("The reviewed edit is not fully confirmed. The original is retained.");
     }
     if (review && choice === "central") {
       await store.archivePending(row, { copies: review.copies, active: () => current(expected) && review.active() &&
@@ -212,6 +245,10 @@ export function createLibrarySaveClient({ getScope, canWrite, send, store = crea
     } else await store.archivePending(row);
     if (!current(expected)) return failed("Account changed. The reviewed version was archived.");
     const view = await project(row.key, expected);
+    if (view && !view.storageUnavailable) {
+      const archived = review && choice === "central" ? review.copies : [row];
+      for (const copy of archived) if (!view.conflicts.includes(copy.change.id)) signal(copy, expected, true);
+    }
     publish(row.key, { ...view, serverBacked: true }, expected);
     return { saved: true, ...view };
   }

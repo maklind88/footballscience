@@ -284,6 +284,13 @@ test(`a retained library conflict is identified outside Sessions without replay 
     if (request.method() !== "GET" && new URL(request.url()).pathname === "/api/performance-load-plan") roomWrites.push(request.method());
   });
   await start(page, baseURL, performance ? "admin" : "coach", { workspace, assignedRole: performance ? "" : "coach" });
+  const incidents = [];
+  await page.route("**/api/support-reports?incidents=1", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const event = route.request().postDataJSON();
+    if (event.source === "exercise-library" && event.diagnosis === "conflict") incidents.push(event);
+    return route.fulfill({ json: { ok: true } });
+  });
   if (performance) await expect(page.locator("#performanceWorkspace")).toBeVisible();
   await expect(page.locator("#platformSaveWarning")).toBeHidden();
   const key = "football-session-exercise-library-v1";
@@ -325,6 +332,19 @@ test(`a retained library conflict is identified outside Sessions without replay 
     return { pending: rows.length, local: rows[0]?.change.records[0].after.title, team: JSON.parse(bridge.getLibrarySaveState(key).value)[0].title };
   }, key);
   expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
+  await expect.poll(() => incidents.length).toBe(1);
+  const first = incidents[0];
+  expect(first).toEqual({ source: "exercise-library", diagnosis: "conflict", eventId: expect.any(String), status: "attention" });
+  expect(first.eventId).not.toBe(await page.evaluate(async () =>
+    (await window.footballScienceCentralState.exportLibraryRecovery()).pending[0].change.id));
+  if (!performance) {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForStorageHealthApp(page);
+    await refresh();
+    await expect.poll(() => incidents.length).toBe(2);
+    expect(incidents[1]).toEqual(first);
+    expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
+  }
   const review = warning.getByRole("button", { name: "Review changes" });
   const dialog = page.getByRole("dialog", { name: "Exercise Library", exact: true });
   const compare = dialog.getByRole("button", { name: "Keep team version" });
@@ -410,8 +430,12 @@ test(`a retained library conflict is identified outside Sessions without replay 
   await review.click();
   await compare.click();
   const beforeConfirm = freshReads;
+  expect(incidents).toEqual(performance ? [first] : [first, first]);
   await archive.click();
   await expect(dialog).toContainText("archived on this device");
+  await expect.poll(() => incidents.filter(event => event.eventId === first.eventId && event.status === "resolved")).toEqual([
+    { ...first, status: "resolved" },
+  ]);
   expect(freshReads).toBeGreaterThan(beforeConfirm);
   await close.click();
   await expect(warning).not.toContainText("Exercise Library");
@@ -437,6 +461,59 @@ test(`a retained library conflict is identified outside Sessions without replay 
   await expect(warning).toHaveText("");
 });
 }
+
+test("Exercise Library sends merge capability with the new edit and confirms both independent changes", async ({ page, baseURL }) => {
+  await start(page, baseURL, "coach", { workspace: "home" });
+  const key = "football-session-exercise-library-v1";
+  const [base, mine, theirs] = await page.evaluate(async () => {
+    const { createExerciseLibraryStateAdapter } = await import("/src/modules/exercise-library/exercise-library-state.mjs");
+    const { createSessionPlannerBlockHelpers } = await import("/src/modules/session-planner/session-planner-block-helpers.mjs");
+    const normalizeTacticalFrames = frames => frames ?? [];
+    const adapter = (actor, second) => createExerciseLibraryStateAdapter({
+      ...createSessionPlannerBlockHelpers({ normalizeTacticalFrames }), normalizeTacticalFrames,
+      getUserId: () => actor, getNow: () => new Date(Date.UTC(2026, 11, 31, 10, 0, second)).toISOString(),
+      createStableId: prefix => prefix + actor,
+    });
+    const base = adapter("initial", 0).createExercise({ id: "fixture", title: "Original", minutes: 10 });
+    const changed = (actor, second, patch) => ({ ...base, ...patch, updatedBy: actor,
+      updatedAt: new Date(Date.UTC(2026, 11, 31, 10, 0, second)).toISOString(),
+      versions: adapter(actor, second).appendVersion(base, "Edited") });
+    return [base, changed("first", 1, { title: "Renamed" }), changed("second", 2, { objective: "Updated" })]
+      .map(row => JSON.stringify([row]));
+  });
+  let value = base;
+  const writes = [];
+  await page.route("**/api/app-state**", async route => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({
+      json: { ok: true, entries: { [key]: value }, metadata: { [key]: { revision: value === base ? 5 : 7 } } },
+    });
+    const body = req.postDataJSON();
+    if (body.key !== key) return route.fallback();
+    writes.push(body);
+    // Isolated server transport, applying the same protocol as the API.
+    const merged = await page.evaluate(async ([current, change]) => {
+      const protocol = await import("/src/modules/exercise-library/library-save-protocol.mjs");
+      return protocol.applyLibraryChange(current, change);
+    }, [value, body.libraryChange]);
+    if (!merged.ok) return route.fulfill({ status: 409, json: { ...merged, currentRevision: 6 } });
+    value = merged.value;
+    return route.fulfill({ json: { ok: true, key, value, metadata: { revision: 7 }, libraryChange: { id: body.libraryChange.id } } });
+  });
+  const refresh = () => page.evaluate(key => window.footballScienceCentralState.hydrate({ keys: [key], fresh: true }), key);
+  await refresh();
+  value = theirs;
+  const result = await page.evaluate(args => window.footballScienceCentralState.saveLibrary(...args), [key, base, mine]);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ libraryFieldMerge: 1, libraryChange: { fieldMerge: 1 } });
+  expect(result).toMatchObject({ centrallySaved: true, cached: true, pending: false, conflicts: [] });
+  expect(JSON.parse(value)[0]).toMatchObject({ title: "Renamed", objective: "Updated",
+    versions: [{ createdBy: "first" }, { createdBy: "second" }] });
+  await refresh();
+  expect(await page.evaluate(key => window.footballScienceCentralState.getLibrarySaveState(key).value, key)).toBe(value);
+  await expect(page.locator("#platformSaveWarning")).toBeHidden();
+  expect(writes).toHaveLength(1);
+});
 
 async function startAfterHomeReceipt(page, baseURL) {
   await page.clock.install();

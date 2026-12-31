@@ -582,6 +582,68 @@ test("only an archived exercise record change can delete library content, includ
   }
 });
 
+test("library API merges single edits only with a capable sender and command, then replies idempotently", async () => {
+  const { createLibraryChange, librarySaveKeys } = await import("../src/modules/exercise-library/library-save-protocol.mjs");
+  const { createExerciseLibraryStateAdapter } = await import("../src/modules/exercise-library/exercise-library-state.mjs");
+  const [key] = librarySaveKeys;
+  const timestamp = "2026-12-30T12:00:00.000Z";
+  const adapter = user => createExerciseLibraryStateAdapter({ getNow: () => timestamp, getUserId: () => user,
+    createStableId: prefix => prefix + "-" + user });
+  const base = adapter("original").createExercise({ id: "exercise", title: "Passing", minutes: 10 });
+  const edit = (user, fields, fieldMerge = true) => createLibraryChange(key, [base], [{
+    ...base, ...fields, updatedBy: user, versions: adapter(user).appendVersion(base, "Edited"),
+  }], user, { fieldMerge });
+  const a = edit("first", { title: "Short passes" });
+  const b = edit("second", { minutes: 20 });
+  const value = JSON.stringify([base]), writes = [];
+  let entry = { organizationId: "global", key, moduleId: "exercise-library", revision: 1, value, removed: false,
+    updatedAt: timestamp, hash: sha256(value) };
+  const request = async (actor, body) => {
+    const mock = createConsistencyFetchMock(entry, "library-merge-" + actor);
+    global.fetch = mock.fetchMock;
+    const response = await callHandler({
+      headers: { authorization: "Bearer library-merge-" + actor },
+      ...(body ? { method: "POST", body: JSON.stringify({ key, baseRevision: entry.revision, ...body }) }
+        : { url: "/api/app-state?fresh=1&keys=" + key }),
+    });
+    entry = mock.getDatabaseEntry();
+    writes.push(...mock.rpcWrites);
+    return response;
+  };
+  const env = snapshotEnv(), originalFetch = global.fetch;
+  configureDatabaseMode();
+  try {
+    expect((await request("first", { libraryChange: a, libraryFieldMerge: 1 })).status).toBe(200);
+    for (const body of [
+      { libraryChange: b },
+      { libraryChange: b, libraryFieldMerge: "1" },
+      { libraryChange: edit("second", { minutes: 20 }, false), libraryFieldMerge: 1 },
+      { libraryChange: edit("second", { title: "Long passes" }), libraryFieldMerge: 1 },
+    ]) {
+      expect(await request("second", body)).toMatchObject({ status: 409, payload: { conflicts: [base.id] } });
+    }
+    expect(writes).toHaveLength(1);
+    const second = await request("second", { libraryChange: b, libraryFieldMerge: 1 });
+    expect(second).toMatchObject({ status: 200, payload: { libraryChange: { id: b.id }, metadata: { revision: 3 } } });
+    expect(JSON.parse(second.payload.value)).toEqual([{
+      ...base, title: "Short passes", minutes: 20, updatedBy: "second",
+      versions: [...b.records[0].after.versions, ...a.records[0].after.versions],
+    }]);
+    const third = await request("reader");
+    expect(third.status).toBe(200);
+    expect(third.payload.entries[key]).toBe(second.payload.value);
+    for (const libraryChange of [a, b]) {
+      expect(await request(libraryChange.id, { libraryChange, libraryFieldMerge: 1 })).toMatchObject({
+        status: 200, payload: { libraryChange: { id: libraryChange.id }, metadata: { revision: 3 }, value: second.payload.value },
+      });
+    }
+    expect(writes).toHaveLength(2);
+  } finally {
+    global.fetch = originalFetch;
+    restoreEnv(env);
+  }
+});
+
 for (const key of ["football-session-exercise-library-v1", "football-session-exercise-library-folders-v1"]) {
 test(`library record API preserves another editor and rejects same-record conflicts: ${key}`,async()=>{
  const {createLibraryChange}=await import("../src/modules/exercise-library/library-save-protocol.mjs");

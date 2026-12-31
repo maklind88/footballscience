@@ -161,7 +161,13 @@
   background-color: var(--severity);
 }
 
-.staff-incident-center [data-incident-occurrences] {
+.staff-incident-center .incident-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .9rem;
+  margin-top: .3rem;
+  font-size: .8rem;
+  font-weight: 500;
   color: var(--fs-text-muted);
 }
 

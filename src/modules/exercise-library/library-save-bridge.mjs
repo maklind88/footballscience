@@ -12,9 +12,12 @@ export function createLibrarySaveBridge({ win, getScope, isDevelopment, canWrite
   });
   const handles = key => !isDevelopment() && librarySaveKeys.includes(key) && !getPending(key)?.pendingCentralSync;
   const client = createLibrarySaveClient({ getScope,
+    onConflict: (expected, changeId, resolved) => import("../../core/staff-incidents.mjs")
+      .then(module => module.recordLibraryConflict(win, expected, changeId, resolved)),
     canWrite: key => handles(key) && canWrite(key),
     send: (key, change, revision, expected, journaled) => expected === getScope()
-      ? syncKey(key, "", { libraryChange: change, baseRevision: revision, libraryJournaled: journaled })
+      ? syncKey(key, "", { libraryChange: change, baseRevision: revision, libraryJournaled: journaled,
+          libraryFieldMerge: change.fieldMerge === 1 })
       : Promise.resolve({ ok: false, staleContext: true }),
     onState(key, state) {
       const scope = getScope();
@@ -63,7 +66,8 @@ export function createLibrarySaveBridge({ win, getScope, isDevelopment, canWrite
           if (!view && expected === getScope()) throw new Error("Invalid library revision.");
         } catch {
           if (expected !== getScope()) return;
-          states.set(key, { ...states.get(key), scope: expected, readError: true });
+          const prior = states.get(key);
+          states.set(key, { ...(prior?.scope === expected ? prior : {}), scope: expected, readError: true });
           win.dispatchEvent?.(new win.CustomEvent("footballscience:library-save-status", { detail: { key, scope: expected, readError: true } }));
         }
       }

@@ -26,9 +26,50 @@ function harness(options={}) {
     value=applied.value;revision++;
     return {ok:true,value,metadata:{revision},libraryChange:{id:change.id}};
   };
-  const client=createLibrarySaveClient({store,getScope:()=>scope,canWrite:()=>allowed,send,makeId:()=>`change-${++sequence}`,onState:(...args)=>states.push(args)});
+  const client=createLibrarySaveClient({store,getScope:()=>scope,canWrite:()=>allowed,send,makeId:()=>`change-${++sequence}`,onState:(...args)=>states.push(args),onConflict:options.onConflict});
   return {client,store,sent,states,online:v=>{online=v;},scope:v=>{scope=v;},allow:v=>{allowed=v;},server:v=>{value=text(v);revision++;},value:()=>JSON.parse(value)};
 }
+
+test("only verified library evidence reports a conflict, and a failed replay or archive cannot close it", async () => {
+  const signals = [], store = memoryStore(), scope = "owner";
+  const h = harness({ store, onConflict: (...args) => signals.push(args) });
+  const edit = title => text([{ ...initial[0], title }, initial[1]]);
+  const row = await store.putPending({ scope, key, baseRevision: 1, change: createLibraryChange(key, text(initial), edit("mine"), "id") });
+  await store.putPending({ scope, key, baseRevision: 1, change: createLibraryChange(key, edit("mine"), edit("next"), "dependent") });
+  await store.putPending({ scope, key, status: "review", imported: true, change: createLibraryChange(key, text(initial), edit("import"), "import") });
+  await store.cache(scope, key, edit("theirs"), 2);
+  await h.client.loadOffline(key);
+  await h.client.project(key);
+  expect(signals).toEqual([]);
+  await h.client.observe(key, edit("theirs"), 2);
+  expect(signals).toEqual([[scope, "id", false]]);
+  store.archivePending = async () => { throw Error("quota"); };
+  await expect(h.client.resolvePending(row, "central", edit("theirs"))).rejects.toThrow("quota");
+  h.online(false);
+  expect((await h.client.resolvePending(row, "local", edit("theirs"))).saved).toBe(false);
+  expect(store.pending.has(row.id)).toBe(true);
+  expect(store.pending.size).toBe(3);
+  expect(store.pending.get(row.id)).toEqual(row);
+  expect(signals.some(([, , done]) => done)).toBe(false);
+});
+
+test("a matching server receipt must also reach durable storage before the library case closes", async () => {
+  const signals = [], store = memoryStore(), scope = "owner";
+  const h = harness({ store, onConflict: (...args) => signals.push(args) });
+  const edit = title => text([{ ...initial[0], title }, initial[1]]);
+  const row = await store.putPending({ scope, key, baseRevision: 1, change: createLibraryChange(key, text(initial), edit("mine"), "id") });
+  await h.client.observe(key, edit("theirs"), 2);
+  await h.client.observe(key, text(initial), 3);
+  const cache = store.cache;
+  store.cache = async () => ({ cached: false });
+  await h.client.replay();
+  expect(store.pending.has(row.id)).toBe(true);
+  expect(signals).toEqual([[scope, "id", false]]);
+  store.cache = cache;
+  await h.client.replay();
+  expect(store.pending.size).toBe(0);
+  expect(signals).toEqual([[scope, "id", false], [scope, "id", true]]);
+});
 
 test("record changes preserve colleagues, archives and exact replay",()=>{
  const a=initial.map(row=>row.id==="a"?{...row,title:"Updated A"}:row);
@@ -269,11 +310,14 @@ test("an omitted library response preserves the current read and only explicit d
 
 test("an invalid library payload or unavailable native read does not discard another module read",async()=>{
  const {createLibrarySaveBridge}=await import("../src/modules/exercise-library/library-save-bridge.mjs");
- const views=[];
- const bridge=createLibrarySaveBridge({win:{addEventListener(){},dispatchEvent(){},CustomEvent:class{}},getScope:()=>"owner",
+ const views=[]; let scope="owner";
+ const bridge=createLibrarySaveBridge({win:{addEventListener(){},dispatchEvent(){},CustomEvent:class{}},getScope:()=>scope,
   isDevelopment:()=>false,canWrite:()=>true,getPending:()=>null,syncKey:async()=>({ok:false}),setCached:(key,value)=>views.push(value),readNative:()=>{throw Error("Storage denied");}});
  await bridge.prepare({[key]:"invalid"},{[key]:{revision:1}});
  expect(bridge.state(key).readError).toBe(true);expect(bridge.apply(key,"invalid")).toBe(true);expect(views).toEqual([]);
  await bridge.prepare({[key]:text(initial)},{[key]:{revision:2}});
  expect(bridge.state(key).readError).toBeUndefined();expect(views.at(-1)).toBe(text(initial));
+ scope="different";
+ await bridge.prepare({[key]:"invalid"},{[key]:{revision:1}});
+ expect(bridge.state(key)).toEqual({scope,readError:true});
 });

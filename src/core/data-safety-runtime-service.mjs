@@ -785,8 +785,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
       localIssues, owner, centralStatus, libraryReadDenied, libraryStorageUnknown,
       review: periodReview || libraryReview, offline: isOffline, syncError,
     });
-    if (active && (libraryReview || libraryReadDenied || libraryStorageUnknown || libraryReadError))
-      recordIncident(win, owner, "exercise-library", libraryReview ? "conflict" :
+    // Reviews are a view of the journal. Only the library client can identify
+    // an actual conflicting operation across refreshes, restarts and tabs.
+    if (active && (libraryReadDenied || libraryStorageUnknown || libraryReadError))
+      recordIncident(win, owner, "exercise-library",
         libraryReadDenied ? "denied" : libraryStorageUnknown ? "storage" : "unverified");
     if (active && periodReview) recordIncident(win, owner, "periodization", "conflict");
     renderSaveWarning(ui.platformSaveWarning, {

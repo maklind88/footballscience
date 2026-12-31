@@ -58,6 +58,35 @@ function setup({ ownerStatus = "active", initial = null, beforeSave, invalidRece
   return { call, server, reads, writes, pushes, current: () => current };
 }
 
+test("only a matching library reporter can resolve an existing conflict and late duplicates never reopen it", async () => {
+  const h = setup();
+  const conflict = { ...event(), source: "exercise-library", diagnosis: "conflict" };
+  const resolved = { ...conflict, status: "resolved" };
+  const post = async (body, actor = staff) => (await h.call(actor, "POST", body)).statusCode;
+  expect(await post(resolved)).toBe(200);
+  expect(h.writes).toHaveLength(0);
+  for (const invalid of [{ source: "schedule" }, { diagnosis: "denied" }, { recovery: "receipt" }, { id: "extra" }])
+    expect(await post({ ...resolved, ...invalid })).toBe(400);
+  for (let i = 0; i < 10; i++) {
+    rateLimitBuckets.clear(); // independent client windows across cooldowns
+    expect(await post(conflict)).toBe(200);
+  }
+  expect(h.writes).toHaveLength(1);
+  expect(h.pushes).toHaveLength(0);
+  const first = (await h.call()).payload.incidents[0];
+  expect(await post(resolved, { ...staff, teamId: "different" })).toBe(200);
+  expect(await post(resolved, { ...staff, id: randomUUID() })).toBe(200);
+  expect(h.writes).toHaveLength(1);
+  rateLimitBuckets.clear();
+  expect(await post({ ...conflict, eventId: randomUUID() })).toBe(200);
+  for (const e of [resolved, resolved, conflict]) expect(await post(e)).toBe(200);
+  const rows = (await h.call()).payload.incidents;
+  expect(h.writes).toHaveLength(3);
+  expect(rows).toHaveLength(2);
+  expect(rows.find(row => row.id === first.id).status).toBe("closed");
+  expect(rows.filter(row => row.status === "attention")).toHaveLength(1);
+});
+
 test("Staff can report a signal while only the active designated owner can view or close cases", async () => {
   const h = setup();
   for (const method of ["GET", "POST", "PATCH"]) expect((await h.call(null, method)).statusCode).toBe(401);

@@ -2495,6 +2495,7 @@ async function getActiveAccessToken() {
         removed: Boolean(options.removed),
         baseRevision,
         ...(options.libraryChange ? { libraryChange: options.libraryChange } : {}),
+        ...(options.libraryFieldMerge === true ? { libraryFieldMerge: 1 } : {}),
         baseHash: baseMetadata.hash || "",
         baseUpdatedAt: baseMetadata.updatedAt || "",
         metadata: {

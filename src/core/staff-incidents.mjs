@@ -139,15 +139,40 @@ function createQueue(win) {
     check();
     if (!owner || scope(win) !== owner || !validIncidentEvent(event)) return;
     active = owner;
-    const key = [event.source, event.diagnosis, event.status, event.recovery].join("/");
+    const library = event.source === "exercise-library" && event.diagnosis === "conflict";
+    const key = library ? event.eventId + "/" + event.status :
+      [event.source, event.diagnosis, event.status, event.recovery].join("/");
     const now = Date.now();
     for (const [k, time] of recent) if (now - time >= 900000) recent.delete(k);
+    if (library && event.status === "attention" && (recent.has(event.eventId + "/resolved") ||
+        pending.get(event.eventId)?.event.status === "resolved")) return;
     if (!paired && recent.has(key)) return;
     if (!pending.has(event.eventId) && pending.size >= 32) return;
     recent.set(key, now);
     pending.set(event.eventId, { event, failures: 0 });
     if (pending.size === 1) later(50);
   };
+}
+
+// Use only an opaque operation UUID. Never transmit the journal ID, an
+// exercise identifier, content or a fingerprint of the user's work.
+export async function recordLibraryConflict(win, owner, changeId, resolved = false) {
+  try {
+    if (!owner || scope(win) !== owner || typeof changeId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(changeId)) return;
+    const input = new TextEncoder().encode("fs:library-incident:v1:" + changeId);
+    const bytes = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", input), 0, 16);
+    if (scope(win) !== owner) return;
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    const eventId = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+    if (!contexts.has(win)) contexts.set(win, createQueue(win));
+    contexts.get(win)(owner, { eventId, source: "exercise-library", diagnosis: "conflict",
+      status: resolved ? "resolved" : "attention" });
+  } catch {
+    // Diagnostics must never interfere with the journal or the save.
+  }
 }
 
 export function recordIncident(win, owner, key, diagnosis, recovery, handle) {

@@ -4228,6 +4228,12 @@ module.exports = async (req, res) => {
       try {
         const protocol = await import("../src/modules/exercise-library/library-save-protocol.mjs");
         libraryChange = body.libraryChange;
+        // Older tabs can encounter a newer journal entry. Require the sender
+        // itself to understand a merged receipt as well as the original edit.
+        if (libraryChange?.fieldMerge === 1 && body.libraryFieldMerge !== 1) {
+          libraryChange = { ...libraryChange };
+          delete libraryChange.fieldMerge;
+        }
         if (libraryChange?.key !== key) throw new Error("Library change key mismatch.");
         if (delegatedWarmUp && !warmUpAccess.validateWarmUpTemplateAdd(libraryChange, actor.id)) {
           return sendJson(res, 403, warmUpAccess.denial());

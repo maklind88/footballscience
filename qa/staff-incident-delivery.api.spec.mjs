@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { recordIncident, requestIncidents } from "../src/core/staff-incidents.mjs";
+import { recordIncident, recordLibraryConflict, requestIncidents } from "../src/core/staff-incidents.mjs";
 import { validIncidentEvent } from "../src/core/staff-incident-contract.mjs";
 const require = createRequire(import.meta.url);
 const capture = require("../api/_lib/staff-incident-capture.js");
@@ -105,6 +105,31 @@ function client() {
   }
   return { win, events, listeners, timers, next };
 }
+
+test("ten fresh windows report one opaque library ID while independent edits and resolutions get through", async () => {
+  const id = randomUUID(), other = randomUUID(), ids = new Set();
+  for (let i = 0; i < 10; i++) {
+    const h = client();
+    for (const edit of [id, id, other, "import-private"]) await recordLibraryConflict(h.win, "scope", edit);
+    await h.next(); await h.next(); await h.next();
+    expect(h.events).toHaveLength(2);
+    const e = h.events[0].event;
+    expect(e).toEqual({ source: "exercise-library", diagnosis: "conflict", status: "attention", eventId: expect.any(String) });
+    expect(JSON.stringify(h.events)).not.toContain(id);
+    expect(e.eventId).not.toBe(h.events[1].event.eventId);
+    ids.add(e.eventId);
+    await recordLibraryConflict(h.win, "scope", id, true);
+    await recordLibraryConflict(h.win, "scope", id);
+    await h.next();
+    expect(h.events[2].event).toEqual({ ...e, status: "resolved" });
+  }
+  expect(ids.size).toBe(1);
+  const h = client();
+  const earlier = recordLibraryConflict(h.win, "scope", id);
+  h.win.footballScienceCentralState.getReadScope = () => "different";
+  await earlier; await h.next();
+  expect(h.events).toEqual([]);
+});
 
 test("incident telemetry cannot outlive a changed Staff scope or send private values", async () => {
   const { win, listeners, events, next } = client();

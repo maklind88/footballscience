@@ -55,8 +55,11 @@ function validDetails(row, required) {
 }
 
 export function validIncidentEvent(row) {
-  return typeof row?.eventId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.eventId) &&
-    row.status !== "closed" && validDetails(row, ["eventId"]);
+  if (typeof row?.eventId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.eventId)) return false;
+  // Transition only. The persisted schema stays readable by existing clients.
+  if (row.status === "resolved") return row.source === "exercise-library" && row.diagnosis === "conflict" &&
+    fields(row, ["eventId", "source", "diagnosis", "status"]);
+  return row.status !== "closed" && validDetails(row, ["eventId"]);
 }
 
 const iso = value => typeof value === "string" && value.length === 24 &&

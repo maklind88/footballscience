@@ -24,11 +24,12 @@ function handleButton(row) {
     title="Mark ${caseReference(row)} as handled" aria-label="Mark handled ${caseReference(row)}">Mark handled</button>`;
 }
 
-// Collapse identical open issues without combining updates or acknowledgements.
+// Match the bell's source/diagnosis grouping. The priority-sorted first
+// report carries the highest severity. All actions still address one ID.
 function groupCases(rows) {
   const groups = new Map();
   for (const row of rows) {
-    const key = row.status === "attention" ? [row.source, row.diagnosis, row.priority].join("/") : row.id;
+    const key = row.status === "attention" ? [row.source, row.diagnosis].join("/") : row.id;
     if (!groups.has(key)) groups.set(key, { key, first: row, others: [], peak: row.occurrences });
     else {
       const group = groups.get(key);
@@ -44,20 +45,27 @@ function relatedCases({ key, others }, expanded, limit = pageSize) {
   const cases = others.slice(0, limit).map(row => `
     <div data-incident-case="${esc(row.id)}">
       <time datetime="${esc(row.updatedAt)}">${esc(dateFormat.format(new Date(row.updatedAt)))}</time>
-      <span>${caseReference(row)}</span>
+      <span>${caseReference(row)} · ${priorities[row.priority]}</span>
       ${handleButton(row)}
     </div>`).join("");
   return `<details data-incident-related="${esc(key)}"${expanded ? " open" : ""}>
-    <summary>${others.length} other open ${others.length === 1 ? "case" : "cases"}</summary>
+    <summary>${others.length} other open ${others.length === 1 ? "report" : "reports"}</summary>
     ${cases}
     ${others.length > limit ? `<button type="button" data-more-cases="${esc(key)}">Show more cases</button>` : ""}
   </details>`;
 }
 
+function caseDetail(row) {
+  if (row.status === "closed") {
+    return row.source === "exercise-library" && row.diagnosis === "conflict"
+      ? "Review completed or marked handled." : "Marked handled by an administrator.";
+  }
+  return row.status === "recovered" ? incidentRecoveries[row.recovery] : incidentAdvice[row.diagnosis];
+}
+
 function rowMarkup(group, expanded, limit) {
   const row = group.first;
-  const detail = row.status === "closed" ? "Marked handled by an administrator."
-    : row.status === "recovered" ? incidentRecoveries[row.recovery] : incidentAdvice[row.diagnosis];
+  const open = row.status === "attention" ? group.others.length + 1 : 0;
   return `<article data-incident-row="${esc(row.id)}" data-priority="${esc(row.priority)}" data-technical="${row.technical}">
     <div class="incident-meta">
       <strong>${esc(incidentSources[row.source])}</strong>
@@ -68,10 +76,13 @@ function rowMarkup(group, expanded, limit) {
       <div class="incident-priority">
         <strong>${priorities[row.priority]}</strong>
         ${row.technical ? "<span>Technical action required</span>" : ""}
-        ${group.peak > 1 ? `<span data-incident-occurrences>${group.peak} cases within 1h</span>` : ""}
       </div>
       <h3>${esc(incidentDiagnoses[row.diagnosis])}</h3>
-      <p>${esc(detail)}</p>
+      ${open || group.peak > 1 ? `<div class="incident-counts">
+        ${open ? `<span>${open} open ${open === 1 ? "report" : "reports"}</span>` : ""}
+        ${group.peak > 1 ? `<span data-incident-occurrences>Peak of ${group.peak} cases within 1h</span>` : ""}
+      </div>` : ""}
+      <p>${esc(caseDetail(row))}</p>
     </div>
     ${row.status === "attention" ? handleButton(row) : ""}
     ${relatedCases(group, expanded, limit)}

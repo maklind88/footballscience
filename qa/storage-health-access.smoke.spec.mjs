@@ -334,15 +334,15 @@ test(`a retained library conflict is identified outside Sessions without replay 
   expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
   await expect.poll(() => incidents.length).toBe(1);
   const first = incidents[0];
-  expect(first).toEqual({ source: "exercise-library", diagnosis: "conflict", eventId: expect.any(String), status: "attention" });
+  expect(first).toEqual({ source: "exercise-library", diagnosis: "conflict", eventId: expect.any(String), status: "attention", evidence: "record-409" });
   expect(first.eventId).not.toBe(await page.evaluate(async () =>
     (await window.footballScienceCentralState.exportLibraryRecovery()).pending[0].change.id));
   if (!performance) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForStorageHealthApp(page);
     await refresh();
-    await expect.poll(() => incidents.length).toBe(2);
-    expect(incidents[1]).toEqual(first);
+    await expect(warning).toContainText("Exercise Library");
+    expect(incidents).toEqual([first]);
     expect(await read()).toEqual({ pending: 1, local: "local", team: "team" });
   }
   const review = warning.getByRole("button", { name: "Review changes" });
@@ -430,11 +430,11 @@ test(`a retained library conflict is identified outside Sessions without replay 
   await review.click();
   await compare.click();
   const beforeConfirm = freshReads;
-  expect(incidents).toEqual(performance ? [first] : [first, first]);
+  expect(incidents).toEqual([first]);
   await archive.click();
   await expect(dialog).toContainText("archived on this device");
   await expect.poll(() => incidents.filter(event => event.eventId === first.eventId && event.status === "resolved")).toEqual([
-    { ...first, status: "resolved" },
+    { eventId: first.eventId, source: first.source, diagnosis: first.diagnosis, status: "resolved" },
   ]);
   expect(freshReads).toBeGreaterThan(beforeConfirm);
   await close.click();
@@ -462,10 +462,8 @@ test(`a retained library conflict is identified outside Sessions without replay 
 });
 }
 
-test("Exercise Library sends merge capability with the new edit and confirms both independent changes", async ({ page, baseURL }) => {
-  await start(page, baseURL, "coach", { workspace: "home" });
-  const key = "football-session-exercise-library-v1";
-  const [base, mine, theirs] = await page.evaluate(async () => {
+async function ordinaryExerciseEdits(page) {
+  return page.evaluate(async () => {
     const { createExerciseLibraryStateAdapter } = await import("/src/modules/exercise-library/exercise-library-state.mjs");
     const { createSessionPlannerBlockHelpers } = await import("/src/modules/session-planner/session-planner-block-helpers.mjs");
     const normalizeTacticalFrames = frames => frames ?? [];
@@ -481,6 +479,112 @@ test("Exercise Library sends merge capability with the new edit and confirms bot
     return [base, changed("first", 1, { title: "Renamed" }), changed("second", 2, { objective: "Updated" })]
       .map(row => JSON.stringify([row]));
   });
+}
+
+test("Exercise Library opens six retained conflicts without new reports and archives only explicitly selected copies", async ({ page, baseURL }) => {
+  await start(page, baseURL, "coach", { workspace: "home" });
+  const key = "football-session-exercise-library-v1";
+  const [base, mine] = (await ordinaryExerciseEdits(page)).map(text => JSON.parse(text)[0]);
+  const events = [], writes = [];
+  const value = JSON.stringify(Array.from({ length: 6 }, (_, i) => ({ ...base, id: "drill-" + i, title: "Team " + i })));
+  await page.route("**/api/support-reports?incidents=1", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const event = route.request().postDataJSON();
+    if (event.source === "exercise-library") events.push(event);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/app-state**", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: {
+      ok: true, entries: { [key]: value }, metadata: { [key]: { revision: 6 } },
+    } });
+    if (route.request().postDataJSON().key !== key) return route.fallback();
+    writes.push("unexpected library write");
+    return route.fulfill({ status: 503, json: { ok: false } });
+  });
+  const originals = await page.evaluate(async ({ key, base, mine }) => {
+    const { createLibrarySaveStore } = await import("/src/modules/exercise-library/library-save-store.mjs");
+    const { createLibraryChange } = await import("/src/modules/exercise-library/library-save-protocol.mjs");
+    const store = createLibrarySaveStore(), scope = window.footballScienceCentralState.getReadScope();
+    for (let i = 0; i < 7; i++) {
+      const id = "drill-" + (i % 6), after = { ...mine, id };
+      if (i === 6) {
+        after.updatedAt = "2026-12-31T10:00:06.000Z";
+        after.versions = [{ ...mine.versions[0], id: "another-snapshot", createdAt: after.updatedAt }];
+      }
+      const change = createLibraryChange(key, [{ ...base, id }], [after], crypto.randomUUID());
+      await store.putPending({ key, scope, change, baseRevision: 5, createdAt: Date.now() });
+    }
+    const originals = (await store.list(scope)).map(row => row.change);
+    await store.close();
+    return originals;
+  }, { key, base, mine });
+  const snapshot = () => page.evaluate(async () => {
+    const { pending, recovery } = await window.footballScienceCentralState.exportLibraryRecovery();
+    // The export is in IndexedDB key order. Compare against the journal's insertion order.
+    return { pending: pending.sort((a, b) => a.order - b.order).map(r => r.change),
+      archived: recovery.filter(r => r.reason === "explicit-library-review").map(r => r.change) };
+  });
+  const review = page.locator("#platformSaveWarning").getByRole("button", { name: "Review changes" });
+  const dialog = page.getByRole("dialog", { name: "Exercise Library", exact: true });
+  for (let cycle = 0; cycle < 2; cycle++) {
+    if (cycle) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitForStorageHealthApp(page);
+    }
+    await page.evaluate(key => window.footballScienceCentralState.hydrate({ keys: [key], fresh: true }), key);
+    await review.click();
+    await expect(dialog.getByRole("button", { name: "Keep team version" })).toHaveCount(6);
+    await expect(dialog).toContainText("2 attempts with the same edit");
+    expect(await snapshot()).toEqual({ pending: originals, archived: [] });
+    expect(events).toEqual([]);
+    if (!cycle) await dialog.getByRole("button", { name: "Close" }).click();
+  }
+  await dialog.locator("section").filter({ hasText: "2 attempts" }).getByRole("button", { name: "Keep team version" }).click();
+  await dialog.getByRole("button", { name: "Archive local edit" }).click();
+  await expect(dialog).toContainText("archived on this device");
+  const result = await snapshot();
+  expect(result.pending).toEqual(originals.slice(1, 6));
+  expect(result.archived).toHaveLength(2);
+  expect(result.archived).toEqual(expect.arrayContaining([originals[0], originals[6]]));
+  expect(writes).toEqual([]);
+  expect(events.filter(e => e.status !== "resolved")).toEqual([]);
+});
+
+test("Exercise Library retries a revision race once without triggering a false report or review", async ({ page, baseURL }) => {
+  await start(page, baseURL, "coach", { workspace: "home" });
+  const key = "football-session-exercise-library-v1";
+  const [base, mine] = await ordinaryExerciseEdits(page);
+  const attempts = [], events = [];
+  await page.route("**/api/support-reports?incidents=1", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const e = route.request().postDataJSON();
+    if (e.source === "exercise-library") events.push(e);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/app-state**", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: {
+      ok: true, entries: { [key]: base }, metadata: { [key]: { revision: 5 } },
+    } });
+    const body = route.request().postDataJSON();
+    if (body.key !== key) return route.fallback();
+    attempts.push(body);
+    if (attempts.length === 1) return route.fulfill({ status: 409, json: { ok: false, currentRevision: 6 } });
+    return route.fulfill({ json: { ok: true, key, value: mine, metadata: { revision: 7 }, libraryChange: { id: body.libraryChange.id } } });
+  });
+  await page.evaluate(key => window.footballScienceCentralState.hydrate({ keys: [key], fresh: true }), key);
+  const result = await page.evaluate(args => window.footballScienceCentralState.saveLibrary(...args), [key, base, mine]);
+  expect(attempts.map(a => a.baseRevision)).toEqual([5, 6]);
+  expect(attempts[1].libraryChange).toEqual(attempts[0].libraryChange);
+  expect(result).toMatchObject({ centrallySaved: true, pending: false, conflicts: [] });
+  await expect(page.locator("#platformSaveWarning")).toBeHidden();
+  await page.waitForTimeout(350); // The diagnostic queue flushes asynchronously after the response.
+  expect(events).toEqual([]);
+});
+
+test("Exercise Library sends merge capability with the new edit and confirms both independent changes", async ({ page, baseURL }) => {
+  await start(page, baseURL, "coach", { workspace: "home" });
+  const key = "football-session-exercise-library-v1";
+  const [base, mine, theirs] = await ordinaryExerciseEdits(page);
   let value = base;
   const writes = [];
   await page.route("**/api/app-state**", async route => {

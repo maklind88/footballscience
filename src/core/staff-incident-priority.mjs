@@ -36,13 +36,20 @@ function scoreGroup(group) {
   }
 }
 
-export function prioritizeIncidents(rows) {
+export function prioritizeIncidents(rows, libraryRejections = []) {
+  const rejections = new Set(libraryRejections);
   const groups = new Map();
   const result = rows.map(source => {
     const row = { ...source };
+    // Before rejection evidence existed a single device could report all
+    // retained copies on every startup. Keep them visible and actionable.
+    if (row.source === "exercise-library" && row.diagnosis === "conflict" && row.status === "attention") {
+      row.libraryRejected = rejections.has(row.id);
+      if (!row.libraryRejected) return { ...row, occurrences: 0, priority: "normal", technical: false };
+    }
     const key = [row.source, row.diagnosis, row.status].join("/");
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ row, time: Date.parse(row.createdAt) });
+    groups.get(key).push({ row, time: Date.parse(row.libraryRejected ? row.updatedAt : row.createdAt) });
     return row;
   });
   for (const group of groups.values()) scoreGroup(group);
@@ -50,10 +57,10 @@ export function prioritizeIncidents(rows) {
     b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 }
 
-export function technicalSummary(rows) {
+export function technicalSummary(rows, libraryRejections = []) {
   const problems = new Set();
   let critical = 0;
-  for (const row of prioritizeIncidents(rows)) {
+  for (const row of prioritizeIncidents(rows, libraryRejections)) {
     if (!row.technical) break;
     const key = row.source + "/" + row.diagnosis;
     if (problems.has(key)) continue;

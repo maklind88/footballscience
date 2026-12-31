@@ -1,4 +1,4 @@
-import { applyLibraryChange, isDeletedLibraryExercise, libraryRecords } from "../modules/exercise-library/library-save-protocol.mjs";
+import { applyLibraryChange, isDeletedLibraryExercise, libraryRecords, sameLibraryEditAttempt } from "../modules/exercise-library/library-save-protocol.mjs";
 
 // Only independent, conflicting edits are eligible. Never retire a normal
 // offline write, a backup import, or one part of a dependent chain of edits.
@@ -10,15 +10,20 @@ function eligibleRows(rows, key, central, conflicts) {
   }
   for (const row of pending) {
     if (row.imported || row.status === "review" || !conflicts.includes(row.change.id) || !row.change.records.length) continue;
-    const signature = JSON.stringify(row.change.records);
+    // All operations touching the first record must be in this group, and
+    // every member must still be the same conflicting edit at confirmation.
+    const signature = row.change.records[0].id;
     if (!groups.has(signature)) groups.set(signature, []);
     groups.get(signature).push(row);
   }
   return [...groups.values()].filter(copies => {
     const [row] = copies;
     if (row.change.records.some(record => counts.get(record.id) !== copies.length)) return false;
-    const result = applyLibraryChange(central.value, row.change);
-    return !result.ok && result.conflicts.length === row.change.records.length;
+    return copies.every(copy => {
+      if (!sameLibraryEditAttempt(row.change, copy.change)) return false;
+      const result = applyLibraryChange(central.value, copy.change);
+      return !result.ok && result.conflicts.length === copy.change.records.length;
+    });
   });
 }
 
@@ -101,7 +106,11 @@ export async function openLibraryConflictReview({ win, scope, current, keys, cli
     const section = element("section"), count = row.change.records.length;
     const kind = row.key.includes("folders") ? "folder" : "exercise";
     section.append(element("strong", count + " " + kind + (count === 1 ? "" : "s") + " · " + new Date(row.createdAt).toLocaleString()));
-    if (copies.length > 1) section.append(element("p", copies.length + " identical local copies. All will be archived together."));
+    if (copies.length > 1) {
+      const exact = copies.every(copy => JSON.stringify(copy.change.records) === JSON.stringify(row.change.records));
+      section.append(element("p", copies.length + (exact ? " identical local copies." : " attempts with the same edit.") +
+        " All will be archived together."));
+    }
     for (const { id, after } of row.change.records) {
       section.append(element("p", "On this device · " + label(after)), element("p", "Team · " + label(records.get(id))));
     }

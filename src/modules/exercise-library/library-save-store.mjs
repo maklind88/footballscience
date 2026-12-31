@@ -1,5 +1,5 @@
 import { createLocalDatabaseConnection } from "../../core/local-database-connection.mjs";
-import { librarySaveKeys } from "./library-save-protocol.mjs";
+import { librarySaveKeys, sameLibraryEditAttempt } from "./library-save-protocol.mjs";
 
 export const libraryDatabaseName = "football-science-library-v1";
 const cacheBudget = 16 * 1024 * 1024;
@@ -132,7 +132,7 @@ export function createLibrarySaveStore({ indexedDB = globalThis.indexedDB, datab
           const rows = request.result.filter(row => row.change.records.some(record => ids.has(record.id)));
           if (!review.active() || !expected.has(original.id) || rows.length !== expected.size ||
               rows.some(row => row.imported || row.status === "review" || JSON.stringify(row) !== expected.get(row.id) ||
-                JSON.stringify(row.change.records) !== JSON.stringify(original.change.records))) {
+                !sameLibraryEditAttempt(original.change, row.change))) {
             tx.abort(); return;
           }
           for (const row of rows) {

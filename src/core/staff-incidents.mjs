@@ -35,7 +35,7 @@ async function request(win, current, method, body, url = endpoint) {
   return data;
 }
 
-export async function requestIncidents(win, current, id = "") {
+async function readIncidentResponse(win, current, id = "") {
   const owner = scope(win, true);
   if (!owner || (id !== "" && !/^[0-9a-f]{64}$/.test(id))) throw new Error("Access unavailable");
   const active = () => current() && scope(win, true) === owner;
@@ -43,17 +43,27 @@ export async function requestIncidents(win, current, id = "") {
   if (id) return true;
   if (!Array.isArray(data.incidents) || data.incidents.length > 2000 || !data.incidents.every(validIncidentRow))
     throw new Error("Invalid incident list");
-  return data.incidents;
+  const libraryRejections = data.libraryRejections ?? [];
+  if (!Array.isArray(libraryRejections) || libraryRejections.length > 2000 ||
+      !libraryRejections.every(id => typeof id === "string" && /^[0-9a-f]{64}$/.test(id))) {
+    throw new Error("Invalid incident evidence");
+  }
+  return { rows: data.incidents, libraryRejections };
+}
+
+export async function requestIncidents(win, current, id = "") {
+  const result = await readIncidentResponse(win, current, id);
+  return id ? result : result.rows;
 }
 
 // Keep the scoring code out of the Home startup graph. Only the owner
 // opening the incident list needs it, not the bell or the capture queue.
 export async function requestPrioritizedIncidents(win, current) {
-  const [rows, { prioritizeIncidents }] = await Promise.all([
-    requestIncidents(win, current), import("./staff-incident-priority.mjs"),
+  const [{ rows, libraryRejections }, { prioritizeIncidents }] = await Promise.all([
+    readIncidentResponse(win, current), import("./staff-incident-priority.mjs"),
   ]);
   if (!current()) throw new Error("Session changed");
-  return prioritizeIncidents(rows);
+  return prioritizeIncidents(rows, libraryRejections);
 }
 
 export async function testIncidentAlert(win, current) {
@@ -139,7 +149,7 @@ function createQueue(win) {
     check();
     if (!owner || scope(win) !== owner || !validIncidentEvent(event)) return;
     active = owner;
-    const library = event.source === "exercise-library" && event.diagnosis === "conflict";
+    const library = event.evidence === "record-409" || event.status === "resolved";
     const key = library ? event.eventId + "/" + event.status :
       [event.source, event.diagnosis, event.status, event.recovery].join("/");
     const now = Date.now();
@@ -169,7 +179,7 @@ export async function recordLibraryConflict(win, owner, changeId, resolved = fal
     const eventId = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
     if (!contexts.has(win)) contexts.set(win, createQueue(win));
     contexts.get(win)(owner, { eventId, source: "exercise-library", diagnosis: "conflict",
-      status: resolved ? "resolved" : "attention" });
+      ...(resolved ? { status: "resolved" } : { status: "attention", evidence: "record-409" }) });
   } catch {
     // Diagnostics must never interfere with the journal or the save.
   }

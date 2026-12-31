@@ -24,7 +24,15 @@ function validRecord(entry, organizationId) {
     Number.isSafeInteger(entry.revision) && entry.revision > 0;
 }
 
-function change(rows, method, body, id) {
+// Keep evidence alongside the ledger in the same compare-and-swap. Older
+// readers validate the exact shape of every row, including closed history.
+function openRejections(rows, metadata) {
+  const ids = new Set(Array.isArray(metadata?.libraryRejections) ? metadata.libraryRejections : []);
+  return rows.filter(row => row.status === "attention" && row.source === "exercise-library" &&
+    row.diagnosis === "conflict" && ids.has(row.id)).map(row => row.id);
+}
+
+function change(rows, method, body, id, libraryRejections) {
   const index = rows.findIndex(row => row.id === id);
   const prior = rows[index];
   const now = new Date().toISOString();
@@ -44,6 +52,12 @@ function change(rows, method, body, id) {
 
   if (prior) {
     if (prior.source !== body.source || prior.diagnosis !== body.diagnosis) return error(409);
+    // A previous client may have reported the same operation on read. Record
+    // its first actual rejection once, without backdating it or reopening it.
+    if (prior.status === "attention" && body.evidence === "record-409" && !libraryRejections.includes(id)) {
+      rows[index] = { ...prior, updatedAt };
+      return;
+    }
     // Late attention never reopens an incident. A recovery can arrive before
     // attention, or after the owner closed the case while the client was offline.
     if (body.status === "attention") return { ok: true };
@@ -88,30 +102,35 @@ async function ledger({ ownerId, actor, method, body, readRecord, writeRecord, o
     const rows = current ? JSON.parse(current.value) : [];
     if (!Array.isArray(rows) || rows.length > capacity || !rows.every(validIncidentRow) ||
         new Set(rows.map(row => row.id)).size !== rows.length) return null;
-    return { entry: current, rows };
+    return { entry: current, rows, libraryRejections: openRejections(rows, current?.metadata) };
   }
   for (let attempt = 0; attempt < 4; attempt++) {
     const latest = await readLatest();
     if (!latest) return error();
-    const { entry: current, rows } = latest;
+    const { entry: current, rows, libraryRejections } = latest;
     if (method === "GET") {
-      if (summary) return { ok: true, ...technicalSummary(rows) };
+      if (summary) return { ok: true, ...technicalSummary(rows, libraryRejections) };
       rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      return { ok: true, incidents: rows };
+      return { ok: true, incidents: rows, ...(libraryRejections.length && { libraryRejections }) };
     }
-    const outcome = change(rows, method, body, id);
+    const outcome = change(rows, method, body, id, libraryRejections);
     if (outcome) return outcome;
     const revision = current?.revision || 0;
     if (!Number.isSafeInteger(revision + 1)) return error();
     const value = JSON.stringify(rows);
-    const metadata = current?.metadata ?? {};
+    const metadata = { ...current?.metadata };
+    if (body.evidence === "record-409") libraryRejections.push(id);
+    const evidence = openRejections(rows, { libraryRejections });
+    if (evidence.length) metadata.libraryRejections = evidence;
+    else delete metadata.libraryRejections;
     const reservation = method === "POST" && body.status === "attention" && notifyIncident &&
-      reserveAlert(metadata, prioritizeIncidents(rows).find(row => row.id === id), Date.now());
+      reserveAlert(metadata, prioritizeIncidents(rows, evidence).find(row => row.id === id), Date.now());
     const saved = await writeRecord({ key, organizationId, moduleId, mergePolicy, value,
       metadata: reservation?.metadata || metadata, updatedBy: actor.id, revision: revision + 1 }, revision);
     if (saved.ok) {
       if (!validRecord(saved.entry, organizationId) || saved.entry.revision !== revision + 1 ||
-          saved.entry.value !== value) return error();
+          saved.entry.value !== value ||
+          JSON.stringify(openRejections(rows, saved.entry.metadata)) !== JSON.stringify(evidence)) return error();
       if (reservation && reserved(saved.entry, reservation.stamp)) {
         const pending = dispatchAlert({ stamp: reservation.stamp, ownerId,
           notifyIncident, ownerActive, readLatest, prioritizeIncidents });

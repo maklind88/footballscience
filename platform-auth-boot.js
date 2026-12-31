@@ -2578,11 +2578,14 @@ async function getActiveAccessToken() {
         // Do not overwrite unrelated failures or leave a stale global error after review.
         const libraryReview = options.libraryChange && options.libraryJournaled && response.status === 409 &&
           Array.isArray(response.payload?.conflicts) && response.payload.conflicts.length;
+        const libraryRetry = options.libraryChange && options.libraryCanRetry && response.status === 409 &&
+          !response.payload?.conflicts?.length && Number.isSafeInteger(response.payload?.currentRevision) &&
+          response.payload.currentRevision >= 0;
         if (key === PERIODIZATION_STATE_KEY && response.status === 409 &&
             Number.isSafeInteger(response.payload?.currentRevision) && response.payload.currentRevision > baseRevision) {
           centralState.periodReview = { scope: writeScope, baseRevision };
         }
-        if (!libraryReview) noteWrite(reason, response.diagnosis);
+        if (!libraryReview && !libraryRetry) noteWrite(reason, response.diagnosis);
         return {
           ok: false,
           status: response.status,

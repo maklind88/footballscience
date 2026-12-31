@@ -30,7 +30,7 @@ function harness(options={}) {
   return {client,store,sent,states,online:v=>{online=v;},scope:v=>{scope=v;},allow:v=>{allowed=v;},server:v=>{value=text(v);revision++;},value:()=>JSON.parse(value)};
 }
 
-test("only verified library evidence reports a conflict, and a failed replay or archive cannot close it", async () => {
+test("a fresh read keeps conflicted edits visible without reporting a failed save and a failed archive cannot close one", async () => {
   const signals = [], store = memoryStore(), scope = "owner";
   const h = harness({ store, onConflict: (...args) => signals.push(args) });
   const edit = title => text([{ ...initial[0], title }, initial[1]]);
@@ -41,8 +41,12 @@ test("only verified library evidence reports a conflict, and a failed replay or 
   await h.client.loadOffline(key);
   await h.client.project(key);
   expect(signals).toEqual([]);
-  await h.client.observe(key, edit("theirs"), 2);
-  expect(signals).toEqual([[scope, "id", false]]);
+  for (let i = 0; i < 10; i++) {
+    const view = await h.client.observe(key, edit("theirs"), 2);
+    expect(view.conflicts).toEqual(["id", "dependent", "import"]);
+  }
+  expect(signals).toEqual([]);
+  expect(h.sent).toHaveLength(0);
   store.archivePending = async () => { throw Error("quota"); };
   await expect(h.client.resolvePending(row, "central", edit("theirs"))).rejects.toThrow("quota");
   h.online(false);
@@ -58,7 +62,12 @@ test("a matching server receipt must also reach durable storage before the libra
   const h = harness({ store, onConflict: (...args) => signals.push(args) });
   const edit = title => text([{ ...initial[0], title }, initial[1]]);
   const row = await store.putPending({ scope, key, baseRevision: 1, change: createLibraryChange(key, text(initial), edit("mine"), "id") });
+  await h.client.observe(key, text(initial), 1);
+  h.server(JSON.parse(edit("theirs")));
+  await h.client.replay();
+  expect(signals).toEqual([[scope, "id", false]]);
   await h.client.observe(key, edit("theirs"), 2);
+  h.server(initial);
   await h.client.observe(key, text(initial), 3);
   const cache = store.cache;
   store.cache = async () => ({ cached: false });
@@ -69,6 +78,27 @@ test("a matching server receipt must also reach durable storage before the libra
   await h.client.replay();
   expect(store.pending.size).toBe(0);
   expect(signals).toEqual([[scope, "id", false], [scope, "id", true]]);
+});
+
+test("a revision race never creates a record rejection or hides retained work and cannot retry after access changes", async () => {
+  for (const mode of ["revoked", "busy", "wrong-record", "ok"]) {
+    const signals = [];
+    const mine = text([{ ...initial[0], title: "mine" }, initial[1]]);
+    const h = harness({ onConflict: (...args) => signals.push(args), send: async (key, change) => {
+      if (mode === "revoked") h.allow(false);
+      if (mode === "wrong-record") return { ok: false, status: 409, conflicts: ["different"] };
+      if (mode === "ok" && h.sent.length === 2)
+        return { ok: true, value: mine, libraryChange: { id: change.id }, metadata: { revision: 3 } };
+      return { ok: false, status: 409, currentRevision: 2 };
+    } });
+    await h.client.observe(key, text(initial), 1);
+    const result = await h.client.save(key, text(initial), mine);
+    expect(h.sent).toHaveLength(["busy", "ok"].includes(mode) ? 2 : 1);
+    expect(h.store.pending.size).toBe(mode === "ok" ? 0 : 1);
+    expect(result.centrallySaved).toBe(mode === "ok");
+    if (mode === "busy") expect(result).toMatchObject({ saved: false, revisionRace: true, conflict: false });
+    expect(signals).toEqual([]);
+  }
 });
 
 test("record changes preserve colleagues, archives and exact replay",()=>{

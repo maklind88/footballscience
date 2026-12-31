@@ -106,6 +106,27 @@ function singleEditorChange(change) {
   return edit?.fields.length && edit.versions.length === 1 ? edit : null;
 }
 
+// Compare attempts only for a retained conflict. This is never proof that
+// the server accepted an edit, nor permission to remove a journal entry.
+export function sameLibraryEditAttempt(left, right) {
+  if (left?.schema !== 1 || right?.schema !== 1 || left.key !== right.key || !librarySaveKeys.includes(left.key) ||
+      !Array.isArray(left.records) || !Array.isArray(right.records) || !left.records.length ||
+      left.records.length !== right.records.length) return false;
+  if (JSON.stringify(left.records) === JSON.stringify(right.records)) return true;
+  // The ordinary editor creates a new snapshot ID and two timestamps on
+  // every click. Compare everything else, including the complete predecessor.
+  function retryContent(change) {
+    const record = change.records[0];
+    if (!record?.id || record.id !== record.before?.id || record.id !== record.after?.id ||
+        !singleEditorChange(change) || !record.after.updatedBy.trim()) return null;
+    const { updatedAt, versions, ...fields } = record.after;
+    const { id, createdAt, ...snapshot } = versions[0];
+    return { ...record, after: { ...fields, versions: [snapshot, ...versions.slice(1)] } };
+  }
+  const first = retryContent(left), next = retryContent(right);
+  return Boolean(first && next && sameLibraryRecord(first, next));
+}
+
 function mergeIndependentEdit(change, existing, current) {
   const local = singleEditorChange(change);
   if (!local) return null;

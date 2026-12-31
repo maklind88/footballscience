@@ -33,7 +33,7 @@ async function dispatchAlert({ stamp, ownerId, notifyIncident, ownerActive, read
     if (!active || !latest || !reserved(latest.entry, stamp) || Date.now() - stamp.at > 120000) return false;
     const same = latest.entry.metadata.incidentAlerts.filter(item => sameProblem(item, stamp));
     if (!matches(same.at(-1), stamp)) return false;
-    const row = prioritizeIncidents(latest.rows).find(row => row.id === stamp.id);
+    const row = prioritizeIncidents(latest.rows, latest.libraryRejections).find(row => row.id === stamp.id);
     return Boolean(row?.technical && sameProblem(row, stamp) &&
       (row.priority === stamp.priority || row.priority === "critical"));
   };

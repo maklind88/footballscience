@@ -225,6 +225,73 @@ test("at capacity unresolved cases remain until an owner closes one or a matchin
 const counts = "/api/support-reports?incidents=summary";
 const quota = () => ({ ...event(), diagnosis: "quota" });
 
+test("a legacy read report can become one write conflict at the time of rejection, never after closure", async () => {
+  const legacy = setup();
+  const review = { ...event(), source: "exercise-library", diagnosis: "conflict" };
+  expect((await legacy.call(staff, "POST", review)).statusCode).toBe(200);
+  const initial = legacy.current(), [row] = JSON.parse(initial.value);
+  const yesterday = new Date(Date.now() - 86400000).toISOString();
+  const h = setup({ initial: { ...initial, value: JSON.stringify([{ ...row, createdAt: yesterday, updatedAt: yesterday }]) } });
+  const rejection = { ...review, evidence: "record-409" };
+  for (const body of [rejection, review, rejection]) expect((await h.call(staff, "POST", body)).statusCode).toBe(200);
+  const current = (await h.call()).payload;
+  expect(current.incidents).toHaveLength(1);
+  expect(current.incidents[0]).toMatchObject({ id: row.id, createdAt: yesterday, status: "attention" });
+  expect(current.incidents[0].updatedAt).not.toBe(yesterday);
+  expect(current.libraryRejections).toEqual([row.id]);
+  expect(h.writes).toHaveLength(1);
+  for (let i = 0; i < 2; i++)
+    expect((await h.call(staff, "POST", { ...rejection, eventId: randomUUID() })).statusCode).toBe(200);
+  expect((await h.call(owner, "GET", null, counts)).payload).toEqual({ ok: true, count: 1, critical: 0 });
+  expect((await h.call(owner, "PATCH", { id: row.id })).statusCode).toBe(200);
+  rateLimitBuckets.clear();
+  expect((await h.call(staff, "POST", rejection)).statusCode).toBe(200);
+  expect(h.writes).toHaveLength(4);
+  expect((await h.call(owner, "GET", null, counts)).payload).toEqual({ ok: true, count: 0, critical: 0 });
+});
+
+test("historical reviews stay open without driving technical alerts, distinct reported record rejections still escalate", async () => {
+  const deliveries = [];
+  const h = setup({ notifyIncident: async ({ alert, stillCurrent }) => {
+    if (await stillCurrent()) deliveries.push(alert.priority);
+    return "accepted";
+  } });
+  const library = () => ({ ...event(), source: "exercise-library", diagnosis: "conflict" });
+  const post = async body => {
+    rateLimitBuckets.clear();
+    return (await h.call(staff, "POST", body)).statusCode;
+  };
+  const summary = async () => (await h.call(owner, "GET", null, counts)).payload;
+  for (let i = 0; i < 23; i++) expect(await post(library())).toBe(200);
+  const historical = (await h.call()).payload.incidents;
+  expect(historical).toHaveLength(23);
+  expect(await summary()).toEqual({ ok: true, count: 0, critical: 0 });
+  expect(deliveries).toEqual([]);
+  const rejected = () => ({ ...library(), evidence: "record-409" });
+  for (const extra of [{ source: "schedule" }, { diagnosis: "network" }, { status: "resolved" },
+    { evidence: "arbitrary" }, { privateValue: "invalid" }]) expect(await post({ ...rejected(), ...extra })).toBe(400);
+  const first = rejected();
+  expect(await post(first)).toBe(200);
+  for (let i = 0; i < 6; i++) expect(await post(first)).toBe(200);
+  expect(await summary()).toEqual({ ok: true, count: 0, critical: 0 });
+  for (let i = 0; i < 5; i++) expect(await post(rejected())).toBe(200);
+  const list = (await h.call()).payload;
+  expect(list.libraryRejections).toHaveLength(6);
+  expect(list.incidents).toHaveLength(29);
+  expect(list.incidents.every(row => !("evidence" in row))).toBe(true);
+  expect(deliveries).toEqual(["high", "critical"]);
+  expect(await summary()).toEqual({ ok: true, count: 1, critical: 1 });
+  const { evidence, ...resolved } = first;
+  expect(await post({ ...resolved, status: "resolved" })).toBe(200);
+  expect(await post(first)).toBe(200);
+  const after = (await h.call()).payload;
+  expect(after.libraryRejections).toHaveLength(5);
+  expect(after.incidents).toEqual(expect.arrayContaining(historical));
+  expect(await summary()).toEqual({ ok: true, count: 1, critical: 0 });
+  expect((await h.call(owner, "PATCH", { id: after.libraryRejections[0] })).statusCode).toBe(200);
+  expect((await h.call()).payload.libraryRejections).toHaveLength(4);
+});
+
 test("only the designated owner gets technical counts or sends a labelled test without creating a case", async () => {
   const sent = [];
   const h = setup({ notifyIncident: async args => { sent.push(args); return "accepted"; } });

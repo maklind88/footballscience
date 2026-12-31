@@ -5,7 +5,7 @@ import {
   createExerciseLibraryStateAdapter, sessionPlannerExerciseLibraryVersionLimit as limit,
 } from "../src/modules/exercise-library/exercise-library-state.mjs";
 import {
-  applyLibraryChange, createLibraryChange, deletedExerciseMarker, librarySaveKeys,
+  applyLibraryChange, createLibraryChange, deletedExerciseMarker, librarySaveKeys, sameLibraryEditAttempt,
 } from "../src/modules/exercise-library/library-save-protocol.mjs";
 import { createSessionPlannerBlockHelpers } from "../src/modules/session-planner/session-planner-block-helpers.mjs";
 
@@ -42,6 +42,77 @@ const duration = editor("second", 2).edit(drill, { minutes: 20 });
 const optIn = { fieldMerge: true };
 const changeFor = (after, before = drill) => createLibraryChange(key, [before], [after], "edit", optIn);
 const conflict = { ok: false, conflicts: [drill.id] };
+
+test("repeated editor clicks share one retained conflict across fresh reads and a reopened client", async () => {
+  const pending = [], sent = [], signals = new Set();
+  const text = row => JSON.stringify([row]);
+  const central = text(editor("peer", 2).edit(drill, { title: "Peer edit" }));
+  const open = () => createLibrarySaveClient({
+    getScope: () => "owner", canWrite: () => true,
+    onConflict: (_scope, id, resolved) => signals.add([id, resolved].join("/")),
+    store: {
+      async putPending(row) {
+        const next = { ...row, id: row.change.id };
+        pending.push(structuredClone(next));
+        return next;
+      },
+      async list() { return structuredClone(pending); },
+      async cache() { return { cached: true }; },
+    },
+    async send(_key, change) {
+      sent.push(change.id);
+      return { ...applyLibraryChange(central, change), status: 409, currentRevision: 2 };
+    },
+  });
+  let client = open();
+  const save = (second, title = rename.title) =>
+    client.save(key, text(drill), text(editor("first", second).edit(drill, { title })));
+  await client.observe(key, text(drill), 1);
+  expect(await save(1)).toMatchObject({ conflict: true, locallySaved: true, centrallySaved: false });
+  const retained = structuredClone(pending);
+  expect(retained[0].change.records[0].after).toEqual(rename);
+  expect(await save(3)).toMatchObject({ saved: false, conflict: true, locallySaved: true });
+  await client.observe(key, central, 2);
+  await Promise.all([save(4), save(5)]);
+  client = open();
+  await client.observe(key, central, 2);
+  expect(await save(6)).toMatchObject({ saved: false, conflict: true, centrallySaved: false, value: central });
+  expect(sent).toEqual([retained[0].change.id]);
+  expect(pending).toEqual(retained);
+  expect(signals).toEqual(new Set([sent[0] + "/false"]));
+  // A different edit breaks the repeat chain, even when later clicking the original again.
+  await save(7, "Different draft");
+  await save(8);
+  expect(sent).toHaveLength(3);
+  expect(pending.map(row => row.change.records[0].after.title)).toEqual([rename.title, "Different draft", rename.title]);
+  expect(pending[0]).toEqual(retained[0]);
+});
+
+test("retry equivalence requires a proven predecessor, actor, snapshot and identical work", () => {
+  const edit = changeFor(rename);
+  const again = editor("first", 4).edit(drill, { title: rename.title });
+  const retry = createLibraryChange(key, [drill], [again], "retry", optIn);
+  expect(again.versions[0].id).not.toBe(rename.versions[0].id);
+  expect(again.updatedAt).not.toBe(rename.updatedAt);
+  expect(sameLibraryEditAttempt(edit, retry)).toBe(true);
+  expect(sameLibraryEditAttempt(createLibraryChange(key, [drill], [rename], "legacy"), retry)).toBe(true);
+  const before = { ...drill, updatedAt: rename.updatedAt };
+  const prior = editor("owner", 1).edit(drill, { objective: "Old goal" });
+  const later = editor("first", 5).edit(prior, { title: rename.title });
+  const altered = { ...later.versions[1], createdBy: "other" };
+  expect(sameLibraryEditAttempt(changeFor(later, prior),
+    changeFor({ ...later, versions: [later.versions[0], altered] }, prior))).toBe(false);
+  for (const other of [
+    changeFor(editor("other", 4).edit(drill, { title: rename.title })),
+    changeFor(editor("first", 4).edit(drill, { title: rename.title, objective: "different" })),
+    changeFor(editor("first", 4).edit(before, { title: rename.title }), before),
+    changeFor({ ...again, reviewNotes: [] }), changeFor({ ...again, tacticalFrames: [] }),
+    changeFor({ ...again, updatedAt: "unknown" }), changeFor({ ...again, archivedAt: again.updatedAt }),
+    changeFor({ ...again, versions: [{ ...again.versions[0], reason: "Restored" }] }),
+    changeFor({ ...again, versions: [{ ...again.versions[0], createdBy: "other" }] }),
+    { ...retry, key: folders }, { ...retry, records: [...retry.records, ...retry.records] },
+  ]) expect(sameLibraryEditAttempt(edit, other)).toBe(false);
+});
 
 test("two ordinary editor actions merge in either order and both receipts replay without new versions", () => {
   for (const [peer, mine] of [[rename, duration], [duration, rename]]) {

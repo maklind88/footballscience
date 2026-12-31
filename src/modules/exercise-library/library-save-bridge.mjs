@@ -15,9 +15,9 @@ export function createLibrarySaveBridge({ win, getScope, isDevelopment, canWrite
     onConflict: (expected, changeId, resolved) => import("../../core/staff-incidents.mjs")
       .then(module => module.recordLibraryConflict(win, expected, changeId, resolved)),
     canWrite: key => handles(key) && canWrite(key),
-    send: (key, change, revision, expected, journaled) => expected === getScope()
+    send: (key, change, revision, expected, journaled, canRetry) => expected === getScope()
       ? syncKey(key, "", { libraryChange: change, baseRevision: revision, libraryJournaled: journaled,
-          libraryFieldMerge: change.fieldMerge === 1 })
+          libraryFieldMerge: change.fieldMerge === 1, libraryCanRetry: canRetry })
       : Promise.resolve({ ok: false, staleContext: true }),
     onState(key, state) {
       const scope = getScope();

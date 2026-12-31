@@ -59,6 +59,8 @@ export function validIncidentEvent(row) {
   // Transition only. The persisted schema stays readable by existing clients.
   if (row.status === "resolved") return row.source === "exercise-library" && row.diagnosis === "conflict" &&
     fields(row, ["eventId", "source", "diagnosis", "status"]);
+  if (row.evidence === "record-409") return row.source === "exercise-library" && row.diagnosis === "conflict" &&
+    row.status === "attention" && fields(row, ["eventId", "source", "diagnosis", "status", "evidence"]);
   return row.status !== "closed" && validDetails(row, ["eventId"]);
 }
 

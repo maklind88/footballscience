@@ -19,6 +19,15 @@ function caseReference(row) {
   return "#" + esc(row.id.slice(0, 8).toUpperCase());
 }
 
+function isLibraryConflict(row) {
+  return row.source === "exercise-library" && row.diagnosis === "conflict";
+}
+
+function caseLabel(row) {
+  if (!isLibraryConflict(row) || row.status !== "attention") return caseReference(row);
+  return caseReference(row) + (row.libraryRejected ? " · Write conflict" : " · Version review");
+}
+
 function handleButton(row) {
   return `<button type="button" data-incident-handle="${esc(row.id)}"
     title="Mark ${caseReference(row)} as handled" aria-label="Mark handled ${caseReference(row)}">Mark handled</button>`;
@@ -30,12 +39,11 @@ function groupCases(rows) {
   const groups = new Map();
   for (const row of rows) {
     const key = row.status === "attention" ? [row.source, row.diagnosis].join("/") : row.id;
-    if (!groups.has(key)) groups.set(key, { key, first: row, others: [], peak: row.occurrences });
-    else {
-      const group = groups.get(key);
-      group.peak = Math.max(group.peak, row.occurrences);
-      group.others.push(row);
-    }
+    if (!groups.has(key)) groups.set(key, { key, first: row, others: [], peak: 0, rejected: 0 });
+    const group = groups.get(key);
+    if (group.first !== row) group.others.push(row);
+    if (row.libraryRejected) group.rejected++;
+    if (!isLibraryConflict(row) || row.libraryRejected) group.peak = Math.max(group.peak, row.occurrences);
   }
   return Array.from(groups.values());
 }
@@ -45,7 +53,7 @@ function relatedCases({ key, others }, expanded, limit = pageSize) {
   const cases = others.slice(0, limit).map(row => `
     <div data-incident-case="${esc(row.id)}">
       <time datetime="${esc(row.updatedAt)}">${esc(dateFormat.format(new Date(row.updatedAt)))}</time>
-      <span>${caseReference(row)} · ${priorities[row.priority]}</span>
+      <span>${caseLabel(row)} · ${priorities[row.priority]}</span>
       ${handleButton(row)}
     </div>`).join("");
   return `<details data-incident-related="${esc(key)}"${expanded ? " open" : ""}>
@@ -55,34 +63,40 @@ function relatedCases({ key, others }, expanded, limit = pageSize) {
   </details>`;
 }
 
-function caseDetail(row) {
+function caseDetail(row, reviews) {
   if (row.status === "closed") {
-    return row.source === "exercise-library" && row.diagnosis === "conflict"
+    return isLibraryConflict(row)
       ? "Review completed or marked handled." : "Marked handled by an administrator.";
   }
+  if (reviews) return "Review reports can repeat the same edit. Compare the local and team versions on the original device.";
   return row.status === "recovered" ? incidentRecoveries[row.recovery] : incidentAdvice[row.diagnosis];
 }
 
 function rowMarkup(group, expanded, limit) {
   const row = group.first;
   const open = row.status === "attention" ? group.others.length + 1 : 0;
+  const library = open > 0 && isLibraryConflict(row);
+  const reviews = library ? open - group.rejected : 0;
+  const title = library && !group.rejected ? "Review saved versions" : incidentDiagnoses[row.diagnosis];
   return `<article data-incident-row="${esc(row.id)}" data-priority="${esc(row.priority)}" data-technical="${row.technical}">
     <div class="incident-meta">
       <strong>${esc(incidentSources[row.source])}</strong>
       <time datetime="${esc(row.updatedAt)}">${esc(dateFormat.format(new Date(row.updatedAt)))}</time>
-      <span>${caseReference(row)}</span>
+      <span>${caseLabel(row)}</span>
     </div>
     <div class="incident-detail">
       <div class="incident-priority">
         <strong>${priorities[row.priority]}</strong>
         ${row.technical ? "<span>Technical action required</span>" : ""}
       </div>
-      <h3>${esc(incidentDiagnoses[row.diagnosis])}</h3>
+      <h3>${esc(title)}</h3>
       ${open || group.peak > 1 ? `<div class="incident-counts">
         ${open ? `<span>${open} open ${open === 1 ? "report" : "reports"}</span>` : ""}
-        ${group.peak > 1 ? `<span data-incident-occurrences>Peak of ${group.peak} cases within 1h</span>` : ""}
+        ${library ? `<span>${group.rejected} reported write ${group.rejected === 1 ? "conflict" : "conflicts"}</span>
+          <span>${reviews} review ${reviews === 1 ? "report" : "reports"}</span>` : ""}
+        ${group.peak > 1 ? `<span data-incident-occurrences>Peak of ${group.peak} ${library ? "write conflicts" : "cases"} within 1h</span>` : ""}
       </div>` : ""}
-      <p>${esc(caseDetail(row))}</p>
+      <p>${esc(caseDetail(row, reviews))}</p>
     </div>
     ${row.status === "attention" ? handleButton(row) : ""}
     ${relatedCases(group, expanded, limit)}

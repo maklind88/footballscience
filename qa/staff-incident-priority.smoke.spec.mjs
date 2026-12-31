@@ -111,7 +111,8 @@ test("Exercise Library shows one open group across priorities and separates open
       rows.find(row => row.id === body.id).status = "closed";
       return route.fulfill({ json: { ok: true } });
     }
-    return route.fulfill({ json: { ok: true, incidents: rows } });
+    const libraryRejections = rows.filter(row => row.status === "attention").map(row => row.id);
+    return route.fulfill({ json: { ok: true, incidents: rows, libraryRejections } });
   });
   await page.setViewportSize({ width: 1165, height: 764 });
   await page.goto("/?workspace=admin&incidents=1", { waitUntil: "domcontentloaded" });
@@ -123,11 +124,14 @@ test("Exercise Library shows one open group across priorities and separates open
   await expect(group).toHaveAttribute("data-priority", "critical");
   await expect(group).toHaveAttribute("data-incident-row", rows[10].id);
   await expect(group).toContainText("14 open reports");
-  await expect(group).toContainText("Peak of 10 cases within 1h");
+  await expect(group).toContainText("14 reported write conflicts");
+  await expect(group).toContainText("0 review reports");
+  await expect(group).toContainText("Peak of 10 write conflicts within 1h");
   await panel.screenshot({ path: info.outputPath("one-library-group.png") });
   await group.locator("summary").click();
   const cases = group.locator("[data-incident-case]");
   await expect(cases).toHaveCount(13);
+  await expect(cases.filter({ hasText: "Write conflict" })).toHaveCount(13);
   await expect(cases.filter({ hasText: "High" })).toHaveCount(3);
   expect(await group.locator("[data-incident-handle]").evaluateAll(buttons =>
     buttons.map(button => button.dataset.incidentHandle).sort())).toEqual(rows.map(row => row.id).sort());
@@ -138,7 +142,8 @@ test("Exercise Library shows one open group across priorities and separates open
   await action.focus();
   await action.press("Enter");
   await expect(group).toContainText("13 open reports");
-  await expect(group).toContainText("Peak of 10 cases within 1h");
+  await expect(group).toContainText("13 reported write conflicts");
+  await expect(group).toContainText("Peak of 10 write conflicts within 1h");
   await expect(group.locator("summary")).toBeFocused();
   await expect(cases.first()).toBeVisible();
   expect(patches).toEqual([{ id: last.id }]);
@@ -146,4 +151,78 @@ test("Exercise Library shows one open group across priorities and separates open
   await expect(group).toHaveAttribute("data-incident-row", last.id);
   await expect(group).toContainText("Review completed or marked handled.");
   await expect(group).not.toContainText("open reports");
+});
+
+test("Exercise Library keeps legacy and repeated review reports actionable and counts only confirmed rejections toward priority", async ({ page, baseURL }, info) => {
+  await prepareIncidents(page, baseURL);
+  const report = (i, hour) => {
+    const time = new Date(Date.UTC(2026, 11, 31, hour, i)).toISOString();
+    return { id: i.toString(16).padStart(8, "0").padEnd(64, "0"), createdAt: time, updatedAt: time,
+      source: "exercise-library", diagnosis: "conflict", status: "attention" };
+  };
+  const rows = Array.from({ length: 17 }, (_, i) => report(i + 1, 1));
+  const patches = [];
+  let libraryRejections;
+  await page.route("**/api/support-reports**", route => {
+    const request = route.request(), query = new URL(request.url()).searchParams.get("incidents");
+    if (query === "summary") return route.fulfill({ json: { ok: true, count: libraryRejections?.length >= 3 ? 1 : 0, critical: 0 } });
+    if (query !== "1") return route.fulfill({ json: { ok: true, reports: [] } });
+    if (request.method() === "PATCH") {
+      const body = request.postDataJSON();
+      patches.push(body);
+      rows.find(row => row.id === body.id).status = "closed";
+      libraryRejections = libraryRejections.filter(id => id !== body.id);
+    }
+    return route.fulfill({ json: { ok: true, incidents: rows, libraryRejections } });
+  });
+  await page.setViewportSize({ width: 1165, height: 764 });
+  await page.goto("/?workspace=admin&incidents=1", { waitUntil: "domcontentloaded" });
+  await waitForStorageHealthApp(page);
+  const panel = page.locator(".staff-incident-center");
+  const group = panel.locator("[data-incident-row]");
+  const cases = group.locator("[data-incident-case]");
+  const refresh = panel.locator("[data-incident-refresh]");
+  const checkReviews = async count => {
+    await expect(group).toHaveCount(1);
+    await expect(group).toContainText(count + " open reports");
+    await expect(group).toContainText(count + " review reports");
+    await expect(group).toContainText("0 reported write conflicts");
+    await expect(group).toHaveAttribute("data-priority", "normal");
+    await expect(group).toHaveAttribute("data-technical", "false");
+    await expect(group.locator("h3")).toHaveText("Review saved versions");
+    await expect(group.locator("[data-incident-occurrences]")).toHaveCount(0);
+    await expect(group).not.toContainText("Technical action required");
+    await expect(group.locator(".incident-meta")).toContainText("Version review");
+    await expect(group.locator("[data-incident-handle]")).toHaveCount(count);
+  };
+  await checkReviews(17); // An older response has no rejection evidence.
+  rows.push(...Array.from({ length: 6 }, (_, i) => report(i + 18, 4)));
+  libraryRejections = [];
+  await refresh.click();
+  await checkReviews(23);
+  await panel.screenshot({ path: info.outputPath("library-reviews.png") });
+  await group.locator("summary").click();
+  await expect(cases.filter({ hasText: "Version review" })).toHaveCount(22);
+
+  // The six new reviews are within the same hour as three rejected saves.
+  const rejected = Array.from({ length: 3 }, (_, i) => report(i + 24, 4));
+  rows.push(...rejected);
+  libraryRejections = rejected.map(row => row.id);
+  await refresh.click();
+  await expect(group).toContainText("26 open reports");
+  await expect(group).toHaveAttribute("data-priority", "high");
+  await expect(group.locator(".incident-meta")).toContainText("Write conflict");
+  await expect(group).toContainText("23 review reports");
+  await expect(group).toContainText("3 reported write conflicts");
+  await expect(group.locator("[data-incident-occurrences]")).toHaveText("Peak of 3 write conflicts within 1h");
+  await expect(cases.filter({ hasText: "Write conflict" })).toHaveCount(2);
+  await expect(cases.filter({ hasText: "Version review" })).toHaveCount(23);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const review = rows[0].id;
+  await group.locator('[data-incident-handle="' + review + '"]').click();
+  await expect(group).toContainText("22 review reports");
+  await expect(group).toHaveAttribute("data-priority", "high");
+  await expect(group).toContainText("3 reported write conflicts");
+  expect(patches).toEqual([{ id: review }]);
 });

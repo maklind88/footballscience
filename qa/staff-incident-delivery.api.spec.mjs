@@ -106,6 +106,18 @@ function client() {
   return { win, events, listeners, timers, next };
 }
 
+test("generic library failures share the ordinary cooldown, independent of rejected operations", async () => {
+  const h = client();
+  for (let i = 0; i < 10; i++) recordIncident(h.win, "scope", "football-session-exercise-library-v1", "conflict");
+  await h.next(); await h.next();
+  expect(h.events).toHaveLength(1);
+  expect(h.events[0].event).not.toHaveProperty("evidence");
+  await recordLibraryConflict(h.win, "scope", randomUUID());
+  await h.next();
+  expect(h.events).toHaveLength(2);
+  expect(h.events[1].event.evidence).toBe("record-409");
+});
+
 test("ten fresh windows report one opaque library ID while independent edits and resolutions get through", async () => {
   const id = randomUUID(), other = randomUUID(), ids = new Set();
   for (let i = 0; i < 10; i++) {
@@ -114,14 +126,14 @@ test("ten fresh windows report one opaque library ID while independent edits and
     await h.next(); await h.next(); await h.next();
     expect(h.events).toHaveLength(2);
     const e = h.events[0].event;
-    expect(e).toEqual({ source: "exercise-library", diagnosis: "conflict", status: "attention", eventId: expect.any(String) });
+    expect(e).toEqual({ source: "exercise-library", diagnosis: "conflict", status: "attention", eventId: expect.any(String), evidence: "record-409" });
     expect(JSON.stringify(h.events)).not.toContain(id);
     expect(e.eventId).not.toBe(h.events[1].event.eventId);
     ids.add(e.eventId);
     await recordLibraryConflict(h.win, "scope", id, true);
     await recordLibraryConflict(h.win, "scope", id);
     await h.next();
-    expect(h.events[2].event).toEqual({ ...e, status: "resolved" });
+    expect(h.events[2].event).toEqual({ eventId: e.eventId, source: e.source, diagnosis: e.diagnosis, status: "resolved" });
   }
   expect(ids.size).toBe(1);
   const h = client();

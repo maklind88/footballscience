@@ -1,4 +1,5 @@
 const { isUuid } = require("./leaderboard-contract.js");
+const { projectLeadershipCoach } = require("./idp-leadership-coach.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
 const { resolvePerformanceTeam, readPerformanceRoster } = require("./performance-load-sources.js");
@@ -51,7 +52,7 @@ async function leadershipDashboard(actor, players, deps = {}) {
       byPlayer.get(playerId).push(goal);
     }
     for (const row of players) row.leadershipGoals = byPlayer.get(row.profile?.player_id) ?? [];
-    return { canManageLeadership: true, leadershipCoach: data.coach ?? null };
+    return { canManageLeadership: true, leadershipCoach: projectLeadershipCoach(data.coach) };
   } catch {
     // Unavailable optional data cannot disable the primary IDP view or grant access.
     return {};
@@ -79,7 +80,7 @@ async function saveLeadershipGoal(actor, input, deps = {}) {
     if (!saved) return denied;
     if (saved.state === "no-profile") return fail(409,"Create the player’s IDP profile first.");
     if (saved.state === "unlinked") return fail(409,"Link the player to FS Player before sharing.");
-    if (saved.state === "no-coach") return fail(409,"An active Head of Leadership is required to share.");
+    if (saved.state === "no-coach") return fail(409,"An active leadership coach is required to share.");
     if (saved.state === "focus-not-shared") return fail(409,"Share the linked focus before this goal.");
     if (saved.state === "conflict") return fail(409,"This assignment changed. Refresh before editing.");
     if (saved.state !== "saved" || !isUuid(saved.goal?.id) || (input.id && saved.goal.id !== input.id)

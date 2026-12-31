@@ -1,4 +1,5 @@
 const { isUuid } = require("./leaderboard-contract.js");
+const { projectLeadershipCoach } = require("./idp-leadership-coach.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 const { resolvePerformanceTeam } = require("./performance-load-sources.js");
 const { resolvePlatformActorScope } = require("./platform-identity.js");
@@ -175,12 +176,10 @@ function projectSharingRecords(value, focusIds, kind) {
       ? { dueOn: /^\d{4}-\d{2}-\d{2}$/.test(item.dueOn || "") ? item.dueOn : null, isLeadership: item.isLeadership === true }
       : { observedAt: boundedText(item.observedAt, 40) };
     if (details.isLeadership) {
-      const coach = boundedText(item.leadershipCoach?.name,180);
+      const coach = projectLeadershipCoach(item.leadershipCoach);
       const creator = boundedText(item.assignedBy?.name,180);
       const prompt = boundedText(item.reflectionPrompt,400);
-      if (coach && !coach.includes("@") && item.leadershipCoach.role === "Head of Leadership") {
-        details.leadershipCoach = { name:coach, role:item.leadershipCoach.role };
-      }
+      if (coach) details.leadershipCoach = coach;
       if (creator && !creator.includes("@")) details.assignedBy = { name:creator };
       if (prompt) details.reflectionPrompt = prompt;
     }

@@ -60,6 +60,25 @@ test("Only a verified head can see assignments and save to active players", asyn
   assert.equal((await saveLeadershipGoal(actor,input,{ ...deps,readScope:async () => ({ ok:true,actor:{ id:goal.id } }) })).status,403);
 });
 
+test("Grant's public title matches in the staff board and FS Player without changing the access role", async () => {
+  const assigned = Object.freeze({ ...coach, name: "Grant Barge", userId: id });
+  const expected = { name: assigned.name, role: "Senior Director of Leadership" };
+  const dashboard = await leadershipDashboard(actor, [], {
+    ...deps,
+    rpc: (op, args) => op === "read_idp_leadership_dashboard" ? { coach: assigned, goals: [] } : deps.rpc(op, args),
+  });
+  const playerCoach = leadershipCoach => projectIdpPlayerSharing({ goals: [{
+    ...input, ...goal, focusId: null, publishedAt: "2026-12-28T10:00:00Z", isLeadership: true, leadershipCoach,
+  }] }).goals[0].leadershipCoach;
+  assert.deepEqual(dashboard.leadershipCoach, expected);
+  assert.deepEqual(playerCoach(assigned), expected);
+  assert.equal(assigned.role, "Head of Leadership");
+  assert.equal(playerCoach({ ...assigned, name: "Grant Barge Jr" }).role, coach.role);
+  assert.equal(playerCoach({ ...assigned, role: "Other" }), undefined);
+  assert.equal(playerCoach({ ...assigned, name: "private@example.com" }), undefined);
+  assert.equal(playerCoach(null), undefined);
+});
+
 test("Expose attribution and question only for Leadership. Never expose account identifiers", () => {
   const createdAt = "2026-12-28T10:00:00Z";
   const shared = { ...input,...goal,focusId:null,publishedAt:createdAt,

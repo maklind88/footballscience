@@ -30,6 +30,17 @@ test("Use the exercise context for duels and respect a coach's explicit conditio
   expect(suggestObservation({ principle: "Air Gate" }).criterion).toContain("onside");
 });
 
+test("Movement after a pass, the passing foot and the first touch each get their own cue", () => {
+  const exercise = "Technical & Passing";
+  const block = { coaching: "Stay playable, pass to the away foot, first touch with direction, move immediately after passing to offer support." };
+  const yes = principle => suggestObservation({ exercise, block, principle }).criterion;
+  expect(yes("Pass n’ Move")).toContain("move immediately after passing");
+  expect(yes("Pass n’ Move")).not.toContain("away foot");
+  expect(yes("Passing to away foot")).toContain("pass to the away foot");
+  expect(yes("Directional first touch")).toContain("first touch with direction");
+  expect(yes("Split / Double")).not.toContain("Cue:");
+});
+
 test("Suggestions fit the assignment fields, including custom principles and long session titles", () => {
   const exercise = "x".repeat(120);
   const catalog = [periodizationTeamPrinciplesBySubPhase, periodizationMiniGamePrinciplesBySubPhase];

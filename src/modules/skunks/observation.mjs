@@ -174,17 +174,23 @@ function normalized(text) {
 }
 
 function cueFor(coaching, principle, pattern) {
-  const keywords = (normalized(principle).match(/[a-z]{4,}/g) || [])
-    .filter(word => !["with", "from", "into", "when", "before", "after", "ball", "player", "play"].includes(word));
+  const action = normalized(principle);
   const cues = coaching.split(/[\n;!?\u2022]+|(?<!\bNo)\.(?:\s+|$)|,\s+(?![^()]*\))/i)
     .map(s => s.trim().replace(/^[-*]\s*/, "")).filter(s => s.length >= 5 && s.length <= 130);
-  const related = cues.find(s => normalized(s).includes(normalized(principle))) ||
-    cues.find(s => pattern?.test(normalized(s))) ||
-    cues.find(s => keywords.some(key => normalized(s).includes(key)));
-  if (related) return related;
-  if (/open body shape/.test(normalized(principle))) return cues.find(s => /hips open|open.*hips|side.on|see.*options/i.test(s)) || "";
-  if (/pass.*move/.test(normalized(principle))) return cues.find(s => /stay playable|offer.*return|move after/i.test(s)) || "";
-  return !pattern && cues.length === 1 ? cues[0] : "";
+  const direct = cues.find(s => normalized(s).includes(action)) || cues.find(s => pattern?.test(normalized(s)));
+  if (direct) return direct;
+  // A shared word like "pass" must not attach a delivery cue to an off-ball run.
+  if (/pass.*move|play n go/.test(action)) {
+    return cues.find(s => /mov(e|ing).*after.*(pass|releas)|after.*(pass|releas).*mov/i.test(s)) ||
+      cues.find(s => /stay playable|offer.*return/i.test(s)) || "";
+  }
+  if (/open body shape/.test(action)) return cues.find(s => /hips open|open.*hips|side.on|see.*options/i.test(s)) || "";
+  if (/\blrt\b/.test(action)) return cues.find(s => /multiple options|three (passing )?lanes/i.test(s)) || "";
+  if (pattern) return "";
+  const keywords = (action.match(/[a-z]{4,}/g) || [])
+    .filter(word => !["with", "from", "into", "when", "before", "after", "ball", "player", "play", "pass"].includes(word));
+  return cues.find(s => keywords.some(key => normalized(s).split(/\s+/).includes(key))) ||
+    (cues.length === 1 ? cues[0] : "");
 }
 
 function fallback(principle, context, cue) {

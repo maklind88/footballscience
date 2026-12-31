@@ -8,27 +8,72 @@ const filters = [
 ];
 const pageSize = 25;
 const refreshMs = 60000;
+const priorities = { critical: "Critical", high: "High", normal: "Normal", low: "Low" };
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
 
-function rowMarkup(row, labels) {
+function caseReference(row) {
+  return "#" + esc(row.id.slice(0, 8).toUpperCase());
+}
+
+function handleButton(row) {
+  return `<button type="button" data-incident-handle="${esc(row.id)}"
+    title="Mark ${caseReference(row)} as handled" aria-label="Mark handled ${caseReference(row)}">Mark handled</button>`;
+}
+
+// Collapse identical open issues without combining updates or acknowledgements.
+function groupCases(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = row.status === "attention" ? [row.source, row.diagnosis, row.priority].join("/") : row.id;
+    if (!groups.has(key)) groups.set(key, { key, first: row, others: [], peak: row.occurrences });
+    else {
+      const group = groups.get(key);
+      group.peak = Math.max(group.peak, row.occurrences);
+      group.others.push(row);
+    }
+  }
+  return Array.from(groups.values());
+}
+
+function relatedCases({ key, others }, expanded, limit = pageSize) {
+  if (!others.length) return "";
+  const cases = others.slice(0, limit).map(row => `
+    <div data-incident-case="${esc(row.id)}">
+      <time datetime="${esc(row.updatedAt)}">${esc(dateFormat.format(new Date(row.updatedAt)))}</time>
+      <span>${caseReference(row)}</span>
+      ${handleButton(row)}
+    </div>`).join("");
+  return `<details data-incident-related="${esc(key)}"${expanded ? " open" : ""}>
+    <summary>${others.length} other open ${others.length === 1 ? "case" : "cases"}</summary>
+    ${cases}
+    ${others.length > limit ? `<button type="button" data-more-cases="${esc(key)}">Show more cases</button>` : ""}
+  </details>`;
+}
+
+function rowMarkup(group, labels, expanded, limit) {
+  const row = group.first;
   const { incidentSources, incidentDiagnoses, incidentAdvice, incidentRecoveries } = labels;
-  const reference = "#" + esc(row.id.slice(0, 8).toUpperCase());
   const detail = row.status === "closed" ? "Marked handled by an administrator."
     : row.status === "recovered" ? incidentRecoveries[row.recovery] : incidentAdvice[row.diagnosis];
-  return `<article data-incident-row="${esc(row.id)}">
+  return `<article data-incident-row="${esc(row.id)}" data-priority="${esc(row.priority)}" data-technical="${row.technical}">
     <div class="incident-meta">
       <strong>${esc(incidentSources[row.source])}</strong>
       <time datetime="${esc(row.updatedAt)}">${esc(dateFormat.format(new Date(row.updatedAt)))}</time>
-      <span>${reference}</span>
+      <span>${caseReference(row)}</span>
     </div>
     <div class="incident-detail">
+      <div class="incident-priority">
+        <strong>${priorities[row.priority]}</strong>
+        ${row.technical ? "<span>Technical action required</span>" : ""}
+        ${group.peak > 1 ? `<span data-incident-occurrences>${group.peak} cases within 1h</span>` : ""}
+      </div>
       <h3>${esc(incidentDiagnoses[row.diagnosis])}</h3>
       <p>${esc(detail)}</p>
     </div>
-    ${row.status === "attention" ? `<button type="button" data-incident-handle="${esc(row.id)}"
-      title="Mark ${reference} as handled">Mark handled</button>` : ""}
+    ${row.status === "attention" ? handleButton(row) : ""}
+    ${relatedCases(group, expanded, limit)}
   </article>`;
 }
 
@@ -40,19 +85,26 @@ function renderList(state) {
     button.querySelector("span").textContent = rows
       ? rows.filter(row => row.status === button.dataset.incidentFilter).length : "–";
   }
-  const visible = rows?.filter(row => row.status === filter) || [];
+  const visible = groupCases(rows?.filter(row => row.status === filter) || []);
   const list = root.querySelector("[data-incident-list]");
+  const expanded = new Set(Array.from(list.querySelectorAll("details[open]"), item => item.dataset.incidentRelated));
   const more = root.querySelector("[data-incident-more]");
   const focus = root.ownerDocument.activeElement;
+  const focusedGroup = focus?.closest("[data-incident-related]")?.dataset.incidentRelated;
   const handle = focus?.dataset?.incidentHandle;
   const title = filters.find(([id]) => id === filter);
   list.setAttribute("aria-label", title[1]);
-  list.innerHTML = visible.length ? visible.slice(0, state.limit).map(row => rowMarkup(row, state.labels)).join("")
+  list.innerHTML = visible.length ? visible.slice(0, state.limit).map(group =>
+    rowMarkup(group, state.labels, expanded.has(group.key), state.caseLimits.get(group.key))).join("")
     : rows ? `<p class="incident-empty">${title[2]}</p>` : "";
   more.hidden = visible.length <= state.limit;
-  if (handle && focus && !focus.isConnected) {
-    (Array.from(list.querySelectorAll("[data-incident-handle]")).find(button =>
-      button.dataset.incidentHandle === handle) || active).focus({ preventScroll: true });
+  if ((handle || focusedGroup) && !focus.isConnected) {
+    const group = Array.from(list.querySelectorAll("details")).find(item => item.dataset.incidentRelated === focusedGroup);
+    const button = handle && Array.from(list.querySelectorAll("[data-incident-handle]")).find(item =>
+      item.dataset.incidentHandle === handle);
+    if (button?.closest("details")) button.closest("details").open = true;
+    const next = button || (focus.dataset.moreCases && group?.querySelector("[data-more-cases]"));
+    (next || group?.querySelector("summary") || active).focus({ preventScroll: true });
   }
   if (focus === more && more.hidden) active.focus({ preventScroll: true });
 }
@@ -61,23 +113,26 @@ async function refresh(state, id) {
   if (state.busy || !state.current() || state.root.ownerDocument.hidden) return;
   const { root } = state;
   state.busy = true;
+  state.pending = false;
   root.setAttribute("aria-busy", "true");
   const status = root.querySelector("[role=status]");
   status.textContent = id ? "Updating…" : "Checking incidents…";
   let marked = false;
   try {
-    const [labels, { requestIncidents }] = await Promise.all([
+    const [labels, { requestIncidents }, { prioritizeIncidents }] = await Promise.all([
       import("../../core/staff-incident-contract.mjs"), import("../../core/staff-incidents.mjs"),
+      import("../../core/staff-incident-priority.mjs"),
     ]);
     if (!state.current()) return;
     if (id) {
       marked = await requestIncidents(state.win, state.current, id);
       if (!state.current()) return;
       if (!marked) throw new Error();
+      state.win.dispatchEvent(new state.win.CustomEvent("staff:incident-update"));
     }
     const rows = await requestIncidents(state.win, state.current);
     if (!state.current()) return;
-    const sorted = rows.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const sorted = prioritizeIncidents(rows);
     if (JSON.stringify(sorted) !== JSON.stringify(state.rows)) {
       state.labels = labels;
       state.rows = sorted;
@@ -97,12 +152,36 @@ async function refresh(state, id) {
   } finally {
     state.busy = false;
     root.removeAttribute("aria-busy");
+    root.querySelector(".incident-alerts").hidden = !state.rows;
+    if (state.pending && state.current()) void refresh(state);
+  }
+}
+
+async function sendTest(state, button) {
+  if (button.disabled || !state.rows || !state.current()) return;
+  const result = state.root.querySelector("[data-incident-test-result]");
+  button.disabled = true;
+  result.textContent = "Sending to your support Mac…";
+  try {
+    const { testIncidentAlert } = await import("../../core/staff-incidents.mjs");
+    if (!state.current()) return;
+    const reply = await testIncidentAlert(state.win, state.current);
+    if (!state.current()) return;
+    result.textContent = {
+      accepted: "Apple accepted the test. Check Notification Center on your Mac.",
+      disabled: "Enable Mac notifications under Support reports in the Staff app.",
+      "already-received": "A test was already requested. Check Notification Center on your Mac.",
+    }[reply] || "Mac notification not confirmed.";
+  } catch {
+    if (state.current()) result.textContent = "Could not confirm the test alert.";
+  } finally {
+    button.disabled = false;
   }
 }
 
 function createView(win, current) {
   const root = win.document.createElement("div");
-  const state = { win, root, current, filter: "attention", limit: pageSize };
+  const state = { win, root, current, filter: "attention", limit: pageSize, caseLimits: new Map() };
   root.className = "staff-incident-center";
   root.innerHTML = `
     <header class="admin-section-heading">
@@ -115,7 +194,11 @@ function createView(win, current) {
         ${label}<span>–</span></button>`).join("")}
     </div>
     <section data-incident-list></section>
-    <button type="button" data-incident-more hidden>Show more</button>`;
+    <button type="button" data-incident-more hidden>Show more</button>
+    <footer class="incident-alerts" hidden>
+      <span aria-live="polite" data-incident-test-result>Technical alerts go to the Mac set up for support.</span>
+      <button type="button" data-incident-test>Send test alert</button>
+    </footer>`;
   root.addEventListener("click", event => {
     if (!current()) return;
     const button = event.target.closest("button");
@@ -123,6 +206,13 @@ function createView(win, current) {
     if (button.hasAttribute("data-incident-filter")) {
       state.filter = button.dataset.incidentFilter;
       state.limit = pageSize;
+      state.caseLimits.clear();
+      renderList(state);
+    } else if (button.hasAttribute("data-incident-test")) {
+      void sendTest(state, button);
+    } else if (button.dataset.moreCases) {
+      const group = button.dataset.moreCases;
+      state.caseLimits.set(group, (state.caseLimits.get(group) || pageSize) + pageSize);
       renderList(state);
     } else if (button.hasAttribute("data-incident-more")) {
       state.limit += pageSize;
@@ -188,7 +278,7 @@ export function createAdminIncidents({ win = globalThis, ui = {} }) {
         if (!state?.current()) return update();
         void refresh(state);
       }, refreshMs);
-      if (!state.lastCheck || Date.now() - state.lastCheck >= refreshMs) void refresh(state);
+      if (state.pending || !state.lastCheck || Date.now() - state.lastCheck >= refreshMs) void refresh(state);
     }
   }
 
@@ -217,6 +307,12 @@ export function createAdminIncidents({ win = globalThis, ui = {} }) {
     if (visible() && focus?.isConnected) focus.focus({ preventScroll: true });
   }
 
+  win.navigator?.serviceWorker?.addEventListener?.("message", event => {
+    if (!state?.current() || !event.source || event.source !== win.navigator.serviceWorker.controller ||
+        event.data?.type !== "staff-incidents-changed") return;
+    state.pending = true;
+    void refresh(state);
+  });
   win.addEventListener?.("platform:user-change", update);
   win.addEventListener?.("pagehide", clear);
   win.addEventListener?.("pageshow", update);

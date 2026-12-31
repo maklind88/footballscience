@@ -87,6 +87,7 @@ const reminderCopy = new Map([
 ]);
 const bellPath = "/?workspace=home&staffNotices=1";
 const supportPath = bellPath + "&supportReport=";
+const incidentPath = "/?workspace=admin&incidents=1";
 
 function describeNotification(payload) {
   if (payload.schema === "footballscience-chat-push-v1") {
@@ -117,6 +118,17 @@ function describeNotification(payload) {
     };
   }
   if (payload.schema === "footballscience-staff-push-v1" && payload.kind === "reminder") {
+    if (payload.category === "incident" && ["high", "critical"].includes(payload.priority) &&
+        typeof payload.tag === "string" && /^footballscience-incident-[0-9a-f]{32}$/.test(payload.tag)) {
+      const priority = payload.priority === "critical" ? "Critical" : "High";
+      return {
+        title: payload.test === true ? "Football Science · 🔔 Incident test" : "Football Science · ⚠️ Incidents",
+        body: payload.test === true ? "Test alert received" : priority + " priority · Technical action needed",
+        icon: "/assets/pwa/icon-192.png",
+        tag: payload.tag,
+        data: { url: notificationUrl(incidentPath), incident: true },
+      };
+    }
     const category = reminderCopy.has(payload.category) ? payload.category : "reminder";
     const [topic, body] = reminderCopy.get(category) || ["🔔 Reminders", "New reminders and updates"];
     return {
@@ -170,7 +182,8 @@ async function displayPush(payload) {
         const url = new URL(page.url);
         if (page.visibilityState === "visible" && page.frameType !== "nested" &&
             url.origin === self.location.origin && ["/", "/index.html"].includes(url.pathname)) {
-          page.postMessage({ type: payload.kind === "support" ? "staff-support-changed" : "staff-notices-changed" });
+          page.postMessage({ type: notification.data.incident ? "staff-incidents-changed" :
+            payload.kind === "support" ? "staff-support-changed" : "staff-notices-changed" });
         }
       }
     } catch {}
@@ -185,6 +198,9 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = notificationUrl(event.notification.data?.url);
   event.waitUntil((async () => {
+    if (event.notification.data?.incident === true && targetUrl === self.location.origin + incidentPath) {
+      return self.clients.openWindow(targetUrl);
+    }
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const prefix = self.location.origin + supportPath;
     const report = targetUrl.startsWith(prefix) ? targetUrl.slice(prefix.length) : "";

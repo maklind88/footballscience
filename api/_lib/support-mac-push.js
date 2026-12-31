@@ -65,21 +65,42 @@ function createSupportPush({
     return next === device;
   }
 
-  async function notify({ ownerId, report }) {
-    if (!allowed(ownerId) || !configured() || !fingerprint(report?.id)) return "unavailable";
+  async function deliver(ownerId, topic, payload, stillCurrent) {
+    if (!allowed(ownerId) || !configured()) return "unavailable";
     const { device, revision } = await load(ownerId);
     if (!device) return "disabled";
     const target = await subscription(ownerId, device);
-    if (!target || !allowed(ownerId) || (await load(ownerId)).revision !== revision) return "unavailable";
-    const topic = report.id.slice(0, 32);
-    const payload = {
-      schema: "footballscience-staff-push-v1", kind: "support", tag: "footballscience-support-" + topic,
-      ...(report.issues[0] === "test" && { test: true }),
-    };
+    if (!target) return "unavailable";
+    const latest = await load(ownerId);
+    if (!allowed(ownerId) || latest.revision !== revision || latest.device !== device) return "unavailable";
+    if (stillCurrent !== undefined && (typeof stillCurrent !== "function" || await stillCurrent() !== true)) return "unavailable";
     const result = await send(target, payload, { topic, ttl: 3600 });
     return result?.statusCode >= 200 && result.statusCode < 300 ? "accepted" : "unavailable";
   }
-  return { preference, notify };
+
+  async function notify({ ownerId, report }) {
+    if (!fingerprint(report?.id)) return "unavailable";
+    const topic = report.id.slice(0, 32);
+    return deliver(ownerId, topic, {
+      schema: "footballscience-staff-push-v1", kind: "support", tag: "footballscience-support-" + topic,
+      ...(report.issues[0] === "test" && { test: true }),
+    });
+  }
+
+  async function notifyIncident({ ownerId, alert, stillCurrent } = {}) {
+    if (!fingerprint(alert?.id) || !["high", "critical"].includes(alert.priority) ||
+        (alert.test !== undefined && typeof alert.test !== "boolean")) return "unavailable";
+    const { id, priority, test } = alert;
+    const topic = createHash("sha256").update(JSON.stringify(["incident", id, priority, test === true]))
+      .digest("hex").slice(0, 32);
+    // Older workers open the Staff bell for unknown reminder categories.
+    // The incident and its technical details stay behind the owner check.
+    return deliver(ownerId, topic, {
+      schema: "footballscience-staff-push-v1", kind: "reminder", category: "incident",
+      tag: "footballscience-incident-" + topic, priority, ...(test === true && { test: true }),
+    }, stillCurrent).catch(() => "unavailable");
+  }
+  return { preference, notify, notifyIncident };
 }
 
 module.exports = { createSupportPush };

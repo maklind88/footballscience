@@ -99,7 +99,7 @@ function createSupportReportsHandler({
   readActor = getCurrentActor, readOwner = getRawAuthUserById,
   getOwnerId = () => process.env.PLATFORM_PREVIEW_OWNER_USER_ID?.trim().toLowerCase(),
   readRecord = readAppStateRecord, writeRecord = writeAppStateRecord,
-  preference = push.preference, notify = push.notify,
+  preference = push.preference, notify = push.notify, notifyIncident = push.notifyIncident,
 } = {}) {
   return async (req, res) => {
     sendCorsHeaders(res);
@@ -123,10 +123,20 @@ function createSupportReportsHandler({
       if (!uuid(ownerId)) return fail(503);
       const body = method === "GET" ? null : await parseJsonBody(req, { maxBytes: 1024 });
       if (incidents) {
-        if (params.get("incidents") !== "1" || params.size !== 1) return fail(400);
+        const summary = method === "GET" && params.get("incidents") === "summary";
+        if ((!summary && params.get("incidents") !== "1") || params.size !== 1) return fail(400);
+        const ownerActive = async () => activeOwner(await readOwner(ownerId), ownerId);
+        if (method === "POST" && body && Object.hasOwn(body, "testAlert")) {
+          if (!isOwner(actor) || actor.id !== ownerId) return fail(403, "Owner required.");
+          if (Object.keys(body).length !== 1 || !uuid(body.testAlert)) return fail(400);
+          if (!await ownerActive()) return fail(503);
+          // An explicit test never creates a fake incident or consumes the real alert budget.
+          const id = createHash("sha256").update("test:" + ownerId + ":" + body.testAlert).digest("hex");
+          const sent = await notifyIncident({ ownerId, alert: { id, priority: "high", test: true }, stillCurrent: ownerActive });
+          return sendJson(res, 200, { ok: true, macPush: ["accepted", "disabled"].includes(sent) ? sent : "unavailable" });
+        }
         const result = await handleIncidentRequest({
-          ownerId, actor, method, body, readRecord, writeRecord,
-          ownerActive: async () => activeOwner(await readOwner(ownerId), ownerId),
+          ownerId, actor, method, body, readRecord, writeRecord, summary, notifyIncident, ownerActive,
         });
         return result.ok ? sendJson(res, 200, result) : fail(result.status);
       }

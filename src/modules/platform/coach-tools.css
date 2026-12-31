@@ -115,6 +115,22 @@
   .coach-tools-dialog[open] { margin: .35rem auto; max-height: calc(100dvh - .7rem); padding: .6rem; gap: .25rem; }
 }
 
+.coach-tools-dialog .staff-incident-alert:not([hidden]) {
+  display: block;
+  padding: .75rem;
+  margin-block: .5rem;
+  border-radius: .65rem;
+  font-size: .9rem;
+  line-height: 1.4;
+  font-weight: 600;
+  text-underline-offset: .2rem;
+  background: var(--fs-accent-soft);
+  color: var(--fs-control-action);
+}
+.coach-tools-dialog .staff-incident-alert[data-critical] {
+  color: var(--fs-text-strong);
+  border-inline-start: 3px solid #de523b;
+}
 .coach-tools-dialog .support-inbox {
   flex: none;
   border-block: 1px solid var(--fs-border);

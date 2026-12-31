@@ -1,5 +1,6 @@
 const { createHash } = require("node:crypto");
 const { isUuid } = require("./leaderboard-contract.js");
+const { reserveAlert, reserved, dispatchAlert } = require("./staff-incident-alerts.js");
 
 const key = "fs-staff-incidents-v1";
 const mergePolicy = "staff-incidents-v1";
@@ -58,8 +59,10 @@ function change(rows, method, body, id) {
     createdAt: now, updatedAt: now, ...(body.status === "recovered" && { recovery: body.recovery }) });
 }
 
-async function ledger({ ownerId, actor, method, body, readRecord, writeRecord, ownerActive }, origin) {
+async function ledger({ ownerId, actor, method, body, readRecord, writeRecord, ownerActive,
+  notifyIncident, summary = false }, origin) {
   const { validIncidentEvent, validIncidentRow } = await import("../../src/core/staff-incident-contract.mjs");
+  const { prioritizeIncidents, technicalSummary } = await import("../../src/core/staff-incident-priority.mjs");
   if (!uuid(ownerId) || !uuid(actor?.id)) return error();
   if (method === "POST") {
     if (!validIncidentEvent(body)) return error(400);
@@ -71,15 +74,22 @@ async function ledger({ ownerId, actor, method, body, readRecord, writeRecord, o
 
   const organizationId = "staff-incidents:" + ownerId;
   const id = method === "POST" ? eventFingerprint(origin, actor, body) : body?.id;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  async function readLatest() {
     const result = await readRecord(key, organizationId);
-    if (!result.ok) return error();
+    if (!result.ok) return null;
     const current = result.entry;
-    if (current !== null && !validRecord(current, organizationId)) return error();
+    if (current !== null && !validRecord(current, organizationId)) return null;
     const rows = current ? JSON.parse(current.value) : [];
     if (!Array.isArray(rows) || rows.length > capacity || !rows.every(validIncidentRow) ||
-        new Set(rows.map(row => row.id)).size !== rows.length) return error();
+        new Set(rows.map(row => row.id)).size !== rows.length) return null;
+    return { entry: current, rows };
+  }
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const latest = await readLatest();
+    if (!latest) return error();
+    const { entry: current, rows } = latest;
     if (method === "GET") {
+      if (summary) return { ok: true, ...technicalSummary(rows) };
       rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       return { ok: true, incidents: rows };
     }
@@ -88,10 +98,24 @@ async function ledger({ ownerId, actor, method, body, readRecord, writeRecord, o
     const revision = current?.revision || 0;
     if (!Number.isSafeInteger(revision + 1)) return error();
     const value = JSON.stringify(rows);
+    const metadata = current?.metadata ?? {};
+    const reservation = method === "POST" && body.status === "attention" && notifyIncident &&
+      reserveAlert(metadata, prioritizeIncidents(rows).find(row => row.id === id), Date.now());
     const saved = await writeRecord({ key, organizationId, moduleId, mergePolicy, value,
-      updatedBy: actor.id, revision: revision + 1 }, revision);
-    if (saved.ok) return validRecord(saved.entry, organizationId) && saved.entry.revision === revision + 1 &&
-      saved.entry.value === value ? { ok: true } : error();
+      metadata: reservation?.metadata || metadata, updatedBy: actor.id, revision: revision + 1 }, revision);
+    if (saved.ok) {
+      if (!validRecord(saved.entry, organizationId) || saved.entry.revision !== revision + 1 ||
+          saved.entry.value !== value) return error();
+      if (reservation && reserved(saved.entry, reservation.stamp)) {
+        const pending = dispatchAlert({ stamp: reservation.stamp, ownerId,
+          notifyIncident, ownerActive, readLatest, prioritizeIncidents });
+        const context = globalThis[Symbol.for("@vercel/request-context")]?.get?.();
+        if (origin === "client" && typeof context?.waitUntil === "function") {
+          try { context.waitUntil(pending); } catch { await pending; }
+        } else await pending;
+      }
+      return { ok: true };
+    }
     if (!saved.conflict && saved.status !== 409) return error();
   }
   return error();
@@ -104,11 +128,11 @@ async function handleIncidentRequest(options) {
 
 // Server-only failure hook. Its caller checks actor and owner before scheduling
 // this work. Database imports stay lazy to avoid a cycle with API security.
-async function recordStaffIncident({ ownerId, actor, body, readRecord, writeRecord }) {
+async function recordStaffIncident({ ownerId, actor, body, readRecord, writeRecord, ownerActive, notifyIncident }) {
   try {
     if (body?.status !== "attention") return error(400);
     const db = require("./app-state-records-database.js");
-    return await ledger({ ownerId, actor, method: "POST", body,
+    return await ledger({ ownerId, actor, method: "POST", body, notifyIncident, ownerActive,
       readRecord: readRecord || db.readAppStateRecord, writeRecord: writeRecord || db.writeAppStateRecord,
     }, "server");
   } catch { return error(); }

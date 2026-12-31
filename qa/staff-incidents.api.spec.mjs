@@ -17,7 +17,8 @@ const recovered = e => ({ ...e, status: "recovered", recovery: "receipt" });
 test.beforeEach(() => rateLimitBuckets.clear());
 
 // Use the real HTTP guard and compare-and-swap protocol with isolated identities and an in-memory record.
-function setup({ ownerStatus = "active", initial = null, beforeSave, invalidReceipt, unavailable } = {}) {
+function setup({ ownerStatus = "active", initial = null, beforeSave, invalidReceipt, unavailable,
+  notifyIncident = async () => "disabled" } = {}) {
   let current = initial;
   const reads = [], writes = [], pushes = [];
   const readRecord = async (key, organizationId) => {
@@ -38,7 +39,7 @@ function setup({ ownerStatus = "active", initial = null, beforeSave, invalidRece
       getOwnerId: () => owner.id,
       readActor: async (_, options) => options.fresh ? actor : null,
       readOwner: async id => ({ id, app_metadata: { role: "admin", status: ownerStatus } }),
-      readRecord, writeRecord,
+      readRecord, writeRecord, notifyIncident,
       notify: async signal => { pushes.push(signal); return "accepted"; },
     });
     const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), {
@@ -52,7 +53,8 @@ function setup({ ownerStatus = "active", initial = null, beforeSave, invalidRece
     await handler(req, res);
     return res;
   }
-  const server = body => recordStaffIncident({ ownerId: owner.id, actor: staff, body, readRecord, writeRecord });
+  const server = body => recordStaffIncident({ ownerId: owner.id, actor: staff, body,
+    readRecord, writeRecord, notifyIncident, ownerActive: async () => ownerStatus === "active" });
   return { call, server, reads, writes, pushes, current: () => current };
 }
 
@@ -189,4 +191,88 @@ test("at capacity unresolved cases remain until an owner closes one or a matchin
   expect(after).toHaveLength(2000);
   expect(after.every(row => row.status === "attention")).toBe(true);
   expect(after.some(row => row.id === first.id)).toBe(false);
+});
+
+const counts = "/api/support-reports?incidents=summary";
+const quota = () => ({ ...event(), diagnosis: "quota" });
+
+test("only the designated owner gets technical counts or sends a labelled test without creating a case", async () => {
+  const sent = [];
+  const h = setup({ notifyIncident: async args => { sent.push(args); return "accepted"; } });
+  const probe = { testAlert: randomUUID() };
+  for (const actor of [staff, { ...owner, id: randomUUID() }, { ...owner, canPreviewWorkspaces: false }]) {
+    expect((await h.call(actor, "GET", null, counts)).statusCode).toBe(403);
+    expect((await h.call(actor, "POST", probe)).statusCode).toBe(403);
+  }
+  expect((await h.call(owner, "POST", probe, counts)).statusCode).toBe(400);
+  expect((await h.call(owner, "POST", { ...probe, ownerId: staff.id })).statusCode).toBe(400);
+  expect((await h.call(staff, "POST", { ...event(), priority: "critical" })).statusCode).toBe(400);
+  expect((await h.call(owner, "POST", probe)).payload).toEqual({ ok: true, macPush: "accepted" });
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ ownerId: owner.id, alert: { priority: "high", test: true } });
+  expect(h.writes).toEqual([]);
+  expect((await h.call(owner, "GET", null, counts)).payload).toEqual({ ok: true, count: 0, critical: 0 });
+});
+
+test("recurrence escalates once per cause and priority across server and client, even on concurrent CAS and replay", async () => {
+  const deliveries = [];
+  const h = setup({ notifyIncident: async ({ ownerId, alert, stillCurrent }) => {
+    if (await stillCurrent()) deliveries.push({ ownerId, alert });
+    return "accepted";
+  } });
+  const first = event(), second = event(), third = event();
+  await h.server(first);
+  await h.server(first);
+  await h.call(staff, "POST", second);
+  expect(deliveries).toEqual([]);
+  await Promise.all([h.server(third), h.server(third), h.call(staff, "POST", event())]);
+  expect(deliveries).toEqual([{ ownerId: owner.id, alert: { priority: "high", id: expect.any(String) } }]);
+  await h.server(event());
+  await h.server(event());
+  await h.server(event());
+  expect(deliveries.map(d => d.alert.priority)).toEqual(["high", "critical"]);
+  expect((await h.call(owner, "GET", null, counts)).payload).toEqual({ ok: true, count: 1, critical: 1 });
+  expect((await h.call()).payload.incidents).toHaveLength(7);
+  expect(h.pushes).toEqual([]);
+});
+
+test("the winner of a racing write is the only sender, and a failed push leaves a durable bell signal", async () => {
+  const e = quota(), alerts = [];
+  const h = setup({ beforeSave: call => call(staff, "POST", e),
+    notifyIncident: async ({ alert }) => { alerts.push(alert); throw Error("test transport unavailable"); } });
+  expect((await h.call(staff, "POST", e)).payload).toEqual({ ok: true });
+  expect((await h.call(staff, "POST", e)).payload).toEqual({ ok: true });
+  expect(alerts).toEqual([{ priority: "high", id: expect.any(String) }]);
+  expect(h.current().revision).toBe(1);
+  expect((await h.call(owner, "GET", null, counts)).payload).toEqual({ ok: true, count: 1, critical: 0 });
+  const id = alerts[0].id;
+  await h.call(owner, "PATCH", { id });
+  expect((await h.call(owner, "GET", null, counts)).payload.count).toBe(0);
+  await h.call(staff, "POST", quota());
+  expect(alerts).toHaveLength(1);
+  expect(h.current().metadata.incidentAlerts).toHaveLength(1);
+});
+
+test("a delayed receipt or owner closure before delivery cancels the stale alert", async () => {
+  for (const late of ["receipt", "close"]) {
+    const e = quota(), checks = [];
+    const h = setup({ notifyIncident: async ({ alert, stillCurrent }) => {
+      if (late === "receipt") await h.call(staff, "POST", { ...e, status: "recovered", recovery: "local-receipt" });
+      else await h.call(owner, "PATCH", { id: alert.id });
+      checks.push(await stillCurrent());
+      return "disabled";
+    } });
+    await h.call(staff, "POST", e);
+    expect(checks).toEqual([false]);
+    expect((await h.call(owner, "GET", null, counts)).payload.count).toBe(0);
+    expect((await h.call()).payload.incidents[0].status).toBe(late === "receipt" ? "recovered" : "closed");
+    expect(h.current().metadata.incidentAlerts).toHaveLength(1);
+  }
+});
+
+test("no dispatch without proof of the saved incident", async () => {
+  let calls = 0;
+  const h = setup({ invalidReceipt: true, notifyIncident: async () => { calls++; } });
+  expect((await h.call(staff, "POST", quota())).statusCode).toBe(503);
+  expect(calls).toBe(0);
 });

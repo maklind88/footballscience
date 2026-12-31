@@ -23,12 +23,16 @@ function requestWaitUntil() {
 
 async function persist({ ownerId, actor, body }) {
   const { getRawAuthUserById, normalizeRole } = require("./supabase-admin.js");
-  const owner = await getRawAuthUserById(ownerId);
-  if (owner?.id !== ownerId || owner.deleted_at || !owner.app_metadata?.role ||
-      normalizeRole(owner.app_metadata.role) !== "admin" ||
-      (owner.app_metadata.status && owner.app_metadata.status !== "active") ||
-      (owner.banned_until && !(Date.parse(owner.banned_until) <= Date.now()))) return;
-  return require("./staff-incidents.js").recordStaffIncident({ ownerId, actor, body });
+  const ownerActive = async () => {
+    const owner = await getRawAuthUserById(ownerId);
+    return owner?.id === ownerId && !owner.deleted_at && typeof owner.app_metadata?.role === "string" &&
+      normalizeRole(owner.app_metadata.role) === "admin" &&
+      (!owner.app_metadata.status || owner.app_metadata.status === "active") &&
+      (!owner.banned_until || Date.parse(owner.banned_until) <= Date.now());
+  };
+  if (!await ownerActive()) return;
+  const { notifyIncident } = require("./support-mac-push.js").createSupportPush();
+  return require("./staff-incidents.js").recordStaffIncident({ ownerId, actor, body, ownerActive, notifyIncident });
 }
 
 const recent = new Map();

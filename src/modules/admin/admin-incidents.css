@@ -123,6 +123,91 @@
   background: var(--fs-accent-soft);
 }
 
+.staff-incident-center [data-priority] {
+  --severity: var(--fs-text-muted);
+}
+
+.staff-incident-center [data-priority="high"] {
+  --severity: color-mix(in srgb, var(--fs-warning) 60%, var(--fs-text-strong));
+}
+
+.staff-incident-center [data-priority="critical"] {
+  --severity: color-mix(in srgb, var(--fs-danger) 85%, var(--fs-text-strong));
+}
+
+.staff-incident-center .incident-priority {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .55rem;
+  color: var(--severity);
+  font-size: .77rem;
+  font-weight: 530;
+  margin-bottom: .3rem;
+}
+
+.staff-incident-center .incident-priority strong {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font-weight: 650;
+}
+
+.staff-incident-center .incident-priority strong::before {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background-color: var(--severity);
+}
+
+.staff-incident-center [data-incident-occurrences] {
+  color: var(--fs-text-muted);
+}
+
+.staff-incident-center [data-incident-related] {
+  grid-column: 1 / -1;
+  color: var(--fs-text-muted);
+  font-size: .8rem;
+}
+
+.staff-incident-center [data-incident-related] summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--fs-control-action);
+  font-weight: 550;
+  padding-block: .5rem;
+  margin-top: -.6rem;
+}
+
+.staff-incident-center [data-incident-related] summary:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 3px;
+}
+
+.staff-incident-center [data-incident-case] {
+  display: grid;
+  grid-template-columns: minmax(8rem, 23%) 1fr auto;
+  align-items: center;
+  gap: .45rem 1rem;
+  border-top: 1px solid var(--fs-border);
+  padding-block: .5rem;
+}
+
+.staff-incident-center .incident-alerts:not([hidden]) {
+  display: flex;
+  gap: .5rem 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: .75rem;
+  font-size: .8rem;
+  color: var(--fs-text-muted);
+}
+
+.staff-incident-center [data-incident-test] {
+  background: transparent;
+}
+
 .staff-incident-center .incident-meta {
   display: grid;
   gap: .2rem;
@@ -192,6 +277,24 @@
   .staff-incident-center [data-incident-row] {
     grid-template-columns: minmax(0, 1fr);
     gap: .75rem;
+  }
+
+  .staff-incident-center [data-incident-case] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .staff-incident-center [data-incident-case] button {
+    grid-column: 1 / -1;
+  }
+
+  .staff-incident-center [data-incident-related] summary {
+    min-height: 2.75rem;
+    padding-block: .9rem;
+    margin-top: -.25rem;
+  }
+
+  .staff-incident-center [data-incident-test] {
+    padding-inline: .25rem;
   }
 
   .staff-incident-center .incident-meta {

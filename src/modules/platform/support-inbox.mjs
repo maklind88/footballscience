@@ -1,5 +1,6 @@
 import { isSupportDiagnosis, reportReference, requestSupport, supportDiagnoses, supportIssues } from "../../core/staff-support.mjs";
 import { macAlertControls } from "./support-mac-alerts.mjs";
+import { requestIncidentSummary } from "../../core/staff-incidents.mjs";
 
 // Never mix support with team notices, dashboard search, reminder receipts or local storage.
 export function createSupportInbox({ dialog, scope, onChange, openNotifications }) {
@@ -21,6 +22,12 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
   incidents.rel = "noopener";
   incidents.textContent = "Incident center ↗";
   incidents.setAttribute("aria-label", "Incident center (opens in a new tab)");
+  const alert = doc.createElement("a");
+  alert.className = "staff-incident-alert";
+  alert.href = incidents.getAttribute("href");
+  alert.target = "_blank";
+  alert.rel = "noopener";
+  alert.hidden = true;
   inbox.append(summary, incidents, status, list, test);
   const identity = () => {
     const store = win.platformAuthStore;
@@ -59,6 +66,9 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
   function clear() {
     win.clearInterval(timer);
     state?.mac?.remove();
+    alert.remove();
+    alert.hidden = true;
+    alert.textContent = "";
     state = null;
     inbox.remove();
     inbox.open = false;
@@ -103,6 +113,45 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
     if (focus) (list.querySelector('[data-report="' + focus + '"]') || summary).focus({ preventScroll: true });
   }
 
+  // Keep the owner informed even when system alerts are off. Fetch counts
+  // only, independently from manual support reports and their read receipts.
+  async function checkIncidents(force = false) {
+    const active = state;
+    if (!active || doc.hidden || identity() !== active.key) return;
+    if (active.checking) {
+      if (force) active.again = true;
+      return;
+    }
+    if (!force && Date.now() < active.nextCheck) return;
+    active.checking = true;
+    active.nextCheck = Date.now() + 60000;
+    const current = () => active === state && identity() === active.key;
+    try {
+      const { count, critical } = await requestIncidentSummary(win, current);
+      if (!current()) return;
+      alert.textContent = count ? "Technical action needed · " + count +
+        (count === 1 ? " issue" : " issues") + (critical ? " · " + critical + " critical" : "") + " ↗" : "";
+      alert.toggleAttribute("data-critical", critical > 0);
+      alert.hidden = !count;
+      active.technical = count > 0;
+    } catch (error) {
+      if (!current()) return;
+      active.technical = false;
+      alert.hidden = [401, 403].includes(error.status);
+      alert.removeAttribute("data-critical");
+      alert.textContent = alert.hidden ? "" : "Incident status unavailable · Check incidents ↗";
+    } finally {
+      active.checking = false;
+      if (current()) {
+        onChange();
+        if (active.again) {
+          active.again = false;
+          void checkIncidents(true);
+        }
+      }
+    }
+  }
+
   async function refresh(force = false, id = "", sendTest = false) {
     const key = identity();
     if ((sendTest || id) && (!key || key !== state?.key)) return;
@@ -113,9 +162,10 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
       timer = win.setInterval(check, 60000);
       summary.textContent = "Support reports";
       status.textContent = "Checking reports…";
-      dialog.querySelector("header").after(inbox);
+      dialog.querySelector("header").after(alert, inbox);
     }
     const active = state;
+    if (!sendTest && !id) void checkIncidents(force);
     if (active.busy || (!force && Date.now() < active.next) || doc.hidden) return;
     const current = () => active === state && identity() === key;
     active.busy = true;
@@ -182,11 +232,12 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
 
   const observe = () => {
     if (identity() !== (state?.key || "")) void refresh();
-    return Boolean(state?.rows?.some(row => !row.read));
+    return Boolean(state?.technical || state?.rows?.some(row => !row.read));
   };
   const check = () => { if (state && !doc.hidden) void refresh(); };
   win.navigator.serviceWorker?.addEventListener?.("message", event => {
     if (!event.source || event.source !== win.navigator.serviceWorker.controller || !identity()) return;
+    if (event.data?.type === "staff-incidents-changed") return void checkIncidents(true);
     if (event.data?.type === "staff-support-open" && validTarget(event.data.report)) {
       target = event.data.report;
       if (state) state.target = "";
@@ -195,9 +246,10 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
     else void refresh(true);
   });
   win.addEventListener("platform:user-change", () => { clear(); queueMicrotask(onChange); });
+  win.addEventListener("staff:incident-update", () => void checkIncidents(true));
   win.addEventListener("pagehide", clear);
   win.addEventListener("pageshow", () => onChange());
   win.addEventListener("online", () => { if (state) void refresh(true); });
   doc.addEventListener("visibilitychange", check);
-  return { observe, onOpen: () => refresh(true), contains: node => inbox.contains(node) };
+  return { observe, onOpen: () => refresh(true), contains: node => inbox.contains(node) || alert.contains(node) };
 }

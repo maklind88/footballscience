@@ -62,8 +62,9 @@ test("A Staff warning arrives in the owner's bell with the same reference and a 
       const role = id === owner ? "admin" : "coach";
       return { id, role, appMetadataRole: role, status: "active", canPreviewWorkspaces: id === owner };
     },
-    readRecord: async () => ({ ok: true, entry: record || null }),
+    readRecord: async key => ({ ok: true, entry: record?.key === key ? record : null }),
     writeRecord: async (entry, expected) => {
+      expect(entry.key).toBe("fs-support-reports-v1");
       if (expected !== (record?.revision || 0)) return { ok: false, status: 409 };
       record = entry;
       return { ok: true, entry };

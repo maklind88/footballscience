@@ -55,11 +55,14 @@ for (const [kind, category, topic, body, destination, icon] of [
   ["reminder", undefined, "🔔 Reminders", "New reminders and updates", "/?workspace=home&staffNotices=1", "reminder"],
   ["reminder", "schedule", "📅 Schedule", "Team calendar updated", "/?workspace=home&staffNotices=1", "schedule"],
   ["support", undefined, "🛟 Support", "New support report", "/?workspace=home&staffNotices=1&supportReport=" + "b".repeat(32), "support"],
+  ["reminder", "incident", "⚠️ Incidents", "Critical priority · Technical action needed", "/?workspace=admin&incidents=1", "incident"],
 ]) test("Chromium receives a Staff " + icon + " push after closing the app window", async ({ baseURL, context, page }) => {
   const origin = new URL(baseURL).origin;
   const fixtureUrl = `${origin}/qa/staff-worker-probe.html`;
-  const tag = kind === "player-feedback" ? "staff-feedback-browser-qa" : "footballscience-" + kind + "-" + "b".repeat(32);
-  const iconPath = kind === "support" ? "/assets/pwa/icon-192.png" : "/assets/staff-alerts/" + icon + ".png";
+  const incident = category === "incident";
+  const tag = kind === "player-feedback" ? "staff-feedback-browser-qa" : "footballscience-" + (incident ? category : kind) + "-" + "b".repeat(32);
+  const appIcon = kind === "support" || incident;
+  const iconPath = appIcon ? "/assets/pwa/icon-192.png" : "/assets/staff-alerts/" + icon + ".png";
   await context.route(fixtureUrl, route => route.fulfill({
     contentType: "text/html",
     body: "<!doctype html><title>Staff worker probe</title>",
@@ -88,7 +91,7 @@ for (const [kind, category, topic, body, destination, icon] of [
   await cdp.send("ServiceWorker.deliverPushMessage", {
     origin,
     registrationId,
-    data: JSON.stringify({ schema: "footballscience-staff-push-v1", kind, tag, category }),
+    data: JSON.stringify({ schema: "footballscience-staff-push-v1", kind, tag, category, ...(incident && { priority: "critical" }) }),
   });
 
   const probe = await context.newPage();
@@ -100,12 +103,12 @@ for (const [kind, category, topic, body, destination, icon] of [
     title: "Football Science · " + topic,
     icon: origin + iconPath,
     body,
-    data: { url: origin + destination },
+    data: { url: origin + destination, ...(incident && { incident: true }) },
   }]);
   expect(await probe.evaluate(async path => {
     const image = new Image();
     image.src = path;
     await image.decode();
     return [image.naturalWidth, image.naturalHeight];
-  }, iconPath)).toEqual(kind === "support" ? [192, 192] : [216, 216]);
+  }, iconPath)).toEqual(appIcon ? [192, 192] : [216, 216]);
 });

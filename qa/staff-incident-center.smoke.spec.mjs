@@ -12,7 +12,7 @@ test("Automatic Staff incidents cross two isolated profiles and only the verifie
   const origin = new URL(baseURL).origin;
   const coach = randomUUID(), owner = randomUUID();
   let record, messages = 0;
-  const received = [], queries = [];
+  const received = [], queries = [], pushes = [];
   const handler = createSupportReportsHandler({
     getOwnerId: () => owner,
     readActor: async token => {
@@ -23,6 +23,10 @@ test("Automatic Staff incidents cross two isolated profiles and only the verifie
     },
     readOwner: async id => ({ id, app_metadata: { role: "admin", status: "active" } }),
     notify: async () => { messages++; },
+    notifyIncident: async ({ alert, ownerId, stillCurrent }) => {
+      if (await stillCurrent()) pushes.push({ alert, ownerId });
+      return "unavailable";
+    },
     readRecord: async () => ({ ok: true, entry: record || null }),
     writeRecord: async (row, revision) => {
       if ((record?.revision || 0) !== revision) return { ok: false, conflict: true };
@@ -107,11 +111,41 @@ test("Automatic Staff incidents cross two isolated profiles and only the verifie
     expect(queries.every(query => query.id === owner)).toBe(true);
     expect(queries.filter(query => query.method === "PATCH")).toHaveLength(1);
     expect(messages).toBe(0);
+    expect(pushes).toHaveLength(0);
+
+    // Send a separate typed storage failure via the real diagnostic queue,
+    // without filling the user's device or changing a coaching record.
+    await page.bringToFront();
+    await page.evaluate(async () => {
+      const { recordIncident } = await import("/src/core/staff-incidents.mjs");
+      const identity = window.footballScienceCentralState.getReadScope();
+      for (let i = 0; i < 5; i++) recordIncident(window, identity, "schedule", "quota");
+    });
+    await expect.poll(() => pushes.length).toBe(1);
+    expect(pushes[0]).toEqual({ alert: { id: expect.any(String), priority: "high" }, ownerId: owner });
+    await admin.bringToFront();
+    const bell = admin.locator("#homeNotifications");
+    await bell.click();
+    const technical = admin.locator(".staff-incident-alert");
+    await expect(technical).toBeVisible();
+    await expect(technical).toContainText("Technical action needed · 1 issue");
+    await expect(technical).toHaveAttribute("href", "/?workspace=admin&incidents=1");
+    await expect(bell).toHaveAttribute("data-unread", "");
+    await admin.keyboard.press("Escape");
+    await panel.locator("[data-incident-filter=attention]").click();
+    await panel.locator("[data-incident-refresh]").click();
+    await expect(rows).toHaveAttribute("data-priority", "high");
+    await expect(rows).toContainText("Local storage full");
+    await panel.getByRole("button", { name: /Mark handled/ }).click();
+    await expect(rows).toHaveCount(0);
+    await expect(technical).toHaveAttribute("hidden", "");
+    expect(pushes).toHaveLength(1);
+    expect(messages).toBe(0);
     await admin.evaluate(() => {
       const store = window.platformAuthStore;
       store.canPreviewWorkspaces = () => false;
       window.dispatchEvent(new CustomEvent("platform:user-change", { detail: { user: store.getCurrentUser() } }));
     });
-    await expect(admin.locator(".staff-incident-center, #admin-nav-incidents, .support-inbox a")).toHaveCount(0);
+    await expect(admin.locator(".staff-incident-center, #admin-nav-incidents, .support-inbox a, .staff-incident-alert")).toHaveCount(0);
   } finally { await admin.close(); }
 });

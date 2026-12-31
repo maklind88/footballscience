@@ -13,12 +13,12 @@ function scope(win, ownerOnly = false) {
   return win.footballScienceCentralState?.getReadScope?.() || "";
 }
 
-async function request(win, current, method, body) {
+async function request(win, current, method, body, url = endpoint) {
   const available = () => current() && win.navigator.onLine !== false;
   if (!available()) throw new Error("Unavailable");
   const token = await win.platformAuthStore.getAccessToken();
   if (!token || !available()) throw new Error("Session changed");
-  const response = await win.fetch(endpoint, {
+  const response = await win.fetch(url, {
     method, cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
     signal: win.AbortSignal.timeout(8500),
     headers: { Authorization: "Bearer " + token, ...(body && { "Content-Type": "application/json" }) },
@@ -44,6 +44,24 @@ export async function requestIncidents(win, current, id = "") {
   if (!Array.isArray(data.incidents) || data.incidents.length > 2000 || !data.incidents.every(validIncidentRow))
     throw new Error("Invalid incident list");
   return data.incidents;
+}
+
+export async function testIncidentAlert(win, current) {
+  const owner = scope(win, true);
+  if (!owner) throw new Error("Access unavailable");
+  const result = await request(win, () => current() && scope(win, true) === owner,
+    "POST", { testAlert: win.crypto.randomUUID() });
+  return ["accepted", "disabled", "already-received"].includes(result.macPush) ? result.macPush : "unavailable";
+}
+
+export async function requestIncidentSummary(win, current) {
+  const owner = scope(win, true);
+  if (!owner) throw new Error("Access unavailable");
+  const { count, critical } = await request(win, () => current() && scope(win, true) === owner,
+    "GET", undefined, "/api/support-reports?incidents=summary");
+  if (!Number.isSafeInteger(count) || count < 0 || count > 2000 ||
+      !Number.isSafeInteger(critical) || critical < 0 || critical > count) throw new Error("Invalid summary");
+  return { count, critical };
 }
 
 function sourceOf(key) {

@@ -33,7 +33,7 @@ const staffDiagnosticRoutes = new Set([
   "/api/rtp", "/api/schedule-agenda", "/api/schedule-agenda-publish", "/api/scouting",
   "/api/sdp", "/api/season-review", "/api/session-history", "/api/session-reflections",
   "/api/squad-ages", "/api/staff-notification-dispatch", "/api/support-reports",
-  "/api/team-seasons", "/api/video-analysis",
+  "/api/skunks", "/api/team-seasons", "/api/video-analysis",
 ]);
 
 function staffFailureDiagnosis(context, status) {

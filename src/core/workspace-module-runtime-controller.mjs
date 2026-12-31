@@ -1,6 +1,7 @@
 import { createGameModelCatalogClient } from "../modules/game-model/catalog-client.mjs";
 import { createGameModelWorkspaceRuntime } from "../modules/game-model/workspace-runtime.mjs";
 import { createSeasonReviewRuntime } from "../modules/platform/season-review-runtime.mjs";
+import { createSkunksRuntime } from "../modules/skunks/runtime.mjs";
 import { createStaffDevelopmentRuntime } from "../modules/sdp/runtime.mjs";
 import { createLeaderboardSurfaceRuntime } from "./leaderboard-surface-runtime.mjs";
 
@@ -110,6 +111,10 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
     if (positionFocusRoot.parentElement !== slot) slot.replaceChildren(positionFocusRoot);
   }
 
+  const skunks = createSkunksRuntime({
+    root: ui.skunksWorkspace, win, platformModuleLoader, getAssetVersion,
+    getCurrentUser, getActivePlatformTeam, getAuthToken, getSafeWorkspaceId, getHubState,
+  });
   const seasonReview = createSeasonReviewRuntime({
     root: ui.seasonReviewWorkspace, win, platformModuleLoader, getAssetVersion,
     getCurrentUser, getActivePlatformTeam, getAuthToken, getSafeWorkspaceId,
@@ -518,6 +523,7 @@ export function createWorkspaceModuleRuntimeController(deps = {}) {
   function hydrateWorkspaceModuleState(workspaceId = getHubState()?.activeWorkspaceId) {
     const viewId = getWorkspaceViewId(workspaceId || workspaceHubDefaultActiveWorkspaceId);
     seasonReview.sync(viewId);
+    skunks.sync(viewId);
     staffDevelopment.sync(viewId);
     if (viewId === "schedule") {
       hydrateState.schedule?.();

@@ -209,6 +209,7 @@ export const topIconMenuOrder = [
   "scouting",
   "transfer-room",
   "analysis-room",
+  "skunks",
   "staff",
   "medical-team",
   "nutrition",
@@ -227,6 +228,7 @@ export const platformSidebarPrimaryOrder = [
   "set-pieces-room",
   "idp",
   "analysis-room",
+  "skunks",
 ];
 
 export const platformSidebarMoreOrder = [

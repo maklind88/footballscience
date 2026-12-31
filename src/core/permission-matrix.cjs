@@ -162,7 +162,7 @@ const platformPermissionMatrix = Object.freeze([
     admin: ["admin"],
     observe: ["admin", "coach", "analyst"],
   }, {
-    routes: ["/api/video-analysis"],
+    routes: ["/api/video-analysis", "/api/skunks"],
   }),
   moduleContract("game-model", "Game Model", "team", {
     read: staffRoles,
@@ -493,6 +493,12 @@ const apiRouteSecurity = Object.freeze({
     actions: Object.freeze({ GET: "read", POST: "write" }),
     rateLimits: Object.freeze({ read: 90, write: 45 }),
     enforcePermission: false,
+  }),
+  "/api/skunks": Object.freeze({
+    moduleId: "video-analysis",
+    actions: Object.freeze({ GET: "read", POST: "write" }),
+    rateLimits: Object.freeze({ read: 90, write: 120 }),
+    enforcePermission: true,
   }),
   "/api/video-analysis": Object.freeze({
     moduleId: "video-analysis",

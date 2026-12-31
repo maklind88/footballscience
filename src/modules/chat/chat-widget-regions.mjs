@@ -80,15 +80,43 @@ export function createChatWidgetRegions({ documentRef, renderDashboardChatWidget
     });
   }
 
-  function getComparableDashboardChatRegionHtml(element = null) {
+  function getComparableDashboardChatRegionHtml(element = null, patchDirectory = false) {
     const clone = element?.cloneNode?.(true);
     clone?.querySelectorAll?.("textarea").forEach((textarea) => textarea.removeAttribute("style"));
+    // Typing swaps voice for send. The view derives these flags again from the
+    // live draft after patching. Replacing the form here closes the camera menu.
+    if (clone?.hasAttribute?.("data-dashboard-chat-form")) {
+      // The submit handler holds the lock on the live form until the response.
+      clone.removeAttribute("data-dashboard-chat-sending");
+      clone.querySelector("[data-dashboard-chat-record-voice]")?.removeAttribute("hidden");
+      const send = clone.querySelector('button[type="submit"]');
+      send?.removeAttribute("hidden");
+      send?.removeAttribute("disabled");
+      if (patchDirectory) {
+        clone.querySelector("[data-dashboard-chat-input]")?.removeAttribute("aria-label");
+        clone.querySelector("[data-dashboard-chat-mention-picker]")?.remove();
+        // The optional picker leaves indentation on either side when removed.
+        const shell = clone.querySelector(".dashboard-chat-input-shell");
+        while (shell?.lastChild?.nodeType === 3 && !shell.lastChild.textContent.trim()) shell.lastChild.remove();
+      }
+    }
     // A file chooser's transient filter must not replace the composer on a message refresh.
     clone?.querySelector?.("[data-dashboard-chat-attachment-input]")?.removeAttribute("accept");
     if (clone?.hasAttribute?.("data-dashboard-chat-menu-thread")) clone.removeAttribute("open");
     clone?.querySelectorAll?.(":is(.dashboard-chat-emoji-menu, .dashboard-chat-attachment-menu)[open]")
       .forEach((menu) => menu.removeAttribute("open"));
     return clone?.outerHTML || "";
+  }
+
+  function patchComposerDirectory(currentForm, nextForm) {
+    const input = currentForm.querySelector("[data-dashboard-chat-input]");
+    const label = nextForm.querySelector("[data-dashboard-chat-input]")?.getAttribute("aria-label");
+    if (label && input?.getAttribute("aria-label") !== label) input?.setAttribute("aria-label", label);
+    const current = currentForm.querySelector("[data-dashboard-chat-mention-picker]");
+    const next = nextForm.querySelector("[data-dashboard-chat-mention-picker]");
+    if (!next) current?.remove();
+    else if (!current) input?.parentElement?.append(next.cloneNode(true));
+    else if (!current.isEqualNode(next)) current.replaceWith(next.cloneNode(true));
   }
 
   function getDashboardChatMessageListItemKey(element = null, index = 0) {
@@ -254,9 +282,16 @@ export function createChatWidgetRegions({ documentRef, renderDashboardChatWidget
         reconcileDashboardChatMessageList(currentChild, nextChild);
       } else if (key === "dashboard-chat-form" || currentChild.hasAttribute?.("data-dashboard-chat-menu-thread")) {
         // Keep focus during refresh. A different thread or permission set still replaces the menu.
-        if (getComparableDashboardChatRegionHtml(currentChild) !== getComparableDashboardChatRegionHtml(nextChild)) {
+        const patchDirectory = key === "dashboard-chat-form" && (
+          currentChild.hasAttribute("data-dashboard-chat-sending") ||
+          Boolean(currentChild.querySelector(".dashboard-chat-attachment-menu[open]"))
+        );
+        const currentHtml = getComparableDashboardChatRegionHtml(currentChild, patchDirectory);
+        if (currentHtml !== getComparableDashboardChatRegionHtml(nextChild, patchDirectory)) {
           liveChild = nextChild.cloneNode(true);
           currentChild.replaceWith(liveChild);
+        } else if (patchDirectory) {
+          patchComposerDirectory(currentChild, nextChild);
         }
       } else if (key === "dashboard-chat-unread-jump") {
         // Visibility and count are controlled by the viewport. Keep the focus target stable.

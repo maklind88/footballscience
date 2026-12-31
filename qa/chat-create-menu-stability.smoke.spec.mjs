@@ -18,9 +18,10 @@ test.beforeEach(async ({ page }) => {
       ui: { dashboardChatWidgetRoot: root },
       documentRef: document,
       getCurrentPlatformUser: () => currentUser,
-      getPlatformUsers: () => [
+      getChatAccess: () => controls.access ?? "edit",
+      getPlatformUsers: () => controls.noPeers ? [currentUser] : [
         currentUser,
-        { id: "qa-ceri", firstName: "Ceri", lastName: "Bowley", status: "active" },
+        { id: "qa-ceri", firstName: controls.peerName ?? "Ceri", lastName: "Bowley", status: "active" },
         { id: "qa-austin", firstName: "Austin", lastName: "Da Luz", status: "active" },
       ],
       getDashboardChatThreadList: () => [teamThread],
@@ -112,6 +113,55 @@ test("Conversation menu keeps focus on refresh but closes on permissions or thre
   await page.evaluate(() => window.chatPickerQa.refresh("Other chat", { threadId: "dm:qa-coach:qa-austin" }));
   await expect(header).toContainText("Other chat");
   await expect(menu).not.toHaveAttribute("open", "");
+});
+
+test("Camera menu survives a directory refresh but closes on thread or access changes", async ({ page }) => {
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.creatorOpen = false;
+    window.chatPickerQa.refresh("Team Chat");
+  });
+  const menu = page.locator(".dashboard-chat-attachment-menu");
+  const toggle = menu.locator("summary");
+  const camera = menu.getByRole("button", { name: "Take photo" });
+  const input = page.locator("[data-dashboard-chat-input]");
+  await input.fill("Keep this caption");
+  await toggle.click();
+  await camera.focus();
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.peerName = "Updated";
+    window.chatPickerQa.refresh("Updated team");
+  });
+  await expect(input).toHaveAccessibleName("Message Updated team");
+  await expect(page.locator("[data-dashboard-chat-mention-picker]")).toContainText("Updated Bowley");
+  await expect(camera).toBeFocused();
+  await expect(input).toHaveValue("Keep this caption");
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.noPeers = true;
+    window.chatPickerQa.refresh("Updated team");
+  });
+  await expect(page.locator("[data-dashboard-chat-mention-picker]")).toHaveCount(0);
+  await expect(camera).toBeFocused();
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.noPeers = false;
+    window.chatPickerQa.refresh("Updated team");
+  });
+  await expect(page.locator("[data-dashboard-chat-mention-picker]")).toContainText("Updated Bowley");
+  await expect(camera).toBeFocused();
+
+  await page.evaluate(() => window.chatPickerQa.refresh("Other", { threadId: "other" }));
+  await expect(menu).not.toHaveAttribute("open", "");
+  await expect(input).toHaveValue("");
+  await page.evaluate(() => window.chatPickerQa.refresh("Updated team", { threadId: "team" }));
+  await expect(input).toHaveValue("Keep this caption");
+  await toggle.click();
+  await expect(camera).toBeVisible();
+  await page.evaluate(() => {
+    window.chatPickerQa.controls.access = "view";
+    window.chatPickerQa.refresh("Updated team");
+  });
+  await expect(menu).not.toHaveAttribute("open", "");
+  await expect(input).not.toBeEditable();
+  await expect(input).toHaveValue("Keep this caption");
 });
 
 test("An open emoji picker keeps its place when recent emojis update", async ({ page }) => {

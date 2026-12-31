@@ -4830,6 +4830,12 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   const attachmentId = "qa-camera-attachment";
   const sentMessageId = "qa-camera-photo-message";
   const draftText = "Draft kept while taking a photo";
+  const incomingId = "qa-camera-incoming";
+  const nextDraft = "A new draft while the photo is being sent";
+  let releaseSend;
+  const heldSend = new Promise((resolve) => { releaseSend = resolve; });
+  let releaseHistory;
+  const heldHistory = new Promise((resolve) => { releaseHistory = resolve; });
   const chatActions = [];
   const serverMessages = [];
   const uploads = [];
@@ -4843,6 +4849,8 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await page.route("**/api/chat**", async (route) => {
     const request = route.request();
     if (request.method() !== "POST") {
+      const query = new URL(request.url()).searchParams;
+      if (query.get("threadId") === "team" && query.get("view") !== "threads") await heldHistory;
       await fulfillQaChatPayload(route, serverMessages, { threadIds: ["team"] });
       return;
     }
@@ -4862,6 +4870,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
       return;
     }
     if (payload.action === "sendMessage") {
+      await heldSend;
       sendAuthorization = request.headers().authorization;
       const message = {
         id: sentMessageId,
@@ -4928,7 +4937,24 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   };
 
   await composer.fill(draftText);
-  await openCamera();
+  // Finish the initial history read between opening + and choosing the camera.
+  try {
+    await addAttachment.click();
+    await takePhoto.focus();
+    await expect(takePhoto).toBeFocused();
+    serverMessages.push({
+      id: incomingId, userId: "qa-chat-ceri", threadId: "team", text: "Incoming while choosing a photo",
+      createdAt: new Date().toISOString(), readBy: [qaChatCurrentUserId],
+    });
+  } finally {
+    releaseHistory();
+  }
+  await expect(chat.locator(`[data-dashboard-chat-message-id="${incomingId}"]`)).toBeVisible();
+  await expect(takePhoto).toBeVisible();
+  await expect(takePhoto).toBeFocused();
+  await expect(composer).toHaveValue(draftText);
+  await takePhoto.click();
+  await expect(camera).toBeVisible();
   const chooseImage = camera.getByRole("button", { name: "Choose image", exact: true });
   await expect(camera.getByText(/camera.*(permission|denied|blocked)|allow.*camera/i)).toBeVisible();
   await expect(camera.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
@@ -4940,6 +4966,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   expect(await chooser.element().evaluate((input) => input.accept)).toBe("image/*");
   await chooser.setFiles([]);
   await expect(camera).toBeHidden();
+  await expect(composer).toHaveValue(draftText);
   expect(uploads).toHaveLength(0);
 
   await page.evaluate(() => { window.qaChatCamera.allowed = true; });
@@ -4948,6 +4975,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   await camera.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(camera).toBeHidden();
   await expect(addAttachment).toBeFocused();
+  await expect(composer).toHaveValue(draftText);
   await expect.poll(trackStates).toEqual(["ended"]);
   expect(uploads).toHaveLength(0);
 
@@ -5063,6 +5091,7 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
     await expect(chat.getByText("Uploading file", { exact: true })).toBeVisible();
     await expect(send).toBeDisabled();
     await composer.press("Enter");
+    await expect(composer).toHaveValue(draftText);
   } finally {
     releaseUpload();
   }
@@ -5106,12 +5135,23 @@ test("Chat attachment composer captures and sends a camera photo", async ({ page
   expect(blendedPixels).toBeGreaterThan(150);
   expect(chatActions.some(({ action }) => action === "sendMessage")).toBe(false);
 
-  await send.click();
+  try {
+    await send.click();
+    await expect.poll(() => chatActions.filter(({ action }) => action === "sendMessage").length).toBe(1);
+    await expect(composer).toHaveValue("");
+    await composer.fill(nextDraft);
+    await expect(send).toBeDisabled();
+    await composer.press("Enter");
+    await expect(composer).toHaveValue(nextDraft);
+  } finally {
+    releaseSend();
+  }
   const sentMessage = chat.locator(`[data-dashboard-chat-message-id="${sentMessageId}"]`);
   await expect(sentMessage).toContainText(draftText);
   await expect(sentMessage).toContainText(intents[0].fileName);
   await expect(chat.locator(".dashboard-chat-attachment-draft")).toHaveCount(0);
-  await expect(composer).toHaveValue("");
+  await expect(composer).toHaveValue(nextDraft);
+  await expect(send).toBeEnabled();
   expect(sendAuthorization).toBe("Bearer qa-chat-token");
   const sends = chatActions.filter(({ action }) => action === "sendMessage");
   expect(sends).toHaveLength(1);

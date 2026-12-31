@@ -8,6 +8,7 @@ const { fetchRows } = require("./_lib/leaderboard-database.js");
 const { earlierCheckins } = require("../apps/player/server/home-rpe.cjs");
 const { projectTodaySchedule, projectNextSession } = require("./_lib/player-home-schedule.js");
 const { projectPlayerProfile, projectPlayerModules } = require("./_lib/player-profile.js");
+const { attachPlayerStaff } = require("./_lib/player-staff-contacts.js");
 const { readPlayerHomePlans } = require("./_lib/player-home-plan.js");
 const { positionForSquadPlayer } = require("./_lib/game-model-personal-focus.js");
 const { readHomeAgenda } = require("./_lib/player-home-agenda.js");
@@ -117,6 +118,7 @@ function createRpeResponseHandler({
         if (modules === undefined && !standalone) return sendJson(res, 200, { ...result, profile, modulesUnavailable: true });
         const projection = projectPlayerModules(modules, portal.playerId, activities);
         if (!projection) return fail(503, "Your profile is temporarily unavailable. Try again.");
+        if (standalone && actor.playerOnly === true) await attachPlayerStaff(projection, "idp", binding, { rpc });
         if (canUseSchedule && home) {
           if (homeSchedule) result.homeSchedule = homeSchedule;
           result.todaySchedule = projectTodaySchedule(activities.values(), today);

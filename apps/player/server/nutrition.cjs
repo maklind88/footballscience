@@ -1,5 +1,6 @@
 const { fetchRows } = require("../../../api/_lib/leaderboard-database.js");
 const { playerNutrition } = require("../../../api/_lib/nutrition-player.js");
+const { attachPlayerStaff } = require("../../../api/_lib/player-staff-contacts.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { parseJsonBody, sendJson } = require("../../../api/_lib/supabase-admin.js");
 const { authorizationHeader, playerRoute, readBoundPlayer, readPlayerScope, rejectPlayer } = require("./player-access.cjs");
@@ -42,6 +43,9 @@ function createNutritionHandler({
       actorId: actor.id, playerId, teamId: scope.team_id.slice(3), organizationId: scope.organization_id.slice(3),
       week, change: body?.change,
     });
+    if (response.status === 200 && response.body?.ok) {
+      await attachPlayerStaff(response.body, "nutrition", { p_user_id: actor.id, p_player_id: playerId });
+    }
     return sendJson(res, response.status, response.body);
   }, { config });
 }

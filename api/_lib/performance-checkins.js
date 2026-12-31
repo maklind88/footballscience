@@ -12,14 +12,14 @@ const adminRoles = new Set(["admin", "club-admin", "team-admin"]);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const playerKey = (id) => `player:${id}`;
 
-async function callCheckinRpc(name, fields) {
+async function callCheckinRpc(name, fields, { signal } = {}) {
   const { url, serviceRoleKey } = readConfig();
   if (!url || !serviceRoleKey) throw new Error("Check-ins unavailable.");
   const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: buildSupabaseKeyHeaders(serviceRoleKey, { contentType: "application/json" }),
     body: JSON.stringify(fields),
-    signal: AbortSignal.timeout(8000),
+    signal: signal ?? AbortSignal.timeout(8000),
   });
   const data = await response.json();
   if (!response.ok) {

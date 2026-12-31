@@ -52,9 +52,9 @@ function createMetadata(revision, value) {
   };
 }
 
-function createFakeSupabaseScript(sessionUser = qaUser) {
+function createFakeSupabaseScript(sessionUser = qaUser, token = "qa-access-token") {
   const session = {
-    access_token: "qa-access-token",
+    access_token: token,
     user: sessionUser,
   };
 
@@ -87,7 +87,7 @@ async function installCentralRevisionRoutes(context, centralStore, syncBodies, o
     await route.fulfill({
       status: 200,
       contentType: "text/javascript",
-      body: createFakeSupabaseScript(sessionUser),
+      body: createFakeSupabaseScript(sessionUser, options.sessionToken?.(sessionUser)),
     });
   });
 
@@ -1990,11 +1990,29 @@ async function writeRevisionValue(page, title) {
   );
 }
 
+// Dispatch once and keep the pending callback in the page. A reload loses
+// the result and fails the test instead of replaying the account switch.
+async function signInOnce(page, user, token) {
+  await page.evaluate(({ user, token }) => {
+    window.__qaSession = { access_token: token, user };
+    const change = {};
+    window.__qaSignIn = change;
+    change.pending = window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession).then(
+      () => { change.result = { ok: true }; },
+      (error) => { change.result = { ok: false, error: String(error) }; },
+    );
+  }, { user, token });
+  const result = await page.waitForFunction(() => window.__qaSignIn?.result);
+  expect(await result.jsonValue()).toEqual({ ok: true });
+}
+
 async function waitForHydratedReadScope(page, userId, organizationId) {
   await page.waitForFunction(({ userId, organizationId }) => {
     const bridge = window.footballScienceCentralState;
     const scope = bridge?.getReadScope?.();
-    if (!scope || !bridge.isHydrated() || bridge.getStatus().hydrating) return false;
+    // The actor can change before the previous actor's read has been replaced.
+    const status = bridge?.getStatus?.();
+    if (!scope || !bridge.isHydrated() || status.hydrating || status.lastFetchedScope !== scope) return false;
     const [actor, organization] = JSON.parse(scope);
     return actor === userId && organization === organizationId;
   }, { userId, organizationId }, { timeout: 15_000 });
@@ -3491,9 +3509,13 @@ test(`a replacement Medical draft is never adopted after an organization switch 
   const tab = await bootCentralPage(browser, baseURL, store, [], "medical-pending-owner-reload", {
     fixedDate,
     sessionUser: profile, profileUser: profile,
+    sessionToken: user => user.id === "new-org-actor" ? "org-b-token" : "qa-access-token",
     appStateWriteHandler: ({ body, request }) => {
       // An old page may finish a request while the next profile is being prepared.
-      const org = request.headers().authorization === "Bearer medical-token" ? "org-a" : profile.app_metadata.organization_id;
+      const token = request.headers().authorization;
+      const org = token === "Bearer org-b-token" ? "org-b"
+        : ["Bearer medical-token", "Bearer qa-access-token"].includes(token) ? "org-a" : null;
+      if (!org) throw new Error("Unexpected account in Medical write");
       requests.push({ org, body });
       if (body.key !== medicalTeamStateKey) return null;
       const metadata = store.metadataEntries[medicalTeamStateKey];
@@ -3519,10 +3541,8 @@ test(`a replacement Medical draft is never adopted after an organization switch 
   try {
     await tab.page.waitForFunction(() => window.__footballScienceAppReady && document.body.dataset.appReady === "true");
     profile.app_metadata.role = "medical";
-    await tab.page.evaluate(async (user) => {
-      window.__qaSession = { access_token: "medical-token", user };
-      await window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession);
-    }, profile);
+    await signInOnce(tab.page, profile, "medical-token");
+    await waitForHydratedReadScope(tab.page, qaUser.id, "org-a");
     await saveMedicalFixtureBaseline(tab.page, medicalTeamStateKey);
     await expect.poll(() => tab.page.evaluate(({ key, manifestKey, revision }) => {
       const bridge = window.footballScienceCentralState, info = bridge.getCachedValueInfo(key);
@@ -3585,10 +3605,8 @@ test(`a replacement Medical draft is never adopted after an organization switch 
       store.metadataEntries[medicalTeamStateKey] = createMetadata(pending.entry.serverRevision + (returnCacheQuota ? 1 : 0), store.entries[medicalTeamStateKey]);
       acceptWrites = true;
       const previousWrites = requests.length;
-      await tab.page.evaluate(async (user) => {
-        window.__qaSession = { access_token: "medical-token", user };
-        await window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession);
-      }, profile);
+      await signInOnce(tab.page, profile, "medical-token");
+      await waitForHydratedReadScope(tab.page, qaUser.id, "org-a");
       await expect.poll(() => tab.page.evaluate((key) => !window.footballScienceCentralState.getStatus().hydrating && JSON.parse(localStorage.getItem(key) || "{}").records?.[0]?.id, medicalTeamStateKey)).toBe("org-a-pending-replacement");
       if (returnCacheQuota) {
         await expect.poll(() => tab.page.evaluate((key) => JSON.parse(localStorage.getItem(key)).records[0].coachNote, medicalTeamStateKey)).toBe("Latest verified server note");
@@ -3612,6 +3630,7 @@ test(`a replacement Medical draft is never adopted after an organization switch 
           { key: medicalTeamStateKey, manifestKey: dataSafetyManifestKey })).toBe(false);
         const retried = requests.slice(previousWrites).filter(({ body }) => body.key === medicalTeamStateKey);
         expect(retried).toHaveLength(1);
+        expect(retried[0].org).toBe("org-a");
         expect(retried[0].body.baseRevision).toBe(pending.entry.serverRevision);
         expect(JSON.parse(store.entries[medicalTeamStateKey]).records[0].id).toBe("org-a-pending-replacement");
       }
@@ -3623,10 +3642,8 @@ test(`a replacement Medical draft is never adopted after an organization switch 
       profile.app_metadata.organization_id = "org-b";
       store.entries[medicalTeamStateKey] = otherValue;
       store.metadataEntries[medicalTeamStateKey] = createMetadata(10, otherValue);
-      await tab.page.evaluate(async (user) => {
-        window.__qaSession = { access_token: "qa-access-token", user };
-        await window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession);
-      }, profile);
+      await signInOnce(tab.page, profile, "org-b-token");
+      await waitForHydratedReadScope(tab.page, "new-org-actor", "org-b");
       await expect.poll(() => tab.page.evaluate((key) => !window.footballScienceCentralState.getStatus().hydrating && JSON.parse(localStorage.getItem(key) || "{}").records?.[0]?.id, medicalTeamStateKey)).toBe("org-b-central");
     }
     const replacementB = await tab.page.evaluate(({ key, manifestQuota }) => {
@@ -3641,6 +3658,7 @@ test(`a replacement Medical draft is never adopted after an organization switch 
       expect(replacementB.error).toContain("metadata could not be saved");
       await tab.page.reload({ waitUntil: "domcontentloaded" });
       await tab.page.waitForFunction(() => typeof window.footballScienceDataSafety?.createBackup === "function");
+      await waitForHydratedReadScope(tab.page, "new-org-actor", "org-b");
       await expect.poll(() => tab.page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}").records?.map((record) => record.id), medicalTeamStateKey)).toEqual(["org-b-central"]);
       await expect.poll(() => tab.page.evaluate(() => window.footballScienceCentralState.getStatus().hydrating)).toBe(false);
       expect(await tab.page.evaluate((key) => window.__qaNativeGetItem.call(localStorage, key), medicalTeamStateKey)).toBe(replacementB.raw);
@@ -3655,6 +3673,7 @@ test(`a replacement Medical draft is never adopted after an organization switch 
       copies: Object.values(window.footballScienceDataSafety.createBackup().recoveryCopies).map(JSON.parse),
     }), medicalTeamStateKey);
     expect(after.raw === expectedRecoveryValue || after.copies.some((copy) => copy.value === expectedRecoveryValue && Boolean(copy.entry.pendingCentralSync) === !(acknowledged || returnPending))).toBe(true);
+    expect(requests.some(({ org, body }) => org === "org-a" && body.value?.includes("org-b-explicit-edit"))).toBe(false);
     expect(requests.filter(({ org }) => org === "org-b").every(({ body }) => !JSON.stringify(body).includes("org-a-pending-replacement") && !JSON.stringify(body).includes("legacy-private"))).toBe(true);
     expect(await tab.page.evaluate(() => window.footballScienceCentralState.getStatus().hydrating)).toBe(false);
   } finally { await closeCentralStateContext(tab.context); }
@@ -3948,21 +3967,6 @@ test(`Schedule pending ownership survives account changes and the owner can retr
     },
     initScript: () => { window.__qaNativeGetItem = Storage.prototype.getItem; },
   });
-  // Dispatch once and keep the pending callback in the page. A reload loses
-  // the result and fails the test instead of replaying the account switch.
-  async function signIn(token) {
-    await tab.page.evaluate(({ user, token }) => {
-      window.__qaSession = { access_token: token, user };
-      const change = {};
-      window.__qaSignIn = change;
-      change.pending = window.__qaAuthStateCallback("SIGNED_IN", window.__qaSession).then(
-        () => { change.result = { ok: true }; },
-        (error) => { change.result = { ok: false, error: String(error) }; },
-      );
-    }, { user: profile, token });
-    const result = await tab.page.waitForFunction(() => window.__qaSignIn?.result);
-    expect(await result.jsonValue()).toEqual({ ok: true });
-  }
   try {
     const privateEvent = cloneScheduleEvent({ id: "private-org-a", date: "2026-09-28", title: "Private A", type: "training" });
     const draft = await tab.page.evaluate(({ key, privateEvent }) => {
@@ -3988,7 +3992,7 @@ test(`Schedule pending ownership survives account changes and the owner can retr
     store.metadataEntries[scheduleStateKey] = createMetadata(10, store.entries[scheduleStateKey]);
     store.absentKeys = [];
     holdB = true;
-    await signIn("org-b-token");
+    await signInOnce(tab.page, profile, "org-b-token");
     await expect.poll(() => heldB).toBe(true);
     releaseA();
     await tab.page.waitForFunction(() => window.__qaASyncSettled === true);
@@ -4016,7 +4020,7 @@ test(`Schedule pending ownership survives account changes and the owner can retr
       delete store.entries[scheduleStateKey]; delete store.metadataEntries[scheduleStateKey]; store.absentKeys = [scheduleStateKey];
     }
     acknowledgeA = true;
-    await signIn("org-a-return-token");
+    await signInOnce(tab.page, profile, "org-a-return-token");
     await expect.poll(() => tab.page.evaluate(() => window.footballScienceCentralState.getReadScope())).toBe(aEntry.principalScope);
     await expect.poll(() => tab.page.evaluate((key) => window.footballScienceCentralState.getCachedValueInfo(key).source, scheduleStateKey)).not.toBe("central-readonly-baseline");
     await expect.poll(() => requests.length).toBe(2);

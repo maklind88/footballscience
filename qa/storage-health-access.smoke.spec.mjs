@@ -438,16 +438,20 @@ test(`a retained library conflict is identified outside Sessions without replay 
 });
 }
 
-test("a retained Period conflict after restart requires matching team and newer revision", async ({ page, baseURL }) => {
+async function startAfterHomeReceipt(page, baseURL) {
   await page.clock.install();
   await start(page, baseURL, "coach", { workspace: "home" });
   await page.clock.fastForward(16000);
   // The first Home news acknowledgement clears the global sync error on success.
-  // Let it settle before simulating the retained conflict.
+  // Let it settle before simulating a new status.
   await page.waitForFunction(() => {
     const manifest = JSON.parse(localStorage.getItem("football-data-safety-v1") || "{}");
     return manifest.entries?.["football-dashboard-news-seen-v1"]?.pendingCentralSync === false;
   });
+}
+
+test("a retained Period conflict after restart requires matching team and newer revision", async ({ page, baseURL }) => {
+  await startAfterHomeReceipt(page, baseURL);
   const seed = async (owner, revision) => page.evaluate(([owner, revision]) => {
     const key = "football-periodization-v2", bridge = window.footballScienceCentralState;
     const scope = bridge.getReadScope();
@@ -573,6 +577,73 @@ test(`Period editor keeps the next note while saving (competing team edit: ${com
   } finally { release(); }
 });
 }
+
+for (const width of [390, 1280]) {
+  test(`a save warning leaves the workspace clickable and preserves typing at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await start(page, baseURL, "coach", { workspace: "my-profile" });
+    const warning = page.locator("#platformSaveWarning");
+    const field = page.locator('#profileForm input[name="firstName"]');
+    await field.fill("Draft");
+    await page.evaluate(() => window.footballScienceDataSafety.reportSaveIssue("football-schedule-v1", "synthetic"));
+    await expect(warning).toContainText("Could not save");
+    await expect(field).toBeFocused();
+    await page.keyboard.type(" kept");
+    await expect(field).toHaveValue("Draft kept");
+    const bounds = await warning.boundingBox();
+    const content = await page.locator("#hubShell .platform-content").boundingBox();
+    expect(content.y + content.height).toBeLessThanOrEqual(bounds.y + 1);
+    // Exercise the real bottom control without submitting the form.
+    await page.locator('#profileForm button[type="submit"]').click({ trial: true });
+    await expect(warning).toBeVisible();
+    await warning.getByRole("button", { name: "Dismiss warning" }).click();
+    await expect(field).toHaveValue("Draft kept");
+  });
+}
+
+test("sync loading is pending only for the owner and never hides a write failure", async ({ page, baseURL }) => {
+  await startAfterHomeReceipt(page, baseURL);
+  const warning = page.locator("#platformSaveWarning");
+  const install = page.locator("#platformInstallPromptHost .is-prompt");
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeinstallprompt", { cancelable: true })));
+  await expect(install).toBeVisible();
+  await page.evaluate(() => {
+    const bridge = window.footballScienceCentralState;
+    const original = bridge.getStatus;
+    bridge.getStatus = () => ({ ...original(), lastWriteError: window.qaSyncError || "" });
+  });
+  const refresh = (own, failed = false) => page.evaluate(({ own, failed }) => {
+    const manifest = JSON.parse(localStorage.getItem("football-data-safety-v1"));
+    manifest.lastCentralError = "Central sync is loading.";
+    manifest.entries["qa-wait"] = { pendingCentralSync: true, principalScope:
+      own ? window.footballScienceCentralState.getReadScope() : "other team" };
+    localStorage.setItem("football-data-safety-v1", JSON.stringify(manifest));
+    window.qaSyncError = failed ? "synthetic failure" : "";
+    window.footballScienceDataSafety.refreshStatus();
+  }, { own, failed });
+  await refresh(true);
+  await page.clock.runFor(220);
+  await expect(warning).toHaveAttribute("role", "status");
+  await expect(warning).toContainText("Sync pending");
+  await expect(install).toBeHidden();
+  await expect(warning).not.toContainText(/failed|support/i);
+  await warning.getByRole("button", { name: "Dismiss warning" }).click();
+  await refresh(true, true);
+  await page.clock.runFor(220);
+  await expect(warning).toBeVisible();
+  await expect(warning).toHaveAttribute("role", "alert");
+  await expect(warning).toContainText("Sync failed");
+  await expectWarningActions(warning);
+  await warning.getByRole("button", { name: "Dismiss warning" }).click();
+  await expect(install).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("football-data-safety-v1"))
+    .entries["qa-wait"].pendingCentralSync)).toBe(true);
+  await refresh(false);
+  await page.clock.runFor(220);
+  await expect(warning).toBeHidden();
+  await expect(page.locator("#platformSaveWarningToggle")).toBeHidden();
+  await expect(install).toBeVisible();
+});
 
 test("offline warnings require pending work for this account and storage pressure alone stays silent", async ({ page, baseURL }) => {
   await page.clock.install();

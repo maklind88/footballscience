@@ -751,8 +751,12 @@ export function createDataSafetyRuntimeService(deps = {}) {
        (centralStatus.lastFetchedScope === owner && String(manifest.lastCentralError).startsWith("Stale periodization data ") &&
         Number.isSafeInteger(period.pendingBaseRevision) && period.pendingBaseRevision >= 0 &&
         Number.isSafeInteger(periodRevision) && periodRevision > period.pendingBaseRevision));
-    const syncError = centralStatus.lastError || getCentralStateBridge()?.getTransferRoomReview?.() ||
-      centralStatus.lastWriteError || manifest.lastCentralError || centralStatus.libraryStorageError ||
+    // The write queue persists this sentinel while waiting for hydration. It
+    // is neither a failed request nor a receipt. Never classify API errors by text.
+    const waiting = manifest.lastCentralError === "Central sync is loading.";
+    const transferReview = bridge?.getTransferRoomReview?.();
+    const syncError = centralStatus.lastError || transferReview ||
+      centralStatus.lastWriteError || (!waiting && manifest.lastCentralError) || centralStatus.libraryStorageError ||
       (scoutingConflict(manifest, centralStatus) ? "Scouting has a newer team version. Open Storage health to review the sync status." : "");
     const centralError = syncError || (periodReview ? "Period has a newer team version. Review your local changes." : "") ||
       (libraryReview ? "Exercise Library has local changes to review. Open Storage health to review library saved versions." : "") ||
@@ -795,6 +799,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
       libraryReview: warn && libraryReview,
       review,
       periodReview: warn && periodReview,
+      waiting: warn && waiting && scoped.ownedPending && !isOffline && !centralError && !error,
       offline: warn && isOffline && (libraryPending || scoped.ownedPending),
     });
     if (!allowed && ui.dataSafetyHealthButton) {
@@ -810,7 +815,11 @@ export function createDataSafetyRuntimeService(deps = {}) {
     );
     if (centralError) {
       ui.dataSafetyStatus.textContent = "Sync needs attention";
-      ui.dataSafetyStatus.title = diagnosis && diagnosis !== "offline" ? supportDiagnoses[diagnosis] : centralError;
+      // Preserve the scoped, locally formatted review and the known revision
+      // message. A generic diagnosis must not erase actionable conflict details.
+      const knownConflict = diagnosis === "conflict" &&
+        (centralError === transferReview || centralError === "Central app-state revision changed before save.");
+      ui.dataSafetyStatus.title = diagnosis && diagnosis !== "offline" && !knownConflict ? supportDiagnoses[diagnosis] : centralError;
       return;
     }
     if (cacheNotice) {

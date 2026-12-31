@@ -266,36 +266,40 @@ body.is-dark-mode #profileMenu {
   cursor: pointer;
 }
 #platformSaveWarningToggle svg { width: 23px; height: 23px; }
+#hubShell:has(> #platformSaveWarning[role="status"]) #platformSaveWarningToggle { color: var(--fs-text-muted); }
 #platformSaveWarningToggle:hover { background: var(--fs-control-muted); }
 
+/* Reserve the last row below the scrolling workspace. The masthead may
+   occupy its own first row while a workspace is loading. */
+#hubShell:has(> #platformSaveWarning:not([hidden])) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-block-end: var(--platform-mobile-rail-height, env(safe-area-inset-bottom, 0px));
+}
+#hubShell:has(> #platformSaveWarning:not([hidden])):has(> .platform-masthead) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#hubShell:has(> #platformSaveWarning:not([hidden])) > .platform-main {
+  padding-block-end: 0;
+}
 #platformSaveWarning:not([hidden]) {
-  position: fixed;
-  z-index: 520;
-  bottom: calc(max(0px, var(--platform-mobile-rail-height, env(safe-area-inset-bottom, 0px))) + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(25rem, calc(100vw - 24px));
-  max-height: calc(100dvh - var(--platform-mobile-rail-height, 0px) - 24px);
+  grid-area: -2 / -2 / -1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .25rem .875rem;
+  min-width: 0;
+  max-height: 30dvh;
   overflow: auto;
   box-sizing: border-box;
-  padding: 14px 16px;
-  border-radius: 16px;
+  padding: .375rem .75rem .375rem 1rem;
   color: var(--fs-text-strong);
   background: var(--fs-panel-bg-strong);
-  border: 1px solid var(--fs-border);
-  box-shadow: 0 6px 24px #071c3924, 0 1px 4px #071c3912;
+  border-top: 1px solid var(--fs-border);
   text-align: left;
   font-size: .875rem;
   font-weight: 450;
   line-height: 1.4;
   overflow-wrap: anywhere;
-}
-@media (min-width: 900px) {
-  #platformSaveWarning:not([hidden]) {
-    left: auto;
-    right: max(20px, env(safe-area-inset-right));
-    transform: none;
-  }
 }
 #platformSaveWarning strong {
   display: flex;
@@ -303,10 +307,10 @@ body.is-dark-mode #profileMenu {
   align-items: center;
   color: var(--fs-danger, #b32832);
   font-size: .9375rem;
-  padding-right: 32px;
 }
 #platformSaveWarning strong svg { width: 21px; height: 21px; flex: none; }
-#platformSaveWarning p { margin: 5px 20px 10px 0; }
+#platformSaveWarning[role="status"] strong { color: inherit; }
+#platformSaveWarning p { margin: 0; }
 #platformSaveWarning > div:first-of-type { display: flex; gap: 8px; flex-wrap: wrap; }
 #platformSaveWarning button {
   min-height: 36px;
@@ -320,9 +324,7 @@ body.is-dark-mode #profileMenu {
   cursor: pointer;
 }
 #platformSaveWarning .save-warning-close {
-  position: absolute;
-  top: 5px;
-  right: 5px;
+  grid-area: 1 / -2;
   width: 40px;
   height: 40px;
   background: transparent;
@@ -331,7 +333,17 @@ body.is-dark-mode #profileMenu {
 }
 #platformSaveWarning button:hover { background: var(--fs-border); }
 #platformSaveWarning button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
-#platformSaveWarning .save-warning-feedback:not(:empty) { margin-top: 8px; }
+#platformSaveWarning .save-warning-feedback { grid-column: 1 / -1; }
+#platformSaveWarning .save-warning-feedback:empty { display: none; }
+@media (max-width: 1000px) {
+  #platformSaveWarning:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .25rem;
+    padding: .25rem .75rem .5rem;
+  }
+  #platformSaveWarning :is(p, div) { grid-column: 1 / -1; }
+  #platformSaveWarning p { margin-bottom: .25rem; }
+}
 #platformSaveWarning button:disabled { cursor: default; color: var(--fs-text-muted); background: var(--fs-control-muted); }
 
 dialog[data-library-conflicts] {

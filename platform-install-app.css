@@ -83,6 +83,12 @@
   box-shadow: none;
 }
 
+/* Defer the optional suggestion, including while an unresolved warning is
+   minimized. Leave the installation preference and manual guide untouched. */
+#hubShell:has(> #platformSaveWarning:not([hidden]), #platformSaveWarningToggle:not([hidden])) ~ #platformInstallPromptHost {
+  display: none;
+}
+
 .platform-install-card.is-prompt {
   position: fixed;
   right: clamp(1rem, 3vw, 1.6rem);

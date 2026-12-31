@@ -50,8 +50,9 @@ export function renderStorageAccess(ui, allowed) {
 // Dismissal belongs to this window and access scope. It is never a save receipt.
 const notices = new WeakMap();
 
-function describeWarning({ save, sync, offline, libraryReview, periodReview, review, diagnosis }) {
+function describeWarning({ save, sync, offline, waiting, libraryReview, periodReview, review, diagnosis }) {
   if (!save && !sync && !libraryReview && !periodReview) {
+    if (waiting) return { waiting: true, title: "Sync pending", detail: "Keep this tab open until your changes sync." };
     return offline ? { title: "Offline", detail: "Keep this tab open until your changes sync." } : null;
   }
   const title = save && sync ? "Saving and sync failed" : save ? "Could not save changes"
@@ -156,7 +157,9 @@ function mountWarning(warning, notice, message, { libraryReview, review, toggle 
   const title = doc.createElement("strong");
   title.textContent = message.title;
   const icon = toggle?.querySelector("svg");
-  if (icon) title.prepend(icon.cloneNode(true));
+  const { waiting } = message;
+  warning.setAttribute("role", waiting ? "status" : "alert");
+  if (icon && !waiting) title.prepend(icon.cloneNode(true));
   const detail = doc.createElement("p");
   notice.detail = detail;
   detail.textContent = message.detail;
@@ -170,7 +173,7 @@ function mountWarning(warning, notice, message, { libraryReview, review, toggle 
     notice.reviewButton.setAttribute("aria-haspopup", "dialog");
   }
   feedback.setAttribute("role", "status");
-  addReportAction(warning, actions, feedback, notice);
+  if (!waiting) addReportAction(warning, actions, feedback, notice);
 
   const show = dismissed => {
     if (notices.get(warning) !== notice) return;

@@ -38,6 +38,7 @@ begin
     assert not has_table_privilege(actor,'public.performance_lift_programs','SELECT,INSERT,UPDATE,DELETE');
     assert has_function_privilege(actor,'public.performance_lift_library(uuid,uuid,jsonb)','EXECUTE') = (actor='service_role');
     assert has_function_privilege(actor,'app_private.performance_lift_library(uuid,uuid,jsonb)','EXECUTE') = (actor='service_role');
+    assert has_function_privilege(actor,'app_private.player_archived_lift(uuid,text)','EXECUTE') = (actor='service_role');
     assert has_function_privilege(actor,api,'EXECUTE') = (actor='service_role');
     assert has_function_privilege(actor,internal,'EXECUTE') = (actor='service_role');
     assert not has_function_privilege(actor,'app_private.performance_lift_exercises(jsonb)','EXECUTE');
@@ -215,6 +216,43 @@ begin
   result := public.performance_lift_access(staff,team,'b',today,today,'staff',plan || '{"revision":2,"title":"New link"}');
   result := public.performance_lift_access(teammate,null,'b',today,today,'player',null);
   assert result#>>'{sessions,0,title}'='New link' and result#>>'{sessions,0,revision}'='3';
+  assert not exists (select from app_private.player_archived_lift(player,'a')), 'Withdrawn session included in archive';
+  assert not exists (select from app_private.player_archived_lift(teammate,'b')), 'Published session included in archive';
+  begin
+    perform public.performance_lift_access(teammate,null,'b',today,today,'player',
+      jsonb_build_object('action','archive','day',today,'revision',3));
+    raise exception 'Player archived a lift';
+  exception when invalid_parameter_value then null; end;
+  result := public.performance_lift_access(staff,team,'b',today,today,'staff',
+    jsonb_build_object('action','archive','day',today,'revision',2));
+  assert result='{"conflict":true}'::jsonb, 'Stale archive approved';
+  result := public.performance_lift_access(teammate,null,'b',today,today,'player',response || '{"revision":3}');
+  assert result#>>'{sessions,0,revision}'='4';
+  result := public.performance_lift_access(staff,team,'b',today,today,'staff',
+    jsonb_build_object('action','archive','day',today,'revision',4));
+  assert result#>>'{sessions,1,status}'='archived' and result#>>'{sessions,1,revision}'='5';
+  assert public.performance_lift_access(teammate,null,'b',today,today,'player',null)->'sessions'='[]'::jsonb;
+  assert public.performance_lift_access(teammate,null,'b',today,today,'player',response || '{"revision":5}')='{"conflict":true}'::jsonb;
+  assert not exists (select from app_private.player_archived_lift(player,'b')), 'Other athlete read archive';
+  assert (select detail from app_private.player_archived_lift(teammate,'b'))=jsonb_build_object(
+    'module','lift','kind','lift','day',today,'title','New link','completed',1,'planned',2,
+    'description',E'Split squat · 3 × 6 / side\nCalf raise · 2 × 8');
+  reset role;
+  update public.performance_player_accounts set revoked_at=now() where user_id=teammate;
+  set local role service_role;
+  assert not exists (select from app_private.player_archived_lift(teammate,'b')), 'Revoked account read';
+  reset role;
+  update public.performance_player_accounts set revoked_at=null,linked_at=linked_at+interval '1 second' where user_id=teammate;
+  set local role service_role;
+  assert not exists (select from app_private.player_archived_lift(teammate,'b')), 'Archive leaked to new link';
+  reset role;
+  update public.performance_player_accounts set linked_at=linked_at-interval '1 second' where user_id=teammate;
+  set local role service_role;
+  assert exists (select from app_private.player_archived_lift(teammate,'b'));
+  result := public.performance_lift_access(staff,team,'b',today,today,'staff',
+    jsonb_build_object('action','withdraw','day',today,'revision',5));
+  assert result#>>'{sessions,1,status}'='withdrawn';
+  assert not exists (select from app_private.player_archived_lift(teammate,'b')), 'Withdrawal did not hide archive';
   reset role;
   update auth.users set banned_until=now()+interval '1 day' where id=teammate;
   set local role service_role;

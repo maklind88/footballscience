@@ -192,6 +192,14 @@ function savePlan(ctx, op, fields, next) {
 
 // Each operation writes an isolated candidate. The mounted data changes only after server acknowledgement.
 export function prepareChange(ctx, op, fields) {
+  if (ctx.tab === "plans" && ["archivePlanYes", "revokePlanYes"].includes(op)) {
+    const week = weekStart(ctx.date);
+    const create = op === "archivePlanYes";
+    const item = ctx.player?.archives?.find(row => row.id === ctx.temp.archiveId && row.weeks.includes(week));
+    check(create ? ctx.plan?.live && ctx.player.linked === true : item, "Refresh and check this player’s plan.");
+    const next = { playerId: ctx.player.id, week, ...(create ? { action: "archive" } : { action: "revoke", id: item.id }) };
+    return { op, next, ui: { message: create ? "Plan archived for this player" : "Plan hidden from the player’s archive" } };
+  }
   const next = copy(ctx.data);
   const action = op === "shareSelected" ? submitBatch :
     ctx.tab === "calendar" ? saveDay : ctx.tab === "plans" ? savePlan : saveLibrary;

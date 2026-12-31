@@ -246,6 +246,10 @@ function openMeal(ctx, date, slot) {
 }
 
 export function personalAction(ctx, action, key, fields) {
+  if (action === "archivePlan" && ctx.plan?.live && ctx.player.linked === true) return { view: action };
+  if (action === "revokePlan" && ctx.player?.archives?.some(row => row.id === key && row.weeks.includes(weekStart(ctx.date)))) {
+    return { view: action, temp: { archiveId: key } };
+  }
   if (action === "cancelPersonal") return mealDestination(ctx);
   if (action === "openPersonal") {
     const [date, slot] = key.split("/");

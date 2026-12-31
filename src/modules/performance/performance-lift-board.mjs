@@ -19,18 +19,19 @@ export function portrait(player) {
 
 export function sessionLabel(session) {
   if (!session) return "No program";
+  if (session.status === "archived") return "Archived";
   if (session.status !== "published") return session.status === "withdrawn" ? "Withdrawn" : "Draft";
   const done = session.exercises.filter(row => row.done).length;
   return done === session.exercises.length ? "Complete" : done ? "In progress" : "Published";
 }
 
 // A player appears once. Show today's session or the next one, then the most
-// recent session. A withdrawn session must never displace an active program.
+// recent session. Archived and withdrawn sessions come after active programs.
 function groups(s) {
   const { players, sessions, today } = s.data;
   const byPlayer = new Map(players.map(p => [p.id, []]));
   for (const row of sessions.concat(s.nextWeek.sessions)) byPlayer.get(row.playerId)?.push(row);
-  const priority = row => (row.status === "withdrawn" ? 2 : 0) + Number(row.day < today);
+  const priority = row => (["withdrawn", "archived"].includes(row.status) ? 2 : 0) + Number(row.day < today);
   return players.map(player => {
     const rows = byPlayer.get(player.id);
     rows.sort((a, b) => priority(a) - priority(b) ||
@@ -51,9 +52,9 @@ function playerRow({ player, rows }, filter, query, escape) {
   const title = session && (session.title === "Strength training" ? session.exercises[0].name : session.title);
   const status = sessionLabel(session);
   const count = session?.exercises.length;
-  const progress = session?.status === "published"
+  const progress = ["published", "archived"].includes(session?.status)
     ? `${session.exercises.filter(row => row.done).length}/${count} completed` : "—";
-  const total = rows.filter(row => row.status !== "withdrawn").length;
+  const total = rows.filter(row => !["withdrawn", "archived"].includes(row.status)).length;
   return `<button type="button" data-lift-action="open" value="${escape(player.id)}" class="pr-lift-line"
     data-session-day="${session?.day || ""}" data-status="${status}" aria-label="Open program for ${escape(player.name)}">
     <span class="pr-lift-person">${portrait(player)}<span><strong>${escape(player.name)}</strong>
@@ -74,7 +75,7 @@ function results(s, players, escape) {
 export function renderBoard(s, escape) {
   const players = groups(s);
   const filters = [["", "All players"], ["published", "Published"], ["Draft", "Draft"],
-    ["Complete", "Complete"], ["Withdrawn", "Withdrawn"], ["No program", "No program"]];
+    ["Complete", "Complete"], ["Archived", "Archived"], ["Withdrawn", "Withdrawn"], ["No program", "No program"]];
   const count = filter => players.filter(({ rows }) =>
     !filter || (filter === "No program" ? !rows.length : rows.some(row => matches(row, filter)))).length;
   return `<div class="pr-lift-board">

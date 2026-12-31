@@ -4,6 +4,7 @@ const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { MAX_BYTES, only, validDocument, validChanges, monday, during, validPlayer } = require("./_lib/nutrition-contract.js");
 const { nutritionRpc, readNutritionRoster, fail, errorBody } = require("./_lib/nutrition-data.js");
 
+const { archiveChange, archiveRoster } = require("./_lib/nutrition-archive.js");
 const { noticeLog } = require("./_lib/nutrition-notices.js");
 
 const policy = { route: "/api/nutrition", moduleId: "nutrition", requireAuth: true };
@@ -39,10 +40,11 @@ async function pendingAdjustments(snapshot, readRoster) {
 async function mutation(req, actor, teamId, snapshot, roster) {
   if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") fail(400);
   const body = req.body && typeof req.body === "object" ? req.body : await parseJsonBody(req, { maxBytes: MAX_BYTES });
-  if (!only(body, ["actorId", "teamId", "version", "data"])) fail(400);
+  if (!only(body, ["actorId", "teamId", "version", "data", "archive"])) fail(400);
   if (Buffer.byteLength(JSON.stringify(body)) > MAX_BYTES) fail(413);
   if (actor.id !== body.actorId || body.teamId !== teamId) fail(403);
   if (snapshot.version !== body.version) fail(409);
+  if (body.archive !== undefined) return archiveChange(body, snapshot, roster);
   if (!validDocument(body.data) || !validChanges(snapshot.data, body.data, roster)) fail(422);
   // Presence of "chat" marks a retained conversation in the database.
   // An empty list must never prevent removal of a published week.
@@ -67,8 +69,8 @@ function createNutritionHandler({ readActor = getCurrentActor, rpc = nutritionRp
           !["admin", "performance"].includes(actor.role) || actor.appMetadataRole !== actor.role) fail(403);
       const { access, updates, teamId } = parseQuery(req);
       const read = async extra => {
-        const result = await rpc(updates ? "nutrition_staff_updates" : "nutrition_staff_snapshot", {
-          p_actor: actor.id, p_role: actor.role, p_team: teamId, ...(!updates && { p_access: access }), ...extra,
+        const result = await rpc(updates ? "nutrition_staff_updates" : access ? "nutrition_staff_snapshot" : "nutrition_staff_workspace", {
+          p_actor: actor.id, p_role: actor.role, p_team: teamId, ...(access && { p_access: true }), ...extra,
         });
         if (result?.actorId !== actor.id || !isUuid(result.teamId) || (teamId && result.teamId !== teamId)) fail(403);
         if (access || updates) return result;
@@ -90,7 +92,7 @@ function createNutritionHandler({ readActor = getCurrentActor, rpc = nutritionRp
       const result = req.method === "POST"
         ? await read({ p_team: snapshot.teamId, ...await mutation(req, actor, snapshot.teamId, snapshot, roster) })
         : snapshot;
-      return sendJson(res, 200, { ...scope, roster, version: result.version, data: result.data, today: clubDay() });
+      return sendJson(res, 200, { ...scope, roster: archiveRoster(roster, result.archives), version: result.version, data: result.data, today: clubDay() });
     } catch (error) {
       const { status, body } = errorBody(error);
       return sendJson(res, status, body);

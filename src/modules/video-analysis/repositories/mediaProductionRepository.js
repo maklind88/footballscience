@@ -69,6 +69,12 @@ export function createMediaProductionRepository(context = {}) {
         { method: "POST", body: JSON.stringify({ action: "open-portable-media", assetId, download }) },
       );
     },
+    setPlayerVideoArchive(assetId, recipientId, archived) {
+      const action = "archive-player-video";
+      return requestJson(buildVideoAnalysisApiUrl(action), {
+        method: "POST", body: JSON.stringify({ action, assetId, recipientId, archived }),
+      });
+    },
     revokePortableMedia(assetId = "") {
       return requestJson(
         buildVideoAnalysisApiUrl("revoke-portable-media"),

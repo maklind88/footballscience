@@ -1,4 +1,5 @@
 const { createHash } = require("node:crypto");
+const { setPlayerVideoArchive } = require("./video-analysis-player-archive.js");
 const { matchBench } = require("./video-analysis-bench.js");
 const { importEvents } = require("./video-analysis-event-import.js");
 const { playlistSharing } = require("./video-analysis-playlist-sharing.js");
@@ -1035,6 +1036,9 @@ async function handleVideoAnalysisRequest(req, res, actor) {
     const result = await matchBench(input, actor, write);
     return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok:false, reason:result.reason });
   }
+  if (url.searchParams.get("action") === "archive-player-video" && req.method !== "POST") {
+    return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+  }
   if (url.searchParams.get("action") === "player-clip-history") {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method !== "GET") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
@@ -1077,7 +1081,7 @@ async function handleVideoAnalysisRequest(req, res, actor) {
                           : action === "player-clip-delivery-status"
                             ? await listPlayerClipDeliveryStatus(query, actor)
             : await listClips(query, actor);
-    if (action === "player-clip-delivery-status" || action === "clips") res.setHeader("Cache-Control", "private, no-store");
+    if (action === "player-clip-delivery-status" || action === "clips" || action === "portable-media") res.setHeader("Cache-Control", "private, no-store");
     return sendJson(res, result.ok ? 200 : result.status || 500, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   const body = await parseJsonBody(req, { maxBytes: MAX_BODY_BYTES });
@@ -1085,6 +1089,11 @@ async function handleVideoAnalysisRequest(req, res, actor) {
   if (action === "import-events") {
     if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
     const result = await importEvents(body, actor, normalizeClipPayload, saveClip);
+    return sendJson(res, result.ok ? 200 : result.status, result.ok ? result.payload : { ok: false, reason: result.reason });
+  }
+  if (action === "archive-player-video") {
+    if (req.method !== "POST") return sendJson(res, 405, { ok: false, reason: "Method not allowed." });
+    const result = await setPlayerVideoArchive(body, actor);
     return sendJson(res, result.ok ? 200 : result.status, result.ok ? result.payload : { ok: false, reason: result.reason });
   }
   if (action === "add-presentation-clip") {

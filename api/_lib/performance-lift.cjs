@@ -88,12 +88,12 @@ function exerciseMedia(media, reading, teamId) {
 
 function staffChange(body, first, last, today, teamId) {
   const { action, day, revision, playerId } = body ?? {};
-  if (!playerKey(playerId) || !isDay(day) || day < today || day < first || day > last) return null;
+  if (!playerKey(playerId) || !isDay(day) || day < first || day > last) return null;
   const target = ["action", "playerId", "day", "revision"];
-  if (action === "withdraw") {
+  if (action === "withdraw" || action === "archive") {
     return validRevision(revision, 1) && allowedKeys(body, target) ? { action, day, revision } : null;
   }
-  if (!["draft", "publish"].includes(action) || !validRevision(revision, 0) ||
+  if (day < today || !["draft", "publish"].includes(action) || !validRevision(revision, 0) ||
       !allowedKeys(body, [...target, "title", "note", "exercises"])) return null;
   const plan = prescription(body, false, teamId);
   return plan && { action, day, revision, ...plan };
@@ -144,7 +144,7 @@ async function respond(res, rpc, fields, { players, schedule, currentWeek } = {}
   for (const row of result.sessions) {
     if (!eligible.has(row?.playerId) || (!staff && row.status !== "published")) continue;
     const { day, revision, playerId, status } = row;
-    if (!isDay(day) || !validRevision(revision, 1) || !["draft", "published", "withdrawn"].includes(status)) {
+    if (!isDay(day) || !validRevision(revision, 1) || !["draft", "published", "withdrawn", "archived"].includes(status)) {
       return fail(res, 503, unavailable);
     }
     if (day < fields.p_first || day > fields.p_last) continue;

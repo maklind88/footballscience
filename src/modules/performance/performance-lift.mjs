@@ -150,6 +150,7 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
       if (action) s.notice = {
         draft: "Draft saved. Only staff can see this session.",
         publish: `Published to FS Player for ${s.player.name}.`,
+        archive: "Session moved to the player’s Archive.",
         withdraw: "Withdrawn from FS Player.",
       }[action];
       if (copy) openDate(day);
@@ -238,7 +239,12 @@ export function createLift({ getToken, escape, active, getLiftSquad, openDate })
       draw(s, s.copyOpen ? "[data-lift-copy-player]" : '[data-lift-action="toggle-copy"]');
     } else if (action === "copy" && s.saved && !s.dirty) {
       if (control.form.reportValidity() && isValidDate(s.copyDay)) void request(s, { copy: s.saved });
-    } else if (action === "withdraw" && s.saved?.status === "published" && s.day >= s.data.today) {
+    } else if (action === "archive" && s.saved?.status === "published") {
+      if (window.confirm(`Archive the ${dateLabel(s.day)} session for ${s.player.name}? They’ll still see a read-only summary in Archive.`)) {
+        void request(s, { action });
+      }
+    } else if (action === "withdraw" && (s.saved?.status === "archived" ||
+        (s.saved?.status === "published" && s.day >= s.data.today))) {
       if (window.confirm(`Withdraw the ${dateLabel(s.day)} session from FS Player for ${s.player.name}?`)) {
         void request(s, { action });
       }

@@ -19,16 +19,20 @@ const assetTable = "video_portable_media_assets";
 const targetTable = "video_portable_media_share_targets";
 const clipBankMetadataWaitMs = 2_000;
 
-function videoParams(playerId, id, publicationWindow, library = false) {
+function videoParams(playerId, id, publicationWindow, library = false, includeArchive = false) {
   const query = buildTeamParams(PLAYER_CLIP_SCOPE);
-  const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level"
+  const recipientColumns = "asset_id,organization_id,team_id,target_type,target_id,status,access_level,archived_at,player_archived_at"
     + (library ? ",player_viewed_at" : "");
   const columns = ["id", "organization_id", "team_id", "clip_id", "match_id", "export_manifest_id", "title", "published_at",
-    "status", "visibility", "size_bytes", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
+    "status", "archived_at", "revoked_at", "visibility", "size_bytes", "manifest", `recipient:${targetTable}!inner(${recipientColumns})`];
   if (id || publicationWindow) columns.push("storage_bucket", "storage_path");
   if (!id) columns.push("owner_id");
   query.set("select", columns.join(","));
   query.set("status", "eq.ready");
+  query.set("revoked_at", "is.null");
+  query.set("archived_at", "is.null");
+  query.set("recipient.archived_at", "is.null");
+  if (!includeArchive || !id) query.set("recipient.player_archived_at", "is.null");
   query.set("visibility", "eq.targets");
   query.set("clip_id", "not.is.null");
   query.set("export_manifest_id", "not.is.null");
@@ -49,14 +53,16 @@ function videoParams(playerId, id, publicationWindow, library = false) {
   return query;
 }
 
-function isPlayerClip(row, playerId) {
+function isPlayerClip(row, playerId, includeArchive = false) {
   return row?.organization_id === PLAYER_CLIP_SCOPE.organizationId && row.team_id === PLAYER_CLIP_SCOPE.teamId &&
     isUuid(row.id) && isUuid(row.clip_id) && isUuid(row.export_manifest_id) && row.status === "ready" &&
+    row.revoked_at == null && row.archived_at == null &&
     row.visibility === "targets" && row.manifest?.delivery === PLAYER_CLIP_DELIVERY &&
     playerClipDurationMs(row.manifest.range) > 0 && typeof row.title === "string" && row.title.trim() &&
     typeof row.published_at === "string" && Number.isFinite(Date.parse(row.published_at)) &&
     Array.isArray(row.recipient) && row.recipient.some((target) => target?.asset_id === row.id &&
       target.organization_id === row.organization_id && target.team_id === row.team_id && target.target_type === "player" &&
+      target.archived_at == null && (includeArchive || target.player_archived_at == null) &&
       target.target_id === playerId && target.status === "active" && target.access_level === "view");
 }
 
@@ -202,9 +208,18 @@ function createVideoHandler({ playback = false, config, bind = readBoundPlayer, 
     const notFound = () => fail(404, "This video is unavailable.");
     if (demo) return playback ? notFound() : sendJson(res, 200, { ok: true, videos: [] });
     if (!(await readRoster()).some((player) => player.id === playerId)) return rejectPlayer(res);
-    const read = await queryRows(assetTable, videoParams(playerId, id, undefined, library));
+    // Only direct playback may resolve an archived delivery. Feeds, push,
+    // preference writes and view receipts always use the active grant filter.
+    const direct = Boolean(id && playback);
+    const read = await queryRows(assetTable, videoParams(playerId, id, undefined, library, direct));
     if (!read.ok || !Array.isArray(read.payload)) return fail(503, unavailable);
-    const eligible = read.payload.filter((row) => (!id || row.id === id) && isPlayerClip(row, playerId));
+    const eligible = read.payload.filter((row) => (!id || row.id === id) && isPlayerClip(row, playerId, direct));
+    if (direct && eligible.some(row => !isPlayerClip(row, playerId))) {
+      const allowed = await rpc("can_play_archived_player_video", {
+        p_user_id: actor.id, p_player_id: playerId, p_asset_id: id,
+      });
+      if (allowed !== true) return notFound();
+    }
     if (!playback) {
       const [metadata, details, senders] = id ? [new Map(), new Map(), new Map()] : await Promise.all([
         readClipBankMetadata(eligible, playerId, actor.id, queryRows, rpc),

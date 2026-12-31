@@ -17,12 +17,12 @@ export function createEditor(session, copy = false) {
 }
 
 export function canEdit({ day, data, saved }) {
-  return day >= data.today && saved?.status !== "published" && !saved?.exercises.some(item => item.done);
+  return day >= data.today && !["published", "archived"].includes(saved?.status) && !saved?.exercises.some(item => item.done);
 }
 
 export function liftPayload({ playerId, day, saved, editor }, action) {
   const address = { action, playerId, day, revision: saved?.revision || 0 };
-  if (action === "withdraw") return address;
+  if (action === "withdraw" || action === "archive") return address;
   const exercises = editor.exercises.map(({ id, name, sets, reps, load, rest, note, media }) => ({
     id, name: name.trim(), sets: Number(sets), reps: reps.trim(),
     load: load.trim(), rest: rest.trim(), note: note.trim(), ...(media && { media }),
@@ -44,7 +44,7 @@ function validWeek(data, week) {
     const key = JSON.stringify([session?.playerId, session?.day]);
     if (seen.has(key) || !players.has(session?.playerId) || !days.includes(session.day)) return false;
     seen.add(key);
-    return ["published", "draft", "withdrawn"].includes(session.status) &&
+    return ["published", "draft", "withdrawn", "archived"].includes(session.status) &&
       Number.isSafeInteger(session.revision) && session.revision > 0 &&
       typeof session.title === "string" && typeof session.note === "string" &&
       Array.isArray(session.exercises) && session.exercises.length > 0 && session.exercises.length <= maxExercises &&
@@ -76,7 +76,7 @@ export async function requestLift(week, token, signal, body) {
   if (!validWeek(data, week)) throw new Error();
   if (body) {
     const saved = data.sessions.find(row => row.day === body.day && row.playerId === body.playerId);
-    const status = { draft: "draft", publish: "published", withdraw: "withdrawn" }[body.action];
+    const status = { draft: "draft", publish: "published", withdraw: "withdrawn", archive: "archived" }[body.action];
     if (saved?.status !== status || saved.revision <= body.revision) throw new Error();
   }
   return data;

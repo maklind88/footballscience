@@ -69,3 +69,26 @@ test("archive page keeps 40 records, omits the lookahead, and rejects malformed 
     assert.equal((await get(handler({ rpc: () => bad }))).status, 503);
   }
 });
+
+const lift = { module: "lift", kind: "lift", title: "Strength A", archivedOn: "2026-12-28", day: "2026-12-26",
+  description: "Step-up · 3 × 6", completed: 0, planned: 1 };
+const plan = { module: "nutrition", kind: "plan", title: "Meal plan", archivedOn: lift.archivedOn, day: "2026-12-21",
+  description: "Mon 21 Dec 07:30 · Oats" };
+const video = { module: "video", kind: "video", title: "Passing", archivedOn: lift.archivedOn, day: lift.day,
+  assetId: "08e1465a-4ff6-4a4a-bf61-32e61015d787", viewed: true };
+
+test("a mixed archive returns only the permitted fields, including a playback ID but no media link", async () => {
+  const items = [video, lift, plan, goal, day];
+  const payload = items.map(item => ({ private: true, notes: ["hidden"], signedUrl: "hidden",
+    storage_path: "hidden", userId: "hidden", range: [], chat: ["hidden"], ...item }));
+  const { status, body } = await get(handler({ rpc: () => payload }));
+  assert.equal(status, 200);
+  assert.deepEqual(body.items, items);
+});
+
+test("reject malformed details, mismatched item types and untrusted playback references", async () => {
+  for (const item of [{ ...video, assetId: "https://example.org/" }, { ...video, viewed: 1 }, { ...video, kind: "plan" },
+    { ...plan, description: "" }, { ...plan, day: undefined }, { ...lift, planned: 0 }, { ...lift, completed: 2 }]) {
+    assert.equal((await get(handler({ rpc: () => [item] }))).status, 503);
+  }
+});

@@ -164,6 +164,31 @@ export function createPortableMediaController(options = {}) {
     }
   }
 
+  async function changeArchive(assetId, recipientId, archived, button) {
+    const portable = getState().mediaProduction?.portable;
+    const asset = portable?.assets?.find(item => item.id === assetId && item.owner);
+    const entry = asset?.playerArchives?.find(item => item.recipientId === recipientId);
+    if (!entry || entry.archived === archived || button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await options.repository.setPlayerVideoArchive(assetId, recipientId, archived);
+      if (result.archived !== archived) throw new Error("Refresh to check the video status.");
+      updateState(state => {
+        if (state.mediaProduction?.portable?.loadedMatchId !== portable.loadedMatchId) return state;
+        const assets = state.mediaProduction.portable.assets.map(item => item.id !== assetId ? item : {
+          ...item, playerArchives: item.playerArchives?.map(row =>
+            row.recipientId === recipientId ? { ...row, archived } : row),
+        });
+        return portablePatch(state, { assets, error: "" });
+      });
+    } catch (error) {
+      updateState(state => state.mediaProduction?.portable?.loadedMatchId !== portable.loadedMatchId ? state
+        : portablePatch(state, { error: error.message || "Unable to update this player's archive." }));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function revoke(assetId = "") {
     try {
       await options.repository.revokePortableMedia(assetId);
@@ -192,6 +217,10 @@ export function createPortableMediaController(options = {}) {
     if (action === "open") { void open(assetId); return true; }
     if (action === "close") return closePlayback();
     if (action === "download") { void download(assetId); return true; }
+    if (action === "archive" || action === "restore") {
+      void changeArchive(assetId, node.dataset.playerRecipient, action === "archive", node);
+      return true;
+    }
     if (action === "revoke") { void revoke(assetId); return true; }
     if (action === "refresh") { void initialize(true); return true; }
     return false;

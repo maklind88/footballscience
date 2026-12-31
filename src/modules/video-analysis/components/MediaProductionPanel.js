@@ -201,6 +201,22 @@ function portablePublishedAt(value = "") {
   return new Date(timestamp).toISOString().slice(0, 16).replace("T", " ");
 }
 
+function renderPlayerArchiveActions(asset) {
+  if (!asset.owner || !asset.playerArchives?.length) return "";
+  return `<div class="video-player-archive">
+    ${asset.playerArchives.map(({ recipientId, name, archived }) => `
+      <div>
+        <span>${escapeHtml(name)}</span>
+        <small>${archived ? "Player archive" : "Video"}</small>
+        <button type="button" data-video-analysis-portable-action="${archived ? "restore" : "archive"}"
+          data-video-analysis-portable-asset="${escapeHtml(asset.id)}" data-player-recipient="${escapeHtml(recipientId)}"
+          aria-label="${archived ? "Restore to Video" : "Move to player archive"} for ${escapeHtml(name)}">
+          ${archived ? "Restore to Video" : "Archive"}
+        </button>
+      </div>`).join("")}
+  </div>`;
+}
+
 function renderPortableAsset(asset = {}, playback = null) {
   const active = playback?.asset?.id === asset.id;
   const range = asset.manifest?.range || {};
@@ -217,6 +233,7 @@ function renderPortableAsset(asset = {}, playback = null) {
         <button type="button" data-video-analysis-portable-action="download" data-video-analysis-portable-asset="${escapeHtml(asset.id)}" ${asset.canDownload ? "" : "disabled"}>Download</button>
         ${asset.owner ? `<button type="button" class="video-analysis-portable-revoke" data-video-analysis-portable-action="revoke" data-video-analysis-portable-asset="${escapeHtml(asset.id)}">Revoke</button>` : ""}
       </div>
+      ${renderPlayerArchiveActions(asset)}
     </li>
   `;
 }

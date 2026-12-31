@@ -120,6 +120,23 @@ test("Draft, explicit publish and withdrawal use revisioned changes and return t
   }
 });
 
+test("Archive is a separate staff action, accepts past sessions and never accepts content overrides", async () => {
+  const row = { ...stored, day: week, revision: 3, status: "archived" };
+  const change = { day: week, revision: 2, action: "archive" };
+  const { staff, player, calls } = fixture({ result: { today, sessions: [row] } });
+  const command = { ...change, playerId };
+  for (const extra of [{ revision: 0 }, { note: "New" }, { exercises: [] }, { recipient: userId }]) {
+    expect((await staff({ ...command, ...extra })).status).toBe(400);
+  }
+  expect((await fixture({ role: "coach" }).staff(command)).status).toBe(403);
+  expect((await player({ ...change, day: today })).status).toBe(400);
+  expect(calls).toEqual([]);
+  expect((await staff(command)).body.sessions).toEqual([row]);
+  expect(calls[0].fields).toMatchObject({ p_mode: "staff", p_player: playerId, p_change: change });
+  expect((await player()).body.sessions).toEqual([]);
+  expect((await fixture({ result: { conflict: true } }).staff(command)).status).toBe(409);
+});
+
 test("Rejects week, identity, completion, revision and content overrides before writing", async () => {
   const { staff, calls } = fixture();
   for (const url of [staffUrl + "&teamId=x", staffUrl + "&week=" + week, staffUrl.replace(week, today),
@@ -347,7 +364,7 @@ test("Lift playback checks the bound player's latest published revision before s
   const { staff, player, calls } = setup(file);
   expect((await player()).body.sessions[0].exercises[0].media).toEqual({ kind: "video" });
   expect((await staff()).body.sessions[0].exercises[0].media).toEqual({ kind: "video", id: teamId });
-  for (const extra of [{ status: "draft" }, { status: "withdrawn" }, { revision: 3 }, { playerId: "squad-22" }, { day: week }]) {
+  for (const extra of [{ status: "draft" }, { status: "withdrawn" }, { status: "archived" }, { revision: 3 }, { playerId: "squad-22" }, { day: week }]) {
     expect((await setup({ ...file, ...extra }).player(request)).status).toBe(409);
   }
   expect((await player({ ...request, playerId })).status).toBe(400);

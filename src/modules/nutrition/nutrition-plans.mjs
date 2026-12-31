@@ -183,6 +183,12 @@ function playerHeading(ctx) {
       ${plan?.draft ? button("Preview", "previewPlan", "", "ghost") : ""}${add}${share}</div></div>${scope}`;
 }
 
+function archivedWeeks({ player, date }) {
+  return (player.archives || []).filter(row => row.weeks.includes(weekStart(date))).map(row =>
+    notice(`<div class="between"><b>Archived · ${clean(row.archivedOn)}</b>
+      ${button("Remove from player archive", "revokePlan", row.id, "ghost red")}</div>`)).join("");
+}
+
 function overview(ctx) {
   const { player, plan, week, view, data } = ctx;
   const mode = view === "day";
@@ -194,7 +200,7 @@ function overview(ctx) {
   const previous = !active(week) && reuseOptions(ctx).find(item => item.available.length);
   const copy = previous ? button("Use previous week", "copyToDraft", previous.date, "ghost",
     `title="Copy ${previous.available.length} meals to draft without private notes"`) : "";
-  return `${playerHeading(ctx)}${linkNotice(player)}${profileStrip(ctx)}
+  return `${playerHeading(ctx)}${linkNotice(player)}${profileStrip(ctx)}${archivedWeeks(ctx)}
     ${request ? notice(`<div class="between"><div class="plan-question"><b>${request}${latest ? " · " + shortDate(latest.n) : ""}</b>
       ${latest ? `<small>${clean(latest.text)}</small>` : ""}</div>
       <div class="pack">${latest ? button("View meals", "pickDay", latest.n, "ghost") : ""}${button("Open conversation", "chat")}</div></div>`, "warnbox plan-alert") : ""}
@@ -209,6 +215,7 @@ function overview(ctx) {
       ${data.saved.length ? button("Use template", "create", "", "ghost") : ""}
       ${active(week) ? button("Save as template", "saveWeek", "", "ghost") : ""}</div>
       <div class="pack">${plan?.draft ? button("Discard draft", "discard", "", "ghost") : ""}
+      ${plan?.live && player.linked === true ? button("Archive plan", "archivePlan", "", "ghost") : ""}
       ${plan?.live ? button("End plan", "end", "", "ghost red") : ""}</div></div>` : ""}`;
 }
 
@@ -274,6 +281,18 @@ function content(ctx) {
   }
   if (view === "review") return reviewClub(ctx);
   if (view === "reviewShare") return reviewShare(ctx);
+  if (view === "archivePlan" && ctx.plan?.live && player.linked === true) {
+    const range = ctx.plan.range || [weekStart(date), weekDays(date)[6]];
+    return form("Archive plan?", clean(player.name) + " · " + periodName(range),
+      notice("The club menu will resume. This player can still see the shared meal names and times in Archive. Drafts and messages stay in place.") +
+      hint("Weeks with shared meals · " + linkedWeeks(ctx, "live").length), "Archive plan", "archivePlanYes");
+  }
+  if (view === "revokePlan") {
+    const batch = player.archives?.find(row => row.id === ctx.temp.archiveId);
+    if (batch) return form("Remove from player archive?", sub,
+      notice("Hide all weeks of the plan archived on " + clean(batch.archivedOn) + " from this player. Current meals and messages stay in place.") +
+      hint("Weeks affected · " + batch.weeks.length), "Remove from player archive", "revokePlanYes");
+  }
   if (view === "end" || view === "discard") return termination(ctx, view === "end");
   if (view === "saveWeek") return form("Save a weekly template", sub, input("Template name", "tplName", "", 45) +
     notice("Meal titles, times, locations, portions and alternatives will be copied. Private notes and messages are excluded. Check meals for identifying details before reuse."), "Save template", "storeWeek");

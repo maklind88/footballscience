@@ -105,7 +105,9 @@ export function createNutritionClient(options) {
     reload: () => exchange(),
     save: (data, op) => {
       if (!snapshot) throw failure(409);
-      return exchange({ actorId: options.actorId, teamId: snapshot.teamId, version: snapshot.version, data }, op);
+      const base = { actorId: options.actorId, teamId: snapshot.teamId, version: snapshot.version };
+      if (op === "archivePlanYes" || op === "revokePlanYes") return exchange({ ...base, archive: data });
+      return exchange({ ...base, data }, op);
     },
   };
 }

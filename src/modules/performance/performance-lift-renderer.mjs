@@ -11,10 +11,12 @@ function button(key, text, attrs = "") {
 
 function weeklyStatus(sessions) {
   const count = sessions.filter(s => s.status === "published").length;
+  const archived = sessions.filter(s => s.status === "archived").length;
   const drafts = sessions.filter(s => s.status === "draft").length;
   const complete = sessions.filter(s => label(s) === "Complete").length;
   return [
     count ? `${count} published` : "",
+    archived ? `${archived} archived` : "",
     complete ? `${complete} complete` : "",
     drafts ? `${drafts} ${drafts === 1 ? "draft" : "drafts"}` : "",
   ].filter(Boolean).join(" · ") || "No plan";
@@ -106,6 +108,7 @@ function readSession(s, escape) {
   const { saved } = s;
   if (!saved) return '<p class="pr-lift-empty">No individual session for this date.</p>';
   const published = saved.status === "published";
+  const archived = saved.status === "archived";
   const past = s.day < s.data.today;
   const progress = done(saved);
   return `<article class="pr-lift-summary">
@@ -120,8 +123,10 @@ function readSession(s, escape) {
       <span class="${item.done ? "pr-tone-full" : ""}">${item.done ? "✓ Done" : "Pending"}</span>
     </li>`).join("")}</ol>
     <footer>
-      <p>${past ? "Past sessions are read-only." : progress ? "Player progress locks this session." : "Withdraw this session to edit it."}</p>
-      ${published && !past ? button("withdraw", "Withdraw from FS Player", 'class="pr-lift-secondary"') : ""}
+      <p>${archived ? "The player can view the session summary in Archive." : past ? "Past sessions are read-only." :
+        progress ? "Player progress locks this session." : "Withdraw this session to edit it."}</p>
+      ${published ? button("archive", "Archive session", 'class="pr-lift-secondary"') : ""}
+      ${archived || (published && !past) ? button("withdraw", "Withdraw from FS Player", 'class="pr-lift-secondary"') : ""}
     </footer>
   </article>`;
 }

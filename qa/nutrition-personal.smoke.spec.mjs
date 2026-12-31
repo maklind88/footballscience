@@ -9,7 +9,7 @@ const id = "player-test";
 const key = planKey(id, date);
 const roster = [{ id, name:"Test Athlete", number:"17" }, { id:"other", name:"Team Athlete", number:"8" }];
 
-async function fixture(page) {
+async function fixture(page, linked = false) {
   const { server } = await installSdpAppFixture(page, { role:"admin" });
   const live = newWeek();
   const menu = { d:{}, p:{}, plans:{ [key]:{ live, ack:true } }, t:{}, b:null, saved:[], foods:[],
@@ -21,11 +21,25 @@ async function fixture(page) {
     live[i][1] = ["12:15", "Reception", "Personal lunch", "Pickup", "One bowl", ""];
   }
   expect(contract.validDocument(menu)).toBe(true);
-  const state = { ok:true, data:menu, version:1, today:date, roster,
+  const state = { ok:true, data:menu, version:1, today:date, roster: structuredClone(roster),
     actorId:server.actor.id, teamId:"22222222-3333-4444-8555-666666666666" };
+  state.roster[0].linked = linked;
+  const writes = [];
   await page.route("**/api/nutrition**", async route => {
     if (route.request().method() === "POST") {
-      const { data } = route.request().postDataJSON();
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      const { data, archive } = body;
+      if (archive) {
+        if (archive.action === "archive") {
+          delete state.data.plans[key];
+          state.roster[0].archives = [{ id: "44444444-3333-4444-8555-666666666666", weeks: [weekDays(date)[0]], archivedOn: date }];
+        } else {
+          delete state.roster[0].archives;
+        }
+        state.version++;
+        return route.fulfill({ json:state });
+      }
       expect(contract.validDocument(data)).toBe(true);
       expect(contract.validChanges(state.data, data, roster)).toBe(true);
       state.data = data;
@@ -41,7 +55,7 @@ async function fixture(page) {
     await expect(pane).not.toHaveAttribute("aria-busy", "true");
   };
   await click("Player Plans");
-  return { click, pane, state };
+  return { click, pane, state, writes };
 }
 
 for (const width of [1440, 390]) {
@@ -130,4 +144,31 @@ test("Editing a day returns there on cancel and save, and reuse is opt-in", asyn
   expect(next.live).toBeUndefined();
   await click("Edit plan dates");
   await expect(pane.locator('[name=repeat]')).not.toBeChecked();
+});
+
+test("A linked player’s plan can be archived and then removed from Archive separately", async ({ page }) => {
+  const { click, pane, state, writes } = await fixture(page, true);
+  const { actorId, teamId } = state;
+  const scope = { playerId: id, week: weekDays(date)[0] };
+  const table = pane.locator(".plan-table");
+  const revoke = "Remove from player archive";
+  await expect(table).toContainText("Personal lunch");
+  await expect(pane.getByRole("button", { name: "End plan" })).toBeVisible();
+  await click("Archive plan");
+  await expect(pane.locator("form")).toContainText("shared meal names and times in Archive");
+  expect(writes).toHaveLength(0);
+  await click("Archive plan");
+  await expect(table).toContainText("Team lunch");
+  await expect(table).not.toContainText("Personal lunch");
+  await expect(pane.locator(".pbody")).toContainText("Archived · " + date);
+  expect(writes).toEqual([{ actorId, teamId, version: 1, archive: { ...scope, action: "archive" } }]);
+  const batch = state.roster[0].archives[0].id;
+  await click(revoke);
+  await expect(pane.locator("form")).toContainText("Hide all weeks");
+  expect(writes).toHaveLength(1);
+  await click(revoke);
+  await expect(pane.getByRole("button", { name: revoke })).toHaveCount(0);
+  await expect(table).toContainText("Team lunch");
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual({ actorId, teamId, version: 2, archive: { ...scope, action: "revoke", id: batch } });
 });

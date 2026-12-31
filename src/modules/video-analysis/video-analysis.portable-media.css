@@ -90,6 +90,28 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+#analysisRoomWorkspace .video-player-archive {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding-left: 8px;
+}
+
+#analysisRoomWorkspace .video-player-archive > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#analysisRoomWorkspace .video-player-archive button {
+  min-width: 88px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
 #analysisRoomWorkspace .video-analysis-portable-asset.is-active {
   box-shadow: inset 3px 0 #56b795;
 }

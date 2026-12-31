@@ -1,3 +1,4 @@
+const { isUuid } = require("../../../api/_lib/leaderboard-contract.js");
 const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
 const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
@@ -9,8 +10,8 @@ const day = value => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const bounded = (value, size) => typeof value === "string" ? value.slice(0, size) : "";
 
-// Project published text only. Neither the Staff archive object nor its internal
-// identifiers, audit fields, clinical notes or media can cross this boundary.
+// Only project fields previously shared with this player. Video uses the existing
+// public-facing delivery ID, never a storage path, signed URL or source clip ID.
 function playerItem(item) {
   if (!day(item?.archivedOn)) throw new Error("Invalid archive date");
   const { module, kind, archivedOn } = item;
@@ -19,9 +20,26 @@ function playerItem(item) {
     return { module, kind, archivedOn, day: item.day, description: bounded(item.description, 3000),
       completed: item.completed, planned: item.planned };
   }
-  if (!["idp", "leadership"].includes(module) || !["focus", "goal", "exercise"].includes(kind)
-    || !bounded(item.title, 180).trim()) throw new Error("Invalid archive item");
-  const row = { module, kind, archivedOn, title: bounded(item.title, 180) };
+  const title = bounded(item.title, 180);
+  if (!title.trim()) throw new Error("Missing archive title");
+  if (day(item.day)) {
+    const base = { module, kind, archivedOn, day: item.day, title };
+    if (module === "lift" && kind === "lift" && count(item.completed) && count(item.planned)
+      && item.planned > 0 && item.planned <= 24 && item.completed <= item.planned) {
+      return { ...base, description: bounded(item.description, 4000), completed: item.completed, planned: item.planned };
+    }
+    if (module === "nutrition" && kind === "plan" && bounded(item.description, 5000).trim()) {
+      return { ...base, description: bounded(item.description, 5000) };
+    }
+    if (module === "video" && kind === "video" && typeof item.assetId === "string"
+      && item.assetId.length === 36 && isUuid(item.assetId) && typeof item.viewed === "boolean") {
+      return { ...base, assetId: item.assetId, viewed: item.viewed };
+    }
+  }
+  if (!["idp", "leadership"].includes(module) || !["focus", "goal", "exercise"].includes(kind)) {
+    throw new Error("Invalid archive item");
+  }
+  const row = { module, kind, archivedOn, title };
   if (item.description) row.description = bounded(item.description, 1200);
   if (kind === "focus" && item.nextStep) row.nextStep = bounded(item.nextStep, 800);
   if (kind === "goal" && count(item.attempts)) row.attempts = item.attempts;

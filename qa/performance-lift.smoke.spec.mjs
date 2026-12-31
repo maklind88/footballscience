@@ -176,6 +176,34 @@ test("Lift builds, saves, publishes and withdraws one session with ordered exerc
   expect(mock.writes[2]).toEqual({ action: "withdraw", revision: 2, playerId: "one", day: today });
 });
 
+test("Lift archives a past publication without editing it, then permits full withdrawal", async ({ page }) => {
+  const day = "2026-11-24";
+  const sessions = [{ playerId: "one", day, revision: 3, status: "published", title: "Strength", note: "",
+    exercises: [{ id: "one", name: "Jump", sets: 3, reps: "8", load: "", rest: "", note: "", done: true }] }];
+  const { mock, lift } = await openRoom(page, { sessions });
+  await expect(button(lift, "Withdraw from FS Player")).toHaveCount(0);
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("read-only summary in Archive");
+    await dialog.dismiss();
+  });
+  await button(lift, "Archive session").click();
+  expect(mock.writes).toEqual([]);
+  page.once("dialog", dialog => dialog.accept());
+  await button(lift, "Archive session").click();
+  await expect(lift.getByRole("status")).toContainText("moved to the player’s Archive");
+  expect(mock.writes).toEqual([{ day, action: "archive", revision: 3, playerId: "one" }]);
+  await expect(lift.getByText("✓ Done")).toBeVisible();
+  await expect(button(lift, "Archive session")).toHaveCount(0);
+  await expect(button(lift, "Save draft")).toHaveCount(0);
+  await button(lift, "‹ All players").click();
+  await lift.getByLabel("Filter programs").selectOption("Archived");
+  await button(lift, "Open program for Alex Example").click();
+  page.once("dialog", dialog => dialog.accept());
+  await button(lift, "Withdraw from FS Player").click();
+  await expect(lift.getByRole("status")).toContainText("Withdrawn from FS Player.");
+  expect(mock.writes[1]).toEqual({ day, action: "withdraw", revision: 4, playerId: "one" });
+});
+
 test("Lift keeps player progress read-only, protects occupied days and copies across weeks without publishing", async ({ page }, testInfo) => {
   const { lift, mock, room } = await openRoom(page);
   await exercise(lift, "Jump");

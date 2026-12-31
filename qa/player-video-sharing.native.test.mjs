@@ -440,6 +440,35 @@ test("a clip note is available as text only to its exact bound recipient", async
   assert.deepEqual(payload, { ok: true, videos: [{ ...metadata, coachMessage }, metadata] });
 });
 
+test("archived grants leave the active feed, reminders and receipts, while direct playback rechecks the binding", async () => {
+  const archived = { ...asset(), recipient: [{ ...recipient, player_archived_at: sharedAt }] };
+  const queryRows = async () => ({ ok: true, payload: [archived] });
+  assert.equal(video.isPlayerClip(archived, recipientId), false);
+  for (const params of [video.videoParams(recipientId), video.videoParams(null, null, { since: sharedAt, until: sharedAt }),
+    video.videoParams(recipientId, assetId)]) {
+    assert.equal(params.get("recipient.player_archived_at"), "is.null");
+  }
+  assert.deepEqual((await invoke(createVideoEndpoint({ queryRows }))).payload.videos, []);
+  const probe = { url: "/api/player-app?operation=videos&library=1&id=" + assetId, relay: secret };
+  assert.deepEqual((await invoke(createVideoEndpoint({ queryRows }), probe)).payload.videos, []);
+  const request = { url: "/api/player-app?operation=video-playback&id=" + assetId, relay: secret };
+  for (const permit of [false, null, true]) {
+    const calls = [];
+    const result = await invoke(createVideoEndpoint({ playback: true, queryRows, rpc: async (name, input) => {
+      calls.push([name, input]);
+      return permit;
+    } }), request);
+    assert.equal(result.status, permit ? 200 : 404);
+    assert.deepEqual(calls, [["can_play_archived_player_video", {
+      p_user_id: otherId, p_player_id: recipientId, p_asset_id: assetId,
+    }]]);
+  }
+  for (const row of [{ ...archived, status: "revoked" }, { ...archived, revoked_at: sharedAt },
+    { ...archived, recipient: [{ ...archived.recipient[0], archived_at: sharedAt }] }]) {
+    assert.equal(video.isPlayerClip(row, recipientId, true), false);
+  }
+});
+
 test("playback requires relay, matching ready recipient, and a canonical short-lived storage URL", async () => {
   const request = { url: `/api/player-app?operation=video-playback&id=${assetId}`, relay: secret };
   const handler = createVideoEndpoint({ playback: true, sign: async (...args) => {

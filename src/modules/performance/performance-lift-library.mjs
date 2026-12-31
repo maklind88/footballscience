@@ -9,7 +9,7 @@ function control(action, label, style = "") {
 
 function sources(data) {
   const players = new Map(data.players.map(p => [p.id, p.name]));
-  return data.sessions.filter(row => row.status !== "withdrawn").map(row => ({
+  return data.sessions.filter(row => !["withdrawn", "archived"].includes(row.status)).map(row => ({
     title: players.get(row.playerId),
     info: `${dateLabel(row.day)} · ${sessionLabel(row)} · ${row.exercises.map(ex => ex.name).join(", ")}`,
     source: row,

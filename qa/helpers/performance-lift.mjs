@@ -79,10 +79,10 @@ export async function openRoom(page, { role = "admin", deepLink = true, standalo
       if (mock.conflict || revision !== (previous?.revision ?? 0)) {
         return route.fulfill({ status: 409, json: { ok: false, reason: "Refresh before trying again." } });
       }
-      const { title, note, exercises } = action === "withdraw" ? previous : body;
+      const { title, note, exercises } = ["archive", "withdraw"].includes(action) ? previous : body;
       mock.sessions = mock.sessions.filter(item => item !== previous);
       mock.sessions.push({
-        title, day, note, playerId, revision: revision + 1, status: { draft: "draft", publish: "published", withdraw: "withdrawn" }[action],
+        title, day, note, playerId, revision: revision + 1, status: { draft: "draft", publish: "published", withdraw: "withdrawn", archive: "archived" }[action],
         exercises: exercises.map(row => ({ done: false, ...row })),
       });
     }

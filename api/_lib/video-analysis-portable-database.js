@@ -39,6 +39,7 @@ const {
   removePortableObject,
 } = require("./video-analysis-portable-storage.js");
 
+const { attachPlayerArchiveControls } = require("./video-analysis-player-archive.js");
 const VIDEO_ANALYSIS_SCHEMA = "footballscience-video-analysis-v2";
 
 function rowList(result = {}) {
@@ -395,15 +396,11 @@ async function listPortableMedia(query = {}, actor = {}) {
   const grouped = Map.groupBy
     ? Map.groupBy(targetResult.targets, (target) => target.asset_id)
     : targetResult.targets.reduce((map, target) => map.set(target.asset_id, [...(map.get(target.asset_id) || []), target]), new Map());
-  return {
-    ok: true,
-    payload: {
-      schema: VIDEO_ANALYSIS_SCHEMA,
-      assets: assets
-        .filter((asset) => canActorAccessPortableAsset(asset, grouped.get(asset.id) || [], actor))
-        .map((asset) => portableAssetClient(asset, grouped.get(asset.id) || [], actor)),
-    },
-  };
+  const visibleAssets = assets
+    .filter((asset) => canActorAccessPortableAsset(asset, grouped.get(asset.id) || [], actor))
+    .map((asset) => portableAssetClient(asset, grouped.get(asset.id) || [], actor));
+  await attachPlayerArchiveControls(visibleAssets, grouped, actor);
+  return { ok: true, payload: { schema: VIDEO_ANALYSIS_SCHEMA, assets: visibleAssets } };
 }
 
 async function openPortableMedia(payload = {}, actor = {}) {

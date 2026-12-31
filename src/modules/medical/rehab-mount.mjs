@@ -179,7 +179,7 @@ function mountProgram(panel, state, overlay, request, selected, remember, signal
     const [key, index] = button.dataset.rx.split(":");
     const date = state.date || clamp(state.today, plan);
     if (key === "retry") return load(index || date);
-    if (key === "copy-day") return selection.copy();
+    if (key === "copy-selected") return selection.copy();
     if (key === "copy-exercise") return selection.copy(Number(index));
     if (key === "clear-copy") {
       state.clipboard = null;

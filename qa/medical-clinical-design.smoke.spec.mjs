@@ -664,7 +664,7 @@ test("Medical Rehab keeps the week, focus and copy selection across unchanged ce
   const { panel, api } = await openRehabSchedule(page, [
     { day: "2026-09-08", exercises: [{ id: "first", name: "Step up", dose: "QA dose" }] },
   ]);
-  await panel.getByRole("button", { name: "Copy day", exact: true }).click();
+  await panel.getByRole("button", { name: "Copy Step up", exact: true }).click();
   await panel.locator('[data-rx="day:2026-09-11"]').click();
   await panel.getByRole("button", { name: "Weekly follow-up" }).click();
   const dayView = panel.getByRole("button", { name: "Day view" });

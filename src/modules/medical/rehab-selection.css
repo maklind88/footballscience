@@ -55,7 +55,7 @@
   box-shadow: inset 3px 0 var(--medical-action);
 }
 #medicalTeamWorkspace .rx-header .rx-week button.rx-day.rx-picked,
-#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-day.rx-picked {
+#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-selected {
   color: var(--medical-action);
   background: color-mix(in srgb, var(--medical-action) 8%, var(--medical-surface));
   box-shadow: inset 0 0 0 1px var(--medical-action);

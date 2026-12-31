@@ -188,14 +188,13 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
-#medicalTeamWorkspace .rx-date .rx-copy-exercise,
-#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-day {
-  --rehab-icon: url("./icons/copy.svg");
+#medicalTeamWorkspace .rx-date .rx-day-actions:not(:has(button:not([hidden]))),
+#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-selected[hidden] {
+  display: none;
 }
-#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-day {
-  color: var(--medical-ink);
-  background: var(--medical-surface);
-  border-color: var(--medical-line);
+#medicalTeamWorkspace .rx-date .rx-copy-exercise,
+#medicalTeamWorkspace .medical-programs-workspace .rx-date button.rx-copy-selected {
+  --rehab-icon: url("./icons/copy.svg");
 }
 #medicalTeamWorkspace .rx-clipboard:not(:empty) {
   display: grid;

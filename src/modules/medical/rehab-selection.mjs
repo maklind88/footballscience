@@ -26,12 +26,10 @@ export function mountRehabSelection({ head, dayPanel, state, active, save, updat
       row.querySelector("[data-rx-select]").checked = selected.has(i);
       row.classList.toggle("rx-selected", selected.has(i));
     });
-    const copy = dayPanel.querySelector("[data-rx=copy-day]");
+    const copy = dayPanel.querySelector("[data-rx=copy-selected]");
     if (copy) {
-      const count = whole ? 0 : selected.size;
-      copy.textContent = count ? "Copy (" + count + ")" : "Copy day";
-      copy.classList.toggle("rx-picked", whole || !!count);
-      copy.title = count ? "Copy selected exercises" : "Copy whole day";
+      copy.hidden = whole || !selected.size;
+      copy.textContent = copy.hidden ? "" : "Copy (" + selected.size + ")";
     }
     head.querySelector('.rx-day[aria-pressed="true"]')?.classList.toggle("rx-picked", whole);
   }

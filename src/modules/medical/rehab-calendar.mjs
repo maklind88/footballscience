@@ -159,7 +159,7 @@ export function daily(state) {
   return `<header><h3>${items.length ? '<input type="checkbox" data-rx-all aria-label="Select all exercises">' : ""}
     ${title} ${items.length ? `<small>${n}/${items.length}</small>` : ""}</h3>
     <div class="rx-day-actions">
-      ${items.length || row?.drawing || row?.rest ? action("copy-day", "Copy day", "rx-copy-day") : ""}
+      ${items.length ? action("copy-selected", "", "rx-copy-selected", 'hidden title="Copy selected exercises"') : ""}
       ${editable && !row?.rest ? action("add", "Add exercise", "rx-primary") : ""}</div></header>
     ${items.length ? items.map((x, i) => rowView(x, i, editable, sortable)).join("") :
       `<div class="rx-empty"><strong>${row?.rest ? "Planned rest day" : row?.drawing ? "Field only" : "No plan yet"}</strong>

@@ -32,6 +32,8 @@ export async function verifyRehabSelection(page, testInfo, width) {
   await rows.first().getByRole("checkbox").click();
   await expect(selected).toHaveCount(2);
   await expect(btn("Copy (2)")).toBeVisible();
+  expect(await panel.locator(".rx-day-actions").evaluate(el =>
+    el.firstElementChild.offsetTop === el.lastElementChild.offsetTop)).toBe(true);
   await panel.locator(".rx-date").screenshot({ path: testInfo.outputPath("selected.png") });
   expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(3);
   if (width >= 820) {
@@ -103,10 +105,14 @@ export async function verifyRehabCopy(page, testInfo) {
   const click = name => panel.getByRole("button", { name, exact: true }).click();
   const select = date => panel.locator(`[data-rx="day:2026-09-${date}"]`).click();
   const paste = panel.locator("[data-rx=paste]");
-  await click("Copy day");
+  await expect(panel.locator(".rx-day-actions button:visible")).toHaveText(["Add exercise"]);
+  await panel.locator('[data-rx="day:2026-09-08"]').click({ modifiers: ["ControlOrMeta"] });
+  await expect(panel.locator(".rx-day-actions button:visible")).toHaveText(["Add exercise"]);
+  await page.keyboard.press("ControlOrMeta+c");
   await expect(paste).toBeDisabled();
   for (const date of ["07", "09", "10"]) {
     await select(date);
+    await expect(panel.getByRole("button", { name: "Copy day", exact: true })).toHaveCount(0);
     await expect(paste).toBeDisabled();
   }
   await select("11");
@@ -143,8 +149,7 @@ export async function verifyRehabCopy(page, testInfo) {
   await page.screenshot({ path: testInfo.outputPath("copied.png") });
   await click("Clear copy");
   await expect(paste).toHaveCount(0);
-  expect(await panel.locator(".rx-day-actions").evaluate(el =>
-    el.firstElementChild.offsetTop === el.lastElementChild.offsetTop)).toBe(true);
+  await expect(panel.locator(".rx-day-actions button:visible")).toHaveText(["Add exercise"]);
   await panel.locator(".rx-date").screenshot({ path: testInfo.outputPath("tools.png") });
   expect(api.writes.map(changes => changes.map(x => x.day))).toEqual([["2026-09-11"], ["2026-09-10"], ["2026-09-17"]]);
   const { days } = (await api.player()).data;

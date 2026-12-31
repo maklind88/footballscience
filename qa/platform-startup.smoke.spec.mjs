@@ -361,6 +361,9 @@ test("built entry points keep their public exports and the original-URL fallback
   for (const name of members) {
     expect([...hashed, ...assets.map(url => url.pathname)].some(path => path.includes("/" + name + ".")), name).toBe(false);
   }
+  const incidentScripts = [...hashed, ...assets.map(url => url.pathname)].filter(path =>
+    /\/(?:admin-incidents|staff-incident-priority)\..*mjs$/.test(path));
+  expect(incidentScripts).toEqual([]);
   await page.getByRole("combobox", { name: "Search Football Science" }).fill("Schedule");
   await expect(page.locator("#coachSearchResults")).toContainText("Schedule");
   hashed.length = 0;

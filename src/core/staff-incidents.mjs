@@ -46,6 +46,16 @@ export async function requestIncidents(win, current, id = "") {
   return data.incidents;
 }
 
+// Keep the scoring code out of the Home startup graph. Only the owner
+// opening the incident list needs it, not the bell or the capture queue.
+export async function requestPrioritizedIncidents(win, current) {
+  const [rows, { prioritizeIncidents }] = await Promise.all([
+    requestIncidents(win, current), import("./staff-incident-priority.mjs"),
+  ]);
+  if (!current()) throw new Error("Session changed");
+  return prioritizeIncidents(rows);
+}
+
 export async function testIncidentAlert(win, current) {
   const owner = scope(win, true);
   if (!owner) throw new Error("Access unavailable");

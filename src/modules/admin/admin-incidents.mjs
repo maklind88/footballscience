@@ -1,4 +1,6 @@
 import { escapeHtml as esc } from "../../core/runtime-ui-helpers.mjs";
+import { incidentSources, incidentDiagnoses, incidentAdvice, incidentRecoveries } from "../../core/staff-incident-contract.mjs";
+import { requestIncidents, requestPrioritizedIncidents, testIncidentAlert } from "../../core/staff-incidents.mjs";
 import { showAdminSection } from "./admin-workspace-view.mjs";
 
 const filters = [
@@ -52,9 +54,8 @@ function relatedCases({ key, others }, expanded, limit = pageSize) {
   </details>`;
 }
 
-function rowMarkup(group, labels, expanded, limit) {
+function rowMarkup(group, expanded, limit) {
   const row = group.first;
-  const { incidentSources, incidentDiagnoses, incidentAdvice, incidentRecoveries } = labels;
   const detail = row.status === "closed" ? "Marked handled by an administrator."
     : row.status === "recovered" ? incidentRecoveries[row.recovery] : incidentAdvice[row.diagnosis];
   return `<article data-incident-row="${esc(row.id)}" data-priority="${esc(row.priority)}" data-technical="${row.technical}">
@@ -95,7 +96,7 @@ function renderList(state) {
   const title = filters.find(([id]) => id === filter);
   list.setAttribute("aria-label", title[1]);
   list.innerHTML = visible.length ? visible.slice(0, state.limit).map(group =>
-    rowMarkup(group, state.labels, expanded.has(group.key), state.caseLimits.get(group.key))).join("")
+    rowMarkup(group, expanded.has(group.key), state.caseLimits.get(group.key))).join("")
     : rows ? `<p class="incident-empty">${title[2]}</p>` : "";
   more.hidden = visible.length <= state.limit;
   if ((handle || focusedGroup) && !focus.isConnected) {
@@ -119,23 +120,16 @@ async function refresh(state, id) {
   status.textContent = id ? "Updating…" : "Checking incidents…";
   let marked = false;
   try {
-    const [labels, { requestIncidents }, { prioritizeIncidents }] = await Promise.all([
-      import("../../core/staff-incident-contract.mjs"), import("../../core/staff-incidents.mjs"),
-      import("../../core/staff-incident-priority.mjs"),
-    ]);
-    if (!state.current()) return;
     if (id) {
       marked = await requestIncidents(state.win, state.current, id);
       if (!state.current()) return;
       if (!marked) throw new Error();
       state.win.dispatchEvent(new state.win.CustomEvent("staff:incident-update"));
     }
-    const rows = await requestIncidents(state.win, state.current);
+    const rows = await requestPrioritizedIncidents(state.win, state.current);
     if (!state.current()) return;
-    const sorted = prioritizeIncidents(rows);
-    if (JSON.stringify(sorted) !== JSON.stringify(state.rows)) {
-      state.labels = labels;
-      state.rows = sorted;
+    if (JSON.stringify(rows) !== JSON.stringify(state.rows)) {
+      state.rows = rows;
       renderList(state);
     }
     const handled = id && rows.some(row => row.id === id && row.status === "closed");
@@ -163,8 +157,6 @@ async function sendTest(state, button) {
   button.disabled = true;
   result.textContent = "Sending to your support Mac…";
   try {
-    const { testIncidentAlert } = await import("../../core/staff-incidents.mjs");
-    if (!state.current()) return;
     const reply = await testIncidentAlert(state.win, state.current);
     if (!state.current()) return;
     result.textContent = {

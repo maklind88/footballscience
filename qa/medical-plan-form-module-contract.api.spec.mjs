@@ -85,20 +85,21 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
   const form = renderer.renderInjuryPlanForm(player, true);
   expect(form).toContain('id="medicalInjuryPlanForm"');
   expect(form).toContain('class="medical-plan-case-section"');
-  expect(form).toContain('class="medical-plan-program-section" open');
+  expect(form).toContain('<section id="medicalPlanRtp" class="medical-plan-program-section"');
   expect(form.indexOf("medical-plan-case-section")).toBeLessThan(form.indexOf("medical-plan-program-section"));
   expect(form).toContain('name="planId" value="plan1"');
   expect(form).toContain("RTP Library starter");
   expect(form).toContain("Hamstring Strain");
   expect(form).toContain('name="rtpLibraryProfileId" value="hamstring-strain"');
-  expect(form).toContain("RTP program</strong>");
+  expect(form).toContain("<h3>Return to play</h3>");
+  expect(form).toContain("Medical only");
   expect(form).toContain("RTP Library guide");
   expect(form).toContain("data-medical-plan-rtp-guide");
   expect(form).toContain("data-medical-plan-load-rtp-guide");
   expect(form).toContain("Load guide into draft");
   expect(form).not.toContain('class="medical-rtp-program-flow"');
   expect(form).toContain("Starter preview");
-  expect(form).toContain("Hamstring Strain -> Medical Plan draft");
+  expect(form).toContain("Starter preview: Hamstring Strain");
   expect(form).toContain("<b>Phases</b>");
   expect(form).toContain("<b>Load focus</b>");
   expect(form).toContain("<b>Gate</b>");
@@ -106,7 +107,7 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
   expect(form).toContain("<b>Next exposure</b>");
   expect(form).toContain("<b>Hold rule</b>");
   expect(form).toContain("Exercise Bank starters");
-  expect(form).toContain("Loading the guide does not save automatically");
+  expect(form).toContain("Review before saving");
   expect(form).toContain("Choose a rehab guide");
   expect(form).toContain("plan1");
   expect(form).toContain("RTP phases");
@@ -127,7 +128,7 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
   expect(form).toContain("data-medical-duration-preset");
   expect(form).toContain("data-medical-cancel-injury-plan-edit");
   expect(form).toContain('datalist id="medicalInjuryTypes"');
-  expect(form).not.toContain("RTP Focus");
+  expect(form).not.toContain("data-medical-rtp-focus-target");
 
   const focusedForm = renderer.renderInjuryPlanForm(player, true, {
     focusMedicalRtpPlan: true,
@@ -136,10 +137,9 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
     rtpFocusGroupKey: "holdRules",
     rtpFocusIndex: "0",
   });
-  expect(focusedForm).toContain("RTP Focus");
   expect(focusedForm).toContain("Blocked by hold rule");
-  expect(focusedForm).toContain("Current blocker");
-  expect(focusedForm).toContain("Review");
+  expect(focusedForm).toContain("Hold: Pain above acceptable threshold");
+  expect(focusedForm).toContain('aria-label="Progress review"');
   expect(focusedForm).toContain("data-medical-rtp-focus-target");
   expect(focusedForm).toContain("data-medical-rtp-focus-row");
   expect(focusedForm).toContain("medical-rtp-tracker-row medical-rtp-tracker-high is-rtp-focus");
@@ -147,7 +147,7 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
   const dateFocus = { focusMedicalRtpPlan: true, rtpFocusPlanId: "plan1", rtpFocusKey: "review-date" };
   const dateForm = renderer.renderInjuryPlanForm(player, true, dateFocus);
   expect(dateForm).toMatch(/<input name="reviewDate"[^>]*data-medical-rtp-focus-target/);
-  expect(dateForm).not.toContain("RTP Focus");
+  expect(dateForm.match(/data-medical-rtp-focus-target/g)).toHaveLength(1);
   expect(renderer.renderInjuryPlanForm(player, true, { ...dateFocus, rtpFocusPlanId: "other" }))
     .not.toContain("data-medical-rtp-focus-target");
 

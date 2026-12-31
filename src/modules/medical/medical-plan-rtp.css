@@ -1,0 +1,219 @@
+#medicalTeamWorkspace #medicalPlanRtp {
+  container: rtp / inline-size;
+  min-width: 0;
+  color: var(--medical-ink);
+  font-size: var(--medical-text-body);
+}
+#medicalPlanRtp :is(.rtp-heading, .rtp-heading > div, .rtp-caption, .rtp-review > header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+}
+#medicalPlanRtp .rtp-heading {
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--medical-line);
+}
+#medicalPlanRtp .rtp-heading > div { justify-content: start; }
+#medicalTeamWorkspace #medicalPlanRtp :is(h3, h4) {
+  color: var(--medical-ink);
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#medicalTeamWorkspace #medicalPlanRtp h3 { font-size: 1.3rem; }
+#medicalTeamWorkspace #medicalPlanRtp :is(.rtp-heading span, .rtp-caption small, .rtp-source small) {
+  color: var(--medical-muted);
+  font-size: var(--medical-text-label);
+  font-weight: 500;
+}
+#medicalPlanRtp .rtp-heading span,
+#medicalTeamWorkspace #medicalPlanRtp [data-rtp-guide-toggle],
+#medicalTeamWorkspace #medicalPlanRtp .rtp-steps .rtp-field > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+}
+#medicalPlanRtp .rtp-heading span::before,
+#medicalPlanRtp [data-rtp-guide-toggle]::before,
+#medicalPlanRtp .rtp-steps .rtp-field > span::before,
+#medicalPlanRtp summary::after {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  background: currentColor;
+  mask: var(--rtp-icon) center / contain no-repeat;
+}
+#medicalPlanRtp .rtp-heading span::before { --rtp-icon: url("./icons/shield-check.svg"); }
+#medicalPlanRtp [data-rtp-guide-toggle]::before { --rtp-icon: url("./icons/book-open.svg"); }
+#medicalTeamWorkspace #medicalPlanRtp [data-rtp-guide-toggle] {
+  justify-content: center;
+  border: 1px solid var(--medical-line);
+  background: var(--medical-surface);
+  color: var(--medical-action);
+  padding: .5rem .9rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+#medicalTeamWorkspace #medicalPlanRtp [data-rtp-guide-toggle]:is(:hover,[aria-expanded=true]) {
+  background: var(--medical-surface-muted);
+  border-color: var(--medical-action);
+}
+#medicalTeamWorkspace #rtpGuidePicker {
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: .75rem;
+}
+#medicalTeamWorkspace #rtpGuidePicker[hidden] { display: none; }
+#medicalPlanRtp #rtpGuidePicker [data-medical-rtp-guide-preview] {
+  grid-column: 1 / -1;
+  gap: .65rem;
+}
+#medicalPlanRtp #rtpGuidePicker [data-medical-rtp-guide-preview]:empty { display: none; }
+#medicalPlanRtp #rtpGuidePicker :is(ul,article) {
+  display: grid;
+  gap: .65rem 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+#medicalPlanRtp #rtpGuidePicker ul { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#medicalPlanRtp #rtpGuidePicker b { display: block; color: var(--medical-ink); font-weight: 600; }
+#medicalPlanRtp #rtpGuidePicker article {
+  gap: .2rem;
+  border-top: 1px solid var(--medical-line);
+  padding-block: .85rem;
+}
+#medicalPlanRtp #rtpGuidePicker strong { white-space: normal; }
+#medicalTeamWorkspace #rtpGuidePicker h4 { font-size: var(--medical-text-body); }
+#medicalPlanRtp #rtpGuidePicker button { min-height: 2.75rem; border: 1px solid var(--medical-line); }
+
+#medicalPlanRtp .rtp-caption { padding: 1rem 0 .85rem; }
+#medicalPlanRtp .rtp-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+#medicalPlanRtp .rtp-steps { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#medicalPlanRtp .rtp-steps .rtp-field:first-child span::before {
+  --rtp-icon: url("./icons/circle-check.svg");
+  background: var(--medical-accent);
+}
+#medicalPlanRtp .rtp-steps .rtp-field:nth-child(2) span::before {
+  --rtp-icon: url("./icons/move-up-right.svg");
+  background: var(--medical-action);
+}
+#medicalPlanRtp .rtp-steps .rtp-field:last-child span::before {
+  --rtp-icon: url("./icons/pause.svg");
+  background: var(--medical-warning);
+}
+#medicalTeamWorkspace #medicalPlanRtp .rtp-field {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: .5rem;
+}
+#medicalTeamWorkspace #medicalPlanRtp .rtp-field > span {
+  color: var(--medical-ink);
+  font-weight: 600;
+  font-size: var(--medical-text-body);
+}
+#medicalTeamWorkspace #medicalPlanRtp .rtp-field textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+  line-height: 1.45;
+}
+#medicalPlanRtp .rtp-load { padding-top: 1rem; border-top: 1px solid var(--medical-line); }
+#medicalPlanRtp .rtp-extra { border-top: 1px solid var(--medical-line); }
+#medicalPlanRtp .rtp-source { border-bottom: 1px solid var(--medical-line); }
+#medicalPlanRtp p.rtp-source { margin: 0; padding-block: .8rem; color: var(--medical-muted); }
+#medicalPlanRtp .rtp-source[open] { padding-bottom: .9rem; }
+#medicalPlanRtp .rtp-source p { margin: 0 0 .4rem; }
+#medicalPlanRtp summary {
+  min-height: 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+#medicalPlanRtp summary::-webkit-details-marker { display: none; }
+#medicalPlanRtp summary::after {
+  --rtp-icon: url("./icons/chevron-right.svg");
+  color: var(--medical-muted);
+}
+#medicalPlanRtp details[open] summary::after { transform: rotate(90deg); }
+#medicalPlanRtp summary:hover, #medicalPlanRtp details[open] summary { color: var(--medical-action); }
+#medicalPlanRtp .rtp-extra .rtp-caption { padding-top: 0; }
+#medicalPlanRtp .rtp-review > header {
+  padding: 1rem 0;
+  font-variant-numeric: tabular-nums;
+}
+#medicalPlanRtp .rtp-review > header > div:first-child { flex: 1 1 18rem; }
+#medicalPlanRtp [data-rtp-decision] { display: block; margin-top: .25rem; }
+#medicalPlanRtp [data-rtp-tone="high"] [data-rtp-decision] { color: var(--medical-danger); font-weight: 600; }
+#medicalPlanRtp .rtp-completion { display: grid; gap: .4rem; text-align: right; }
+#medicalPlanRtp progress { width: 9rem; height: .55rem; accent-color: var(--medical-accent); }
+#medicalPlanRtp .rtp-checks {
+  display: grid;
+  grid-template-columns: minmax(9rem, 22%) minmax(0, 1fr);
+  gap: 1rem;
+  border-top: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace #medicalPlanRtp .rtp-checks h4 { font-size: var(--medical-text-body); padding-top: 1.25rem; }
+#medicalTeamWorkspace #medicalPlanRtp .medical-rtp-tracker-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) 9.5rem;
+  gap: .8rem;
+  padding: .55rem 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+}
+#medicalTeamWorkspace #medicalPlanRtp .medical-rtp-tracker-row + label { border-top: 1px solid var(--medical-line); }
+#medicalTeamWorkspace #medicalPlanRtp [data-rtp-item] {
+  font-size: var(--medical-text-body);
+  font-weight: 400;
+  color: var(--medical-ink);
+}
+#medicalTeamWorkspace #medicalPlanRtp .medical-rtp-tracker-row select {
+  font-size: var(--medical-text-body);
+  font-weight: 500;
+  background-color: var(--medical-surface);
+  color: var(--medical-ink);
+  border-color: var(--medical-line);
+  min-height: 2.75rem;
+}
+#medicalTeamWorkspace #medicalPlanRtp select:has([value="hold"]:checked) { color: var(--medical-danger); }
+#medicalTeamWorkspace #medicalPlanRtp select:has([value="passed"]:checked) { color: var(--medical-accent); }
+#medicalTeamWorkspace #medicalPlanRtp select:has([value="in-progress"]:checked) { color: var(--medical-action); }
+#medicalTeamWorkspace #medicalPlanRtp .is-rtp-focus { padding-left: .8rem; box-shadow: inset 3px 0 var(--medical-action); }
+#medicalTeamWorkspace #medicalPlanRtp :is(summary,button,select,textarea):focus-visible {
+  outline: 2px solid var(--medical-action);
+  outline-offset: 2px;
+}
+@container rtp (max-width: 40rem) {
+  #medicalPlanRtp .rtp-fields, #medicalPlanRtp .rtp-checks, #medicalTeamWorkspace #rtpGuidePicker, #medicalPlanRtp #rtpGuidePicker ul {
+    grid-template-columns: minmax(0,1fr);
+  }
+  #medicalPlanRtp .rtp-checks { gap: 0; }
+  #medicalTeamWorkspace #medicalPlanRtp .rtp-checks h4 { padding-top: .8rem; }
+}
+@container rtp (max-width: 29rem) {
+  #medicalPlanRtp .rtp-heading > div, #medicalPlanRtp [data-rtp-guide-toggle] { width: 100%; }
+  #medicalPlanRtp .rtp-heading > div { justify-content: space-between; }
+  #medicalPlanRtp .rtp-completion { text-align: left; }
+  #medicalTeamWorkspace #medicalPlanRtp .medical-rtp-tracker-row { grid-template-columns: minmax(0,1fr); gap: .45rem; }
+}

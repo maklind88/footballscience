@@ -1,4 +1,5 @@
 import { showPlanDays } from "./medical-plan-window.mjs";
+import { mountRtpProgram } from "./medical-plan-program-renderer.mjs";
 
 const sections = [
   ["medicalPlanInjury", "Injury &amp; dates", "Medical plan"],
@@ -63,6 +64,7 @@ export function mountPlanNavigation(panel, previousPanel, savedForPlayer) {
   const next = form.querySelector("[data-plan-next]");
   const progress = form.querySelector("[data-plan-step]");
   showPlanDays(form);
+  mountRtpProgram(form);
   const back = form.querySelector("[data-plan-back]");
   const submit = form.querySelector('[type="submit"]');
   const links = [...panel.querySelectorAll(".medical-plan-jumps button")].map(button => ({

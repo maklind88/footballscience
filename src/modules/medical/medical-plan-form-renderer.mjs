@@ -2,7 +2,6 @@ import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { medicalPlanEndDate } from "./medical-plan-window.mjs";
 import { renderInjuryShortcut } from "./medical-injury-shortcut.mjs";
 import { createMedicalPlanProgramRenderer } from "./medical-plan-program-renderer.mjs";
-import { getMedicalRtpTrackerSummary } from "./medical-rtp-tracker-helpers.mjs";
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { getMedicalRtpLibraryProfiles as getDefaultMedicalRtpLibraryProfiles } from "./medical-rtp-library-data.mjs";
 
@@ -30,7 +29,7 @@ export function createMedicalPlanFormRenderer({
   const getProgramText = (value = []) => (Array.isArray(value) ? value.join("\n") : String(value ?? ""));
 
   const {
-    isRtpFocusForDraft, renderRtpProgramFocus, renderRtpProgramTracker, renderRtpProgramBuilder,
+    isRtpFocusForDraft, renderRtpProgram,
   } = createMedicalPlanProgramRenderer({
     escapeHtml, getMedicalRtpExercisesForProfile, getMedicalRtpLibraryProfiles, getProgramText,
   });
@@ -38,10 +37,7 @@ export function createMedicalPlanFormRenderer({
   const renderInjuryPlanForm = (player, canEdit, options = {}) => {
     const draft = getMedicalInjuryPlanDraft(player.id);
     const isEditing = Boolean(draft.planId);
-    const hasRtpLibraryStarter = Boolean(draft.rtpLibraryProfileId);
-    const trackerSummary = getMedicalRtpTrackerSummary(draft);
     const focusReviewDate = options.rtpFocusKey === "review-date" && isRtpFocusForDraft(draft, options);
-    const shouldOpenRtpProgram = hasRtpLibraryStarter || (!focusReviewDate && isRtpFocusForDraft(draft, options));
     return `
 <article id="medicalPlanEditor" class="medical-modal-main-card medical-injury-plan-card">
 <form id="medicalInjuryPlanForm" class="medical-profile-form" aria-label="${isEditing ? "Edit Medical Plan" : "New Medical Plan"}">
@@ -159,30 +155,7 @@ ${renderMedicalParticipationOptions(draft.participation)}
 </label>
 </div>
 </section>
-<details id="medicalPlanRtp" class="medical-plan-program-section" ${shouldOpenRtpProgram ? "open" : ""}>
-<summary>
-<span>
-<strong>RTP program</strong>
-<small>${trackerSummary.total ? escapeHtml(trackerSummary.nextDecision) : "Progress checks, exercises and hold rules"}</small>
-</span>
-<b>${trackerSummary.total ? escapeHtml(trackerSummary.completionLabel) : hasRtpLibraryStarter ? "Configured" : "Optional"}</b>
-</summary>
-<div class="medical-plan-program-content">
-${hasRtpLibraryStarter ? `
-<section class="medical-rtp-plan-starter">
-<div>
-<span>RTP Library starter</span>
-<strong>${escapeHtml(draft.rtpLibraryProfileName)}</strong>
-<small>${escapeHtml(draft.rtpLibraryEvidenceLevel)} evidence level</small>
-</div>
-<p>${escapeHtml(draft.rtpLibrarySummary)}</p>
-</section>
-` : ""}
-${focusReviewDate ? "" : renderRtpProgramFocus(draft, trackerSummary, options)}
-${renderRtpProgramTracker(draft, canEdit, options)}
-${renderRtpProgramBuilder(draft, canEdit)}
-</div>
-</details>
+${renderRtpProgram(draft, canEdit, focusReviewDate ? {} : options)}
 <section id="medicalPlanReview" class="medical-plan-case-section" aria-label="Review plan">
 <h3>Review plan <small>${isEditing ? "Editing plan" : "New plan"}</small></h3>
 <div class="medical-plan-summary">

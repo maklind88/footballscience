@@ -1,5 +1,6 @@
 import { getMedicalRtpExercisesForProfile as getDefaultMedicalRtpExercisesForProfile } from "./medical-rtp-exercise-bank-data.mjs";
 import { queryWorkspace, queryWorkspaceAll, escapeHtml } from "./medical-binding-helpers.mjs";
+import { renderPlanGuidePreview } from "./medical-plan-program-renderer.mjs";
 
 export function createMedicalProfileDialogs({ actions, win, workspaceElement, session, renderWorkspace }) {
   const closeMedicalRtpProfileModal = ({ restoreFocus = true } = {}) => {
@@ -256,35 +257,14 @@ ${renderRtpSectionGroups(profile)}
 `;
   };
 
-  const renderPlanGuidePreviewContent = (profile = {}) => {
-    const previewItems = [
-      ["Phases", profile.phases?.[0] || "No phase starter set"],
-      ["Load focus", profile.loadText?.[0] || "No load starter set"],
-      ["Gate", profile.criteria?.[0] || "No gate criterion set"],
-      ["Exercise", getRtpProfileExercises(profile, 1)[0]?.name || "No exercise starter mapped"],
-      ["Next exposure", profile.trainingChecklist?.[0] || "No next exposure set"],
-      ["Hold rule", profile.redFlags?.[0] || "No hold rule set"],
-    ];
-    return `
-<span>Starter preview</span>
-<strong>${escapeHtml(profile.name || "RTP guide")} -> Medical Plan draft</strong>
-<ul>
-${previewItems.map(([label, value]) => `<li><b>${escapeHtml(label)}</b><span>${escapeHtml(value)}</span></li>`).join("")}
-</ul>
-<div class="medical-rtp-exercise-preview">
-<span>Exercise Bank starters</span>
-${renderRtpExerciseCards(profile, 3)}
-</div>
-<small>Loading the guide does not save automatically. Medical must individualize and save the player-specific plan.</small>
-`;
-  };
-
   const updateMedicalPlanGuidePreview = (guideSelect) => {
     const form = guideSelect?.closest?.("#medicalInjuryPlanForm");
     const preview = form?.querySelector?.("[data-medical-rtp-guide-preview]");
     const profile = actions.getMedicalRtpLibraryProfile?.(guideSelect?.value);
-    if (!preview || !profile) return;
-    preview.innerHTML = renderPlanGuidePreviewContent(profile);
+    if (!preview) return;
+    const load = form.querySelector("[data-medical-plan-load-rtp-guide]");
+    if (load) load.disabled = guideSelect.disabled || !profile;
+    preview.innerHTML = renderPlanGuidePreview(profile, profile ? getRtpProfileExercises(profile, 3) : [], escapeHtml);
   };
 
   const closeMedicalRtpGuideDraftModal = () => {

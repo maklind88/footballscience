@@ -1043,7 +1043,9 @@ for (const width of [1470, 1180, 820, 390, 320]) {
       expect(pitch.width).toBeGreaterThan(panel.width * .78);
       expect(pitch.x + pitch.width / 2).toBeCloseTo(panel.x + panel.width / 2, 0);
     }
-    expect(panel.x + panel.width - pencilRect.x - pencilRect.width).toBeLessThan(18);
+    if (width === 1470) expect(pitch.width).toBeGreaterThan(415);
+    expect(pencilRect.x + pencilRect.width).toBeCloseTo(pitch.x + pitch.width, 0);
+    expect(eyeRect.x).toBeGreaterThanOrEqual(pitch.x);
     expect(eyeRect.y + eyeRect.height).toBeLessThanOrEqual(pitch.y + 1);
     expect(eyeRect.y + eyeRect.height).toBeGreaterThan(topGoal);
     expect(eyeRect.x + eyeRect.width).toBeLessThanOrEqual(pencilRect.x);
@@ -1146,6 +1148,7 @@ for (const width of [1470, 1180, 820, 390, 320]) {
           nodes.map(node => node.getBoundingClientRect().top));
         expect(Math.min(...goalTops)).toBeGreaterThanOrEqual(field.y);
         expect(grass.y + 1).toBeGreaterThanOrEqual(controls.y + controls.height);
+        expect(controls.x + controls.width).toBeCloseTo(grass.x + grass.width, 0);
         expect(grass.width / grass.height).toBeCloseTo(65 / 105, 2);
         expect(grass.width).toBeGreaterThan(field.width * .75);
       }

@@ -430,7 +430,7 @@
 @container rehab (max-width: 56rem) {
   #medicalTeamWorkspace .rehab-detail .medical-program-workflow {
     grid-template-columns: minmax(0, 1fr);
-    --field-reserve: 10rem; /* Leave space for the bottom navigation in the stacked layout. */
+    --field-reserve: 8rem; /* Leave space for the bottom navigation in the stacked layout. */
   }
   #medicalTeamWorkspace .rehab-program-content { border: 0; padding-bottom: .25rem; }
   #medicalTeamWorkspace .rehab-detail .medical-field-preview { border-top: 1px solid var(--medical-line); }

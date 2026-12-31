@@ -335,6 +335,16 @@ body.is-dark-mode #profileMenu {
 #platformSaveWarning button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 #platformSaveWarning .save-warning-feedback { grid-column: 1 / -1; }
 #platformSaveWarning .save-warning-feedback:empty { display: none; }
+/* Waiting for synchronization is a one-line status on desktop. Keep the
+   workspace height available to editors and leave full alerts untouched. */
+@media (min-width: 1001px) and (pointer: fine) {
+  #platformSaveWarning[role="status"]:not([hidden]) { padding-block: 0; }
+  #platformSaveWarning[role="status"] .save-warning-close {
+    height: 1.5rem;
+    min-height: 24px;
+    font-size: 20px;
+  }
+}
 @media (max-width: 1000px) {
   #platformSaveWarning:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) auto;

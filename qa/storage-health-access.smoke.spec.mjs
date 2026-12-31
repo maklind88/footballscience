@@ -783,6 +783,7 @@ for (const width of [390, 1280]) {
 }
 
 test("sync loading is pending only for the owner and never hides a write failure", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1418, height: 756 });
   await startAfterHomeReceipt(page, baseURL);
   const warning = page.locator("#platformSaveWarning");
   const install = page.locator("#platformInstallPromptHost .is-prompt");
@@ -806,9 +807,18 @@ test("sync loading is pending only for the owner and never hides a write failure
   await page.clock.runFor(220);
   await expect(warning).toHaveAttribute("role", "status");
   await expect(warning).toContainText("Sync pending");
+  await expect(warning.locator("p")).toBeInViewport({ ratio: 1 });
+  const close = warning.getByRole("button", { name: "Dismiss warning" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  expect((await close.boundingBox()).height).toBeGreaterThanOrEqual(24);
+  if (await page.evaluate(() => matchMedia("(pointer: fine)").matches)) {
+    expect((await warning.boundingBox()).height).toBeLessThanOrEqual(29);
+  }
+  const content = await page.locator("#hubShell .platform-content").boundingBox();
+  expect(content.y + content.height).toBeLessThanOrEqual((await warning.boundingBox()).y + 1);
   await expect(install).toBeHidden();
   await expect(warning).not.toContainText(/failed|support/i);
-  await warning.getByRole("button", { name: "Dismiss warning" }).click();
+  await close.click();
   await refresh(true, true);
   await page.clock.runFor(220);
   await expect(warning).toBeVisible();

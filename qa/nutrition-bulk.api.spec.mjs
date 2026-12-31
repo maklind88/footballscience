@@ -73,6 +73,23 @@ test("Flexible headers, pipes and short US dates preserve blanks and reject unsa
   expect(() => save(ctx)).toThrow("Preview");
 });
 
+test("Date and meal columns can move, suggested columns stay visible and training-only skips off days", () => {
+  const ctx = navigate(setup(), "importMenu");
+  const menuTable = "Breakfast\tDate\tSmoothie\tLunch\nOats\t2027/1/2\tMango\tRice";
+  const review = navigate(ctx, "previewMenu", "", { menuTable, menuPlace: "Dining hall" });
+  const day = save(review).data.d["2027-01-02"];
+  expect(Object.values(day.m).map(m => m[2])).toEqual(["Oats", "Rice", "Mango"]);
+  const suggested = navigate(ctx, "previewMenu", "", { menuTable: "2027-1-2|Soup", menuPlace: "Hall", menuColumns: "auto" });
+  expect(renderBulk(suggested)).toContain("Check suggested columns");
+  expect(save(suggested).data.d["2027-01-02"].m[1][2]).toBe("Soup");
+  const copy = navigate(setup(), "copyMenu", "standard");
+  copy.schedule = iso => ({ activity: iso === date ? "Training · 08:30" : "Off" });
+  const selected = navigate(copy, "previewMenu", "", { from: date, to: "2026-12-31", weekday2: "on", weekday3: "on", trainingOnly: "on" });
+  const result = save(selected);
+  expect(result.data.d[date].m[0][2]).toBe("Standard breakfast");
+  expect(result.data.d["2026-12-31"]).toBeUndefined();
+});
+
 test("Copy a week or repeat one meal on chosen weekdays without copying order state or stale deadlines", () => {
   const ctx = setup();
   ctx.data.catering = { [date]: { 1: { supplier: "Kitchen", count: 40, deadline: "14:00", deadlineDate: "2026-12-29" } } };

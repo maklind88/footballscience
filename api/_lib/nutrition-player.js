@@ -19,13 +19,33 @@ function dayForPlayer(date, publicDay, overrides = {}) {
   };
 }
 
-function project(snapshot, week) {
+function publishedChanges(data, week) {
+  if (!data?.updated || data.ack || !Array.isArray(data.changes)) return [];
+  return data.changes.flatMap(({ offset, slot, beforeTime }) => {
+    if (!Number.isInteger(offset) || offset < 0 || offset > 6 || !Number.isInteger(slot) || !mealTypes[slot]) fail(503);
+    const meal = data.live[offset][slot];
+    return [{ date: shift(week, offset), type: mealTypes[slot],
+      ...(typeof beforeTime === "string" && /^\d\d:\d\d$/.test(beforeTime) && { beforeTime }),
+      ...(meal ? { time: meal[0], title: meal[2] } : { removed: true }) }];
+  });
+}
+
+async function project(snapshot, week) {
   const data = snapshot.plan;
   if (data && (!hasPlan(data.live) || !isUuid(data.version) || !messages(data.chat, week))) fail(503);
   if (data?.range && !rangeFits(data.range, week, data.live)) fail(503);
   const chat = data?.chat || snapshot.conversation || [];
   if (!messages(chat, week)) fail(503);
-  const conversation = chat.map(({ type, n, text: body }) => ({ type, date: n, text: body }));
+  const { questionIndexes, wasDeclined } = await import("../../src/modules/nutrition/nutrition-conversation-state.mjs");
+  const questions = questionIndexes(chat);
+  const resolved = Array.isArray(snapshot.resolved) ? snapshot.resolved : [];
+  const conversation = chat.map(({ type, n, text: body, replyTo }, i) => ({
+    type, date: n, text: body, ...(replyTo !== undefined && { replyTo }),
+    ...(type === "Question" && { answered: !questions.has(i) }),
+    ...(type === "Adjustment" && { resolved: resolved.includes(i),
+      ...(wasDeclined({ chat, resolved }, i) && { declined: true }) }),
+  }));
+  const changes = publishedChanges(data, week);
   const focus = snapshot.focus;
   if (focus && (!Array.isArray(focus) || focus.length !== 2 || !text(focus[0], 70, true) || !text(focus[1], 400))) fail(503);
   const plan = data ? {
@@ -35,6 +55,7 @@ function project(snapshot, week) {
       data.updatedThrough <= data.chat.length && { updatedThrough: data.updatedThrough }),
     ack: data.ack === true,
     version: data.version,
+    ...(changes.length && { changes }),
     messages: conversation,
   } : null;
   const days = Array.from({ length: 7 }, (_, offset) => {
@@ -69,7 +90,7 @@ async function playerNutrition(input, { rpc = nutritionRpc, readRoster = readNut
     if (!(await readRoster()).some(row => row.id === playerId)) fail(403);
     if (change && (scoped.plan?.version || "menu") !== change.version) fail(409);
     if (change?.version === "menu" && !Object.keys(scoped.p?.[change.date]?.m || {}).length) fail(409);
-    return { status: 200, body: project(change ? await call(change) : scoped, week) };
+    return { status: 200, body: await project(change ? await call(change) : scoped, week) };
   } catch (error) {
     return errorBody(error);
   }

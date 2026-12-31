@@ -92,6 +92,7 @@ begin
   assert public.nutrition_player_week_status(player,org,team,'a',week+7)->'plan' @> '{"updated":true,"updatedThrough":0}';
   state := public.nutrition_player_week_status(player,org,team,'a',week);
   assert state->'plan' @> '{"updated":true,"updatedThrough":2,"ack":false}';
+  assert state #> '{plan,changes}' = '[{"offset":0,"slot":1,"beforeTime":"12:00"}]'::jsonb;
   assert (state #>> '{plan,version}') <> token;
   begin
     perform public.nutrition_player_week_status(player,org,team,'a',week,
@@ -108,6 +109,14 @@ begin
   assert state->'plan' @> '{"ack":true,"updated":false,"updatedThrough":2}';
   assert public.nutrition_player_week(player,org,team,'a',week) =
     state #- '{plan,updated}' #- '{plan,updatedThrough}';
+  doc := public.nutrition_staff_snapshot(staff,'performance',team)->'data';
+  doc := jsonb_set(doc,'{plans,a/2027-01-04,resolved}','[0]');
+  perform public.nutrition_staff_snapshot(staff,'performance',team,false,
+    (public.nutrition_staff_snapshot(staff,'performance',team)->>'version')::bigint,doc);
+  state := public.nutrition_player_week_status(player,org,team,'a',week);
+  assert state->'resolved'='[0]'::jsonb;
+  assert not (state->'plan' ? 'changes');
+  assert not (public.nutrition_player_week_status(player,org,team,'a',week+7) ? 'resolved');
 end;
 $$;
 rollback;

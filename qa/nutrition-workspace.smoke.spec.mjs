@@ -94,7 +94,8 @@ test("Private profiles and repeated meals require deliberate review, sharing and
   await click("Add meal");
   await field("ptitle").fill("Special pickup");
   await field("pplace").fill("Kitchen");
-  await expect(field("repeat")).toBeChecked();
+  await expect(field("repeat")).not.toBeChecked();
+  await field("repeat").check();
   await click("Save to draft");
   const last = "club/77/2027-01-11";
   expect(state.data.plans[last].draft[2][0][2]).toBe("Special pickup");
@@ -396,7 +397,7 @@ test("Resolving one adjustment never closes a second request after an unrelated 
   await field("msg").fill("Breakfast at the club");
   await click("Send reply");
   await expect(pane.locator(".ni-list")).toContainText("2 open changes");
-  await expect(pane.locator(".ntabs .ni-count")).toHaveText("1");
+  await expect(pane.locator(".ntabs .ni-count")).toHaveText("2");
   await pane.locator(".adjustment").filter({ hasText: "Change lunch" }).getByRole("button", { name: "Mark resolved" }).click();
   await expect(pane.locator(".adjustment")).toHaveCount(1);
   await expect(pane.locator(".adjustment")).toContainText("Change snack");
@@ -601,9 +602,46 @@ test("Staff can answer a club meal question without creating a player plan", asy
   await field("msg").fill("At 12:15");
   await click("Send reply");
   await expect(pane.locator(".ni-list")).toContainText("No outstanding requests");
-  expect(state.data.plans[key].chat.at(-1)).toEqual({ type: "Reply", n: today, text: "At 12:15" });
+  expect(state.data.plans[key].chat.at(-1)).toEqual({ type: "Reply", n: today, text: "At 12:15", replyTo: 0 });
   expect(state.data.plans[key].live).toBeUndefined();
   expect(state.data.plans[key].draft).toBeUndefined();
+});
+
+test("Individual questions, a declined request and explicit resolution when publishing a changed meal", async ({ page }) => {
+  const { state, pane, field, click } = await setup(page, { populated: true, personal: true });
+  state.data.plans[key].chat = [
+    { type: "Question", n: today, text: "Where is breakfast?" },
+    { type: "Question", n: today, text: "Where is lunch?" },
+    { type: "Adjustment", n: today, text: "Lunch · 12:45 · Personal pickup\\nCan we move to 13:00?" },
+    { type: "Adjustment", n: today, text: "Later dinner?" },
+  ];
+  state.version++;
+  await click("Refresh");
+  await click("Inbox");
+  await click(/Where is lunch/);
+  const action = (text, name) => pane.locator(".bubble").filter({ hasText: text }).getByRole("button", { name, exact: true }).click();
+  await action("Where is breakfast", "Reply");
+  await field("msg").fill("In the clubhouse");
+  await click("Send reply");
+  await expect(pane.locator(".ni-count")).toHaveText("3");
+  expect(state.data.plans[key].chat.at(-1).replyTo).toBe(0);
+  await action("Later dinner", "Decline");
+  await field("msg").fill("Kitchen closes at 7.");
+  await click("Decline & send");
+  expect(state.data.plans[key].chat.at(-1)).toMatchObject({ declined: true, replyTo: 3 });
+  await expect(pane.locator(".ni-count")).toHaveText("2");
+  await action("Can we move", "Change meal");
+  await field("ptime").fill("13:00");
+  await click("Save to draft");
+  await expect(pane.locator(".ni-menu")).toContainText("12:45");
+  await click("Review & share");
+  const finish = pane.locator(".ni-resolve input");
+  await expect(finish).not.toBeChecked();
+  await finish.check();
+  await click("Share with QA Player");
+  expect(state.data.plans[key].resolved).toEqual([3, 2]);
+  expect(state.data.plans[key].live[2][1][0]).toBe("13:00");
+  await expect(pane.locator(".ni-count")).toHaveText("1");
 });
 
 test("Inbox keeps private replies scoped across players, meal changes, dates and mobile views", async ({ page }) => {
@@ -645,15 +683,14 @@ test("Inbox keeps private replies scoped across players, meal changes, dates and
   await click("Edit Lunch, Personal pickup");
   await expect(field("ptitle")).toHaveValue("Personal pickup");
   await click("Cancel");
-  await click("Conversation");
-  await expect(pane.locator(".ni-inline .ni-menu")).toContainText("Reception");
+  await expect(pane.locator(".ni-inbox .ni-menu")).toContainText("Reception");
   await expect(field("msg")).toHaveValue("Yes, at reception.");
   await click("Send reply");
   await expect(field("msg")).toHaveValue("");
   await expect(pane.locator(".ni-count")).toHaveText("3");
   await click("Mark resolved");
   await expect(pane.locator(".ni-count")).toHaveText("2");
-  expect(state.data.plans[key].chat.at(-1)).toEqual({ type: "Reply", n: today, text: "Yes, at reception." });
+  expect(state.data.plans[key].chat.at(-1)).toEqual({ type: "Reply", n: today, text: "Yes, at reception.", replyTo: 0 });
   expect(state.data.plans[previous].chat).toHaveLength(1);
   expect(state.data.plans[other].chat).toHaveLength(1);
   await click("Reopen");

@@ -42,7 +42,7 @@ export function personalForm(ctx) {
     repeatFields(ctx) + hint(lockIcon + (week ? " Only this player will see the meal and note after sharing." :
       " Saving creates a private draft for " + weekName(date) + ". The player app stays unchanged."));
   const editor = form(own ? "Edit personal " + labels[k].toLowerCase() : club ? "Adapt club meal" : "Add personal meal", name + " · " + showDate(date), fields,
-    "Save to draft", "savePersonal", own ? button(club ? "Restore club meal" : "Remove", "removeMeal", k, "danger") : "", "day");
+    "Save to draft", "savePersonal", own ? button(club ? "Restore club meal" : "Remove", "removeMeal", k, "danger") : "", "cancelPersonal");
   const initial = { ptime: v[0], pplace: v[1], ptitle: v[2], pnote: own ? v[3] : "", pamount: v[4], palt: v[5] };
   return `<div class="personal-editor">${editor}
     <section class="projection-pane" aria-label="Player view"><div class="between">
@@ -83,7 +83,7 @@ export function bindPlanControls({ on, query, ui }, weekTable) {
     const { act, key } = control.dataset;
     if (act === "pick") {
       ui.planRosterOpen = false;
-      ui.planFullMenu = false;
+      ui.planPersonalOnly = false;
     }
     if (act === "toggleRoster") {
       const roster = query("#n-plan-roster");
@@ -99,8 +99,8 @@ export function bindPlanControls({ on, query, ui }, weekTable) {
       }
     }
     if (act === "planMeals") {
-      ui.planFullMenu = key === "full";
-      setSegment(query, act, key);
+      ui.planPersonalOnly = !ui.planPersonalOnly;
+      control.setAttribute("aria-pressed", String(ui.planPersonalOnly));
       query(".plan-table").innerHTML = weekTable(getContext(ui));
     }
     if (act === "mealPreview") project(key === "live");

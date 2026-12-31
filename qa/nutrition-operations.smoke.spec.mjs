@@ -71,6 +71,40 @@ test("Mixed columns need headings. Repeating an extra meal and standard breakfas
   expect(state.data.p).toEqual({});
 });
 
+test("Review descriptions when renaming meals and choose which locations to change", async ({ page }) => {
+  const { pane, state, click, field } = await planner(page, data => {
+    const day = dayDraft(data, today, () => ({}));
+    day.m[0] = ["08:00", "Club", "Eggs", "Eggs with toast", 0];
+    day.m[1] = ["12:00", "Club", "Chicken pasta", "Roast chicken", 1];
+    day.m[2] = ["15:00", "Bus", "Fruit", "", 0];
+    data.d[today] = day;
+  });
+  await click("Edit day");
+  await field("defaultVenue").fill("Hotel");
+  await pane.getByText("Apply location to selected meals", { exact: true }).click();
+  await field("applyVenue2").uncheck();
+  await click("Apply location");
+  await expect(field("venue0")).toHaveValue("Hotel");
+  await expect(field("venue1")).toHaveValue("Hotel");
+  await expect(field("venue2")).toHaveValue("Bus");
+  await field("dish1").fill("Lentil soup");
+  await expect(field("description1")).toBeVisible();
+  await expect(field("description1")).toHaveValue("");
+  await field("reuse1").check();
+  await expect(field("description1")).toHaveValue("Roast chicken");
+  await field("reuse1").uncheck();
+  await field("description1").fill("With rice");
+  await click("Save draft");
+  expect(state.data.d[today].m[1]).toEqual(["12:00", "Hotel", "Lentil soup", "With rice", 2]);
+  expect(state.data.d[today].m[0][3]).toBe("Eggs with toast");
+  await click("Edit Breakfast");
+  await field("title").fill("Oatmeal");
+  await expect(field("details")).toHaveValue("");
+  await click("Save meal");
+  expect(state.data.d[today].m[0][3]).toBe("");
+  expect(state.data.p).toEqual({});
+});
+
 test("Catering reopens incomplete orders, resets filtered selections and exports only chosen supplier rows", async ({ page }) => {
   const { pane, state, click, button, field } = await planner(page, data => {
     const day = dayDraft(data, today, () => ({}));

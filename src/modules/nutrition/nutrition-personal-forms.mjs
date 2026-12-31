@@ -31,7 +31,7 @@ export function dateFields(ctx) {
   const [start, end] = planDates(ctx);
   const from = ctx.temp?.from ?? start;
   const to = ctx.temp?.to ?? end;
-  return `<div class="spread">${input("Valid from", "from", from, 10, "date")}${input("Through", "to", to, 10, "date")}</div>
+  return `<div class="spread">${input("Valid from", "from", from, 10, "date")}${input("End date", "to", to, 10, "date")}</div>
     ${hint("Up to 12 weeks. Dates outside this period follow the club menu.")}`;
 }
 
@@ -55,7 +55,7 @@ export function dateEditor(ctx) {
       "Save dates to draft", "applyDates", "", "planDates");
   }
   return form("Plan dates", clean(player.name), dateFields(ctx) +
-    checkbox("Repeat personal meals on new dates", "repeat", true), "Review dates", "checkDates");
+    checkbox("Repeat personal meals on new dates", "repeat", false), "Review dates", "checkDates");
 }
 
 export function repeatFields(ctx) {
@@ -73,7 +73,7 @@ export function repeatFields(ctx) {
   if (choices.length < 2) return sameWeek;
   const count = choices.length - 1;
   const hasExisting = choices.slice(1).some(iso => personal(record(ctx.data, ctx.player.id, iso))?.[indexInWeek(iso)][slot]);
-  return sameWeek + checkbox("Repeat " + weekday(ctx.date) + " weekly through " + shortDate(choices.at(-1)) + " · " + count + " more", "repeat", !hasExisting) +
+  return sameWeek + checkbox("Repeat " + weekday(ctx.date) + " weekly through " + shortDate(choices.at(-1)) + " · " + count + " more", "repeat", false) +
     (hasExisting ? checkbox("Also replace existing personal meals in this slot when repeating", "replace", false) : "");
 }
 

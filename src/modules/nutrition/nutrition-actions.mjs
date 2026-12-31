@@ -1,9 +1,10 @@
 import { saveBulk } from "./nutrition-bulk.mjs";
 import { quickOrder, saveCatering } from "./nutrition-catering.mjs";
-import { savePersonal } from "./nutrition-personal.mjs";
+import { resolveWithPublication } from "./nutrition-request-review.mjs";
+import { linkedWeeks, savePersonal } from "./nutrition-personal.mjs";
 import { addDays, weekStart, shiftPeriod, validDate } from "./nutrition-dates.mjs";
 import {
-  active, copy, dayDraft, equal, hasMeals, level,
+  active, copy, dayDraft, equal, hasMeals, level, scheduleSnapshot, scheduleChanges,
   labels, openRequests, planKey, publishClub, saveClubMeal, templateWeek,
 } from "./nutrition-state.mjs";
 import { shareable } from "./nutrition-calendar.mjs";
@@ -41,8 +42,8 @@ function saveDay(ctx, op, fields, next) {
   }
   next.d[date] = day;
   if (op === "confirmTiming") {
-    day.reviewed = { activity: day.activity, away: day.away };
-    return { message: "Times checked · Share to update the schedule shown to players" };
+    day.reviewed = scheduleSnapshot(schedule(date));
+    return { message: "Schedule reviewed · Existing meal times and message kept" };
   }
   if (op === "saveDayMeals") {
     let changed = 0;
@@ -55,7 +56,13 @@ function saveDay(ctx, op, fields, next) {
       if (title === undefined || (!title && !old)) continue;
       check(title, name + " needs a title. Use the individual meal editor to remove an existing meal.");
       check(time && (place || (!old && fields.defaultVenue)), "Enter a time and location for " + name.toLowerCase() + ".");
-      const meal = [time, place || fields.defaultVenue, title, old?.[3] || ""];
+      // A title change is a new dish. Only carry the previous description
+      // across when staff explicitly chose to reuse it.
+      const description = fields["description" + slot];
+      const sameTitle = title === old?.[2];
+      const keep = sameTitle || fields["reuse" + slot] || description !== old?.[3];
+      const text = keep ? description ?? (sameTitle ? old?.[3] : "") : "";
+      const meal = [time, place || fields.defaultVenue, title, text || ""];
       if (old && equal(old.slice(0, 4), meal)) continue;
       saveClubMeal(day, slot, meal);
       if (day.m[slot][4] === 2) flagged++;
@@ -65,7 +72,9 @@ function saveDay(ctx, op, fields, next) {
     return { message: flagged ? "Draft saved · Check changed orders with the caterer" : "Day saved as a draft" };
   }
   if (op === "saveMeal") {
-    const meal = [fields.time, fields.place, fields.title, fields.details];
+    const old = day.m[k];
+    const stale = old && fields.title !== old[2] && fields.details === old[3] && !fields.reuseDetails;
+    const meal = [fields.time, fields.place, fields.title, stale ? "" : fields.details || ""];
     check(labels[k] && meal[0] && meal[1] && meal[2], "Enter a meal title, time and location.");
     saveClubMeal(day, k, meal);
     if (k === 0 && fields.regular) next.b = [...meal, 0];
@@ -93,13 +102,16 @@ function saveDay(ctx, op, fields, next) {
     return { undo, message: labels[k] + (temp.order ? " marked ordered" : " moved to To order") };
   }
   if (op === "saveNote") {
-    check(fields.one, "Write one short sentence for the team.");
+    check(fields.one || (temp.fromSchedule && level(temp) < 0), "Write one short sentence for the team.");
+    const { current, timing } = scheduleChanges(next, date, schedule);
+    const prior = day.reviewed || next.p[date];
+    day.reviewed = timing ? { ...current, activity: prior.activity || "", away: !!prior.away } : current;
     day.c = temp.c;
     day.md = !!fields.md;
     day.game = !!fields.game;
     day.extra = day.md || day.game ? 0 : Number(fields.extra || 0);
     const pair = [fields.one, fields.long];
-    day.a = equal(pair, next.t[level(day)]) ? null : pair;
+    day.a = !fields.one || equal(pair, next.t[level(day)]) ? null : pair;
     return { message: "Day message saved" };
   }
 }
@@ -142,7 +154,7 @@ function savePlan(ctx, op, fields, next) {
     else resolved.delete(i);
     plan.resolved = [...resolved];
     if (i === plan.chat.length - 1) plan.pending = false;
-    return { view: "chat", message: op === "resolveRequest" ? "Adjustment resolved" : "Adjustment reopened" };
+    return { view: "chat", replyTarget: null, declining: false, message: op === "resolveRequest" ? "Adjustment resolved" : "Adjustment reopened" };
   }
   if (op === "clearReview") {
     plan.alerts = plan.alerts.filter(iso => iso !== date);
@@ -160,10 +172,21 @@ function savePlan(ctx, op, fields, next) {
     if (op === "send") {
       check(!(plan.chat?.length >= 100), "This week’s conversation has reached its message limit.");
       check((plan.live || plan.chat?.length) && fields.msg, "Write a reply to this player.");
-      (plan.chat ??= []).push({ type: "Reply", n: date, text: fields.msg });
+      const index = fields.answerTo !== undefined && fields.answerTo !== "" ? Number(fields.answerTo) : null;
+      if (index !== null) {
+        const original = plan.chat?.[index];
+        check(Number.isInteger(index) && original?.n === date && original.type !== "Reply", "Choose the message to reply to.");
+        if (fields.decline) {
+          check(original.type === "Adjustment" && !plan.resolved?.includes(index), "Choose an open request.");
+          plan.resolved = [...(plan.resolved || []), index];
+        }
+      }
+      check(!fields.decline || index !== null, "Choose an open request.");
+      (plan.chat ??= []).push({ type: "Reply", n: date, text: fields.msg,
+        ...(index !== null && { replyTo: index }), ...(fields.decline && { declined: true }) });
       plan.reply = true;
     }
-    return { view: "chat", date: op === "readChat" ? temp.replyDate : date, message: op === "send" ? "Reply sent to " + player.name + (openRequests(plan).length ? " · Change request still open" : "") : "" };
+    return { view: "chat", date: op === "readChat" ? temp.replyDate : date, ...(op === "send" && { replyTarget: null, declining: false }), message: op === "send" ? "Reply sent to " + player.name + (openRequests(plan).length ? " · Change request still open" : "") : "" };
   }
 }
 
@@ -175,6 +198,7 @@ export function prepareChange(ctx, op, fields) {
   const ui = saveBulk(ctx, op, fields, next) || saveCatering(ctx, op, fields, next)
     || (ctx.tab === "plans" && savePersonal(ctx, op, fields, next)) || action(ctx, op, fields, next);
   check(ui, "Check the current selection and try again.");
+  if (op === "confirmShare") resolveWithPublication(linkedWeeks(ctx), next, fields);
   return { next, ui, op };
 }
 
@@ -201,6 +225,9 @@ export function calendarAction(ctx, action, key) {
     return { view: "meal", temp: { slot: action === "add" ? labels.findIndex((_, i) => !day.m[i]) : k } };
   }
   if (action === "remove") return { view: "remove", temp: { slot: k } };
+  if (action === "useSchedule") {
+    return { view: "daynote", temp: { ...scheduleSnapshot(ctx.schedule(date)), pairs: {}, fromSchedule: true } };
+  }
   if (action === "daynote") {
     const pairs = day.a ? { [level(day)]: day.a } : {};
     return { view: "daynote", temp: { c: day.c, md: day.md, game: day.game, extra: day.extra, pairs } };

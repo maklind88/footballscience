@@ -35,14 +35,14 @@ function importPage({ data, temp }) {
   const fields = temp.fields || {};
   const breakfast = defaultMeal(data, 0);
   const lunch = defaultMeal(data, 1);
-  const placeholder = `<div class="nb-note"><b>Date | Lunch</b> or <b>Date | Breakfast | Lunch | Snack | Dinner</b>
-    <small>Use YYYY-MM-DD or M/D/YYYY, with tabs or pipes between cells. Leave empty cells in place.</small>
-    <details><summary>Other meal combinations</summary>
-      <small>For any other combination, start with Date and add headings in any order. Extra slots include ${labels.slice(4).join(", ")}.</small>
+  const placeholder = `<div class="nb-note"><b>Date | Breakfast | Lunch | Snack</b>
+    <small>Date and meal headings can be in any order. Paste Excel cells or use | between columns.</small>
+    <details><summary>Supported dates and meals</summary>
+      <small>Use YYYY-MM-DD or M/D/YYYY. Choose from ${labels.join(", ")}.</small>
       <b>Date | Lunch | Dinner | Travel snack</b></details></div>`;
   const columns = select("If your sheet has no headings", "menuColumns",
-    [["", "Choose column format"], ["full", "Date + Breakfast, Lunch, Snack, Dinner"],
-      ...labels.map((name, i) => [String(i), "Date + " + name])], fields.menuColumns || "");
+    [["auto", "Suggest lunch or a full day"], ["full", "Date + Breakfast, Lunch, Snack, Dinner"],
+      ...labels.map((name, i) => [String(i), "Date + " + name])], fields.menuColumns || "auto");
   const fallback = input("Location for meals without a default", "menuPlace", fields.menuPlace, 100);
   const options = `<details${fields.lunchPlace || fields.lunchTime ? " open" : ""}>
     <summary>Lunch time and location</summary><div class="nb-pair">
@@ -53,7 +53,7 @@ function importPage({ data, temp }) {
     checkbox("Add standard breakfast where missing · " + clean(breakfast[2]), "addBreakfast", fields.addBreakfast) :
     hint("Save a standard breakfast under Meal defaults to include it automatically.");
   return form("Import menu", "Paste a week or month from Excel or a catering sheet.",
-    placeholder + area("Paste menu", "menuTable", fields.menuTable, 50000, 6) + columns +
+    placeholder + area("Paste menu", "menuTable", fields.menuTable, 50000, 4) + columns +
     hint("Blank cells keep existing meals. Meal defaults supply serving times and locations.") + fallback + options + optional,
     "Preview import", "previewMenu", button("Meal defaults", "defaults", "", "ghost"));
 }
@@ -83,10 +83,12 @@ function copyPage(ctx) {
     hint("Repeat all meals from this day on each selected date.");
   const days = weekDays(date).map((iso, i) =>
     checkbox(weekday(iso), "weekday" + i, temp.fields ? fields["weekday" + i] : week || i < 5));
+  const training = standard || single && Number(fields.copySlot ?? temp.slot ?? meals[0]?.[0]) === 0;
   return form("Copy & repeat", title,
     choices + source + `<div class="nb-pair">${dateField("From", "from", from)}
       ${dateField("Through", "to", fields.to || addDays(from, 6))}</div>
       <fieldset><legend>Repeat on</legend><div class="pack">${days.join("")}</div></fieldset>` +
+      (single || standard ? `<div class="training-only"${training ? "" : " hidden"}>${checkbox("Scheduled training days only", "trainingOnly", fields.trainingOnly)}</div>` : "") +
       hint("Choose up to 62 days. New drafts have their own order status. Player plans stay unchanged."),
     "Preview copies", "previewMenu");
 }
@@ -182,7 +184,7 @@ function previewCell(cell, k, replace) {
 
 function preview(ctx) {
   const { fields, replace } = ctx.temp;
-  const { rows, conflicts, unchanged, writes, skipped, reasons } = reviewMenu(ctx, fields, replace);
+  const { rows, conflicts, unchanged, writes, skipped, reasons, inferred } = reviewMenu(ctx, fields, replace);
   const toggle = conflicts ? `<div class="between nb-note"><b>Existing meals</b>
     <div class="segment" role="group" aria-label="Existing meals">
       ${button("Keep existing", "menuPolicy", "keep", "", pressed(!replace))}
@@ -196,10 +198,14 @@ function preview(ctx) {
   const grid = rows.map(row => `<div class="nb-review"><b>${showDate(row.date)}</b>
     ${row.items.map((cell, i) => i >= names.length && !cell ? "" : previewCell(cell, i, replace)).join("")}</div>`).join("");
   const title = ctx.view === "importMenu" ? "Preview import" : ctx.view === "copyMenu" ? "Preview copies" : "Preview menu";
-  return form(title, "Players see changes after you share the new drafts.", summary + warning + toggle,
+  const mapping = inferred ? noticeMapping(inferred) : "";
+  return form(title, "Players see changes after you share the new drafts.", mapping + summary + warning + toggle,
     "Add to drafts", "applyMenu", button("Edit selection", "editBulk", "", "ghost"), "close", !writes.length) +
     `<div class="nb-review nb-header"><span>Date</span>${names.map(name => "<span>" + name + "</span>").join("")}</div>${grid}`;
 }
+
+const noticeMapping = inferred => `<div class="nb-note amber">No headings · Check suggested columns
+  <b>${clean(inferred)}</b>Use Edit selection to change these.</div>`;
 
 export function renderBulk(ctx) {
   if (!views.includes(ctx.view)) return "";

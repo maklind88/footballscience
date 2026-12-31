@@ -1,10 +1,11 @@
+import { questionIndexes } from "./nutrition-conversation-state.mjs";
 import { indexInWeek, weekStart } from "./nutrition-dates.mjs";
 
 export const sections = { calendar: "Meal Planner", plans: "Player Plans", education: "Education", templates: "Templates" };
 export const names = ["Breakfast", "Lunch", "Snack", "Dinner"];
 export const labels = [...names, "Morning snack", "Evening snack", "Extra meal", "Travel snack"];
 export const times = ["07:30", "12:15", "15:30", "18:30", "09:30", "20:30", "11:15", "20:00"];
-export const levels = ["Green", "Yellow", "Orange", "Red", "MD−1", "Match day", "MD+1", "Travel", "Off day"];
+export const levels = ["Green", "Yellow", "Orange", "Red", "MD−1", "Match day", "MD+1", "Travel", "Off day", "Recovery"];
 export const levelTitle = k => levels[k] + (k < 4 ? " day" : "");
 export const orderNames = ["To order", "Ordered", "Review order"];
 export const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -12,11 +13,18 @@ export const copy = value => structuredClone(value);
 export const hasMeals = day => !!day && Object.keys(day.m).length > 0;
 export const level = day => day.game ? 5 : day.md ? 4 : day.extra || day.c;
 
+// Keep the schedule snapshot independent of the nutritionist's choice of day
+// and message. A deliberate override is valid until its source changes.
+export function scheduleSnapshot(value) {
+  return { activity: value?.activity || "", away: !!value?.away, c: value?.c ?? -1,
+    md: !!value?.md, game: !!value?.game, extra: value?.extra || 0 };
+}
+
 export function dayDraft(data, iso, schedule) {
   const context = schedule(iso) || {};
   const day = data.d[iso];
   return {
-    ...(day?.reviewed && { reviewed: day.reviewed }),
+    ...(day?.reviewed ? { reviewed: day.reviewed } : !day && !data.p?.[iso] ? { reviewed: scheduleSnapshot(context) } : {}),
     m: day?.m ?? {},
     c: day?.c ?? context.c ?? -1,
     md: day?.md ?? !!context.md,
@@ -38,11 +46,25 @@ export function publicDay(data, iso, schedule) {
   return { ...day, m, a: [...education(data, day)] };
 }
 
-export function scheduleChanged(data, iso, schedule) {
+export function scheduleChanges(data, iso, schedule) {
   const shown = data.p[iso];
-  const current = schedule(iso) || {};
-  const prior = data.d[iso]?.reviewed ?? shown;
-  return !!shown && ((prior.activity || "") !== (current.activity || "") || !!prior.away !== !!current.away);
+  const reviewed = data.d[iso]?.reviewed;
+  const current = scheduleSnapshot(schedule(iso));
+  const previous = reviewed ?? shown;
+  const timing = !!previous && ((previous.activity || "") !== current.activity || !!previous.away !== current.away);
+  // Legacy snapshots only contain timing. Avoid questioning manual colors
+  // when no training source has ever been available for a published menu.
+  const source = reviewed?.c !== undefined ? reviewed : shown;
+  const prior = scheduleSnapshot(source);
+  const load = !!source && (reviewed?.c !== undefined || level(current) >= 0 || !!current.activity) &&
+    ["c", "md", "game", "extra"].some(k => prior[k] !== current[k]);
+  return { timing, load, current };
+}
+
+export function scheduleChanged(data, iso, schedule) {
+  if (!hasMeals(data.d[iso])) return false;
+  const { timing, load } = scheduleChanges(data, iso, schedule);
+  return timing || load;
 }
 
 export function changed(data, iso, schedule) {
@@ -71,15 +93,8 @@ export function saveClubMeal(day, slot, meal) {
 export const openRequests = plan => (plan?.chat || []).flatMap((message, index) =>
   message.type === "Adjustment" && !plan.resolved?.includes(index) ? [{ ...message, index }] : []);
 
-// One reply covers the outstanding questions on its date only. A request
-// remains open independently until its own adjustment index is resolved.
 export function unansweredQuestions(plan) {
-  const questions = new Map();
-  (plan?.chat || []).forEach((item, index) => {
-    if (item.type === "Question") questions.set(item.n, { ...item, index });
-    if (item.type === "Reply") questions.delete(item.n);
-  });
-  return [...questions.values()].sort((a, b) => b.index - a.index);
+  return [...questionIndexes(plan?.chat)].reverse().map(index => ({ ...plan.chat[index], index }));
 }
 
 export const conversationSubject = plan => unansweredQuestions(plan)[0] || openRequests(plan)[0] || plan?.chat?.at(-1);
@@ -106,7 +121,8 @@ export function publishClub(data, iso, schedule) {
   for (const plan of affectedPlans(data, iso, next)) {
     plan.alerts = [...new Set([...(plan.alerts || []), iso])].sort();
   }
-  if (data.d[iso]) delete data.d[iso].reviewed;
+  if (next) data.d[iso].reviewed = scheduleSnapshot(schedule(iso));
+  else if (data.d[iso]) delete data.d[iso].reviewed;
   if (next) data.p[iso] = next;
   else delete data.p[iso];
 }
@@ -164,7 +180,7 @@ export function getContext(ctx) {
   const plan = player ? record(data, player.id, date) : null;
   const alerts = roster.filter(row => {
     const info = record(data, row.id, date);
-    return info?.pending || info?.alerts?.length || openRequests(info).length;
+    return info?.pending || info?.alerts?.length || openRequests(info).length || unansweredQuestions(info).length;
   });
   const shared = roster.filter(row => record(data, row.id, date)?.live).length;
   return {

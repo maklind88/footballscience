@@ -1,4 +1,4 @@
-import { editDay, focusInfo, orderList, planImpact, scheduleWarning, shareWeek, withdrawals } from "./nutrition-review.mjs";
+import { descriptionReview, editDay, focusInfo, orderList, orderSummary, planImpact, scheduleWarning, shareWeek } from "./nutrition-review.mjs";
 import {
   changed, dayDraft, dayOrder, hasMeals, labels, level, levels, mealRows, names, orderNames, publicDay, times,
 } from "./nutrition-state.mjs";
@@ -6,9 +6,10 @@ import { dateNumber, indexInWeek, monthDays, monthName, shortDate, showDate, wee
 import { area, button, checkbox, clean, context, form, hint, icon, input, pen, pressed, previewMeals, select, tag, why } from "./nutrition-renderer.mjs";
 import { defaultMeal } from "./nutrition-bulk-model.mjs";
 import { mealArt } from "./nutrition-meal-art.mjs";
+import { suggestedText } from "./nutrition-library.mjs";
+export { bindPlannerControls } from "./nutrition-calendar-controls.mjs";
 
-// A dinner or an extra snack appears only on dates where it is actually planned.
-const primarySlots = [0, 1, 2];
+const travelling = day => day.away || day.extra === 7 || /travel/i.test(day.activity);
 const marker = day => day.game ? (day.away ? "Away game" : "Match day")
   : day.md ? "MD−1" : day.extra ? levels[day.extra] : "";
 const colorMark = day => day.c >= 0 ? `<span class="dot color${day.c}" title="${levels[day.c]} day"></span>` : "";
@@ -19,47 +20,43 @@ function service(day, iso, i) {
   const meal = day.m[i], name = labels[i];
   const action = (meal ? "Edit " : "Add ") + name.toLowerCase() + " · " + shortDate(iso);
   const attrs = `aria-label="${clean(meal ? action + " · " + meal[2] + " · " + meal[0] : action)}" title="${clean(action)}"`;
+  if (!meal && i === 3 && !travelling(day)) return '<span class="no-dinner" aria-label="No club dinner">—</span>';
   if (!meal) return button(icon("add") + name, "openSlot", iso + "/" + i, "service missing", attrs);
   const [time, place, title, , order] = meal;
-  const venue = place && (day.away || day.extra === 7 || i >= 3) ? `<span class="venue"> · ${clean(place)}</span>` : "";
+  const venue = place && (travelling(day) || i >= 4) ? `<span class="venue"> · ${clean(place)}</span>` : "";
   const flag = order === 2 ? sign(order) : "";
-  if (i >= 3) {
-    return button(`${icon(names[i])}<span>${name} · ${clean(time)}</span><b>${clean(title)}</b>${venue}${flag}`,
-      "openSlot", iso + "/" + i, "service additional", attrs);
-  }
-  const body = `${i === 1 ? mealArt(i) : ""}<span><b>${clean(title)}</b><time>${clean(time)}${venue}${flag}</time></span>`;
+  const body = `<span><b>${clean(title)}</b><time>${clean(time)}${venue}${flag}</time></span>`;
   return button(body, "openSlot", iso + "/" + i, "service", attrs);
 }
 
 function cateringStatus(day, iso) {
   const meals = Object.values(day.m);
   const state = dayOrder(day);
-  const count = meals.filter(meal => meal[4] === state).length;
-  const status = state === 1 ? "Ordered" : count + (state === 2 ? " to review" : " to order");
-  return button(orderIcon(state) + status, "orderDay", iso, "order-summary status" + state,
+  const status = orderSummary(meals);
+  return button(orderIcon(state) + `<span>${status.replace(" · ", "<br>")}</span>`, "orderDay", iso, "order-summary status" + state,
     `aria-label="Check orders · ${shortDate(iso)} · ${status}"`);
 }
 
-function weekLine({ day, iso, stamp, meal, state }) {
+function weekLine({ day, iso, stamp, meal, state, dinner }) {
   if (!meal) {
     return `<div class="weekline">${stamp}<div class="empty-service between">
       <small>${state || "No club meals"}</small>
       ${button(icon("add") + "Plan meals", "editDay", iso, "ghost", `aria-label="Plan meals · ${shortDate(iso)}"`)}
       </div></div>`;
   }
-  const extra = Object.keys(day.m).map(Number).filter(i => !primarySlots.includes(i))
+  const snacks = Object.keys(day.m).map(Number).filter(i => i === 2 || i > 3)
     .sort((a, b) => day.m[a][0].localeCompare(day.m[b][0]));
-  return `<div class="weekline">${stamp}${primarySlots.map(i => service(day, iso, i)).join("")}
-    ${cateringStatus(day, iso)}
-    ${extra.length ? `<div class="extra-services">${extra.map(i => service(day, iso, i)).join("")}</div>` : ""}</div>`;
+  const snack = snacks.some(i => i !== 2)
+    ? `<div class="extra-services">${snacks.map(i => service(day, iso, i)).join("")}</div>`
+    : service(day, iso, 2);
+  return `<div class="weekline">${stamp}${service(day, iso, 0)}${service(day, iso, 1)}${snack}
+    ${dinner ? service(day, iso, 3) : ""}${cateringStatus(day, iso)}</div>`;
 }
 
 function monthCell({ day, dish, state, number, draft }) {
   const order = dayOrder(day);
   const meals = Object.values(day.m);
-  const count = meals.filter(meal => meal[4] === order).length;
-  const status = order === 1 ? count + (count === 1 ? " meal" : " meals") :
-    order === 2 ? count + " to review" : count + " to order";
+  const status = order === 1 ? meals.length + (meals.length === 1 ? " meal" : " meals") : orderSummary(meals);
   return `<span class="num">${number}${order < 0 ? "" : sign(order)}</span>
     <span class="dish">${clean(dish || state)}</span>
     ${marker(day) ? `<span class="extra">${marker(day)}</span>` : ""}
@@ -67,7 +64,7 @@ function monthCell({ day, dish, state, number, draft }) {
     ${draft && meals.length ? '<span class="month-draft">Draft</span>' : ""}`;
 }
 
-function calendarCell(ctx, iso, first) {
+function calendarCell(ctx, iso, first, dinner) {
   const { data, schedule, format, today, date } = ctx;
   const day = dayDraft(data, iso, schedule);
   const meal = day.m[1] || day.m[3] || day.m[0] || day.m[2] || Object.values(day.m)[0];
@@ -90,10 +87,11 @@ function calendarCell(ctx, iso, first) {
   const summary = `<span class="n-day-summary"><strong>${clean(title)}${status}</strong>
     <small>${colorMark(day)}${type}</small></span>`;
   const stamp = button(number + summary, "date", iso, classes, attrs);
-  return format === "day" ? stamp : weekLine({ day, iso, stamp, meal, state });
+  return format === "day" ? stamp : weekLine({ day, iso, stamp, meal, state, dinner });
 }
 
-function weekColumns() {
+function weekColumns(dinner) {
+  const primarySlots = dinner ? [0, 1, 2, 3] : [0, 1, 2];
   return `<div class="columns" aria-hidden="true"><span>Day</span>
     ${primarySlots.map(i => `<span>${icon(names[i])}${names[i]}</span>`).join("")}<span>Catering</span></div>`;
 }
@@ -106,11 +104,10 @@ function calendarGrid(ctx) {
   const header = month ? monthName(date) : weekName(date);
   const focus = focusInfo(data, date);
   const summary = focus.draft?.[0] || (focus.live ? "Remove focus on next share" : "Add a short message");
-  const pending = shareable(ctx).length || focus.edited;
-  const removed = withdrawals(ctx).length;
+  const dinner = week && days.some(iso => data.d[iso]?.m[3] || travelling(dayDraft(data, iso, ctx.schedule)));
   const meals = week ? days.flatMap(iso => Object.values(data.d[iso]?.m || {})) : [];
   const ordered = meals.filter(meal => meal[4] === 1).length;
-  const repeat = month && (ctx.day.m[0] || defaultMeal(data, 0));
+  const repeat = ctx.day.m[0] || defaultMeal(data, 0);
   const actions = `<div class="between planner-shortcuts">
     ${button("Copy &amp; repeat", "copyMenu", "", "ghost")}
     ${repeat ? button("Repeat breakfast", "copyMenu", ctx.day.m[0] ? "0" : "standard", "ghost") : ""}
@@ -121,7 +118,6 @@ function calendarGrid(ctx) {
   const topic = `<div class="week-focus">
     ${button(`<span><b>Focus of the week${week ? "" : " · " + weekName(date)}</b><small>${clean(summary)}</small></span>
       ${focus.edited ? tag("Draft", "wait") : pen}`, "focus", "", "topic")}
-    ${pending || removed ? button(pending ? "Share changes" : "Review removals", "weekShare", "", "ghost") : ""}
   </div>`;
   const monthHeading = '<div class="weekdays"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>';
   return `<div class="left${format === "day" ? " day-strip" : ""}">
@@ -138,9 +134,9 @@ function calendarGrid(ctx) {
         ${button("Month", "format", "month", "", pressed(month))}
       </div>
     </div>
-    <div class="calendar">
-      ${week ? weekColumns() : month ? monthHeading : ""}
-      <div class="days ${format}" aria-label="Meal calendar">${days.map((iso, i) => calendarCell(ctx, iso, !i)).join("")}</div>
+    <div class="calendar${dinner ? " with-dinner" : ""}">
+      ${week ? weekColumns(dinner) : month ? monthHeading : ""}
+      <div class="days ${format}" aria-label="Meal calendar">${days.map((iso, i) => calendarCell(ctx, iso, !i, dinner)).join("")}</div>
     </div>
     ${format === "day" ? "" : actions + topic}
   </div>`;
@@ -223,7 +219,7 @@ function editMeal({ date, data, day, temp }) {
   const value = old || defaultMeal(data, k) || [times[k], "", "", ""];
   const options = labels.flatMap((title, i) => day.m[i] ? [] : [[i, title]]);
   const fields = (old ? "" : select("Meal", "kind", options, k)) +
-    input("Meal title", "title", value[2], 100) + area("What’s served · optional", "details", value[3], 400, 2) +
+    input("Meal title", "title", value[2], 100) + area("What’s served · optional", "details", value[3], 400, 2) + descriptionReview(value) +
     `<div class="spread">${input("Time", "time", value[0], 5, "time")}${input("Location", "place", value[1], 100)}</div>` +
     (k === 0 && data.b ? button("Use regular breakfast", "standard", "", "ghost") : "") +
     (k === 0 ? checkbox("Save as regular breakfast", "regular", false) : "") +
@@ -237,15 +233,16 @@ function editMeal({ date, data, day, temp }) {
 function dayNote({ data, temp, date }) {
   const { c, md, game, pairs } = temp;
   const index = level(temp);
-  const pair = pairs[index] || data.t[index] || ["", ""];
+  const pair = pairs[index] || data.t[index] || suggestedText[index] || ["", ""];
   const tones = levels.slice(0, 4).map((title, i) => button(title, "tone", i, "daylabel color" + i, pressed(c === i))).join("");
   const content = `<fieldset><legend>Training day</legend><div class="tones">${tones}</div></fieldset>
     ${checkbox("Match tomorrow · MD−1", "md", md)}${checkbox("Match day", "game", game)}
     ${select("Other day type", "extra", [[0, "None"], ...levels.slice(6).map((name, i) => [i + 6, name])], temp.extra || 0)}
-    ${hint(index >= 4 ? `${levels[index]} sets the message. The color stays visible.` : "Choose a color to link its education message.")}
+    ${hint(index >= 0 ? (data.t[index] ? "Team template · " : "Suggested message · ") + (levels[index] || "") +
+      (index >= 4 ? " · This day type takes priority over the training color." : "") : "Choose a color to link its education message.")}
     ${area("One sentence · visible to everyone", "one", pair[0], 160, 3)}
     ${area("Learn more · optional", "long", pair[1], 400, 4)}
-    ${data.t[index] ? button("Use template wording", "resetNote", "", "ghost") : ""}`;
+    ${index >= 0 ? button(data.t[index] ? "Use template wording" : "Use suggestion", "resetNote", "", "ghost") : ""}`;
   return form("Why today?", shortDate(date), content, "Save day", "saveNote");
 }
 
@@ -285,7 +282,7 @@ function playerDay({ date, data, published }) {
     <div class="phone"><h4>${showDate(date)}</h4>${context(published)}
       ${intro ? `<p class="one">${clean(intro)}</p>` : ""}
       ${rows.map(({ k, meal }) => `<div class="visible-meal">
-        <span class="meal-symbol">${icon(names[k])}</span><div>
+        <span class="meal-symbol">${icon(names[k] || "Snack")}</span><div>
           <small><time>${clean(meal[0])}</time> ${labels[k]}</small>
           <b>${clean(meal[2])}</b><small>${clean(meal[1])}</small>
           ${meal[3] ? `<small>${clean(meal[3])}</small>` : ""}

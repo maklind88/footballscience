@@ -5,15 +5,16 @@ import { area, button, clean, form, hint, icon, input, options, pressed, select 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export const suggestedText = [
-  ["Today is a light training day. Check when lunch is served.", "You can find serving times and pickup points in My meals."],
-  ["Make time for the team meal around today’s session.", "Check the menu and serving time before heading to training."],
-  ["Check where to pick up your meal between sessions.", "If your training times change, check My meals for the latest plan."],
-  ["Plan ahead for lunch after today’s training.", "Check the location and bring anything listed in your personal plan."],
-  ["Check today’s menu and prepare for tomorrow’s match.", "Review the times and pickup points for match day."],
-  ["Check your meal times before kick-off and after the match.", "Check where to collect dinner before leaving the stadium."],
-  ["Check breakfast times after the match.", "Review any changes to the usual serving location."],
-  ["Check the pickup point before departure.", "Open the meal details for times and collection instructions."],
-  ["Check today’s menu for available meals.", "See the meal details for serving times and locations."],
+  ["Today’s lighter session leaves time for a regular lunch break.", "Check when lunch starts so you can fit it around your work on and off the field."],
+  ["A busy training day can squeeze out a meal, so plan your break before you arrive.", "Compare the team meal times with your meeting and field schedule. Let me know if they overlap."],
+  ["With two sessions today, the break between them is a good time to plan a snack.", "Check the pickup point before your first session so you can go straight there during the break."],
+  ["After a hard session, today’s priority is making time to refuel.", "Look ahead to your first meal after training. If you have an appointment, ask me about a takeaway option."],
+  ["Planning your meals today gives us time to make changes before tomorrow’s match.", "Check tomorrow’s first meal and when you need to leave. Ask me today if the timing or menu needs adjusting."],
+  ["Kick-off sets the meal schedule today, so check the times before and after the match.", "Before you head to the stadium, check which meals the team is providing and where to meet."],
+  ["The day after a match can start later than usual, so check when your first team meal is served.", "If you got back late, compare the serving times with your recovery schedule and tell me if they clash."],
+  ["Travel can make regular meal breaks tricky, so check what to collect before departure.", "Look for the pickup point on each meal. The team may serve meals at the club, on the road or at the hotel."],
+  ["Team meals can vary on off days, so check what’s available before heading to the club.", "This menu shows what the club is providing. Plan the rest of the day around your own routine."],
+  ["Recovery sessions can change your usual meal break, so plan around today’s finish time.", "Check your session and treatment times against the menu. Tell me if you need a different pickup time."],
 ];
 
 export function templates(data) {
@@ -60,13 +61,13 @@ export function educationPage({ date, data, day, edu }) {
   }).join("");
   const current = level(day);
   const info = [current >= 0 && levelTitle(current), day.activity, day.a && "Custom message"].filter(Boolean);
-  const appliesTo = ({ 4: "the day before a match", 6: "the day after a match", 7: "travel days" })[edu] ||
+  const appliesTo = ({ 4: "the day before a match", 6: "the day after a match", 7: "travel days", 9: "recovery days" })[edu] ||
     levelTitle(edu).toLowerCase() + "s";
   return `<div class="n-library n-education">
     <div class="n-types">
       <h3>Day type</h3>
       <div class="n-type-list" role="group" aria-label="Day type">${list}</div>
-      <small>MD−1 and match day messages take priority over the training color.</small>
+      <small>Match, travel, recovery and off days take priority over the training color.</small>
     </div>
     <div class="n-lesson">
       <h3>Why today?</h3>

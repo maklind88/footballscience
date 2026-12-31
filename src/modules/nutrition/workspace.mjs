@@ -1,8 +1,8 @@
-import { addDays, indexInWeek, validDate, weekDays } from "./nutrition-dates.mjs";
-import { getContext, labels, level, conversationSubject, record, sections } from "./nutrition-state.mjs";
+import { addDays, validDate, weekDays } from "./nutrition-dates.mjs";
+import { getContext, level, conversationSubject, record, sections } from "./nutrition-state.mjs";
 import { calendarAction, NutritionInputError, prepareChange } from "./nutrition-actions.mjs";
 import { workspaceShell } from "./nutrition-renderer.mjs";
-import { calendarPage } from "./nutrition-calendar.mjs";
+import { bindPlannerControls, calendarPage } from "./nutrition-calendar.mjs";
 import { educationPage, templatesPage } from "./nutrition-library.mjs";
 import { bindReplies, inboxAction, inboxPage, inInbox, isConversation } from "./nutrition-inbox.mjs";
 import { bindPlanInteractions, plansPage } from "./nutrition-plans.mjs";
@@ -100,16 +100,23 @@ export function mountNutritionWorkspace(root, props) {
   const io = createPersistence({ props, root, ui, query, render, signal, replies });
   const editor = createEditor({ query, on, ui, render, blocked: io.blocked });
   bindPlanInteractions({ on, query, ui });
+  bindPlannerControls({ on, ui, query });
 
   function render(state = {}) {
     if (signal.aborted) return;
     const scroll = query(".squadlist")?.scrollTop || 0;
-    if (!inInbox(ui) && (state.view === "inbox" || (state.view === "chat" && state.fromInbox))) {
+    if (!ui.inboxReturn && !inInbox(ui) && (state.view === "inbox" || (state.view === "chat" && state.fromInbox))) {
       ui.inboxReturn = { id: ui.player?.id, date: ui.date };
     }
     Object.assign(ui, { undo: null, view: "", temp: {}, message: "", wide: false }, state);
-    if (!isConversation(ui)) ui.fromInbox = false;
-    if (!inInbox(ui)) ui.inboxReturn = null;
+    if (!isConversation(ui)) {
+      ui.fromInbox = false;
+      if (!["meal", "removeMeal"].includes(ui.view)) {
+        ui.replyTarget = null;
+        ui.declining = false;
+      }
+    }
+    if (!inInbox(ui) && !(ui.planFromInbox && ["meal", "removeMeal"].includes(ui.view))) ui.inboxReturn = null;
     const ctx = getContext(ui);
     const body = isConversation(ctx) ? inboxPage(ctx) : ctx.view === "checks" ? "" :
       ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
@@ -144,7 +151,7 @@ export function mountNutritionWorkspace(root, props) {
   // The bell and the all-weeks inbox both resolve an explicit thread click
   // to a player and date. Only the existing chat action can clear pending.
   async function openThread(next) {
-    render({ ...next, fromInbox: true, view: "chat" });
+    render({ replyTarget: null, declining: false, ...next, fromInbox: true, view: "chat" });
     if (record(ui.data, ui.player.id, ui.date)?.pending) await dispatch("chat");
     if (!signal.aborted && !io.blocked()) query(".ni-detail")?.scrollIntoView({ block: "nearest" });
   }
@@ -166,6 +173,7 @@ export function mountNutritionWorkspace(root, props) {
       if (!result) return;
       if (action === "thread" && result.player) return openThread(result);
       render(result);
+      if (action === "answer" || action === "decline") query(".ni-compose textarea")?.focus();
       if (action === "openPersonal") query('[name="ptitle"]')?.focus({ preventScroll: true });
       if (action === "openSlot" || action === "edit" || action === "add") {
         query('[name="title"]')?.focus({ preventScroll: true });
@@ -198,11 +206,7 @@ export function mountNutritionWorkspace(root, props) {
 
 function plansAction(ctx, action, key) {
   if (action === "resolveRequest" || action === "reopenRequest") {
-    return { write: action, temp: { index: Number(key) } };
-  }
-  if (action === "openPersonal" && ctx.week) {
-    const [date, slot] = key.split("/");
-    if (weekDays(ctx.date).includes(date) && /^[0-7]$/.test(slot)) return { view: "meal", date, temp: { slot: Number(slot) } };
+    return { write: action, temp: { index: +key } };
   }
   if (action === "pick") return { player: ctx.roster.find(row => row.id === key) };
   if (action === "pickDay" && validDate(key)) {
@@ -212,12 +216,6 @@ function plansAction(ctx, action, key) {
   if (action === "phoneMode") return { view: ctx.view, wide: key === "week" };
   if (["previewPlan", "livePreview"].includes(action)) return { view: action, wide: action === "previewPlan" };
   if (action === "create") return { view: action, temp: { k: ctx.week ? 0 : -1 } };
-  if (action === "meal" || action === "removeMeal") return { view: action, temp: { slot: Number(key) } };
-  if (action === "newMeal") {
-    const personal = ctx.week[indexInWeek(ctx.date)];
-    const slot = labels.findIndex((_, i) => !personal[i] && !ctx.published?.m[i]);
-    return slot < 0 ? { view: "day", message: "All slots are filled. Select a meal to edit." } : { view: "meal", temp: { slot } };
-  }
   if (action === "review") return { view: action, date: ctx.plan.alerts[0] };
   if (action === "chat") {
     const subject = conversationSubject(ctx.plan);

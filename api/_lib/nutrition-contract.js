@@ -25,9 +25,11 @@ function validMeal(row, type) {
 
 function validDay(day, type) {
   return only(day, ["m", "c", "md", "game", "a", "activity", "away", "extra", "reviewed"]) &&
-    optional(day.reviewed, v => type === "draft" && only(v, ["activity", "away"]) &&
+    optional(day.reviewed, v => type === "draft" && only(v, ["activity", "away", "c", "md", "game", "extra"]) &&
+      optional(v.c, c => [-1, 0, 1, 2, 3].includes(c)) && optional(v.extra, x => [0, 6, 7, 8, 9].includes(x)) &&
+      optional(v.md, x => typeof x === "boolean") && optional(v.game, x => typeof x === "boolean") &&
       text(v.activity, 320) && typeof v.away === "boolean") &&
-    optional(day.extra, v => [0, 6, 7, 8].includes(v)) &&
+    optional(day.extra, v => [0, 6, 7, 8, 9].includes(v)) &&
     [-1, 0, 1, 2, 3].includes(day.c) && typeof day.md === "boolean" && typeof day.game === "boolean" &&
     optional(day.away, v => typeof v === "boolean") && optional(day.activity, v => text(v, 320)) &&
     (day.a === null && type === "draft" || pair(day.a)) &&
@@ -38,8 +40,15 @@ const weekRows = w => Array.isArray(w) && w.length === 7 && w.every(day =>
   map(day, (k, row) => /^[0-7]$/.test(k) && validMeal(row, "private")));
 const hasPlan = w => weekRows(w) && w.some(day => Object.keys(day).length);
 const messages = (chat, week) => Array.isArray(chat) && chat.length <= 100 &&
-  chat.every(m => only(m, ["type", "text", "n"]) && ["Reply", "Adjustment", "Question"].includes(m.type) &&
-    text(m.text, 320, true) && during(m.n, week));
+  chat.every((m, i) => {
+    if (!only(m, ["type", "text", "n", "replyTo", "declined"]) || !["Reply", "Adjustment", "Question"].includes(m.type) ||
+        !text(m.text, 320, true) || !during(m.n, week)) return false;
+    if (m.replyTo === undefined) return m.declined === undefined;
+    const original = chat[m.replyTo];
+    return m.type === "Reply" && Number.isInteger(m.replyTo) && m.replyTo >= 0 && m.replyTo < i &&
+      original.n === m.n && original.type !== "Reply" &&
+      (m.declined === undefined || (m.declined === true && original.type === "Adjustment"));
+  });
 
 function rangeFits(range, week, rows) {
   if (!rows || !Array.isArray(range) || range.length !== 2 || !range.every(validDate)) return false;
@@ -92,7 +101,7 @@ function validDocument(data) {
       f.week.every(day => map(day, (k, row) => /^[0-7]$/.test(k) && freshMeal(row))))) &&
     map(data.d, (date, day) => validDate(date) && validDay(day, "draft")) &&
     map(data.p, (date, day) => validDate(date) && validDay(day, "public") && Object.keys(day.m).length > 0) &&
-    map(data.plans, validPlan) && map(data.t, (k, v) => /^[0-8]$/.test(k) && pair(v)) &&
+    map(data.plans, validPlan) && map(data.t, (k, v) => /^[0-9]$/.test(k) && pair(v)) &&
     (data.b === null || validMeal(data.b, "draft")) &&
     Array.isArray(data.foods) && data.foods.every(f => only(f, ["k", "m"]) && [0, 1, 2, 3, 4, 5, 6, 7].includes(f.k) && validMeal(f.m, "draft")) &&
     Array.isArray(data.saved) && data.saved.every(f => only(f, ["name", "week"]) && text(f.name, 60, true) &&

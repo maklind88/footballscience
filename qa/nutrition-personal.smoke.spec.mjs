@@ -52,13 +52,19 @@ for (const width of [1440, 390]) {
     const table = pane.locator(".plan-table");
     const view = pane.locator(".meal-projection");
     await expect(table).toContainText("Personal lunch");
-    await expect(table).not.toContainText("Team breakfast");
-    await fits();
-    await click("Full menu");
     await expect(table).toContainText("Team breakfast");
+    await expect(table.locator(".flag.for-you")).toHaveCount(7);
+    await expect(pane.locator("[data-act=planMeals]")).toHaveAttribute("aria-pressed", "false");
     await expect(table).not.toContainText("Team lunch");
     await fits();
     await click("Personal only");
+    await expect(table).not.toContainText("Team breakfast");
+    await click(/Edit personal Lunch for Wednesday/);
+    await click("Cancel");
+    await expect(table).toBeVisible();
+    await expect(table).not.toContainText("Team breakfast");
+    await click("Personal only");
+    await expect(table).toContainText("Team breakfast");
     await click(/Edit personal Lunch for Wednesday/);
     await pane.locator('[name="ptitle"]').fill("New lunch <private>");
     await pane.locator('[name="pplace"]').fill("Hotel");
@@ -81,6 +87,17 @@ for (const width of [1440, 390]) {
     expect(week.draft[4][1][2]).toBe("New lunch <private>");
     expect(week.draft[3][1][2]).toBe("Personal lunch");
     expect(week.live[2][1][2]).toBe("Personal lunch");
+    await expect(table).toBeVisible();
+    await click("Review & share");
+    const changed = pane.locator(".review-day");
+    await expect(changed).toHaveCount(2);
+    await expect(changed.first()).toContainText("New lunch <private>");
+    await expect(changed.first()).toContainText("Hotel");
+    await expect(changed.first().locator("del")).toHaveText(["Reception", "Personal lunch"]);
+    await expect(changed.first()).not.toContainText("Never share");
+    await expect(changed.first().locator("private")).toHaveCount(0);
+    await fits();
+    await click("Cancel");
     await click(/Choose player, Test Athlete/);
     await click(/Team Athlete/);
     await expect(pane.locator(".pbody")).toContainText("Team breakfast");
@@ -92,3 +109,25 @@ for (const width of [1440, 390]) {
     await fits();
   });
 }
+
+
+test("Editing a day returns there on cancel and save, and reuse is opt-in", async ({ page }) => {
+  const { pane, click, state } = await fixture(page);
+  await click("Day");
+  await click("Edit");
+  await click("Cancel");
+  await expect(pane.getByRole("button", { name: "Day", exact:true })).toHaveAttribute("aria-pressed", "true");
+  await click("Edit");
+  await pane.locator('[name="ptime"]').fill("13:15");
+  await click("Save to draft");
+  await expect(pane.getByRole("button", { name: "Day", exact:true })).toHaveAttribute("aria-pressed", "true");
+  await click("Next week");
+  await expect(pane.getByRole("button", { name:"Use previous week" })).toBeVisible();
+  expect(state.data.plans[planKey(id, "2027-01-20")]).toBeUndefined();
+  await click("Use previous week");
+  const next = state.data.plans[planKey(id, "2027-01-20")];
+  expect(next.draft[2][1]).toEqual(["13:15", "Reception", "Personal lunch", "", "One bowl", ""]);
+  expect(next.live).toBeUndefined();
+  await click("Edit plan dates");
+  await expect(pane.locator('[name=repeat]')).not.toBeChecked();
+});

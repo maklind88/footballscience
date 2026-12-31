@@ -80,6 +80,37 @@ test("player status is available on later reads and receipt suppresses the updat
   }
 });
 
+test("Only the addressed question is answered and only the latest published changes reach its player", async () => {
+  const chat = [
+    { type: "Question", text: "Breakfast?", n: week },
+    { type: "Question", text: "Lunch?", n: week },
+    { type: "Reply", text: "Hotel.", n: week, replyTo: 1 },
+    { type: "Adjustment", text: "Earlier?", n: week },
+    { type: "Reply", text: "Kitchen closed.", n: week, replyTo: 3, declined: true },
+  ];
+  const plan = { version: randomUUID(), live: live(), chat, updated: true, ack: false, draft: "secret",
+    changes: [{ offset: 0, slot: 1, beforeTime: "11:45" }, { offset: 1, slot: 3, beforeTime: "19:30" }] };
+  const rpc = async () => ({ ...player, plan, resolved: [3] });
+  const { body } = await playerNutrition(player, { rpc, readRoster });
+  expect(body.messages[0].answered).toBe(false);
+  expect(body.messages[1].answered).toBe(true);
+  expect(body.messages[2].replyTo).toBe(1);
+  expect(body.messages[3]).toMatchObject({ resolved: true, declined: true });
+  expect(body.plan.changes).toEqual([
+    { date: week, type: "Lunch", title: "Dinner", time: "12:15", beforeTime: "11:45" },
+    { date: "2027-01-05", type: "Dinner", beforeTime: "19:30", removed: true },
+  ]);
+  expect(JSON.stringify(body)).not.toContain("secret");
+  plan.ack = true;
+  expect((await playerNutrition(player, { rpc, readRoster })).body.plan.changes).toBeUndefined();
+  chat.push({ type: "Reply", text: "Pickup arranged.", n: week, replyTo: 3 });
+  expect((await playerNutrition(player, { rpc, readRoster })).body.messages[3]).not.toHaveProperty("declined");
+  for (const bad of [-1, 2, "0", 9]) {
+    chat[2].replyTo = bad;
+    expect((await playerNutrition(player, { rpc, readRoster })).status).toBe(503);
+  }
+});
+
 test("staff cannot overwrite another version, forge responses, or publish outside the roster", async () => {
   expect((await invoke()).body.data.plans).toEqual({});
   for (const override of [{ actorId: randomUUID() }, { teamId: randomUUID() }]) {
@@ -153,7 +184,7 @@ test("a team menu question requires a published meal, never a personal plan or a
   expect(status).toBe(200);
   expect(body.plan).toBeNull();
   expect(body.focus[0]).toBe("Travel");
-  expect(body.messages).toEqual([{ date: week, text: "Lunch · Where?", type: "Question" }]);
+  expect(body.messages).toEqual([{ date: week, text: "Lunch · Where?", type: "Question", answered: false }]);
   expect(body.notifications).toEqual([{ id: "2-2", kind: "weekly", date: week, title: "Week shared" }]);
   expect(JSON.stringify(body)).not.toContain("Hidden");
 });

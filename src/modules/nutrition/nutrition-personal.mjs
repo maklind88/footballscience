@@ -191,7 +191,7 @@ function saveMeal(ctx, fields, next, remove) {
     if (remove) delete row[slot];
     else row[slot] = [ptime, pplace, ptitle, pnote, pamount, palt];
   }
-  return { view: "day", message: skipped ? "Draft saved · Existing meals kept: " + skipped : "Saved to draft · Player app unchanged" };
+  return { ...mealDestination(ctx), message: skipped ? "Draft saved · Existing meals kept: " + skipped : "Saved to draft · Player app unchanged" };
 }
 
 function share(ctx, fields, next) {
@@ -233,14 +233,32 @@ function stop(ctx, next, end) {
   return { message: end ? "Plan ended · Other weeks and messages kept" : "Draft discarded" };
 }
 
+function mealDestination(ctx) {
+  return { view: ctx.planReturn ?? "day", fromInbox: !!ctx.planFromInbox, planReturn: null, planFromInbox: false };
+}
+
+// Remember how the editor was opened, even after switching the meal type.
+function openMeal(ctx, date, slot) {
+  check(weekDays(ctx.date).includes(date) && Number.isInteger(slot) && labels[slot] &&
+    within(date, planDates(ctx)), "Choose a meal in this week's plan.");
+  const view = ["chat", "inbox", "day"].includes(ctx.view) ? ctx.view : "";
+  return { view: "meal", date, temp: { slot }, planReturn: view, planFromInbox: !!ctx.fromInbox };
+}
+
 export function personalAction(ctx, action, key, fields) {
-  if (action === "openPersonal" && !ctx.week) {
+  if (action === "cancelPersonal") return mealDestination(ctx);
+  if (action === "openPersonal") {
     const [date, slot] = key.split("/");
-    if (weekDays(ctx.date).includes(date) && /^[0-7]$/.test(slot)) return { view: "meal", date, temp: { slot: Number(slot) } };
+    check(/^[0-7]$/.test(slot), "Choose a valid meal.");
+    return openMeal(ctx, date, Number(slot));
   }
-  if (action === "newMeal" && !ctx.week) {
-    const slot = labels.findIndex((_, i) => !ctx.published?.m[i]);
-    if (slot !== -1) return { view: "meal", temp: { slot } };
+  if (action === "meal") return openMeal(ctx, ctx.date, Number(key));
+  if (action === "removeMeal") return { view: "removeMeal", temp: ctx.temp };
+  if (action === "newMeal") {
+    const day = ctx.week?.[indexInWeek(ctx.date)];
+    const slot = labels.findIndex((_, i) => !day?.[i] && !ctx.published?.m[i]);
+    if (slot !== -1) return openMeal(ctx, ctx.date, slot);
+    return { view: "day", message: "All slots are filled. Select a meal to edit." };
   }
   if (action === "copyToDraft") return { write: "reuseWeek", temp: { source: key } };
   if (["profile", "planDates", "reuse"].includes(action)) return { view: action };

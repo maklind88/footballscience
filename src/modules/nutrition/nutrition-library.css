@@ -39,6 +39,7 @@
 #fs-nutrition-suite .n-library .color6 { --tone: var(--green, var(--action)); }
 #fs-nutrition-suite .n-library .color7 { --tone: var(--away); }
 #fs-nutrition-suite .n-library .color8 { --tone: var(--sub); }
+#fs-nutrition-suite .n-library .color9 { --tone: var(--action); }
 #fs-nutrition-suite .n-library .n-type:hover { background: var(--paper); }
 #fs-nutrition-suite .n-library .n-type[aria-pressed=true] {
   background: var(--selected);

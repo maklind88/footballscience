@@ -52,6 +52,8 @@ async function readNutritionRoster(teamId) {
   return players.filter(p => validPlayer(p.id)).map(p => ({
     id: p.id, name: String(p.name || "").slice(0, 180),
     ...(teamId ? { linked: linked?.has(p.id) ?? null } : {}),
+    ...(teamId && typeof p.photoUrl === "string" && p.photoUrl.length < 1800 &&
+      /^(?:https:\/\/|\/(?![\/\\]))/i.test(p.photoUrl) && { photo: p.photoUrl }),
     number: String(p.number ?? p.shirtNumber ?? p.jerseyNumber ?? "").slice(0, 10),
   }));
 }

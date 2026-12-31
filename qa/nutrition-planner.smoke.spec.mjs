@@ -38,7 +38,7 @@ test("Planner carries the selected date across week, day, month and the shared t
   await field("dish0").fill("Oats");
   await field("dish1").fill("Chicken wrap");
   await field("dish3").fill("Salmon and rice");
-  await pane.locator(".day-extras summary").click();
+  await pane.locator(".day-extras > summary").click();
   await field("dish7").fill("Travel fruit");
   await field("venue7").fill("Team bus");
   await click("Save draft");
@@ -51,6 +51,14 @@ test("Planner carries the selected date across week, day, month and the shared t
   await click("Share day");
   await click("Share selected");
   await expect(inApp).toContainText("Team bus");
+  const symbols = pane.locator("aside .menurow svg.n-meal-art");
+  await expect(symbols).toHaveCount(4);
+  const previewSymbol = inApp.locator(".meal-symbol").first();
+  await expect(previewSymbol).toBeVisible();
+  for (const size of ["width", "height"]) {
+    const previewSize = await previewSymbol.evaluate((node, prop) => getComputedStyle(node)[prop], size);
+    await expect(symbols.first()).toHaveCSS(size, previewSize);
+  }
   await click("Edit Lunch");
   await field("title").fill("Lentil soup");
   await click("Save meal");
@@ -71,6 +79,14 @@ test("Planner carries the selected date across week, day, month and the shared t
   await expect(pane.locator(".period")).toHaveText("January 2027");
   await click("Repeat breakfast");
   await expect(field("copySlot")).toHaveValue("0");
+  await click("Cancel");
+  await click("Settings");
+  await click("Recovery");
+  await expect(pane.locator(".n-lesson")).toContainText("Default team message for recovery days");
+  await click("Use suggested text");
+  await expect(field("shortText")).toHaveValue(/Recovery sessions/);
+  await expect(field("longText")).toHaveValue(/pickup time/);
+  expect(state.data.t).toEqual({});
   expect(state.data.p[friday].m[1][2]).toBe("Chicken wrap");
   expect(state.version).toBe(3);
 });

@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { calendarPage, shareable } from "../src/modules/nutrition/nutrition-calendar.mjs";
 import { calendarAction, prepareChange } from "../src/modules/nutrition/nutrition-actions.mjs";
-import { overview } from "../src/modules/nutrition/nutrition-overview.mjs";
+import { overview, plannerAction } from "../src/modules/nutrition/nutrition-overview.mjs";
+import { nutritionSchedule } from "../src/modules/nutrition/integration.mjs";
+import { suggestedText } from "../src/modules/nutrition/nutrition-library.mjs";
+import contract from "../api/_lib/nutrition-contract.js";
 import { dayDraft, getContext, publishClub, scheduleChanged } from "../src/modules/nutrition/nutrition-state.mjs";
 
 const date = "2027-01-06";
@@ -84,6 +87,9 @@ test("The weekly planner shows extra meals only when present and checks all serv
   expect(html).toContain("Edit lunch · Jan 6 · Lunch · 12:15");
   expect(html).toContain("Check orders · Jan 6 · Ordered");
   expect(html).toContain("Check orders · Jan 7 · 1 to review");
+  expect(html).toContain("1 to review · 1 to order");
+  expect(calendarPage({ ...ctx, format: "month" })).toContain("1 to review · 1 to order");
+  expect(html).toContain('class="calendar with-dinner"');
   expect(html.indexOf("Edit travel snack")).toBeLessThan(html.indexOf("Edit dinner"));
   expect(html).toContain("Pasta &amp; salad");
   expect(html).toContain('data-act="editDay" data-key="' + monday + '"');
@@ -117,4 +123,69 @@ test("Monthly breakfast shortcut reuses a planned meal or existing defaults and 
   expect(calendarPage(ctx)).toContain('data-act="copyMenu" data-key="standard"');
   ctx.day.m[0] = ["07:00", "Hotel", "Buffet", "", 1];
   expect(calendarPage(ctx)).toContain('data-act="copyMenu" data-key="0"');
+});
+
+test("Review a new load at the same time and preserve deliberate manual choices across shares", () => {
+  const { data } = setup();
+  data.foods = []; data.saved = []; data.b = null;
+  const training = c => () => ({ ...schedule(), c });
+  const low = training(0);
+  const red = training(3);
+  data.d[date].c = 0;
+  data.t = { 0: ["Light practice", ""], 3: ["After practice", "Read more"] };
+  publishClub(data, date, low);
+  const ctx = getContext({ ...setup(), data, schedule: red });
+  expect(plannerAction(ctx)).toContain("Review changes");
+  expect(calendarPage(ctx)).toContain("Use schedule");
+  const edit = { ...ctx, ...calendarAction(ctx, "useSchedule") };
+  expect(calendarPage(edit)).toContain("After practice");
+  const updated = prepareChange(edit, "saveNote", { one: "After practice", long: "Read more" }).next;
+  expect(updated.p[date].a[0]).toBe("Light practice");
+  expect(updated.d[date].c).toBe(3);
+  expect(scheduleChanged(updated, date, red)).toBe(false);
+  expect(contract.validDocument(updated)).toBe(true);
+  const kept = prepareChange(ctx, "confirmTiming", {}).next;
+  publishClub(kept, date, red);
+  expect(kept.p[date].c).toBe(0);
+  expect(kept.p[date]).not.toHaveProperty("reviewed");
+  expect(scheduleChanged(kept, date, red)).toBe(false);
+  expect(scheduleChanged(kept, date, training(1))).toBe(true);
+  expect(contract.validDocument(kept)).toBe(true);
+});
+
+test("Recovery uses its own educational template and fully shared weeks lead to a read-only overview", () => {
+  const source = nutritionSchedule({ schedule: [{ date, type: "recovery", time: "10:00" }] });
+  const ctx = setup();
+  ctx.data = { d: {}, p: {}, t: { 9: ["Recovery today", ""] }, plans: {}, b: null, saved: [], foods: [] };
+  ctx.schedule = source;
+  expect(plannerAction(ctx)).toContain("Plan week");
+  const day = dayDraft(ctx.data, date, source);
+  day.m[0] = ["08:00", "Club", "Oats", "", 0];
+  ctx.data.d[date] = day;
+  expect(plannerAction(ctx)).toContain("Share changes");
+  publishClub(ctx.data, date, source);
+  expect(ctx.data.p[date].a[0]).toBe("Recovery today");
+  expect(plannerAction(ctx)).toContain("Week shared");
+  expect(plannerAction(ctx)).not.toContain("primary");
+  expect(contract.validDocument(ctx.data)).toBe(true);
+  const edit = { ...ctx, ...calendarAction(getContext(ctx), "daynote") };
+  expect(calendarPage(getContext(edit))).toContain("Recovery today");
+  expect(calendarPage(getContext(edit))).not.toContain(suggestedText[9][0]);
+  ctx.data.t = {};
+  expect(calendarPage(getContext(edit))).toContain(suggestedText[9][0]);
+  expect(ctx.data.p[date].a[0]).toBe("Recovery today");
+  const templates = Object.fromEntries(suggestedText.map((value, k) => [k, value]));
+  expect(contract.validDocument({ ...ctx.data, t: templates })).toBe(true);
+});
+
+test("Renaming a dish never carries its description without explicit confirmation", () => {
+  const ctx = setup();
+  ctx.data.d[date].m[1] = ["12:15", "Club", "Chicken pasta", "Grilled chicken", 1];
+  const fields = { dish1: "Lentil soup", at1: "12:15", venue1: "Club", description1: "Grilled chicken" };
+  const changed = prepareChange(ctx, "saveDayMeals", fields).next;
+  publishClub(changed, date, schedule);
+  expect(changed.p[date].m[1]).toEqual(["12:15", "Club", "Lentil soup", ""]);
+  expect(changed.d[date].m[1][4]).toBe(2);
+  const kept = prepareChange(ctx, "saveDayMeals", { ...fields, reuse1: "on" }).next;
+  expect(kept.d[date].m[1][3]).toBe("Grilled chicken");
 });

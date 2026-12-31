@@ -1,3 +1,5 @@
+import { wasDeclined } from "./nutrition-conversation-state.mjs";
+import { requestSlot } from "./nutrition-request-review.mjs";
 import { showDate, weekName, shortDate, weekDays, weekday, dateNumber } from "./nutrition-dates.mjs";
 import { labels, mealRows, openRequests, planKey, unansweredQuestions } from "./nutrition-state.mjs";
 import { button, clean, icon, lockIcon, pen, pressed, tag } from "./nutrition-renderer.mjs";
@@ -15,7 +17,7 @@ export function conversations({ roster, data }) {
     const open = openRequests(plan);
     const questions = unansweredQuestions(plan);
     const subject = questions[0] || open[0] || latest;
-    return [{ player, key, latest, subject, open, waiting: !!(open.length || questions.length) }];
+    return [{ player, key, latest, subject, open, questions, waiting: !!(open.length || questions.length) }];
   }).sort((a, b) => Number(b.waiting) - Number(a.waiting) || b.subject.n.localeCompare(a.subject.n));
 }
 
@@ -32,12 +34,19 @@ export function inboxAction(ctx, action, key) {
     const rows = conversations(ctx);
     const row = action === "inbox" ? rows[0] : rows.find(t => t.key === key);
     // Previewing the queue must never acknowledge a message.
-    return { tab: "plans", fromInbox: true, view: action === "thread" && row ? "chat" : "inbox",
+    return { tab: "plans", fromInbox: true, replyTarget: null, declining: false, view: action === "thread" && row ? "chat" : "inbox",
       ...(row && { player: row.player, date: row.subject.n }) };
   }
   if (!isConversation(ctx)) return;
+  if (action === "answer" || action === "decline") {
+    const index = Number(key);
+    const item = ctx.plan?.chat?.[index];
+    if (!item || item.type === "Reply") return;
+    return { date: item.n, replyTarget: index, declining: action === "decline", view: ctx.view };
+  }
+  if (action === "cancelDecline") return { view: ctx.view, declining: false };
   if (action === "viewPlan") return { tab: "plans", view: "day", fromInbox: false };
-  if (action === "chatDate" && weekDays(ctx.date).includes(key)) return { view: ctx.view, date: key };
+  if (action === "chatDate" && weekDays(ctx.date).includes(key)) return { view: ctx.view, date: key, replyTarget: null, declining: false };
 }
 
 function avatar({ name, number }) {
@@ -47,24 +56,36 @@ function avatar({ name, number }) {
 
 function threadList(ctx, rows) {
   const selected = ctx.player && planKey(ctx.player.id, ctx.date);
-  const group = (title, items) => {
-    if (!items.length) return "";
-    const list = items.map(({ key, player, subject, waiting, open, latest }) => {
-      const state = waiting && subject.type === "Question" ? "Needs reply" : open.length ? (open.length === 1 ? "Change requested" : open.length + " open changes")
-        : latest.type === "Reply" ? "Answered" : "Resolved";
-      const snippet = subject.text.replace(/\s+/g, " ");
-      return button(`${avatar(player)}<span class="ni-summary">
+  const players = new Map();
+  for (const row of rows) {
+    if (!players.has(row.player.id)) players.set(row.player.id, []);
+    players.get(row.player.id).push(row);
+  }
+  const group = (title, groups) => {
+    if (!groups.length) return "";
+    const list = groups.map(weeks => {
+      const { player, subject, key, latest } = weeks[0];
+      const questions = weeks.reduce((s, t) => s + t.questions.length, 0);
+      const changes = weeks.reduce((s, t) => s + t.open.length, 0);
+      const work = [questions && (questions === 1 ? "Needs reply" : questions + " questions"),
+        changes && (changes === 1 ? "Change requested" : changes + " open changes")].filter(Boolean).join(" · ");
+      const state = work || (latest.type === "Reply" ? "Answered" : "Resolved");
+      const label = `${avatar(player)}<span class="ni-summary">
         <span class="between"><b>${clean(player.name)}</b><small>${shortDate(subject.n)}</small></span>
-        <span class="ni-snippet">${clean(snippet)}</span><small class="${waiting ? "ni-attention" : ""}">${state}</small>
-       </span>`, "thread", key, "n-thread", pressed(selected === key));
+        <span class="ni-snippet">${clean(subject.text)}</span><small class="${work ? "ni-attention" : ""}">${state}</small>
+      </span>`;
+      return button(label, "thread", key, "n-thread", pressed(selected === key)) +
+        (weeks.length === 1 ? "" : `<div class="ni-weeks">${weeks.slice(1).map(row => button(
+          weekName(row.subject.n) + (row.waiting ? " · Needs action" : ""), "thread", row.key, "ghost",
+          pressed(selected === row.key) + ` aria-label="${clean(player.name)} · ${weekName(row.subject.n)} · ${clean(row.subject.text)}"`)).join("")}</div>`);
     }).join("");
-    return `<h4 class="between">${title}<span>${items.length}</span></h4>${list}`;
+    return `<h4 class="between">${title}<span>${groups.length}</span></h4>${list}`;
   };
-  const open = rows.filter(t => t.waiting);
+  const groups = [...players.values()];
   return `<section class="ni-list" aria-label="All conversations">
     <div class="between"><h3>Conversations</h3><small>All weeks</small></div>
-    ${group("Needs action", open) || `<p class="pack ni-clear">${icon("done")} No outstanding requests</p>`}
-    ${group("History", rows.filter(t => !t.waiting))}
+    ${group("Needs action", groups.filter(g => g[0].waiting)) || `<p class="pack ni-clear">${icon("done")} No outstanding requests</p>`}
+    ${group("History", groups.filter(g => !g[0].waiting))}
   </section>`;
 }
 
@@ -75,28 +96,41 @@ function dayMeals(ctx) {
   const body = rows.map(({ k, meal, own }) => {
     const [time, place, title] = meal;
     const contents = `${mealArt(k)}<span><small><time>${clean(time)}</time> ${labels[k]}</small>
-      <b>${clean(title)}</b><small>${clean(place)}</small>${own ? tag("Personal", "info") : ""}</span>`;
+      <b>${clean(title)}</b><small>${clean(place)}</small>${own ? tag(lockIcon + " For you", "info") : ""}</span>`;
     const label = (editable ? "Edit " : "View ") + labels[k] + ", " + title;
     return button(contents + (editable ? pen : icon("right")), action,
       editable ? ctx.date + "/" + k : ctx.date, "ni-meal", `aria-label="${clean(label)}"`);
   }).join("");
   return `<section class="ni-menu"><div class="between"><h4>Meals in the player app</h4>
     <small>${showDate(ctx.date)}</small></div>
-    ${ctx.plan?.draft ? "<small>Unshared edits are only visible in the draft.</small>" : ""}
+    ${ctx.plan?.draft ? `<div class="between"><small>Draft changes are private until shared.</small>${button("Review &amp; share", "reviewShare", "", "inline")}</div>` : ""}
     <div class="ni-meals">${body || "<small>No meals published for this day.</small>"}</div>
   </section>`;
 }
 
-function message(ctx, item, index) {
+function message(ctx, item, index, open) {
   const { type, text, n } = item;
   const own = type === "Reply", change = type === "Adjustment";
-  const pending = change && !ctx.plan.resolved?.includes(index);
-  const label = change ? (pending ? "Change requested" : "Resolved") : own ? "Nutrition staff" : "Question";
+  const pending = open.has(index);
+  const label = change ? (pending ? "Change requested" : wasDeclined(ctx.plan, index) ? "Declined" : "Resolved")
+    : own ? "Nutrition staff" : pending ? "Needs reply" : "Answered";
   const date = n === ctx.date ? shortDate(n) : button("View " + shortDate(n), "chatDate", n, "ghost");
-  const control = change ? button(pending ? "Mark resolved" : "Reopen",
-    pending ? "resolveRequest" : "reopenRequest", index, "ghost") : "";
-  return `<div class="bubble${own ? " ownmsg" : pending ? " adjustment" : ""}">
-    <div class="between"><span class="pack"><b>${label}</b>${date}</span>${control}</div><div>${clean(text)}</div></div>`;
+  const parent = own && ctx.plan.chat[item.replyTo];
+  const k = requestSlot(item);
+  const row = k >= 0 && mealRows(n, ctx.plan.live, ctx.data.p[n]).find(row => row.k === k);
+  const editable = row && !!ctx.week && within(n, planDates(ctx));
+  const actions = [
+    pending && button("Reply", "answer", index, "ghost"),
+    pending && change && editable && button("Change meal", "openPersonal", n + "/" + k, "ghost"),
+    pending && change && button("Decline", "decline", index, "ghost"),
+    change && button(pending ? "Mark resolved" : "Reopen", pending ? "resolveRequest" : "reopenRequest", index, "ghost"),
+  ].filter(Boolean).join("");
+  return `<div class="bubble${own ? " ownmsg" : pending && change ? " adjustment" : ""}">
+    <div class="between"><span class="pack"><b>${label}</b>${date}</span></div>
+    ${parent ? `<small class="ni-reference">${clean(parent.text)}</small>` : ""}
+    <div class="ni-text">${clean(text)}</div>
+    ${pending && row ? `<small class="ni-current">In app · ${clean(row.meal[0])} · ${clean(row.meal[2])}</small>` : ""}
+    ${actions ? `<div class="pack ni-actions">${actions}</div>` : ""}</div>`;
 }
 
 function history(ctx) {
@@ -105,7 +139,7 @@ function history(ctx) {
   const pinned = [], earlier = [], recent = [];
   chat.forEach((item, i) => {
     const target = open.has(i) && item.type === "Adjustment" ? pinned : !open.has(i) && i < chat.length - 3 ? earlier : recent;
-    target.push(message(ctx, item, i));
+    target.push(message(ctx, item, i, open));
   });
   return `${pinned.join("")}
     ${earlier.length ? `<details class="ni-older"><summary>Earlier messages (${earlier.length})</summary>${earlier.join("")}</details>` : ""}
@@ -115,12 +149,19 @@ function history(ctx) {
 function composer(ctx) {
   const name = clean(ctx.player.name);
   const reply = !!ctx.plan.chat?.length;
+  const requested = ctx.plan.chat?.[ctx.replyTarget];
+  const target = requested?.n === ctx.date && requested.type !== "Reply" ? { ...requested, index: ctx.replyTarget }
+    : [...unansweredQuestions(ctx.plan), ...openRequests(ctx.plan)].find(m => m.n === ctx.date);
+  const decline = ctx.declining && target?.type === "Adjustment" && !ctx.plan.resolved?.includes(target.index);
   return `<form class="editor ni-compose" data-submit="send" autocomplete="off">
+    <input name="answerTo" type="hidden" value="${target?.index ?? ""}">
+    ${target ? `<div class="between ni-reply-target"><small>${decline ? "Declining" : "Replying to"} · ${clean(target.text)}</small>
+      ${decline ? button("Cancel", "cancelDecline", "", "ghost") + '<input type="hidden" name="decline" value="yes">' : ""}</div>` : ""}
     <textarea name="msg" rows="2" maxlength="320" required aria-label="Private message to ${name} · ${shortDate(ctx.date)}"
       placeholder="${reply ? "Reply" : "Write"} to ${name}…"></textarea>
     <div role="alert" class="error"></div>
     <div class="between"><small class="pack">${lockIcon} Private to ${name} · ${shortDate(ctx.date)}</small>
-      <button type="submit" class="primary inline" disabled>${icon("share")} ${reply ? "Send reply" : "Send message"}</button></div>
+      <button type="submit" class="primary inline" disabled>${icon("share")} ${decline ? "Decline &amp; send" : reply ? "Send reply" : "Send message"}</button></div>
   </form>`;
 }
 
@@ -142,8 +183,8 @@ function detail(ctx, inbox) {
        ${button(inbox ? "View plan" : "Back to plan", "viewPlan", "", "inline")}</div>`;
   const menu = dayMeals(ctx);
   return `<section class="ni-detail">${title}${inbox ? "" : dayNav(ctx)}
-    <div class="ni-work">${inbox ? "" : menu}
-      <div class="ni-dialog">${history(ctx)}${inbox ? menu : ""}${composer(ctx)}</div>
+    <div class="ni-work">${menu}
+      <div class="ni-dialog"><div class="ni-history">${history(ctx)}</div>${composer(ctx)}</div>
     </div></section>`;
 }
 
@@ -162,7 +203,7 @@ export function inboxPage(ctx) {
 // Drafts never enter the document, notifications, or another player's thread.
 export function bindReplies({ on, ui, query, signal }) {
   const drafts = new Map();
-  const key = () => ui.player && ui.player.id + "/" + ui.date;
+  const key = () => ui.player && ui.player.id + "/" + ui.date + "/" + (query(".ni-compose [name=answerTo]")?.value || "day") + (ui.declining ? "/decline" : "");
   const input = () => query(".ni-compose textarea");
   const update = field => { field.form.querySelector("button[type=submit]").disabled = !field.value.trim(); };
   on("input", ({ target }) => {

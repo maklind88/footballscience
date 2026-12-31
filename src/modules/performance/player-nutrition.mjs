@@ -1,17 +1,9 @@
 // The same player-only surface can be mounted in either authenticated shell.
 // All meal details and messages come from the server's published player projection.
-const dateAt = (day) => new Date(day + "T00:00:00Z");
-const shift = (day, offset) => new Date(+dateAt(day) + offset * 86400000).toISOString().slice(0, 10);
-const monday = (day) => shift(day, -((dateAt(day).getUTCDay() + 6) % 7));
-const clubToday = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
-}).format;
-const formatDay = (date, weekday = "long") => dateAt(date).toLocaleDateString("en-US", {
-  weekday, day: "numeric", month: "short", timeZone: "UTC",
-});
-const weekRange = (week) => new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", timeZone: "UTC",
-}).formatRange(dateAt(week), dateAt(shift(week, 6)));
+import {
+  changeLabel, clubTime, clubToday, formatDay, homeMeals, mealPrefix, messagesFor, monday, nutritionStatus,
+  pendingMessage, planRange, playerResponse, publishedWeek, questionDays, replyContext, shift, weekRange,
+} from "./player-nutrition-model.mjs";
 
 function node(tag, className, ...contents) {
   const element = document.createElement(tag);
@@ -51,8 +43,6 @@ function icon(kind) {
 }
 
 const mealsOn = (data, date) => data.days.find(item => item.date === date)?.meals || [];
-const thread = data => data.plan?.messages || data.messages || [];
-const canAsk = (data, date) => !!data.plan || (Array.isArray(data.messages) && mealsOn(data, date).length > 0);
 
 function context(day, compact = false) {
   const row = node("span", "pn-context");
@@ -60,7 +50,7 @@ function context(day, compact = false) {
     row.append(node("span", "pn-color pn-" + day.color, day.color[0].toUpperCase() + day.color.slice(1) + " day"));
   }
   const event = day.matchDay ? "Match day" : day.mdMinusOne ? "MD−1"
-    : ({ 6: "MD+1", 7: "Travel", 8: "Off day" })[day.extra];
+    : ({ 6: "MD+1", 7: "Travel", 8: "Off day", 9: "Recovery" })[day.extra];
   if (event) row.append(node("span", "pn-md", event));
   if (!compact && day.activity) row.append(node("small", "", day.activity));
   return row;
@@ -79,21 +69,35 @@ function privateTag() {
 }
 
 // The server already merged and sorted published team meals and personal overrides.
-function mealRow(meal) {
-  const title = node("div", "pn-line", node("time", "", meal.time), node("small", "", meal.type),
+function mealRow(meal, isNext, open, hasPlan, notice) {
+  const title = node("span", "pn-line", node("time", "", meal.time), node("small", "", meal.type),
     meal.personal && privateTag());
-  const description = node("div", "", title, node("b", "pn-name", meal.title), node("small", "", meal.place));
-  if (meal.personal && meal.portion) description.append(node("p", "", node("b", "", "Your portion"), " · ", meal.portion));
-  if (meal.personal && meal.alternative) description.append(node("p", "", node("b", "", "Alternative"), " · ", meal.alternative));
-  if (meal.details) description.append(node("p", "", meal.details));
-  return node("div", meal.personal ? "pn-meal pn-own" : "pn-meal", node("span", "pn-tile", icon(meal.type)), description);
+  const description = node("span", "pn-description", isNext && node("span", "pn-eyebrow", "Next meal"),
+    title, node("b", "pn-name", meal.title), meal.place && node("small", "pn-place", meal.place), notice);
+  if (meal.personal && meal.portion) description.append(node("span", "pn-instructions", node("b", "", "Your portion"), " · ", meal.portion));
+  if (meal.personal && meal.alternative) description.append(node("span", "pn-instructions", node("b", "", "Alternative"), " · ", meal.alternative));
+  if (meal.details) description.append(node("span", "pn-instructions", meal.details));
+  const cls = "pn-meal" + (meal.personal ? " pn-own" : "") + (isNext ? " pn-upcoming" : "");
+  const symbol = node("span", "pn-tile", icon(meal.type));
+  if (!open) return node("div", cls, node("div", "pn-heading", symbol, description));
+  const heading = node("summary", "pn-heading", symbol, description, icon("right"));
+  const actions = node("div", "pn-line pn-meal-actions",
+    button("Ask about this meal", () => open("question", { meal }), "pn-link"));
+  if (hasPlan) actions.append(button("Request adjustment", () => open("adjustment", { meal }), "pn-link"));
+  const row = node("details", cls, heading, actions);
+  row.open = isNext;
+  return row;
 }
 
 function navigation(date, weekly, choose) {
   const unit = weekly ? "week" : "day";
   const step = weekly ? 7 : 1;
-  const previous = button(icon("left"), () => choose(shift(date, -step)), "pn-arrow");
-  const next = button(icon("right"), () => choose(shift(date, step)), "pn-arrow");
+  function move(offset) {
+    const target = shift(weekly ? monday(date) : date, offset);
+    choose(weekly && target === monday(clubToday()) ? clubToday() : target);
+  }
+  const previous = button(icon("left"), () => move(-step), "pn-arrow");
+  const next = button(icon("right"), () => move(step), "pn-arrow");
   previous.setAttribute("aria-label", "Previous " + unit);
   next.setAttribute("aria-label", "Next " + unit);
   const label = node("h3", "", weekly ? weekRange(monday(date)) : formatDay(date));
@@ -101,10 +105,10 @@ function navigation(date, weekly, choose) {
   return node("div", "pn-between pn-nav", label, node("div", "pn-line", previous, next));
 }
 
-function renderDay(data, date, choose) {
+function renderDay(data, date, choose, open, changes) {
   const today = clubToday();
   const shortcuts = node("div", "pn-shortcuts");
-  for (const [label, target] of [["Today", today], ["Tomorrow", shift(today, 1)], ["Away game", data.awayDate]]) {
+  for (const [label, target] of [["Tomorrow", shift(today, 1)], ["Away game", data.awayDate]]) {
     const jump = button(label, () => choose(target), "", target === date);
     if (!target) {
       jump.disabled = true;
@@ -115,20 +119,38 @@ function renderDay(data, date, choose) {
   const day = data.days.find(item => item.date === date) || { meals: [] };
   const content = node("div", "", shortcuts, navigation(date, false, choose), context(day));
   if (day.why || day.learnMore) content.append(lesson(day));
-  content.append(...day.meals.map(mealRow));
-  if (!day.meals.length) content.append(node("p", "pn-empty", "No menu posted for this day."));
+  const { first, isTomorrow } = date === today ? homeMeals(data, date, clubTime()) : {};
   const tomorrow = shift(date, 1);
   const nextLunch = mealsOn(data, tomorrow).find(meal => meal.type === "Lunch");
-  if (nextLunch) {
-    const label = node("span", "", node("small", "", "Next day · Lunch · ", nextLunch.time), nextLunch.title);
+  if (isTomorrow) {
+    const label = node("span", "", node("small", "", "Next meal · Tomorrow · ", first.time), first.title,
+      node("small", "", [first.type, first.place].filter(Boolean).join(" · ")));
+    const jump = button(label, () => choose(tomorrow), "pn-next pn-upcoming");
+    if (first.personal) jump.append(privateTag());
+    jump.append(icon("right"));
+    content.append(jump);
+  }
+  const earlierCount = isTomorrow ? day.meals.length : day.meals.indexOf(first);
+  const earlier = node("details", "pn-earlier", node("summary", "", "Earlier today · ", earlierCount));
+  if (earlierCount > 0) content.append(earlier);
+  const ask = questionDays(data).includes(date) ? open : null;
+  for (const [i, meal] of day.meals.entries()) {
+    const row = mealRow(meal, meal === first, ask, !!data.plan, mealNotice(changes, date, meal.type));
+    (i < earlierCount ? earlier : content).append(row);
+  }
+  if (!day.meals.length) content.append(node("p", "pn-empty", "No menu posted for this day."));
+  if (nextLunch && first !== nextLunch) {
+    const label = node("span", "", node("small", "", date === today ? "Tomorrow" : formatDay(tomorrow, "short"),
+      " · Lunch · ", nextLunch.time), nextLunch.title);
     const jump = button(label, () => choose(tomorrow), "pn-next");
+    if (nextLunch.personal) jump.append(privateTag());
     jump.append(icon("right"));
     content.append(jump);
   }
   return content;
 }
 
-function renderWeek(data, date, choose, personalOnly, filter) {
+function renderWeek(data, date, choose, personalOnly, filter, changes) {
   const content = node("div", "", navigation(date, true, choose));
   const today = clubToday();
   if (data.week !== monday(today)) content.append(button("This week", () => choose(today), "pn-link"));
@@ -140,125 +162,213 @@ function renderWeek(data, date, choose, personalOnly, filter) {
     button("Full menu", () => filter(false), "", !personalOnly),
     button("Personal only", () => filter(true), "", personalOnly)));
   const list = node("div", "pn-list");
+  const earlier = node("details", "pn-earlier");
+  let teamDays = 0;
   for (let i = 0; i < 7; i++) {
     const key = shift(data.week, i);
     const day = data.days.find(item => item.date === key) || { meals: [] };
-    const cell = node("span", "pn-week-date", node("b", "", formatDay(key, "short")), context(day, true));
+    const shown = personalOnly ? day.meals.filter(meal => meal.personal) : day.meals;
+    if (personalOnly && !shown.length) {
+      if (day.meals.length) teamDays++;
+      continue;
+    }
+    const commonPlace = shown[0]?.place && shown.every(item => item.place === shown[0].place);
+    const cell = node("span", "pn-week-date", node("b", "", formatDay(key, "short")), context(day, true),
+      commonPlace && node("small", "pn-place", shown[0].place));
     const row = button(cell, () => choose(key, false), "pn-week-row");
     if (key === today) row.setAttribute("aria-current", "date");
     const meals = node("span", "pn-week-meals");
-    for (const meal of day.meals) {
-      if (personalOnly && !meal.personal) continue;
-      meals.append(node("span", "pn-week-item", node("span", "pn-line", node("time", "", meal.time),
+    for (const meal of shown) {
+      meals.append(node("span", meal.personal ? "pn-week-item pn-own" : "pn-week-item", node("span", "pn-line", node("time", "", meal.time),
         node("small", "", meal.type), meal.personal && !personalOnly && privateTag()), node("b", "", meal.title),
+        !commonPlace && meal.place && node("small", "pn-place", meal.place), mealNotice(changes, key, meal.type),
         personalOnly && meal.portion && node("small", "pn-extra", "Your portion · ", meal.portion),
         personalOnly && meal.alternative && node("small", "pn-extra", "Alternative · ", meal.alternative)));
     }
     if (!meals.childElementCount) meals.append(node("small", "", day.meals.length ? "Team menu" : "No menu posted"));
     row.append(meals, icon("right"));
-    list.append(row);
+    (key < date ? earlier : list).append(row);
   }
+  const count = earlier.childElementCount;
+  if (count && list.childElementCount) {
+    earlier.prepend(node("summary", "", "Earlier this week · ", count, count === 1 ? " day" : " days"));
+    list.prepend(earlier);
+  } else if (count) list.append(...earlier.children);
+  if (!list.childElementCount) list.append(node("p", "pn-empty", "No personal meals this week."));
+  if (teamDays) list.append(node("small", "pn-team-note",
+    teamDays === 1 ? "1 other day follows the team menu." : teamDays + " other days follow the team menu."));
   content.append(list);
   return content;
 }
 
-function planActions(data, date, weekly, open, save) {
+// Restrict the preview to the published projection. Never redisplay a withdrawn personal title.
+function visibleChanges(data) {
+  if (data.plan?.ack || !Array.isArray(data.plan?.changes)) return [];
+  const changes = [];
+  for (const item of data.plan.changes) {
+    const day = data.days.find(row => row.date === item?.date);
+    if (!day || !item.type) continue;
+    const meal = day.meals.find(meal => meal.type === item.type);
+    if (!meal && !item.removed) continue;
+    changes.push({ date: day.date, type: item.type, title: meal?.title, time: meal?.time,
+      beforeTime: item.beforeTime, restored: !!(item.removed && meal), removed: !meal });
+  }
+  return changes;
+}
+
+function mealNotice(changes, date, type) {
+  const change = changes.find(row => row.date === date && row.type === type);
+  return change && node("span", "pn-change", changeLabel(change));
+}
+
+function changeSummary(changes, choose) {
+  if (!changes.length) return null;
+  const list = node("div", "pn-change-list");
+  const more = node("details", "pn-more-updates", node("summary", "", "See all changes (" + changes.length + ")"));
+  for (const [i, change] of changes.entries()) {
+    const label = [formatDay(change.date, "short"), change.type, change.time].filter(Boolean).join(" · ");
+    const row = button(node("span", "", label), () => choose(change.date, false), "pn-change-row");
+    row.append(node("small", "", [change.title, changeLabel(change)].filter(Boolean).join(" · ")));
+    if (i === 2) list.append(more);
+    (i < 2 ? list : more).append(row);
+  }
+  return list;
+}
+
+function planActions(data, date, weekly, open, save, changes, choose) {
   const { plan } = data;
   const panel = node("section", "pn-actions");
   if (plan) {
-    const title = node("b", "pn-line", icon("lock"), plan.updated ? "Plan updated" : "My plan");
+    const title = node("b", "pn-line", icon("lock"), plan.updated && !plan.ack ? "Updated plan" : "My meal plan");
     const receipt = plan.ack ? node("span", "pn-received", "✓ Received") : button("Got it", () => save("ack"), "pn-primary");
-    const period = plan.range ? plan.range.map(n => formatDay(n, "short")).join(" – ") : weekRange(data.week);
-    panel.append(node("div", "pn-between", node("div", "", title, node("small", "", period)), receipt));
+    panel.append(node("div", "pn-between", node("div", "", title, node("small", "", planRange(data))), receipt));
+    if (changes.length) panel.append(changeSummary(changes, choose));
   }
-  const messages = thread(data);
-  if (plan || messages.length) {
-    const latest = messages.length > (plan?.updatedThrough || 0) ? messages.at(-1) : null;
-    const status = latest ? (latest.type === "Reply" ? "Nutritionist replied" : "Awaiting response")
-      + " · " + formatDay(latest.date, "short") : "";
+  if (plan || messagesFor(data).length) {
+    const state = nutritionStatus(data);
     const conversation = button(node("span", "pn-line", icon("chat"), "Private conversation"),
       () => open("messages"), "pn-link pn-thread");
-    if (status) conversation.append(node("small", "", status));
+    if (state?.date) conversation.append(node("small", "", state.label, " · ", formatDay(state.date, "short")));
     panel.append(conversation);
-  } else if (!weekly && canAsk(data, date)) {
+  } else if (!weekly && questionDays(data).includes(date)) {
     panel.append(button("Ask about this menu", () => open("question"), "pn-link"));
   }
   return panel;
 }
 
-function historyView(data) {
-  const messages = thread(data);
+function messageHistory(data, open, choose) {
+  const messages = messagesFor(data);
+  const days = questionDays(data);
   const list = node("div", "pn-history");
-  const older = node("details", "", node("summary", "", "Earlier messages (" + (messages.length - 4) + ")"));
-  if (messages.length > 4) list.append(older);
-  messages.forEach((item, i) => {
+  const earlier = new Set(messages.filter((item, i) => i < messages.length - 4 && !pendingMessage(item)));
+  const older = node("details", "pn-older");
+  if (earlier.size) {
+    older.append(node("summary", "", "Earlier messages (" + earlier.size + ")"));
+    list.append(older);
+  }
+  const action = (type, item) => item ? open(type, replyContext(data, item)) : open(type);
+  messages.forEach(item => {
     const reply = item.type === "Reply";
-    const from = reply ? "Nutritionist" : item.type === "Adjustment" ? "You · Change requested" : "You";
+    const sender = reply ? "Nutritionist" : item.type === "Adjustment" ? "You · Change requested" : "You · Question";
+    const state = item.declined ? "Declined" : item.resolved ? "Resolved" : item.answered ? "Answered"
+      : pendingMessage(item) ? "Open" : "";
     const bubble = node("div", reply ? "pn-bubble" : "pn-bubble pn-sent",
-      node("small", "", from, " · ", formatDay(item.date, "short")), item.text);
-    (i < messages.length - 4 ? older : list).append(bubble);
+      node("small", "", [sender, formatDay(item.date, "short"), state].filter(Boolean).join(" · ")), item.text);
+    if (reply && days.includes(item.date)) {
+      bubble.append(button("Reply", () => action("question", item), "pn-link pn-reply"));
+    }
+    (earlier.has(item) ? older : list).append(bubble);
   });
+  const latest = messages.at(-1);
+  if (latest) list.append(button("View meals · " + formatDay(latest.date, "short"),
+    () => choose(latest.date, false), "pn-link pn-jump"));
+  const actions = node("div", "pn-reply-actions");
+  if (days.length) {
+    actions.append(button("Ask nutritionist", () => action("question", latest), "pn-primary"));
+    if (data.plan) actions.append(button("Request adjustment", () => action("adjustment", latest), "secondary"));
+    list.append(actions);
+  }
   return list;
 }
 
-function composer(data, date, page, save, draft) {
-  const input = node("textarea");
-  Object.assign(input, { required: true, rows: 4, value: draft?.value || "", autocomplete: "off" });
-  const about = node("select");
-  const meals = mealsOn(data, date);
-  const detail = node("small", "");
-  const prefixFor = meal => meal ? [meal.type, meal.time, meal.title].join(" · ") + "\n" : "";
-  about.append(new Option("Whole day", ""));
-  for (const meal of meals) {
-    const prefix = prefixFor(meal);
-    about.append(new Option(prefix.trim(), prefix, false, prefix === draft?.prefix));
-  }
-  const subject = node("div", "pn-reference", node("b", "", formatDay(date)),
-    node("label", "", "Meal", about), detail);
-  const submit = node("button", "pn-primary", "Send");
-  submit.type = "submit";
-  const form = node("form", "", node("label", "", "Private message to the nutritionist", input), submit);
-  function validate() {
-    const meal = meals[about.selectedIndex - 1];
-    detail.textContent = meal?.place ? "Pickup · " + meal.place : "";
-    input.maxLength = 320 - about.value.length;
-    input.setCustomValidity(input.value.length > input.maxLength ? "Shorten your message." : "");
-    submit.disabled = !input.value.trim();
-  }
-  input.addEventListener("input", validate);
-  about.addEventListener("change", validate);
-  validate();
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (input.value.trim()) save(page, about.value + input.value.trim(), { value: input.value, prefix: about.value });
-  });
-  return node("div", "pn-compose", subject, form);
+function option(label, value, selected) {
+  const element = node("option", "", label);
+  element.value = value;
+  element.selected = selected;
+  return element;
 }
 
-function conversation(data, date, page, open, save, choose, draft) {
+function compose(data, date, page, save, subject, draft) {
+  const day = node("select");
+  const meal = node("select");
+  const input = node("textarea");
+  Object.assign(input, { required: true, rows: 4, autocomplete: "off" });
+  const counter = node("small", "pn-limit");
+  const pickup = node("small", "pn-pickup");
+  const submit = node("button", "pn-primary", "Send");
+  submit.type = "submit";
+  const form = node("form", "", node("section", "pn-reference", node("label", "", "Day", day), node("label", "", "Meal", meal), pickup),
+    node("label", "", "Private message to the nutritionist", input), counter, submit);
+
+  const days = questionDays(data);
+  if (draft) {
+    input.value = draft.text;
+    if (!days.length || (!data.plan && page === "adjustment")) {
+      input.readOnly = true;
+      return node("div", "pn-history", "This menu or plan is no longer available. Copy your unsent message before leaving.", input);
+    }
+    form.prepend(node("p", "pn-review", "The menu changed. Check the day and meal before sending again."));
+  }
+  const selectedDay = draft?.date ?? subject?.date ?? date;
+  day.required = true;
+  if (!days.includes(selectedDay)) day.append(option("Choose a day with a menu", "", true));
+  for (const key of days) day.append(option(formatDay(key), key, key === selectedDay));
+  const meals = () => data.days.find(row => row.date === day.value)?.meals || [];
+  const prefix = () => meal.value ? mealPrefix(meals()[Number(meal.value)]) : "";
+  function budget() {
+    const selected = meal.value && meals()[Number(meal.value)];
+    pickup.textContent = selected?.place ? "Pickup · " + selected.place : "";
+    const available = 320 - prefix().length;
+    input.maxLength = available;
+    const left = available - input.value.length;
+    counter.textContent = left < 0 ? "Shorten by " + -left + " characters" : left + " characters left";
+    input.setCustomValidity(left < 0 ? "Shorten your message." : "");
+    submit.disabled = left < 0 || !day.value || !meal.value || !input.value.trim();
+  }
+  function selectMeals(initial, review = false) {
+    meal.disabled = !day.value;
+    meal.required = true;
+    meal.replaceChildren(option("Whole day", "-1", !initial && !review));
+    if (review || !day.value) {
+      meal.prepend(option(!day.value ? "Select a day first" : "Choose a meal or whole day", "", true));
+      meal.value = "";
+    }
+    meals().forEach((item, index) => {
+      meal.append(option([item.type, item.time, item.title].join(" · "), String(index), item === initial));
+    });
+    budget();
+  }
+  const initial = draft ? meals().find(item => mealPrefix(item) === draft.prefix) : subject?.meal;
+  selectMeals(initial, draft ? !!draft.prefix && !initial : !!subject?.needsChoice);
+  day.addEventListener("change", () => selectMeals());
+  meal.addEventListener("change", budget);
+  input.addEventListener("input", budget);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (submit.disabled || !days.includes(day.value)) return;
+    save(page, prefix() + input.value.trim(), day.value,
+      { text: input.value, date: day.value, prefix: prefix() });
+  });
+  return form;
+}
+
+function conversation(data, date, page, open, save, subject, draft, choose) {
   const history = page === "messages";
   const title = history ? "Conversation" : page === "question" ? "Ask nutritionist" : "Request adjustment";
-  const row = node("div", "pn-between", node("h2", "", title), button("Back", () => open(""), "pn-link"));
-  const view = node("div", "pn-conversation", row,
-    node("small", "pn-line", icon("lock"), "Private · ", weekRange(data.week)));
-  if (history) {
-    view.append(historyView(data));
-    const target = thread(data).at(-1)?.date;
-    if (target) view.append(button("View meals · " + formatDay(target, "short"), () => choose(target, false), "pn-link"));
-    if (canAsk(data, date)) {
-      view.append(button("Ask nutritionist", () => open("question"), "pn-primary"));
-      if (data.plan) view.append(button("Request adjustment", () => open("adjustment")));
-    }
-  } else {
-    if (draft && (!canAsk(data, date) || (page === "adjustment" && !data.plan))) {
-      const copy = node("textarea");
-      Object.assign(copy, { value: draft.value, readOnly: true });
-      view.append(node("label", "", "This menu or plan changed. Copy your unsent message before leaving.", copy));
-    } else {
-      view.append(composer(data, date, page, save, draft));
-    }
-  }
-  return view;
+  const row = node("div", "pn-between", node("h2", "", title), button("Back", () => open(!history && subject?.fromHistory ? "messages" : ""), "pn-link"));
+  return node("section", "pn-conversation", row,
+    node("small", "pn-line", icon("lock"), "Private · ", weekRange(data.week)),
+    history ? messageHistory(data, open, choose) : compose(data, date, page, save, subject, draft));
 }
 
 export function mountPlayerNutrition(container, { loadWeek, onUnauthorized }) {
@@ -273,6 +383,7 @@ export function mountPlayerNutrition(container, { loadWeek, onUnauthorized }) {
   let weekly = false;
   let personalOnly = false;
   let page = "";
+  let subject;
   let data;
   let active;
   let disposed = false;
@@ -282,32 +393,33 @@ export function mountPlayerNutrition(container, { loadWeek, onUnauthorized }) {
     weekly = weekMode;
     date = next;
     page = "";
+    subject = null;
     if (data?.week === monday(date)) render();
     else void update();
   }
 
-  function open(target) {
+  function open(target, context) {
     if (content.querySelector("textarea")?.value.trim() && !window.confirm("Discard your unsent message?")) return;
+    subject = target && target !== "messages" ? { ...context, fromHistory: page === "messages" } : null;
     page = target;
     render();
-    if (target) content.querySelector("textarea")?.focus();
+    if (target) (content.querySelector("select:enabled:invalid") || content.querySelector("textarea"))?.focus();
   }
 
-  function save(action, text, draft) {
+  function save(action, text, target = date, draft) {
     if (!data || active || disposed) return;
-    if (!data.plan && (action !== "question" || !canAsk(data, date))) return;
-    const version = data.plan ? data.plan.version : "menu";
-    if (version) void update({ action, version, date, ...(text && { text }) }, "", draft);
+    const change = playerResponse(data, action, text, target);
+    if (change) void update(change, "", draft);
   }
 
   function render(message = "", draft) {
     status.textContent = message;
     if (page) {
-      content.replaceChildren(conversation(data, date, page, open, save, choose, draft));
+      content.replaceChildren(conversation(data, date, page, open, save, subject, draft, choose));
       return;
     }
     const modes = node("div", "pn-segment",
-      button("Day", () => choose(date, false), "", !weekly),
+      button("Today", () => choose(clubToday(), false), "", !weekly && date === clubToday()),
       button("Week", () => choose(date, true), "", weekly));
     const title = node("h2", "pn-line", icon("plate"), "My meals");
     function filter(value) {
@@ -315,10 +427,15 @@ export function mountPlayerNutrition(container, { loadWeek, onUnauthorized }) {
       render();
     }
     if (!data.plan) personalOnly = false;
-    content.replaceChildren(node("div", "pn-between", title, modes),
-      weekly ? renderWeek(data, date, choose, personalOnly, filter) : renderDay(data, date, choose));
-    const actions = planActions(data, date, weekly, open, save);
-    if (actions.childElementCount) content.append(actions);
+    const changes = visibleChanges(data);
+    const actions = planActions(data, date, weekly, open, save, changes, choose);
+    const meals = weekly ? renderWeek(data, date, choose, personalOnly, filter, changes)
+      : renderDay(data, date, choose, open, changes);
+    content.replaceChildren(node("div", "pn-between", title, modes), meals);
+    if (actions.childElementCount) {
+      if (weekly || changes.length) meals.before(actions);
+      else content.append(actions);
+    }
   }
 
   async function update(change, notice = "", draft) {
@@ -335,12 +452,13 @@ export function mountPlayerNutrition(container, { loadWeek, onUnauthorized }) {
     try {
       const result = await loadWeek({ week, change, signal: controller.signal });
       if (disposed) return;
-      if (!result?.ok || result.week !== week || !Array.isArray(result.days) ||
-          !result.days.every(row => Array.isArray(row?.meals) && !row.meals.some(meal => meal.personal && !result.plan))) {
-        throw new Error();
-      }
+      if (!publishedWeek(result, week)) throw new Error();
       data = result;
-      if (change) page = change.action === "ack" ? "" : "messages";
+      if (change) {
+        page = change.action === "ack" ? "" : "messages";
+        subject = null;
+      }
+      if (draft) subject = { fromHistory: !!subject?.fromHistory };
       render(change?.text ? "Message sent." : notice, !change && draft);
     } catch (error) {
       if (disposed) return;

@@ -1,11 +1,20 @@
 import { shortDate, showDate, weekDays, weekName, weekStart } from "./nutrition-dates.mjs";
-import { affectedPlans, changed, equal, hasMeals, labels, level, levelTitle, names, publicDay, scheduleChanged, times } from "./nutrition-state.mjs";
-import { button, checkbox, clean, form, hint, input, notice, tag } from "./nutrition-renderer.mjs";
+import { affectedPlans, changed, equal, hasMeals, labels, level, levelTitle, names, publicDay, scheduleChanged, scheduleChanges, times } from "./nutrition-state.mjs";
+import { area, button, checkbox, clean, form, hint, input, notice, tag } from "./nutrition-renderer.mjs";
 import { defaultMeal } from "./nutrition-bulk-model.mjs";
+
+export function descriptionReview(old, slot = null) {
+  if (!old?.[3]) return "";
+  const name = slot === null ? "reuseDetails" : "reuse" + slot;
+  return `<div class="dish-review" hidden><small>Dish renamed. Review the previous description before reusing it.</small>
+    ${checkbox("Keep previous description", name, false)}
+    <small>${clean(old[3])}</small></div>`;
+}
 
 export function editDay({ day, date, data, schedule }) {
   const values = Object.values(day.m);
   const venues = [...new Set(values.map(meal => meal[1]))];
+  const travel = day.away || day.extra === 7 || /travel/i.test(day.activity);
   const fields = labels.map((name, slot) => {
     const meal = day.m[slot];
     const defaults = defaultMeal(data, slot);
@@ -13,16 +22,25 @@ export function editDay({ day, date, data, schedule }) {
       ${input(name, "dish" + slot, meal?.[2] || "", 100)}
       ${input("Time", "at" + slot, meal?.[0] || defaults?.[0] || times[slot], 5, "time")}
       ${input("Location", "venue" + slot, meal?.[1] || defaults?.[1] || "", 100)}
+      <details class="dish-description"><summary>${meal?.[3] ? "Edit description" : "Add description"}</summary>
+        ${area(name + " description", "description" + slot, meal?.[3], 400, 2)}
+      </details>${descriptionReview(meal, slot)}
     </div>`;
   });
-  const regular = fields.filter((_, k) => k < names.length || day.m[k]).join("");
-  const extras = fields.filter((_, k) => k >= names.length && !day.m[k]).join("");
-  const optional = extras ? `<details class="day-extras"><summary>Extra meals &amp; travel snacks</summary>${extras}</details>` : "";
-  const venue = values.length < labels.length
-    ? input("Default location for new meals", "defaultVenue", venues.length === 1 ? venues[0] : "", 100) : "";
+  const regular = fields.slice(0, names.length).join("");
+  const extras = fields.slice(names.length).join("");
+  const optional = `<details class="day-extras"${travel || labels.some((_, k) => k >= names.length && day.m[k]) ? " open" : ""}>
+    <summary>Extra meals &amp; travel snacks</summary>${extras}</details>`;
+  const venue = `<div class="location-tools">
+    ${input("Location for new meals", "defaultVenue", venues.length === 1 ? venues[0] : "", 100)}
+    <details><summary>Apply location to selected meals</summary><div class="pack">
+      ${labels.map((name, k) => checkbox(name, "applyVenue" + k, k < (travel ? 4 : 3))).join("")}</div>
+      <button type="button" data-apply-location>Apply location</button>
+    </details><small role="status"></small></div>`;
   return form(values.length ? "Edit day" : "Plan day", showDate(date),
     scheduleWarning({ data, date, schedule }, false) +
-    hint("Leave new meal names blank to skip them. Open a single meal to change its description or remove it.") +
+    hint((travel ? "Travel · Check pickup points, dinner and extra snacks." : "Home · Breakfast, lunch and snack. Dinner is optional.") +
+      " Leave a new meal blank to skip it.") +
     venue + regular + optional, "Save draft", "saveDayMeals");
 }
 
@@ -40,9 +58,15 @@ function activity(day) {
 
 export function scheduleWarning({ data, date, schedule }, actions = true) {
   if (!hasMeals(data.d[date]) || !scheduleChanged(data, date, schedule)) return "";
-  return `<section class="time-warning"><b>Schedule changed · Check meal times</b>
-    <small>Players see ${activity(data.p[date])}</small><small>New schedule · ${activity(schedule(date))}</small>
-    ${actions ? `<div class="pack">${button("Edit times", "editDay")}${button("Keep meal times", "keepTimes", "", "ghost")}</div>` : ""}
+  const { timing, load, current } = scheduleChanges(data, date, schedule);
+  const title = d => [...new Set([d.c, level(d)])].filter(k => k >= 0).map(levelTitle).join(" · ") || "No day type";
+  const existing = data.d[date];
+  return `<section class="time-warning"><b>Schedule changed · ${load ? "Review day type and message" : "Check meal times"}</b>
+    ${timing ? `<small>Previous · ${activity(existing.reviewed || data.p[date])}</small><small>New schedule · ${activity(current)}</small>` : ""}
+    ${load ? `<small>Menu · ${title(existing)} → Schedule · ${title(current)}</small>` : ""}
+    ${actions ? `<div class="pack">${load ? button("Use schedule", "useSchedule") : ""}
+      ${timing ? button("Edit times", "editDay") : ""}
+      ${button(load ? timing ? "Keep times & message" : "Keep current message" : "Keep meal times", "keepTimes", "", "ghost")}</div>` : ""}
     </section>`;
 }
 
@@ -95,7 +119,7 @@ export function shareWeek(ctx, dates) {
     const timing = scheduleChanged(data, iso, schedule);
     return `<div class="publish-choice">
       ${checkbox(showDate(iso) + (before ? " · Update" : " · New menu"), "publish" + iso, !timing)}
-      ${timing ? hint("Schedule changed. Check meal times before selecting this day.") : ""}
+      ${timing ? scheduleWarning({ data, date: iso, schedule }, false) + hint("Check the schedule before selecting this day.") : ""}
       ${updates(before, draft)}${planImpact(data, iso, draft)}
     </div>`;
   });
@@ -119,7 +143,7 @@ export function orderList({ data, date }) {
     if (!meals.length) return "";
     const count = meals.filter(m => m[4] === 1).length;
     const review = meals.some(m => m[4] === 2);
-    const label = review ? "Review" : count === meals.length ? "Ordered" : (meals.length - count) + " to order";
+    const label = orderSummary(meals);
     const titles = meals.filter(m => m[4] !== 1).sort((a, b) => a[0].localeCompare(b[0]))
       .map(m => clean(m[2])).join(" · ");
     const day = `<span><b>${showDate(iso)}</b><small>${titles}</small></span>`;
@@ -129,4 +153,10 @@ export function orderList({ data, date }) {
     <small>${weekName(date)}</small>
     <p>Open a day to record orders placed with your caterer. Nothing is sent to the caterer here.</p>
     ${days.join("") || hint("No meals planned for this week.")}</div>`;
+}
+
+export function orderSummary(meals) {
+  const review = meals.filter(m => m[4] === 2).length;
+  const pending = meals.filter(m => m[4] === 0).length;
+  return [review && review + " to review", pending && pending + " to order"].filter(Boolean).join(" · ") || "Ordered";
 }

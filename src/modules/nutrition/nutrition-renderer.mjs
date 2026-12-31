@@ -1,4 +1,4 @@
-import { overview } from "./nutrition-overview.mjs";
+import { overview, plannerAction } from "./nutrition-overview.mjs";
 import { conversations, inInbox } from "./nutrition-inbox.mjs";
 import { education, labels, levelTitle, sections } from "./nutrition-state.mjs";
 import { showDate, weekDays, weekday, dateNumber } from "./nutrition-dates.mjs";
@@ -104,10 +104,10 @@ export function previewMeals(rows, data, day) {
 export function workspaceShell(ctx, body) {
   const { tab, message, view } = ctx;
   const inbox = inInbox(ctx);
-  const waiting = conversations(ctx).filter(row => row.waiting).length;
+  const waiting = conversations(ctx).reduce((total, row) => total + row.questions.length + row.open.length, 0);
   const count = waiting ? tag(waiting, "ni-count") : "";
   const tool = button("Inbox" + count, "inbox", "", "", pressed(inbox) +
-    ' aria-label="Inbox" aria-description="' + waiting + ' conversations need action across all weeks"');
+    ' aria-label="Inbox" aria-description="' + waiting + ' open items across all weeks"');
   const nav = Object.entries(sections).slice(0, 2).map(([key, label]) => {
     const short = { calendar: "Meals", plans: "Players" }[key];
     const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;
@@ -116,7 +116,7 @@ export function workspaceShell(ctx, body) {
   const settings = tab === "education" || tab === "templates";
   const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "defaults", "focus", "catering"].includes(view);
   const actions = tab === "calendar" && !view ?
-    button(icon("upload") + "Import menu", "importMenu", "", "inline") + button(icon("share") + "Share week", "weekShare", "", "inline primary")
+    button(icon("upload") + "Import menu", "importMenu", "", "inline") + plannerAction(ctx)
     : "";
   const tools = actions ? `<div class="pack n-tools">${actions}</div>` : "";
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition"${isCalendar ? ' class="n-planner"' : ""}>

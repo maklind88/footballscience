@@ -480,7 +480,9 @@ for (const width of [1406, 820, 390]) {
     await openMedical(page);
     await verifyRehabMedia(page, testInfo);
   });
+}
 
+for (const width of [1406, 1180, 820, 390]) {
   test(`Medical planned rehab week, templates and daily pitch at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);
@@ -544,6 +546,7 @@ for (const width of [1406, 820, 390]) {
     await expect(detail.locator("[data-medical-open-board-plan], [data-rx=add], [data-rx=rest]")).toHaveCount(0);
     await detail.locator('[data-rx="day:2026-12-30"]').click();
     await expect(choose).toHaveValue("2026-12-30");
+    await expect(detail.locator('.rx-day[aria-current="date"]')).toHaveCount(0);
     await detail.locator("[data-rx=follow]").click();
     await expect(detail.locator(".rx-date")).toContainText("Week · Outside plan");
     await detail.getByRole("button", { name: "Back to plan" }).click();
@@ -561,6 +564,8 @@ for (const width of [1406, 820, 390]) {
     await dialog.getByRole("button", { name: "Add to plan" }).click();
     await expect(detail.locator(".rx-date")).toContainText("QA exercise");
     await detail.locator('[data-rx="day:2026-09-09"]').click();
+    await expect(detail.locator('.rx-day[aria-current="date"]')).toHaveAttribute("data-rx", "day:2026-09-08");
+    await expect(selected).toHaveAttribute("data-rx", "day:2026-09-09");
     await detail.locator("[data-rx=rest]").click();
     await expect(detail.locator("[data-rx=unset]")).toBeVisible();
     await expect(detail.locator("[data-medical-open-board-plan]")).toHaveCount(0);
@@ -568,6 +573,17 @@ for (const width of [1406, 820, 390]) {
     await expect(detail.locator("button[data-medical-open-board-plan]")).toBeVisible();
     await expect(detail.locator(".rx-header")).toBeVisible();
     expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(3);
+    const week = detail.locator(".rx-week");
+    expect(await week.evaluate(el => {
+      const cells = Array.from(el.children);
+      return cells.every(day => day.offsetTop === cells[0].offsetTop && day.scrollWidth <= day.clientWidth + 1);
+    })).toBe(true);
+    if (width >= 1180) {
+      const controls = await nav.boundingBox();
+      const days = await week.boundingBox();
+      expect(controls.x + controls.width).toBeLessThanOrEqual(days.x);
+      expect(Math.abs(controls.y + controls.height / 2 - days.y - days.height / 2)).toBeLessThan(2);
+    }
     await page.screenshot({ path: testInfo.outputPath("week.png") });
     const openBoard = detail.locator("button[data-medical-open-board-plan]");
     const board = page.locator(".medical-board-editor-modal");

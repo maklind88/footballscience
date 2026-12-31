@@ -44,19 +44,29 @@ export function calendar({ date, today, plan, days, follow }) {
     const [kind, text] = outside ? ["outside", "Outside plan"] : dayStatus(row, day, today);
     const n = row?.exercises.length || 0;
     const count = n ? `${n} exercise${n === 1 ? "" : "s"}` : "";
-    return action("day:" + day, `<strong>${name} ${Number(day.slice(-2))}</strong>
-      <small>${count}</small><span class="rx-state ${kind}">${text}</span>`, "rx-day " + kind,
+    return action("day:" + day, `<strong>${name} <span>${Number(day.slice(-2))}</span></strong>
+      ${count ? `<small>${count}</small>` : ""}<span class="rx-state ${kind}">${text}</span>`, "rx-day " + kind,
     `aria-label="${name} ${label(day)} ${count} ${text}" aria-pressed="${day === date}" ${day === today ? 'aria-current="date"' : ""}`);
   }).join("");
-  return `<div class="rx-bar"><div class="rx-navigation">${arrow("prev", "Previous week", start <= min)}
-    <div class="rx-picker">
-      ${action("jump", rangeLabel(start, end), "rx-range", 'title="Go to date"')}
-      <input type="date" value="${escape(date)}" aria-label="Go to date" tabindex="-1" min="${min}" max="${max}">
-    </div>${arrow("next", "Next week", end >= max)}
-    ${action("today", "Today", "rx-link")}</div><div>
-    ${action("copy", "Copy to date", "rx-copy", outsidePlan(date, plan) ? "disabled" : "")}${action("follow", follow ? "Day view" : "Weekly follow-up")}
-    ${action("templates", "Program templates", "rx-link")}</div></div>
-    <div class="rx-week">${nav}</div><div class="rx-clipboard" aria-live="polite"></div>`;
+  const tool = (key, caption, name, disabled = false) => action(key, caption, "rx-" + key,
+    `aria-label="${name}" title="${name}"${disabled ? " disabled" : ""}`);
+  return `<div class="rx-calendar">
+    <div class="rx-navigation" role="group" aria-label="Week navigation">
+      <div class="rx-picker">
+        ${action("jump", rangeLabel(start, end), "rx-range", 'title="Go to date"')}
+        <input type="date" value="${escape(date)}" aria-label="Go to date" tabindex="-1" min="${min}" max="${max}">
+      </div>
+      ${arrow("prev", "Previous week", start <= min)}
+      ${action("today", "Today", "rx-today")}
+      ${arrow("next", "Next week", end >= max)}
+    </div>
+    <div class="rx-week" role="group" aria-label="${rangeLabel(start, end)}">${nav}</div>
+    <div class="rx-week-tools" role="group" aria-label="Program actions">
+      ${tool("copy", "Copy", "Copy to date", outsidePlan(date, plan))}
+      ${tool("follow", follow ? "Day view" : "Follow-up", follow ? "Day view" : "Weekly follow-up")}
+      ${tool("templates", "Templates", "Program templates")}
+    </div>
+  </div><div class="rx-clipboard" aria-live="polite"></div>`;
 }
 
 export function copySelection(row, index) {

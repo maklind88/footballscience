@@ -20,8 +20,9 @@
   color: var(--medical-action);
 }
 #medicalTeamWorkspace .rx-header {
+  container: rehab-header / inline-size;
   border-bottom: 1px solid var(--medical-line);
-  padding: .9rem var(--rehab-padding);
+  padding: .7rem var(--rehab-padding);
 }
 #medicalTeamWorkspace .rx-header > strong { margin-inline: .75rem; }
 #medicalTeamWorkspace :is(.rx-bar, .rx-bar > div, .rx-issue, .rx-dialog header, .rx-dialog footer, .rx-switch, .rx-repeat > div:first-of-type, .rx-empty) {
@@ -42,22 +43,34 @@
   height: 1.125rem;
 }
 #medicalTeamWorkspace .rx-arrow.reverse { transform: rotate(180deg); }
-#medicalTeamWorkspace .rx-header .rx-bar > .rx-navigation {
+#medicalTeamWorkspace .rx-calendar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 0;
-  min-width: 0;
+  grid-template-columns: 11.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+}
+#medicalTeamWorkspace .rx-navigation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: .25rem;
 }
 #medicalTeamWorkspace .rx-navigation button.rx-arrow { border-radius: 0 6px 6px 0; }
-#medicalTeamWorkspace .rx-picker { position: relative; }
+#medicalTeamWorkspace .rx-navigation button.rx-today {
+  color: var(--medical-action);
+  border-inline: 0;
+  border-radius: 0;
+  padding-inline: .25rem;
+}
+#medicalTeamWorkspace .rx-picker { position: relative; grid-column: 1 / -1; }
 #medicalTeamWorkspace .rx-navigation button.rx-range {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: .5rem;
+  gap: .4rem;
   width: 100%;
-  border-inline: none;
-  border-radius: 0;
+  padding: .25rem 0;
+  min-height: 2.25rem;
+  border-color: transparent;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -84,7 +97,6 @@
   color: var(--medical-ink);
 }
 #medicalTeamWorkspace .rx-navigation button:focus-visible { position: relative; z-index: 1; }
-#medicalTeamWorkspace .rx-navigation .rx-link { margin-left: .4rem; }
 #medicalTeamWorkspace .rx-header button:is(.rx-copy,.rx-arrow):disabled { opacity: .5; cursor: default; }
 #medicalTeamWorkspace .rx-close::before { mask-image: url("./icons/x.svg"); }
 #medicalTeamWorkspace .rx-create::before { mask-image: url("./icons/pencil.svg"); }
@@ -96,31 +108,80 @@
   padding-inline: .35rem;
 }
 #medicalTeamWorkspace .rx-week {
-  margin-top: .8rem;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: .45rem;
+  border-inline: 1px solid var(--medical-line);
 }
 #medicalTeamWorkspace .rx-header .rx-week button.rx-day {
-  padding: .65rem;
+  padding: .4rem .1rem;
   display: grid;
-  align-content: start;
-  gap: .3rem;
-  text-align: left;
+  grid-template-rows: 1.75rem 1fr auto;
+  align-items: center;
+  gap: .15rem;
+  min-height: 5.375rem;
+  border: 0;
+  border-radius: 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-#medicalTeamWorkspace .rx-header .rx-week .rx-day[aria-current] strong { color: var(--medical-action); }
+#medicalTeamWorkspace .rx-header .rx-week button.rx-day + button.rx-day { border-left: 1px solid var(--medical-line); }
+#medicalTeamWorkspace .rx-day strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  font-weight: 600;
+}
+#medicalTeamWorkspace .rx-day strong span {
+  display: grid;
+  place-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 700;
+}
+#medicalTeamWorkspace .rx-day[aria-current] strong span {
+  background: var(--medical-action);
+  color: var(--medical-action-ink);
+}
+#medicalTeamWorkspace .rx-day .rx-state { grid-row: 3; }
+#medicalTeamWorkspace .rx-day strong + .rx-state { grid-row: 2 / 4; }
 #medicalTeamWorkspace .rx-header .rx-week button.rx-day[aria-pressed="true"] {
-  border-color: var(--medical-action);
-  box-shadow: inset 0 0 0 1px var(--medical-action);
-  background: color-mix(in srgb, var(--medical-action) 6%, var(--medical-surface));
+  color: var(--medical-action);
+  box-shadow: inset 0 -3px var(--medical-action);
+  background: color-mix(in srgb, var(--medical-action) 8%, var(--medical-surface));
 }
 #medicalTeamWorkspace .rx-header .rx-week button.rx-day.outside:not([aria-pressed="true"]) {
   color: var(--medical-muted);
   background: var(--medical-surface-muted);
 }
-#medicalTeamWorkspace .rx-header .rx-week button.rx-day:hover { border-color: var(--medical-action); }
+#medicalTeamWorkspace .rx-week button.rx-day:focus-visible { z-index: 1; }
+#medicalTeamWorkspace .rx-week-tools {
+  display: flex;
+  justify-content: space-between;
+}
+#medicalTeamWorkspace .rx-header .rx-week-tools button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: .4rem;
+  min-width: 4rem;
+  min-height: 4rem;
+  padding: .4rem .5rem;
+  font-size: .8rem;
+  border-color: transparent;
+}
+#medicalTeamWorkspace .rx-week-tools button::before {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  background: currentColor;
+  mask: url("./icons/copy.svg") center / contain no-repeat;
+}
+#medicalTeamWorkspace .rx-week-tools .rx-follow::before { mask-image: url("./icons/clipboard-list.svg"); }
+#medicalTeamWorkspace .rx-week-tools .rx-templates::before { mask-image: url("./icons/layout-grid.svg"); }
 #medicalTeamWorkspace .rx-day-actions {
   display: flex;
   gap: .5rem;
@@ -414,30 +475,50 @@
   overflow-wrap: anywhere;
 }
 #medicalTeamWorkspace .rx-line > :last-child { text-align: right; }
-@media (max-width: 980px) {
-  #medicalTeamWorkspace .rx-week { gap: .2rem; }
-  #medicalTeamWorkspace .rx-header .rx-week button.rx-day { padding: .55rem .3rem; }
+@container rehab-header (min-width: 62rem) and (max-width: 69rem) {
+  #medicalTeamWorkspace .rx-calendar { gap: .5rem; }
+  #medicalTeamWorkspace .rx-header .rx-week-tools button { min-width: 3.25rem; padding-inline: .35rem; }
+  #medicalTeamWorkspace .rx-week .rx-day :is(.rx-state,small) { font-size: .75rem; }
+}
+@container rehab-header (width < 62rem) {
+  #medicalTeamWorkspace .rx-calendar { grid-template-columns: 1fr auto; gap: .5rem; }
+  #medicalTeamWorkspace .rx-navigation { grid-template-columns: minmax(0, 11.75rem) auto 5rem auto; justify-content: start; }
+  #medicalTeamWorkspace .rx-picker { grid-column: auto; margin-right: .75rem; }
+  #medicalTeamWorkspace .rx-week { grid-area: 2 / 1 / 3 / -1; border-top: 1px solid var(--medical-line); border-inline: none; }
+  #medicalTeamWorkspace .rx-header .rx-week-tools button {
+    display: flex;
+    justify-content: center;
+    min-height: 2.5rem;
+    min-width: 0;
+  }
+}
+@container rehab-header (max-width: 42rem) {
+  #medicalTeamWorkspace .rx-calendar { grid-template-columns: minmax(0,1fr); }
+  #medicalTeamWorkspace .rx-navigation { grid-template-columns: minmax(0,1fr) auto 4rem auto; font-size: .8rem; }
+  #medicalTeamWorkspace .rx-picker { margin-right: .25rem; }
+  #medicalTeamWorkspace .rx-navigation button.rx-range { justify-content: start; gap: .25rem; white-space: normal; }
+  #medicalTeamWorkspace .rx-header .rx-week button.rx-day {
+    grid-template-rows: auto .7rem;
+    min-height: 4.5rem;
+    font-size: .75rem;
+  }
+  #medicalTeamWorkspace .rx-day strong { flex-direction: column; gap: .1rem; }
+  #medicalTeamWorkspace .rx-day small { display: none; }
+  #medicalTeamWorkspace .rx-week .rx-day .rx-state { font-size: 0; min-height: 0; grid-row: 2; }
+  #medicalTeamWorkspace .rx-day .rx-state::before { margin: 0; }
+  #medicalTeamWorkspace .rx-day .rx-state.rest::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+  #medicalTeamWorkspace .rx-week-tools { border-top: 1px solid var(--medical-line); }
+  #medicalTeamWorkspace .rx-header .rx-week-tools button { padding-inline: .2rem; gap: .25rem; }
+}
+@container rehab-header (max-width: 20rem) {
+  #medicalTeamWorkspace .rx-range::before { display: none; }
+  #medicalTeamWorkspace .rx-header .rx-week-tools button { display: grid; }
 }
 @media (max-width: 740px) {
-  #medicalTeamWorkspace .rx-header .rx-navigation { width: 100%; font-size: .8rem; }
-  #medicalTeamWorkspace .rx-navigation button.rx-range { padding-inline: .25rem; gap: .25rem; }
-  #medicalTeamWorkspace .rx-navigation .rx-link { margin-left: .1rem; }
   #medicalTeamWorkspace .rx-header { padding: .6rem; }
   #medicalTeamWorkspace .rx-pair { grid-template-columns: minmax(0,1fr); }
   #medicalTeamWorkspace .rx-bar > div { gap: .3rem; }
-  #medicalTeamWorkspace .rx-header .rx-bar > div:last-child { justify-content: flex-start; gap: .2rem; }
-  #medicalTeamWorkspace .rx-header .rx-bar > div:last-child button:not(.rehab-icon) {
-    font-size: .76rem; padding: .35rem;
-  }
   #medicalTeamWorkspace .rx-reports .rx-line { grid-template-columns: 1fr auto; padding-inline: 0; }
   #medicalTeamWorkspace .rx-reports .rx-line > :nth-child(2) { grid-column: 1; }
   #medicalTeamWorkspace .rx-reports .rx-line > :last-child { grid-area: 1 / 2 / 3 / 3; }
-  #medicalTeamWorkspace .rx-header .rx-week button.rx-day { text-align: center; padding: .45rem .05rem; font-size: .76rem; }
-  #medicalTeamWorkspace .rx-day strong { white-space: normal; max-width: 2rem; margin: auto; }
-  #medicalTeamWorkspace .rx-day :is(small,.rx-state) { font-size: 0; min-height: .5rem; }
-  #medicalTeamWorkspace .rx-day .rx-state::before { margin: 0; }
-}
-@media (max-width: 390px) {
-  #medicalTeamWorkspace .rx-range::before { display: none; }
-  #medicalTeamWorkspace .rx-navigation button.rx-range { white-space: normal; }
 }

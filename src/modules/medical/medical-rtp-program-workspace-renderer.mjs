@@ -146,6 +146,8 @@ export function createMedicalRtpProgramWorkspaceRenderer({
   }
 
   function renderFollowUp({ plan, review }, tracker, action) {
+    const timing = plan.reviewDate && reviewTiming(review);
+    if (!timing && !tracker.total) return "";
     const renderGroup = (key, label) => {
       const items = tracker.items.filter(item => item.groupKey === key);
       return !items.length ? "" : `<section class="rehab-checks">
@@ -154,28 +156,19 @@ export function createMedicalRtpProgramWorkspaceRenderer({
       </section>`;
     };
     const hasCriteria = tracker.items.some(item => ["gateCriteria", "nextSteps"].includes(item.groupKey));
-    const date = dateLabel(plan.reviewDate) || (plan.reviewDate ? escapeHtml(formatMedicalDateLabel(plan.reviewDate)) : "");
     const planId = escapeHtml(plan.id);
     return `<section class="rehab-review" aria-label="Clinical program decisions">
-      <div class="rehab-review-heading">
-        <div class="rehab-review-date">
-          <h3>Next review</h3>
-          <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="review-date"
-            ${date ? `aria-label="Edit review date: ${date}"` : ""}>${date || "Set review date"}</button>
-          ${date ? reviewTiming(review) : ""}
-        </div>
-        ${tracker.total ? `<div class="rehab-next${tracker.counts.hold ? " is-hold" : ""}">
-          <strong>Next step</strong>
-          <p>${escapeHtml(tracker.nextDecision)}</p>
-        </div>
+      ${timing ? `<div class="rehab-review-date">
+        <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="review-date">
+          Review due ${dateLabel(plan.reviewDate) || escapeHtml(formatMedicalDateLabel(plan.reviewDate))}
+        </button>${timing}
+      </div>` : ""}
+      ${tracker.counts.hold ? `<strong class="is-hold">${escapeHtml(tracker.nextDecision)}</strong>` : ""}
+      ${tracker.total ? `<div class="rehab-tracker">
+        ${trackerProgress(tracker)}
         <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="${escapeHtml(action?.key || "review")}"
-          data-medical-rtp-focus-group="${escapeHtml(action?.focusGroupKey || "")}" data-medical-rtp-focus-index="${escapeHtml(action?.focusIndex || "")}">Review progress</button>`
-          : `<div class="rehab-next">
-            <strong>Next step</strong>
-            <button type="button" data-medical-edit-injury-plan="${planId}" data-medical-rtp-focus="setup">Set review criteria</button>
-          </div>`}
-      </div>
-      ${trackerProgress(tracker)}
+          data-medical-rtp-focus-group="${escapeHtml(action?.focusGroupKey || "")}" data-medical-rtp-focus-index="${escapeHtml(action?.focusIndex || "")}">Review progress</button>
+      </div>` : ""}
       ${renderGroup("holdRules", "Stop or review if")}
       ${hasCriteria ? `<details${tracker.items.some(item => item.status === "hold" && item.groupKey !== "holdRules") ? " open" : ""}>
         <summary>Progression criteria</summary>

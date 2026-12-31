@@ -896,7 +896,7 @@ for (const width of [1470, 820, 390, 320]) {
     expect(api.writes).toHaveLength(0);
   });
 
-  test(`Medical incomplete program opens the right dose and review date without writing at ${width}px`, async ({ page }, testInfo) => {
+  test(`Medical incomplete program keeps review setup in Edit plan and opens the right dose without writing at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
     await openMedical(page, { incomplete: true });
     await page.locator('[data-medical-ops-tab="programs"]').click();
@@ -921,8 +921,12 @@ for (const width of [1470, 820, 390, 320]) {
       await expectPageFits(page);
       await page.screenshot({ path: testInfo.outputPath(`incomplete-${width}-${dark ? "dark" : "light"}.png`) });
     }
-    await panel.getByRole("button", { name: "Set review criteria" }).click();
-    await expect(page.locator("#medicalInjuryPlanForm [data-medical-rtp-focus-target]")).toContainText("Set RTP tracker");
+    await expect(panel.locator(".rehab-review")).toHaveCount(0);
+    await expect(panel).not.toContainText(/Next review|Next step|Set review criteria|Set review date/);
+    const editPlan = page.getByRole("button", { name: "Edit plan", exact: true });
+    const dialog = page.locator(".medical-player-dialog");
+    await editPlan.click();
+    await choosePlanSection(dialog, "RTP program");
     const rtp = page.locator("#medicalPlanRtp");
     await expect(rtp).not.toContainText(/No tracker|No RTP tracker|0 items|Add gate criteria above/);
     const criteria = rtp.locator('[name="rtpProgramGateCriteria"]');
@@ -989,8 +993,9 @@ for (const width of [1470, 820, 390, 320]) {
     await form.getByRole("button", { name: "Cancel" }).click();
     await expect(add).toBeFocused();
     await expect(form).toBeHidden();
-    await panel.getByRole("button", { name: "Set review date" }).click();
-    await expect(page.locator('#medicalInjuryPlanForm [name="reviewDate"]')).toBeFocused();
+    await editPlan.click();
+    await choosePlanSection(dialog, "Availability");
+    await expect(dialog.locator('#medicalInjuryPlanForm [name="reviewDate"]')).toBeEditable();
     expect(await read()).toBe(before);
   });
 }
@@ -1006,6 +1011,7 @@ for (const width of [1470, 1180, 820, 390, 320]) {
     const before = await readPlan();
     await expect(program.locator("h2")).toContainText("Design Player 1");
     await expect(program.locator(".rehab-training")).toContainText("0% recommended");
+    await expect(program.locator(".rehab-review-heading")).toHaveCount(0);
     await expect(program.locator(".rehab-program-content > :first-child .is-overdue")).toHaveText("Overdue");
     const rule = program.locator(".rehab-checks li").filter({ hasText: "Review unexpected pain response" });
     await expect(rule).toBeVisible();

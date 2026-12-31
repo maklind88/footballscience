@@ -6,6 +6,7 @@ import { createAutomaticHistoryCheck, pruneAcknowledgedSnapshots } from "./snaps
 import { openStorageHealth } from "./storage-health-dialog.mjs";
 import { diagnoseSaveWarning, renderSaveWarning, renderStorageAccess } from "./storage-access-ui.mjs";
 import { supportDiagnoses } from "./staff-support.mjs";
+import { recordIncident } from "./staff-incidents.mjs";
 import { confirmPlatformAction } from "./platform-confirm-dialog.mjs";
 import { createLocalDatabaseConnection } from "./local-database-connection.mjs";
 import { canEditSessionPlanner } from "./platform-runtime-accessors.mjs";
@@ -472,6 +473,7 @@ export function createDataSafetyRuntimeService(deps = {}) {
   function handleWriteError(key, error) {
     const message = error?.message || "Save failed.";
     const report = saveIssues.report(String(key || ""), message, storageFailureKind(error));
+    recordIncident(win, report.scope, report.key, storageFailureKind(error) || "unverified");
     queueStatusRefresh();
     return report;
   }
@@ -779,6 +781,10 @@ export function createDataSafetyRuntimeService(deps = {}) {
       localIssues, owner, centralStatus, libraryReadDenied, libraryStorageUnknown,
       review: periodReview || libraryReview, offline: isOffline, syncError,
     });
+    if (active && (libraryReview || libraryReadDenied || libraryStorageUnknown || libraryReadError))
+      recordIncident(win, owner, "exercise-library", libraryReview ? "conflict" :
+        libraryReadDenied ? "denied" : libraryStorageUnknown ? "storage" : "unverified");
+    if (active && periodReview) recordIncident(win, owner, "periodization", "conflict");
     renderSaveWarning(ui.platformSaveWarning, {
       diagnosis,
       toggle: ui.platformSaveWarningToggle,

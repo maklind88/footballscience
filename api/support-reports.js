@@ -7,6 +7,7 @@ const { isOwner } = require("./_lib/reflection-readers.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { readAppStateRecord, writeAppStateRecord } = require("./_lib/app-state-records-database.js");
 const { createSupportPush } = require("./_lib/support-mac-push.js");
+const { handleIncidentRequest } = require("./_lib/staff-incidents.js");
 const push = createSupportPush();
 
 const route = "/api/support-reports";
@@ -110,13 +111,25 @@ function createSupportReportsHandler({
     try {
       const actor = await readActor(req.headers?.authorization || req.headers?.Authorization, { fresh: true });
       const action = method === "POST" ? "write" : "admin";
-      if (!guardApiRequest(req, res, { route, moduleId, action, actor, requireAuth: true }).ok) return;
+      const params = new URL(req.url, "https://footballscience.xyz").searchParams;
+      const incidents = params.has("incidents");
+      if (!guardApiRequest(req, res, { route, moduleId, action, actor, requireAuth: true,
+        ...(incidents && { rateLimitBucket: "staff-incidents" }),
+      }).ok) return;
       if (!uuid(actor.id) || actor.status !== "active" || actor.role !== actor.appMetadataRole
         || actor.playerOnly || actor.role === "guest") return fail(403, "Active staff required.");
       const ownerId = getOwnerId();
       if (method !== "POST" && (!isOwner(actor) || actor.id !== ownerId)) return fail(403, "Owner required.");
       if (!uuid(ownerId)) return fail(503);
       const body = method === "GET" ? null : await parseJsonBody(req, { maxBytes: 1024 });
+      if (incidents) {
+        if (params.get("incidents") !== "1" || params.size !== 1) return fail(400);
+        const result = await handleIncidentRequest({
+          ownerId, actor, method, body, readRecord, writeRecord,
+          ownerActive: async () => activeOwner(await readOwner(ownerId), ownerId),
+        });
+        return result.ok ? sendJson(res, 200, result) : fail(result.status);
+      }
       if (method === "POST" && body && Object.hasOwn(body, "macAlerts")) {
         if (!isOwner(actor) || actor.id !== ownerId) return fail(403, "Owner required.");
         if (Object.keys(body).length !== 2 || !validId(body.device) || !["enable", "disable", "status"].includes(body.macAlerts))

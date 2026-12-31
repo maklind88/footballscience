@@ -122,6 +122,7 @@
 }
 .support-inbox summary { padding: .75rem .25rem; cursor: pointer; font-weight: 650; }
 .support-inbox summary:focus-visible { outline: 2px solid var(--fs-accent); }
+.support-inbox > a { display: inline-block; padding: .25rem .25rem .7rem; color: var(--fs-control-action); font-weight: 600; text-underline-offset: .2em; }
 .support-inbox > div:not(:empty) { padding: 0 .25rem .65rem; max-height: 32dvh; overflow-y: auto; }
 .support-inbox article { display: grid; gap: .24rem; padding-block: .5rem; }
 .support-inbox article + article { border-top: 1px solid var(--fs-border); }

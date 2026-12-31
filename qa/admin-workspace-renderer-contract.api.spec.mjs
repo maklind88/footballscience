@@ -113,6 +113,22 @@ test("Admin workspace renderer owns admin layout, modals, and platform admin pan
   expect(markup).toContain("Sporting Director");
 });
 
+test("Incident navigation and restore require both the platform role and the verified owner grant", () => {
+  for (const currentUserIsPlatformAdmin of [false, true]) {
+    for (const canViewIncidents of [false, true]) {
+      const markup = renderer.renderWorkspace({ currentUserIsPlatformAdmin, canViewIncidents, adminSection: "incidents" });
+      if (currentUserIsPlatformAdmin && canViewIncidents) {
+        expect(markup).toContain('data-admin-section="incidents" aria-controls="admin-section-incidents" aria-current="page"');
+        expect(markup).toContain('data-admin-panel="incidents" aria-labelledby="admin-nav-incidents">');
+      } else {
+        expect(markup).not.toContain('data-admin-section="incidents"');
+        expect(markup).not.toContain('data-admin-panel="incidents"');
+        expect(markup).toContain('data-admin-section="users" aria-controls="admin-section-users" aria-current="page"');
+      }
+    }
+  }
+});
+
 test("Admin workspace exposes permissions and activity only to platform admins", () => {
   const markup = renderer.renderWorkspace({ adminSection: "permissions", currentUserIsPlatformAdmin: false });
   expect(markup).toContain('data-admin-section="users" aria-controls="admin-section-users" aria-current="page"');

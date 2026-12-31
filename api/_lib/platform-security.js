@@ -115,6 +115,11 @@ function logSecurityEvent(context = {}, event = {}) {
   }
 }
 
+function verifiedStaff(actor) {
+  return Boolean(actor?.status === "active" && !actor.playerOnly && actor.role !== "guest" &&
+    actor.role === actor.appMetadataRole && platformRoles.includes(actor.role));
+}
+
 function createApiRequestContext(req, options = {}) {
   const route = normalizeRoute(options.route || req?.url || "");
   const method = normalizeText(req?.method || "GET", 12).toUpperCase();
@@ -135,6 +140,7 @@ function createApiRequestContext(req, options = {}) {
     actorId: normalizeText(actor?.id || "", 120),
     actorRole: normalizeText(actor?.role || "", 40),
     playerOnly: Boolean(actor?.playerOnly),
+    verifiedStaff: verifiedStaff(actor),
     logLifecycle: options.logLifecycle !== false,
     rateLimitBucket: options.rateLimitBucket || "",
     startedAt: Date.now(),
@@ -154,6 +160,7 @@ function attachApiRequestContext(req, res, options = {}) {
         actorId: normalizeText(options.actor.id || "", 120),
         actorRole: normalizeText(options.actor.role || "", 40),
         playerOnly: res.__platformSecurityContext.playerOnly || Boolean(options.actor.playerOnly),
+        verifiedStaff: verifiedStaff(options.actor),
       }),
     };
   }
@@ -341,6 +348,7 @@ function enforceApiPermission(req, res, options = {}) {
 
   existingContext.actorRole = normalizeText(options.actor?.role || "", 40);
   existingContext.playerOnly ||= Boolean(options.actor?.playerOnly);
+  existingContext.verifiedStaff = verifiedStaff(options.actor);
 
   const shouldEnforcePermission = options.enforcePermission ?? routeConfig.enforcePermission === true;
   if (shouldEnforcePermission && !hasModulePermission(options.actor, expectedModuleId, action)) {
@@ -371,6 +379,16 @@ function finishApiRequest(res, status, payload = {}) {
     return;
   }
   const responseStatus = Number(status || res.statusCode || 0);
+  if (responseStatus >= 400 && context.verifiedStaff && !context.playerOnly) {
+    // Keep database dependencies out of auth startup. Incidents must never
+    // affect the response, including when the diagnostics service is down.
+    try {
+      const diagnosis = staffFailureDiagnosis(context, responseStatus);
+      if (diagnosis) require("./staff-incident-capture.js").captureStaffFailure({
+        actorId: context.actorId, route: context.route, status: responseStatus, diagnosis,
+      });
+    } catch {}
+  }
   logSecurityEvent(context, {
     eventType: responseStatus >= 400 ? "api.request.failed" : "api.request.done",
     status: responseStatus,

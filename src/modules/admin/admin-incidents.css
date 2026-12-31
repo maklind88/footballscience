@@ -1,0 +1,207 @@
+.staff-incident-center {
+  container: incident-center / inline-size;
+  min-width: 0;
+  color: var(--fs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.staff-incident-center .admin-section-heading {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  margin: 0 0 1rem;
+  row-gap: .25rem;
+}
+
+.staff-incident-center [role="status"] {
+  color: var(--fs-text-muted);
+  font-weight: 450;
+  font-size: .8rem;
+  text-align: end;
+}
+
+.staff-incident-center button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 0;
+  border-radius: .55rem;
+  padding: .55rem .8rem;
+  min-height: 2.25rem;
+  font-size: .83rem;
+  line-height: 1.25;
+  font-weight: 570;
+  background: var(--fs-accent-soft);
+  color: var(--fs-control-action);
+  cursor: pointer;
+}
+
+.staff-incident-center button[hidden],
+.staff-incident-center [data-incident-list]:empty {
+  display: none;
+}
+
+.staff-incident-center button:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 3px;
+}
+
+.staff-incident-center button:hover {
+  background: var(--fs-button-selected-bg);
+}
+
+.staff-incident-center[aria-busy="true"] :is([data-incident-refresh], [data-incident-handle]) {
+  cursor: progress;
+  opacity: .65;
+}
+
+.staff-incident-center .incident-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .2rem;
+  border-radius: .82rem;
+  padding: .25rem;
+  background: color-mix(in srgb, var(--fs-text-muted) 12%, transparent);
+}
+
+.staff-incident-center .incident-filters button {
+  min-width: 0;
+  gap: .5rem;
+  padding: .45rem .2rem;
+  background: transparent;
+  color: var(--fs-text);
+}
+
+.staff-incident-center .incident-filters button:hover {
+  background: var(--fs-row-hover);
+}
+
+.staff-incident-center .incident-filters button[aria-pressed="true"] {
+  font-weight: 650;
+  color: var(--fs-text-strong);
+  background: var(--fs-surface-strong);
+  box-shadow: 0 1px 4px #00000018, 0 0 0 1px #00000005;
+}
+
+.staff-incident-center .incident-filters span {
+  font-size: .8rem;
+  color: var(--fs-text-muted);
+}
+
+.staff-incident-center .incident-filters [aria-pressed="true"] span {
+  color: var(--fs-control-action);
+}
+
+.staff-incident-center [data-incident-list] {
+  display: grid;
+  border-radius: .9rem;
+  margin-top: 1rem;
+  background: var(--fs-surface-strong);
+  border: 1px solid var(--fs-border);
+  padding-inline: 1.125rem;
+}
+
+.staff-incident-center [data-incident-row] {
+  display: grid;
+  grid-template-columns: minmax(8rem, 23%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.staff-incident-center [data-incident-row] + [data-incident-row] {
+  border-top: 1px solid var(--fs-border);
+}
+
+.staff-incident-center [data-incident-handle] {
+  color: var(--fs-control-action);
+  background: var(--fs-surface-soft);
+  box-shadow: inset 0 0 0 1px var(--fs-border);
+}
+
+.staff-incident-center [data-incident-handle]:hover {
+  background: var(--fs-accent-soft);
+}
+
+.staff-incident-center .incident-meta {
+  display: grid;
+  gap: .2rem;
+  font-size: .75rem;
+  font-weight: 450;
+  color: var(--fs-text-muted);
+}
+
+.staff-incident-center .incident-meta strong,
+.staff-incident-center .incident-detail h3 {
+  color: var(--fs-text-strong);
+  font-weight: 630;
+  font-size: .9rem;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+  margin: 0;
+}
+
+.staff-incident-center .incident-detail p,
+.staff-incident-center .incident-empty {
+  margin: .25rem 0 0;
+  font-weight: 450;
+  font-size: .84rem;
+  line-height: 1.45;
+  color: var(--fs-text-muted);
+}
+
+.staff-incident-center .incident-empty {
+  margin: 0;
+  padding-block: 2.5rem;
+  text-align: center;
+}
+
+.staff-incident-center [data-incident-more] {
+  width: 100%;
+  margin-top: .65rem;
+}
+
+@container incident-center (max-width: 37rem) {
+  .staff-incident-center .admin-section-heading {
+    grid-template-columns: 1fr auto;
+  }
+
+  .staff-incident-center [role="status"] {
+    grid-area: 2 / 1 / 3 / -1;
+    text-align: start;
+  }
+
+  .staff-incident-center button {
+    min-height: 2.75rem;
+  }
+
+  .staff-incident-center .incident-filters button {
+    flex-direction: column-reverse;
+    font-size: .76rem;
+    gap: .2rem;
+    height: auto;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .staff-incident-center .incident-filters span {
+    font-size: .95rem;
+    font-weight: 600;
+  }
+
+  .staff-incident-center [data-incident-row] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+  }
+
+  .staff-incident-center .incident-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .65rem;
+  }
+
+  .staff-incident-center .incident-meta strong {
+    flex: 1 0 100%;
+  }
+}

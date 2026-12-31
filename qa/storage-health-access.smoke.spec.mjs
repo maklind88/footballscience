@@ -166,16 +166,22 @@ test("Schedule can dismiss a sync warning, send a private support report and see
   await page.clock.install();
   await start(page, baseURL, "coach", { workspace: "schedule" });
   const requests = [];
+  const incidents = [];
   let release;
   const hold = new Promise(resolve => { release = resolve; });
   await page.route("**/api/support-reports**", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    requests.push({
+    const entry = {
       method: request.method(), path: url.pathname + url.search,
       authenticated: request.headers().authorization === "Bearer qa-set-pieces-token-set-pieces-coach",
       body: request.postDataJSON(),
-    });
+    };
+    if (url.search === "?incidents=1") {
+      incidents.push(entry);
+      return route.fulfill({ json: { ok: true } });
+    }
+    requests.push(entry);
     if (requests.length === 1) {
       await hold;
       return route.abort();
@@ -205,6 +211,7 @@ test("Schedule can dismiss a sync warning, send a private support report and see
   await expect(warning).toContainText(/support/i);
   await warning.screenshot({ path: info.outputPath("sync-warning.png") });
   expect(requests).toHaveLength(0);
+  expect(incidents).toHaveLength(0);
   await send.evaluate(button => { button.click(); button.click(); });
   await expect.poll(() => requests.length).toBe(1);
   await expect(warning.locator("button:disabled")).toHaveCount(1);
@@ -248,6 +255,11 @@ test("Schedule can dismiss a sync warning, send a private support report and see
   await dismiss.click();
   await expect(warning).toBeHidden();
   await page.evaluate(() => window.footballScienceDataSafety.reportSaveIssue("football-schedule-v1", "private draft"));
+  await page.clock.runFor(220);
+  await expect.poll(() => incidents).toEqual([{
+    method: "POST", path: "/api/support-reports?incidents=1", authenticated: true,
+    body: { eventId: expect.any(String), source: "schedule", diagnosis: "unverified", status: "attention" },
+  }]);
   await expect(warning).toBeVisible();
   await expect(warning).toContainText(/sav/i);
   await expect(warning).not.toContainText(/private|draft|ABCD1234/);
@@ -257,6 +269,7 @@ test("Schedule can dismiss a sync warning, send a private support report and see
   await expect(sent).toBeDisabled();
   await expect(warning).toContainText("EFAB9876");
   expect(requests).toHaveLength(4);
+  expect(incidents).toHaveLength(1);
   expect(requests[3].body).toEqual({ requestId: expect.any(String), issues: ["save", "sync"] });
   expect(requests[3].body.requestId).not.toBe(requests[0].body.requestId);
   await expect(page.locator("#scheduleWeek")).toBeVisible();

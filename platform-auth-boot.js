@@ -338,6 +338,11 @@
     isReady: false,
     isSigningOut: false,
     devMode: false,
+    recordIncident(scope, key, diagnosis, recovery, handle) {
+      if (!scope || this.devMode || this.isSigningOut) return;
+      void import("./src/core/staff-incidents.mjs")
+        .then(m => m.recordIncident(window, scope, key, diagnosis, recovery, handle)).catch(() => {});
+    },
   };
   const centralState = {
     hydrated: false,
@@ -902,6 +907,7 @@ async function getActiveAccessToken() {
     // hydration, seed, an explicit conflict read, a write or an entire failed platform.
     const failed = responses.filter(item => !item.response.ok);
     const failure = failed[0]?.response;
+    let retry;
     if (failed.length === 1 && (options.initialHome || options.keys) && !options.forceApply &&
         !options.verifyOnly && !failure.waitForServer && (failure.diagnosis === "network" ||
           (failure.diagnosis === "busy" && failure.status !== 429)) && options.isCurrent?.() &&
@@ -910,6 +916,7 @@ async function getActiveAccessToken() {
       const budget = 10000 - (Date.now() - started);
       if (budget > 1000 && budget <= 10000 && options.isCurrent() && window.navigator?.onLine !== false && !window.document?.hidden) {
         const retried = await fetchBatch(failed[0].keys, budget);
+        retry = { keys: failed[0].keys, diagnosis: failure.diagnosis };
         failed[0].response = retried.response;
       }
     }
@@ -966,6 +973,7 @@ async function getActiveAccessToken() {
         }
       }
     }
+    if (retry) combined.retry = retry;
     return combined;
   }
   function readCentralSyncManifestEntries() {
@@ -2238,6 +2246,8 @@ async function getActiveAccessToken() {
       }
       if (!response.ok) {
         centralState.readDiagnosis = response.diagnosis || "unverified";
+        const failed = response.payload?.failedKeys;
+        authState.recordIncident?.(readScope, failed?.length === 1 ? failed[0] : "sync", centralState.readDiagnosis);
         centralState.readDiagnosisScope = readScope;
         centralState.readRetryBlocked = Boolean(response.waitForServer ||
           ["session", "denied", "conflict", "offline"].includes(response.diagnosis));
@@ -2291,6 +2301,7 @@ async function getActiveAccessToken() {
           if (!isCurrent()) return false;
           if (!seedResponse.ok) {
             centralState.readDiagnosis = seedResponse.diagnosis || "unverified";
+            authState.recordIncident?.(readScope, "sync", centralState.readDiagnosis);
             centralState.readDiagnosisScope = readScope;
             centralState.readRetryBlocked = true;
             centralState.lastError = seedResponse.payload?.reason || "Central seed failed.";
@@ -2312,6 +2323,17 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return false;
       if (isReadDeferred(medical) && isFullMedicalResponse(response.payload)) homeMedicalRead = null;
       reconcileCentralTombstones(response.payload.absentKeys, metadata);
+      // A retry only counts once the original batch was returned and applied.
+      // A denied, absent or partial view is never evidence of recovery.
+      if (response.retry) {
+        const { keys, diagnosis } = response.retry;
+        const verified = keys.length && keys.every(key =>
+          typeof entries[key] === "string" && Number.isSafeInteger(metadata[key]?.revision) &&
+          metadata[key].revision > 0 && !metadata[key].removed && !response.payload.deniedKeys?.includes(key) &&
+          !response.payload.absentKeys?.includes(key));
+        authState.recordIncident?.(readScope, keys.length === 1 ? keys[0] : "sync",
+          verified ? diagnosis : "unverified", verified ? "read-retry" : undefined);
+      }
       if (scopedRead) {
         // A module read neither acknowledges another module's drafts nor declares the platform ready.
         window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: options.keys } }));
@@ -2334,6 +2356,7 @@ async function getActiveAccessToken() {
     } catch (error) {
       if (!isCurrent()) return false;
       centralState.readDiagnosis = "unverified";
+      authState.recordIncident?.(readScope, "sync", "unverified");
       centralState.readDiagnosisScope = readScope;
       centralState.lastError = error?.message || "Central load failed.";
       await (await getLibrarySaveBridge()).offline().catch(() => {});
@@ -2375,7 +2398,8 @@ async function getActiveAccessToken() {
     if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
     const writeScope = getCentralReadScope(), writeToken = authState.session.access_token;
     const isCurrent = () => Boolean(writeScope) && writeScope === getCentralReadScope() && writeToken === authState.session?.access_token;
-    const noteWrite = (error, diagnosis) => {
+    const noteWrite = (error, diagnosis, handle) => {
+      if (error) authState.recordIncident?.(writeScope, key, diagnosis || "unverified", undefined, handle);
       const previous = centralState.writeDiagnosisKey;
       if (!error && previous && previous !== key && centralState.lastWriteError &&
           centralState.writeDiagnosisScope === writeScope) {
@@ -2503,12 +2527,15 @@ async function getActiveAccessToken() {
         if (proof && isCurrent() && !isReadOnlyView()) {
           // The server already has this generation. Even when local storage
           // fills up, the only remaining operation is a guarded local receipt.
+          const incident = {};
+          let delayed = false;
           function persistReceipt() {
             const reason = "Central version found. Local confirmation could not be saved. Keep this tab open.";
             if (!isCurrent() || isReadOnlyView()) return { ok: false, reason };
             let diagnosis = "unverified";
             if (!proof.accept(kind => { diagnosis = kind; })) {
-              noteWrite(reason, diagnosis);
+              delayed = true;
+              noteWrite(reason, diagnosis, incident);
               return { ok: false, reason, persistReceipt };
             }
             if (key === PERIODIZATION_STATE_KEY) centralState.periodReview = null;
@@ -2517,6 +2544,8 @@ async function getActiveAccessToken() {
             centralState.lastSyncedAt = new Date().toISOString();
             centralState.lastSavedAt = centralState.lastSyncedAt;
             centralState.lastSavedScope = writeScope;
+            authState.recordIncident?.(writeScope, key, response.diagnosis,
+              delayed ? "local-receipt" : "receipt", incident);
             return { ok: true, key, metadata: proof.metadata, revision: proof.metadata.revision, verifiedByRead: true };
           }
           return persistReceipt();
@@ -3702,6 +3731,16 @@ async function getActiveAccessToken() {
       }
     });
   }
+  window.addEventListener("error", event => {
+    if (!event.isTrusted || !event.filename || !authState.currentUser?.id) return;
+    try {
+      const url = new URL(event.filename);
+      if (url.origin !== window.location.origin) return;
+      const path = url.pathname.match(/^\/src\/modules\/([a-z-]+)\//);
+      if (!path && !/^\/(src\/core\/|app(-runtime)?\.js$|platform-auth-boot\.js$)/.test(url.pathname)) return;
+      authState.recordIncident(getCentralReadScope(), path?.[1] || "platform", "runtime");
+    } catch {}
+  });
   window.platformAuthStore = {
     getSessionsOfflineOwner,
     prepareSessionsOffline,

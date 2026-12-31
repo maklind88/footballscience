@@ -191,6 +191,8 @@ export function createAdminWorkspaceRenderer(options = {}) {
       ? `<button type="button" class="admin-player-app-shortcut" data-admin-open-player-app>Player App<span aria-hidden="true">›</span></button>`
       : "";
     if (currentUserIsPlatformAdmin) sections.push(["permissions", "Permissions"]);
+    const showIncidents = currentUserIsPlatformAdmin && context.canViewIncidents === true;
+    if (showIncidents) sections.push(["incidents", "Incidents"]);
     const selectedSection = sections.some(([id]) => id === adminSection) ? adminSection : "users";
     const renderSection = (id, content) => `
       <section id="admin-section-${id}" class="admin-section-panel" data-admin-panel="${id}" aria-labelledby="admin-nav-${id}"${id === selectedSection ? "" : " hidden"}>
@@ -238,6 +240,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
             </details>
             ${renderAuditPanel(context)}
           `) : ""}
+          ${showIncidents ? renderSection("incidents", "") : ""}
         </div>
       </div>
       ${renderSelectedUserEditor(context)}

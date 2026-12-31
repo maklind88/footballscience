@@ -15,7 +15,13 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
   test.type = "button";
   test.textContent = "Send test report";
   test.onclick = () => refresh(true, "", true);
-  inbox.append(summary, status, list, test);
+  const incidents = doc.createElement("a");
+  incidents.href = "/?workspace=admin&incidents=1";
+  incidents.target = "_blank";
+  incidents.rel = "noopener";
+  incidents.textContent = "Incident center ↗";
+  incidents.setAttribute("aria-label", "Incident center (opens in a new tab)");
+  inbox.append(summary, incidents, status, list, test);
   const identity = () => {
     const store = win.platformAuthStore;
     const user = store?.getCurrentUser?.();

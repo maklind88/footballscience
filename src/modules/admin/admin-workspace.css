@@ -1,6 +1,7 @@
 @import url("./admin-user-controls.css");
 @import url("./admin-academy-access.css");
 @import url("./admin-permissions.css");
+@import url("./admin-incidents.css");
 
 /* Admin sections */
 .admin-shell.admin-settings {

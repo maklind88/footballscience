@@ -34,6 +34,14 @@ async function start(page, baseURL, scenario) {
   } }));
   let value = JSON.stringify({ selectedDate: "2026-12-30", events: [] });
   const counts = { writes: 0, reads: 0, proofs: 0 };
+  counts.signals = [];
+  await page.route("**/api/support-reports?incidents=1", route => {
+    const req = route.request();
+    expect(req.method()).toBe("POST");
+    const record = req.postDataJSON();
+    if (record.source === "schedule") counts.signals.push(record);
+    return route.fulfill({ json: { ok: true } });
+  });
   let armed = false;
   await page.route("**/api/app-state**", async route => {
     const req = route.request(), params = new URL(req.url()).searchParams;
@@ -91,6 +99,9 @@ test("Staff only retries the interrupted scoped read, without a write", async ({
   const result = await page.evaluate(key => window.footballScienceCentralState.hydrate({ keys: [key], fresh: true }), key);
   expect(result).toBe(true);
   expect(counts).toMatchObject({ scoped: 2, writes: 0 });
+  await expect.poll(() => counts.signals).toEqual([{
+    eventId: expect.any(String), source: "schedule", diagnosis: "busy", status: "recovered", recovery: "read-retry",
+  }]);
 });
 
 for (const scenario of ["lost", "concurrent", "denied", "quota"]) {
@@ -115,6 +126,9 @@ for (const scenario of ["lost", "concurrent", "denied", "quota"]) {
         expect(await page.evaluate(() => window.__rejectedReceipt)).toBe(true);
         expect((await snapshot(page)).revision).toBe(before.revision);
         await expect(page.locator("#platformSaveWarning")).toContainText("Local storage is full");
+        await expect.poll(() => counts.signals).toEqual([{
+          eventId: expect.any(String), source: "schedule", diagnosis: "quota", status: "attention",
+        }]);
         // A queued ready event can retry the local receipt but never POST it again.
         await page.evaluate(() => {
           window.__rejectedReceipt = false;
@@ -140,5 +154,13 @@ for (const scenario of ["lost", "concurrent", "denied", "quota"]) {
       }
     }
     expect(counts).toMatchObject({ proofs: scenario === "denied" ? 0 : 1, writes: 1 });
+    const recovery = { lost: "receipt", quota: "local-receipt" }[scenario];
+    await expect.poll(() => counts.signals.at(-1)).toEqual({
+      eventId: counts.signals[0]?.eventId || expect.any(String), source: "schedule",
+      diagnosis: ["denied", "quota"].includes(scenario) ? scenario : "network",
+      status: recovery ? "recovered" : "attention", ...(recovery && { recovery }),
+    });
+    expect(counts.signals).toHaveLength(scenario === "quota" ? 2 : 1);
+    expect(new Set(counts.signals.map(signal => signal.eventId)).size).toBe(1);
   });
 }

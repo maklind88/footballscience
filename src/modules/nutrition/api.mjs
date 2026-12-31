@@ -14,13 +14,13 @@ function failure(status) {
   });
 }
 
-async function request({ getAuthToken, actorId, teamId, signal }, { access = false, body } = {}) {
+async function request({ getAuthToken, actorId, teamId, signal }, { view, body } = {}) {
   if (!actorId || !getAuthToken) throw failure(401);
   const token = await getAuthToken();
   if (!token) throw failure(401);
   const query = new URLSearchParams();
   if (teamId) query.set("teamId", teamId);
-  if (access) query.set("view", "access");
+  if (view) query.set("view", view);
   const timeout = AbortSignal.timeout(25000);
   const response = await fetch("/api/nutrition?" + query, {
     method: body ? "POST" : "GET",
@@ -37,27 +37,57 @@ async function request({ getAuthToken, actorId, teamId, signal }, { access = fal
 }
 
 export async function canAccessNutrition(options) {
-  try { return (await request(options, { access: true })).ok === true; }
+  try { return (await request(options, { view: "access" })).ok === true; }
   catch { return false; }
+}
+
+export async function fetchNutritionUpdates(options) {
+  const { version, rows } = await request(options, { view: "updates" });
+  if (!Number.isSafeInteger(version) || version < 0 || !Array.isArray(rows)) throw failure(503);
+  return { version, rows };
 }
 
 export function createNutritionClient(options) {
   let snapshot, pending = false;
-  async function exchange(body) {
-    if (pending) throw failure(409);
-    pending = true;
+  async function read(body) {
     try {
       const result = await request(options, { body });
       if (!Number.isSafeInteger(result.version) || !Array.isArray(result.roster) || !result.data ||
           (snapshot && result.teamId !== snapshot.teamId)) throw failure(503);
-      snapshot = result;
-      return structuredClone(result.data);
+      return result;
     } catch (error) {
       if ([401, 403].includes(error.status)) { snapshot = null; options.onUnauthorized?.(); }
       throw error;
+    }
+  }
+
+  async function exchange(body) {
+    if (pending) throw failure(409);
+    pending = true;
+    try {
+      snapshot = await read(body);
+      return structuredClone(snapshot.data);
     } finally { pending = false; }
   }
+
+  async function refresh(version, canApply, apply) {
+    if (!snapshot || version <= snapshot.version || pending || !canApply()) return;
+    const previous = snapshot;
+    const updated = await read();
+    // A background GET cannot advance the base of an editor or a save that
+    // started while we were awaiting this response.
+    if (pending || snapshot !== previous || updated.version < version || !canApply()) return;
+    // The notices response is never a replacement for the full document.
+    const { d, p, plans, t, saved, foods } = updated.data;
+    if (!updated.today || !d || !p || !plans || !t || !Array.isArray(saved) ||
+        !Array.isArray(foods) || !Object.hasOwn(updated.data, "b")) throw failure(503);
+    const data = structuredClone(updated.data);
+    snapshot = updated;
+    try { apply(data); }
+    catch (error) { snapshot = previous; throw error; }
+  }
   return {
+    version: () => snapshot?.version, refresh,
     today: () => snapshot?.today,
     roster: () => structuredClone(snapshot?.roster || []),
     reload: () => exchange(),

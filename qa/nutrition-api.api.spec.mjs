@@ -49,6 +49,37 @@ test("staff requires fresh role, unique assignment and matching team, even for a
   expect((await invoke({ rpc: async () => ({ ...state(), actorId: randomUUID() }) })).status).toBe(403);
 });
 
+test("the authorized Staff bell is scoped to active players and never returns meal or message text", async () => {
+  const query = "?view=updates&teamId=" + teamId;
+  const row = { playerId, week, date: week, number: 2, text: "hidden" };
+  const rpc = async (name, args) => {
+    if (name !== "nutrition_staff_updates" || args.p_team !== teamId || args.p_actor !== actor.id || args.p_role !== actor.role) {
+      throw Error("Incorrect lookup");
+    }
+    return { ...state(), rows: [row, { ...row, playerId: "player-B" }] };
+  };
+  expect(await invoke({ query, rpc })).toEqual({ status: 200, body: {
+    ok: true, actorId: actor.id, teamId, version: 0, rows: [{ id: week + "/" + playerId + "/2", week, playerId, date: week }],
+  } });
+  expect((await invoke({ query, rpc, body: state() })).status).toBe(400);
+  expect((await invoke({ query, rpc, user: { ...actor, role: "player" } })).status).toBe(403);
+  expect((await invoke({ query, rpc: async () => ({ ...state(), teamId: randomUUID(), rows: [] }) })).status).toBe(403);
+  expect((await invoke({ query, rpc: async () => ({ ...state(), rows: [{ ...row, date: "2027-01-11" }] }) })).status).toBe(503);
+});
+
+test("player status is available on later reads and receipt suppresses the update badge", async () => {
+  const version = randomUUID(), chat = [{ type: "Adjustment", n: week, text: "Move snack" }];
+  for (const ack of [false, true]) {
+    const rpc = async name => name === "nutrition_player_week_status" && { ...player,
+      plan: { version, ack, chat, live: live(), updated: true, updatedThrough: 1, draft: "hidden" } };
+    const { status, body } = await playerNutrition(player, { rpc, readRoster });
+    expect(status).toBe(200);
+    expect(body.plan.updatedThrough).toBe(1);
+    expect(body.plan.updated).toBe(ack ? undefined : true);
+    expect(body.plan).not.toHaveProperty("draft");
+  }
+});
+
 test("staff cannot overwrite another version, forge responses, or publish outside the roster", async () => {
   expect((await invoke()).body.data.plans).toEqual({});
   for (const override of [{ actorId: randomUUID() }, { teamId: randomUUID() }]) {

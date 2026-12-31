@@ -30,6 +30,9 @@ function project(snapshot, week) {
   if (focus && (!Array.isArray(focus) || focus.length !== 2 || !text(focus[0], 70, true) || !text(focus[1], 400))) fail(503);
   const plan = data ? {
     ...(data.range && { range: data.range }),
+    ...(data.updated === true && data.ack !== true && { updated: true }),
+    ...(Number.isInteger(data.updatedThrough) && data.updatedThrough > 0 &&
+      data.updatedThrough <= data.chat.length && { updatedThrough: data.updatedThrough }),
     ack: data.ack === true,
     version: data.version,
     messages: conversation,
@@ -55,7 +58,7 @@ async function playerNutrition(input, { rpc = nutritionRpc, readRoster = readNut
     if (![actorId, teamId, organizationId].every(v => isUuid(v)) || !validPlayer(playerId)) fail(403);
     if (!monday(week) || (change !== undefined && !validAction(change, week))) fail(400);
     const call = async action => {
-      const state = await rpc("nutrition_player_week", {
+      const state = await rpc("nutrition_player_week_status", {
         p_actor: actorId, p_team: teamId, p_org: organizationId,
         p_player: playerId, p_week: week, p_change: action || null,
       });

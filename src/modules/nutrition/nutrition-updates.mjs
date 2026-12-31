@@ -1,0 +1,109 @@
+import { validDate, weekStart } from "./nutrition-dates.mjs";
+import { record } from "./nutrition-state.mjs";
+
+// The bell identifies a thread, never supplies its contents. A stale click
+// cannot acknowledge another message, another week or an archived player.
+function findThread(ui, { id, playerId, date, week }) {
+  if (!validDate(date) || week !== weekStart(date)) return;
+  const player = ui.roster.find(row => row.id === playerId);
+  const plan = player && record(ui.data, playerId, date);
+  const latest = plan?.chat?.at(-1);
+  if (!plan?.live || !plan.pending || latest?.type !== "Adjustment" || latest.n !== date ||
+      id !== week + "/" + playerId + "/" + plan.chat.length) return;
+  return { tab: "plans", player, date };
+}
+
+function preservePosition(root, query, redraw) {
+  const focus = root.ownerDocument.activeElement;
+  const searching = focus === query(".player-search");
+  const selection = searching && [focus.selectionStart, focus.selectionEnd];
+  const list = query(".squadlist")?.scrollTop;
+  const tabs = query(".ntabs")?.scrollLeft;
+  const positions = [];
+  for (let node = root; node; node = node.parentElement) {
+    if (node.scrollTop || node.scrollLeft) positions.push([node, node.scrollTop, node.scrollLeft]);
+  }
+  redraw();
+  if (list != null && query(".squadlist")) query(".squadlist").scrollTop = list;
+  if (tabs) query(".ntabs").scrollLeft = tabs;
+  if (searching) {
+    const input = query(".player-search");
+    input?.focus({ preventScroll: true });
+    input?.setSelectionRange(...selection);
+  }
+  for (const [node, top, left] of positions) {
+    node.scrollTop = top;
+    node.scrollLeft = left;
+  }
+}
+
+export function bindNutritionUpdates({ props, root, ui, query, render, signal, io, openThread }) {
+  if (!props.subscribeUpdates) return;
+  let running = false, latestVersion = 0, target;
+  const active = () => !signal.aborted && props.isCurrent();
+  function canApply() {
+    if (!active() || io.blocked()) return false;
+    // Never replace an editor or a confirmation, including one opened while
+    // the GET was in flight. Filters are outside forms and restored by render.
+    const form = query("form");
+    const confirming = ui.view === "catering" && ui.temp.mode === "confirm";
+    if (!form && !confirming) return true;
+    if (form && ui.view === "chat" && !form.contains(root.ownerDocument.activeElement) &&
+        !form.elements.namedItem("msg")?.value) return true;
+    const banner = query(".nflash");
+    if (banner && !banner.classList.contains("problem") && (target || banner.hidden)) {
+      banner.textContent = target ? "Finish editing, then open the notification again."
+        : "Nutrition has changed. Copy any edits before closing this form to refresh.";
+      banner.hidden = false;
+    }
+    target = null;
+    return false;
+  }
+
+  function apply(data) {
+    const roster = props.getRoster();
+    const player = roster.find(row => row.id === ui.player?.id);
+    const view = player || ui.tab !== "plans" ? ui.view : "";
+    const keepChat = view !== "chat" || !!record(data, player.id, ui.date);
+    preservePosition(root, query, () => render({
+      data, roster, player: player || roster[0], view: keepChat ? view : "",
+      today: props.getToday(), schedule: props.getSchedule(), temp: ui.temp, wide: ui.wide,
+    }));
+  }
+
+  async function sync() {
+    if (running || !active() || (!target && latestVersion <= props.getVersion()) || !canApply()) return;
+    running = true;
+    const expected = latestVersion;
+    try {
+      if (expected > props.getVersion()) await props.refresh(expected, canApply, apply);
+      if (!active() || !target || props.getVersion() < latestVersion || !canApply()) return;
+      const next = findThread(ui, target);
+      target = null;
+      if (next) await openThread(next);
+    } catch (error) {
+      // Network failures during passive refresh should not interrupt editing.
+      // The next revision check retries against the last applied snapshot.
+      if (active() && target) {
+        target = null;
+        io.showError(error);
+      }
+    } finally {
+      running = false;
+      if (latestVersion > expected) void sync();
+    }
+  }
+
+  const unsubscribe = props.subscribeUpdates(update => {
+    if (!active() || !Number.isSafeInteger(update?.version) || update.version < 0) return;
+    latestVersion = Math.max(latestVersion, update.version);
+    if (update.target) target = update.target;
+    return sync();
+  });
+  signal.addEventListener("abort", () => unsubscribe?.(), { once: true });
+  // A deferred revision may have been the only update broadcast. Retry after
+  // cancel, navigation or a successful save, once synchronous rendering ends.
+  return () => {
+    if (!running && (target || latestVersion > props.getVersion())) queueMicrotask(sync);
+  };
+}

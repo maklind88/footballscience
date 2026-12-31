@@ -5,6 +5,7 @@ import { workspaceShell } from "./nutrition-renderer.mjs";
 import { calendarPage } from "./nutrition-calendar.mjs";
 import { educationPage, templatesPage } from "./nutrition-library.mjs";
 import { plansPage } from "./nutrition-plans.mjs";
+import { bindNutritionUpdates } from "./nutrition-updates.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
 
 import { bulkAction, renderBulk } from "./nutrition-bulk.mjs";
@@ -85,7 +86,7 @@ export function mountNutritionWorkspace(root, props) {
   const { signal } = controller;
   const query = selector => root.querySelector(selector);
   const on = (event, handler) => root.addEventListener(event, handler, { signal });
-  let feedbackTimer;
+  let feedbackTimer, afterRender;
   signal.addEventListener("abort", () => clearTimeout(feedbackTimer), { once: true });
   const player = roster.find(p => record(data, p.id, today)?.live) || roster[0];
   const ui = {
@@ -112,6 +113,7 @@ export function mountNutritionWorkspace(root, props) {
       }
     }
     editor.reset();
+    afterRender?.();
     clearTimeout(feedbackTimer);
     const feedback = query(".nflash");
     if (ui.message) {
@@ -119,6 +121,14 @@ export function mountNutritionWorkspace(root, props) {
         if (feedback.isConnected && !io.blocked()) feedback.hidden = true;
       }, 3000);
     }
+  }
+
+  // The bell and the all-weeks inbox both resolve an explicit thread click
+  // to a player and date. Only the existing chat action can clear pending.
+  async function openThread(next) {
+    render({ ...next, view: "chat" });
+    if (record(ui.data, ui.player.id, ui.date)?.pending) await dispatch("chat");
+    if (!signal.aborted && !io.blocked()) query(".pbody .xform")?.scrollIntoView({ block: "nearest" });
   }
 
   function dispatch(action, key = "", submit = false) {
@@ -137,12 +147,13 @@ export function mountNutritionWorkspace(root, props) {
         return io.exchange(change);
       }
       if (!result) return;
+      if (action === "thread") return openThread(result);
       render(result);
       if (action === "openSlot" || action === "edit" || action === "add") {
         query('[name="title"]')?.focus({ preventScroll: true });
       }
       if (action === "editDay") query('.day-entry input[type=text]')?.focus({ preventScroll: true });
-      if (["checks", "inbox", "thread", "catering", "importMenu", "copyMenu", "focus", "defaults", "clubTemplates", "tab"].includes(action)) {
+      if (["checks", "inbox", "catering", "importMenu", "copyMenu", "focus", "defaults", "clubTemplates", "tab"].includes(action)) {
         query(".nbar")?.scrollIntoView({ block: "nearest" });
       }
       const width = root.clientWidth;
@@ -163,6 +174,7 @@ export function mountNutritionWorkspace(root, props) {
     if (event.target.dataset.submit) dispatch(event.submitter?.dataset.submit || event.target.dataset.submit, "", true);
   });
   render();
+  afterRender = bindNutritionUpdates({ props, root, ui, query, render, signal, io, openThread });
   return () => { controller.abort(); root.replaceChildren(); };
 }
 

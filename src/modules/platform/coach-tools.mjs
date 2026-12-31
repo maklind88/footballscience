@@ -8,6 +8,7 @@ import { createRoleNotices } from "../home/home-role-notices.mjs";
 import { openNoticeDestination } from "../home/home-notice-destinations.mjs";
 import { homeIcon } from "../home/home-icons.mjs";
 import { createStaffBanners } from "./staff-banners.mjs";
+import { createNutritionBell } from "./nutrition-bell.mjs";
 import { createSupportInbox } from "./support-inbox.mjs";
 
 const symbols = {
@@ -74,6 +75,7 @@ export function bindCoachTools(options) {
   const onChange = () => dialog.open ? render() : updateBell();
   const support = createSupportInbox({ dialog, scope, onChange: () => updateBell(), openNotifications });
   const feed = createRoleNotices({ api, scope, onChange });
+  const nutrition = createNutritionBell({ api, scope, onChange });
   // This grant opens a read-only tool. Keep it out of workspace pins and history.
   const workspaceList = doc.getElementById("workspaceList");
   let canReviewCoaches = false;
@@ -105,7 +107,7 @@ export function bindCoachTools(options) {
     const unread = history.unread(current, rows);
     const receipts = rows.map(row => row.type === "review" ? { type: row.type, id: row.id, keywords: "" } : row);
     const waiting = account.observe(current, receipts);
-    const visible = actions.filter(row => row.sticky);
+    const visible = [...nutrition.rows(), ...actions.filter(row => row.sticky)];
     if (!waiting) visible.push(...unread);
     settled = !(waiting || review?.checking() || feed.status().loading);
     const checking = !visible.length && !settled;
@@ -129,7 +131,8 @@ export function bindCoachTools(options) {
     // Only the bell dialog may display private follow-ups.
     const owner = scope();
     const visible = owner && api.getActive() === "home";
-    banners(owner, rows, settled, dialog.open || Boolean(openedFor), feed.status().partial);
+    const generalRows = rows?.filter(row => row.type !== "nutrition");
+    banners(owner, generalRows, settled, dialog.open || Boolean(openedFor), feed.status().partial);
     if (launchBell && visible && settled && !openedFor && !doc.querySelector("dialog[open]")) {
       launchBell = false;
       const url = new URL(win.location.href);
@@ -137,7 +140,7 @@ export function bindCoachTools(options) {
       win.history.replaceState(win.history.state, "", url.href);
       queueMicrotask(() => { if (owner === scope() && api.getActive() === "home") openNotifications(); });
     }
-    const publicRows = visible ? rows?.filter(row => row.type !== "review") : [];
+    const publicRows = visible ? generalRows?.filter(row => row.type !== "review") : [];
     updateHome(visible ? owner : "", publicRows?.map(row => ({
       ...row, key: reminderKey(row),
     })), visible ? feed.status() : {});
@@ -263,6 +266,7 @@ export function bindCoachTools(options) {
   }
   function activate(row) {
     const go = id => api.setActive(id) !== false && api.getActive() === id;
+    if (row.kind === "nutrition-adjustment") return nutrition.open(row.id);
     if (row.kind === "training-review") return feed.reflect(row.date);
     if (row.kind === "schedule-change") {
       if (api.getActive() === "home" || go("home")) api.dashboard.selectHomeDay(row.date);
@@ -344,7 +348,7 @@ export function bindCoachTools(options) {
   const observer = new MutationObserver(() => {
     if (dialog.open && scope() !== openedFor) dialog.close();
     homeSearch.refresh();
-    if (dialog.open && (reviewGroups.length || items.some(row => row.type === "review"))) render();
+    if (dialog.open && (reviewGroups.length || items.some(row => row.type === "review" || row.type === "nutrition"))) render();
     else updateBell();
   });
   observer.observe(hub, { attributes: true, attributeFilter: ["hidden"] });

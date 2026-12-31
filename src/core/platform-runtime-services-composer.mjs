@@ -178,6 +178,7 @@ export function createPlatformRuntimeServices(deps = {}) {
   configurePlatformConfirmIdentity(win, getCurrentClubIdentity);
 
   const nutritionRuntime = createNutritionRuntime({
+    openWorkspace: () => setActiveWorkspace("nutrition"),
     root: ui.nutritionWorkspace, win, loader: platformModuleLoader, assetVersion: platformAssetVersion,
     getCurrentUser: getCurrentPlatformUser, getActiveTeam: platformStructureRuntimeService.getActivePlatformTeam,
     defaultTeamId: platformDefaultTeamId, getAuthToken: getPlatformApiAccessToken, getHubState,

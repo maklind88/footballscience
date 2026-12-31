@@ -38,9 +38,9 @@ export function renderFeedbackNotice(row, unread = false) {
 }
 
 export function isUnreadNotice(row) {
-  // Keep assigned training and personal reflections highlighted until the coach saves a decision.
+  // Action notices stay highlighted until the owning workspace confirms completion.
   return !row.sticky || row.personalPending === true || row.kind === "idp-training"
-    || row.kind === "reflections" || row.kind === "body-medical";
+    || row.kind === "reflections" || row.kind === "body-medical" || row.kind === "nutrition-adjustment";
 }
 
 function todoSummary(rows) {

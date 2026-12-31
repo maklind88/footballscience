@@ -1,13 +1,14 @@
 import { canAccessNutrition } from "../nutrition/api.mjs";
+import { createNutritionFeed } from "./nutrition-feed.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 
 // The shell never infers an assignment from a role, name, preview or hub entry.
 // Only a positive server check for the current user and team reveals the link.
 export function createNutritionRuntime({
   root, win, loader, assetVersion, getCurrentUser, getActiveTeam, defaultTeamId,
-  getAuthToken, getHubState, getSources, checkAccess = canAccessNutrition,
+  getAuthToken, getHubState, getSources, openWorkspace, checkAccess = canAccessNutrition,
 }) {
-  let access, active, notify;
+  let access, active, notify, feed;
 
   // The auth boot and structure service use different legacy default team ids.
   const normalizeTeam = id => id === "team-ncc-first" ? defaultTeamId : id || "";
@@ -41,7 +42,21 @@ export function createNutritionRuntime({
   function reset() {
     access?.controller.abort();
     access = null;
+    stopFeed();
     unmount();
+  }
+
+  function stopFeed() {
+    feed?.dispose();
+    feed = null;
+  }
+
+  function revoke() {
+    access.granted = access.pending = false;
+    access.controller.abort();
+    stopFeed();
+    unmount();
+    notify(true);
   }
 
   function observe(onChange, refresh = false) {
@@ -64,7 +79,15 @@ export function createNutritionRuntime({
       entry.granted = result === true;
       entry.pending = false;
       entry.checkedAt = Date.now();
-      if (!entry.granted) unmount();
+      if (!entry.granted) {
+        stopFeed();
+        unmount();
+      } else if (!feed && win.document && openWorkspace) {
+        feed = createNutritionFeed({
+          win, actorId, teamId, getAuthToken, openWorkspace, revoke,
+          isCurrent: () => entry.key === access?.key && allowed(getCurrentUser()),
+        });
+      }
       notify(changed);
     };
     checkAccess({ actorId, teamId, getAuthToken, signal: controller.signal }).then(done, () => done(false));
@@ -79,10 +102,7 @@ export function createNutritionRuntime({
       allowed(getCurrentUser()) && getHubState()?.activeWorkspaceId === "nutrition";
     const onUnauthorized = () => {
       if (!isCurrent()) return;
-      access.granted = access.pending = false;
-      access.controller.abort();
-      unmount();
-      notify(true);
+      revoke();
     };
     root.innerHTML = '<p role="status">Opening Nutrition…</p>';
     try {
@@ -95,6 +115,7 @@ export function createNutritionRuntime({
       if (!isCurrent()) return;
       session.cleanup = await module.mountNutrition({
         root, actorId, teamId, getAuthToken, getSources, isCurrent, onUnauthorized,
+        subscribeUpdates: feed?.subscribeUpdates,
         signal: session.controller.signal,
       });
     } catch {

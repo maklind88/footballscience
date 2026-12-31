@@ -200,9 +200,11 @@ function share(ctx, fields, next) {
       clearRecord(next, key, !!plan.live);
       continue;
     }
-    if (!equal(plan.live, plan.draft)) plan.ack = false;
+    const priorRange = plan.range || defaultRange(key.slice(-10));
+    const nextRange = plan.draftRange || priorRange;
+    if (!equal(plan.live, plan.draft) || !equal(priorRange, nextRange)) plan.ack = false;
     plan.live = plan.draft;
-    plan.range = plan.draftRange || plan.range || defaultRange(key.slice(-10));
+    plan.range = nextRange;
     delete plan.draft;
     delete plan.draftRange;
   }

@@ -1,7 +1,7 @@
 const { sendCorsHeaders, getCurrentActor, sendJson, parseJsonBody } = require("./_lib/supabase-admin.js");
 const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
-const { MAX_BYTES, only, validDocument, validChanges } = require("./_lib/nutrition-contract.js");
+const { MAX_BYTES, only, validDocument, validChanges, monday, during, validPlayer } = require("./_lib/nutrition-contract.js");
 const { nutritionRpc, readNutritionRoster, fail, errorBody } = require("./_lib/nutrition-data.js");
 
 const { noticeLog } = require("./_lib/nutrition-notices.js");
@@ -14,12 +14,26 @@ const clubDay = new Intl.DateTimeFormat("en-CA", {
 function parseQuery(req) {
   const params = new URL(req.url || policy.route, "https://footballscience.local").searchParams;
   const fields = [...params.keys()];
-  const access = params.has("view");
+  const view = params.get("view");
   const team = params.get("teamId");
   if (fields.some(k => !["teamId", "view"].includes(k)) || new Set(fields).size !== fields.length ||
-      (access && (params.get("view") !== "access" || req.method !== "GET"))) fail(400);
+      (view !== null && (!["access", "updates"].includes(view) || req.method !== "GET"))) fail(400);
   if (team !== null && team !== "team-north-carolina-courage" && !isUuid(team)) fail(403);
-  return { access, teamId: isUuid(team) ? team : null };
+  return { access: view === "access", updates: view === "updates", teamId: isUuid(team) ? team : null };
+}
+
+// A bell refresh must never return the meal plan, messages or the rest of the squad.
+async function pendingAdjustments(snapshot, readRoster) {
+  if (!Array.isArray(snapshot.rows) || !Number.isSafeInteger(snapshot.version) || snapshot.version < 0) fail(503);
+  if (!snapshot.rows.length) return [];
+  const active = new Set((await readRoster()).map(player => player.id));
+  const rows = [];
+  for (const { playerId, week, date, number } of snapshot.rows) {
+    if (!validPlayer(playerId) || !monday(week) || !during(date, week) ||
+        !Number.isInteger(number) || number < 1 || number > 100) fail(503);
+    if (active.has(playerId)) rows.push({ id: week + "/" + playerId + "/" + number, playerId, week, date });
+  }
+  return rows;
 }
 
 async function mutation(req, actor, teamId, snapshot, roster) {
@@ -51,26 +65,27 @@ function createNutritionHandler({ readActor = getCurrentActor, rpc = nutritionRp
       if (!guardApiRequest(req, res, { ...policy, actor, enforcePermission: false }).ok) return;
       if (!isUuid(actor?.id) || actor.status !== "active" || actor.playerOnly ||
           !["admin", "performance"].includes(actor.role) || actor.appMetadataRole !== actor.role) fail(403);
-      const { access, teamId } = parseQuery(req);
+      const { access, updates, teamId } = parseQuery(req);
       const read = async extra => {
-        const result = await rpc("nutrition_staff_snapshot", {
-          p_actor: actor.id, p_role: actor.role, p_team: teamId, p_access: access, ...extra,
+        const result = await rpc(updates ? "nutrition_staff_updates" : "nutrition_staff_snapshot", {
+          p_actor: actor.id, p_role: actor.role, p_team: teamId, ...(!updates && { p_access: access }), ...extra,
         });
         if (result?.actorId !== actor.id || !isUuid(result.teamId) || (teamId && result.teamId !== teamId)) fail(403);
-        if (!access && result.data) {
+        if (access || updates) return result;
+        if (result.data) {
           const { noticeLog: events, ...data } = result.data;
           if (events !== undefined && !Array.isArray(events)) fail(503);
           if (!Number.isSafeInteger(result.version) || !validDocument(data)) fail(503);
           return { ...result, data, noticeLog: events };
         }
-        if (!access) fail(503);
-        return result;
+        fail(503);
       };
       const snapshot = await read();
       const assigned = { ...actor, nutritionAssigned: true };
       if (!enforceApiPermission(req, res, { ...policy, actor: assigned }).ok) return;
       const scope = { ok: true, teamId: snapshot.teamId, actorId: actor.id };
       if (access) return sendJson(res, 200, scope);
+      if (updates) return sendJson(res, 200, { ...scope, version: snapshot.version, rows: await pendingAdjustments(snapshot, readRoster) });
       const roster = await readRoster(snapshot.teamId);
       const result = req.method === "POST"
         ? await read({ p_team: snapshot.teamId, ...await mutation(req, actor, snapshot.teamId, snapshot, roster) })

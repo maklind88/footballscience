@@ -14,6 +14,7 @@ export async function mountNutrition({ root, getSources, isCurrent, ...options }
   return mountNutritionWorkspace(root.querySelector(".nutrition-content"), {
     data, schedule: getSchedule(), today: client.today(), roster: client.roster(), role: "nutritionist",
     getSchedule, getRoster: client.roster, getToday: client.today,
-    save: client.save, reload: client.reload,
+    save: client.save, reload: client.reload, isCurrent, subscribeUpdates: options.subscribeUpdates,
+    getVersion: client.version, refresh: client.refresh,
   });
 }

@@ -1,5 +1,5 @@
 import { addDays, showDate, weekDays, weekday, weekName, weekStart } from "./nutrition-dates.mjs";
-import { names, times } from "./nutrition-state.mjs";
+import { labels, names, times } from "./nutrition-state.mjs";
 import { area, button, checkbox, clean, form, hint, icon, input, pressed, select, tag } from "./nutrition-renderer.mjs";
 import { clubWeek, defaultMeal, gameSource, mealCount, reviewMenu } from "./nutrition-bulk-model.mjs";
 export { saveBulk } from "./nutrition-bulk-model.mjs";
@@ -11,7 +11,8 @@ const dateField = (label, name, date) => input(label, name, date, 10, "date");
 export function bulkAction(ctx, action, key, fields) {
   if (views.includes(action)) {
     const temp = {};
-    if (action === "copyMenu" && /^[0-3]$/.test(key)) {
+    if (action === "copyMenu" && ["day", "standard"].includes(key)) temp[key] = true;
+    if (action === "copyMenu" && /^[0-7]$/.test(key)) {
       temp.single = true;
       temp.slot = Number(key);
     }
@@ -19,7 +20,7 @@ export function bulkAction(ctx, action, key, fields) {
   }
   if (!views.includes(ctx.view)) return;
   const { view, temp } = ctx;
-  if (action === "copyKind") return { view, temp: { single: key === "meal" } };
+  if (action === "copyKind") return { view, temp: { single: key === "meal", day: key === "day", standard: key === "standard" } };
   if (action === "useClubWeek") return { view, temp: { index: Number(key) } };
   if (action === "useGameDay") return { view, temp: { game: key } };
   if (action === "previewMenu") {
@@ -33,37 +34,56 @@ export function bulkAction(ctx, action, key, fields) {
 function importPage({ data, temp }) {
   const fields = temp.fields || {};
   const breakfast = defaultMeal(data, 0);
-  const placeholder = `<div class="nb-note"><b>Date | Breakfast | Lunch | Snack | Dinner</b>
-    <small>Use YYYY-MM-DD or M/D/YYYY. Separate cells with tabs or pipes. To import lunches only, use Date | Lunch.</small></div>`;
-  const fallback = names.some((_, k) => !defaultMeal(data, k)) ?
-    input("Location for meals without a default", "menuPlace", fields.menuPlace, 100) : "";
+  const lunch = defaultMeal(data, 1);
+  const placeholder = `<div class="nb-note"><b>Date | Lunch</b> or <b>Date | Breakfast | Lunch | Snack | Dinner</b>
+    <small>Use YYYY-MM-DD or M/D/YYYY, with tabs or pipes between cells. Leave empty cells in place.</small>
+    <details><summary>Other meal combinations</summary>
+      <small>For any other combination, start with Date and add headings in any order. Extra slots include ${labels.slice(4).join(", ")}.</small>
+      <b>Date | Lunch | Dinner | Travel snack</b></details></div>`;
+  const columns = select("If your sheet has no headings", "menuColumns",
+    [["", "Choose column format"], ["full", "Date + Breakfast, Lunch, Snack, Dinner"],
+      ...labels.map((name, i) => [String(i), "Date + " + name])], fields.menuColumns || "");
+  const fallback = input("Location for meals without a default", "menuPlace", fields.menuPlace, 100);
+  const options = `<details${fields.lunchPlace || fields.lunchTime ? " open" : ""}>
+    <summary>Lunch time and location</summary><div class="nb-pair">
+      ${input("Lunch time", "lunchTime", fields.lunchTime ?? lunch?.[0] ?? times[1], 5, "time")}
+      ${input("Lunch location", "lunchPlace", fields.lunchPlace ?? lunch?.[1], 100)}</div>
+      ${hint("Applies to this import only. Leave blank to use defaults.")}</details>`;
   const optional = breakfast ?
     checkbox("Add standard breakfast where missing · " + clean(breakfast[2]), "addBreakfast", fields.addBreakfast) :
     hint("Save a standard breakfast under Meal defaults to include it automatically.");
   return form("Import menu", "Paste a week or month from Excel or a catering sheet.",
-    placeholder + area("Paste menu", "menuTable", fields.menuTable, 50000, 7) +
-    hint("Blank cells keep existing meals. Meal defaults supply serving times and locations.") + fallback + optional,
+    placeholder + area("Paste menu", "menuTable", fields.menuTable, 50000, 6) + columns +
+    hint("Blank cells keep existing meals. Meal defaults supply serving times and locations.") + fallback + options + optional,
     "Preview import", "previewMenu", button("Meal defaults", "defaults", "", "ghost"));
 }
 
 function copyPage(ctx) {
   const { date, temp, day } = ctx;
   const fields = temp.fields || {};
-  const { single } = temp;
-  const meals = Object.entries(day.m).map(([key, m]) => [Number(key), names[key] + " · " + m[2]]);
+  const { single, standard } = temp;
+  const breakfast = defaultMeal(ctx.data, 0);
+  const meals = Object.entries(day.m).map(([key, m]) => [Number(key), labels[key] + " · " + m[2]]);
+  const week = !single && !standard && !temp.day;
   const choices = `<div class="segment" role="group" aria-label="Copy from">
-    ${button("Whole week", "copyKind", "week", "", pressed(!single))}
-    ${button("Single meal", "copyKind", "meal", "", pressed(single))}</div>`;
-  const title = single ? showDate(date) : weekName(date);
-  if (!(single ? meals.length : mealCount(clubWeek(ctx)))) {
-    return form("Copy meals", title, choices + hint("Choose a date with meals in the calendar first."));
+    ${button("Whole week", "copyKind", "week", "", pressed(week))}
+    ${button("Day", "copyKind", "day", "", pressed(temp.day))}
+    ${button("Single meal", "copyKind", "meal", "", pressed(single))}
+    ${button("Standard breakfast", "copyKind", "standard", "", pressed(standard))}</div>`;
+  const title = standard ? "From meal defaults" : week ? weekName(date) : showDate(date);
+  if (!(standard ? breakfast : week ? mealCount(clubWeek(ctx)) : meals.length)) {
+    return form("Copy & repeat", title, choices + (standard ?
+      hint("Save a standard breakfast first.") + button("Meal defaults", "defaults") :
+      hint("Choose a date with meals in the calendar first.")));
   }
-  const from = fields.from || addDays(single ? date : weekStart(date), single ? 1 : 7);
+  const from = fields.from || (standard ? date : week ? addDays(weekStart(date), 7) : addDays(date, 1));
   const source = single ? select("Meal to repeat", "copySlot", meals, Number(fields.copySlot ?? temp.slot ?? meals[0][0])) :
-    hint("Copy each club meal to the same weekday in the selected period.");
+    standard ? hint(clean([breakfast[2], breakfast[0], breakfast[1]].join(" · "))) :
+    week ? hint("Copy each club meal to the same weekday in the selected period.") :
+    hint("Repeat all meals from this day on each selected date.");
   const days = weekDays(date).map((iso, i) =>
-    checkbox(weekday(iso), "weekday" + i, temp.fields ? fields["weekday" + i] : !single || i < 5));
-  return form("Copy meals", title,
+    checkbox(weekday(iso), "weekday" + i, temp.fields ? fields["weekday" + i] : week || i < 5));
+  return form("Copy & repeat", title,
     choices + source + `<div class="nb-pair">${dateField("From", "from", from)}
       ${dateField("Through", "to", fields.to || addDays(from, 6))}</div>
       <fieldset><legend>Repeat on</legend><div class="pack">${days.join("")}</div></fieldset>` +
@@ -104,17 +124,20 @@ function gameTemplate(ctx) {
   const away = temp.game === "away";
   const { source, meals } = gameSource(ctx, away);
   const fields = temp.fields || {};
-  const items = names.map((label, k) => {
+  const items = labels.map((label, k) => {
     const [time, place, title] = meals[k] || [times[k], "", ""];
-    return `<fieldset class="nb-card"><legend>${icon(label)}${label}</legend>
+    return `<fieldset class="nb-card"><legend>${icon(names[k] || "Snack")}${label}</legend>
         ${input("Meal", "gameTitle" + k, fields["gameTitle" + k] ?? title, 100)}
         <div class="nb-pair">${input("Time", "gameTime" + k, fields["gameTime" + k] ?? time, 5, "time")}
           ${input("Location", "gamePlace" + k, fields["gamePlace" + k] ?? place, 100)}</div></fieldset>`;
-  }).join("");
+  });
+  const open = items.some((_, i) => i >= names.length && (fields["gameTitle" + i] || meals[i]));
   return form(away ? "Away game" : "Home game", source ? "Based on " + showDate(source) : "Start from meal defaults",
     dateField("Game date", "target", fields.target || date) +
-    hint("Check times and locations against kick-off. Leave the meal name blank to skip a slot.") +
-    `<div class="nb-grid">${items}</div>`, "Preview menu", "previewMenu", "", "clubTemplates");
+    hint("This copies meals only. Match and travel details come from the team schedule. Check times and locations, then clear any meal name to skip it.") +
+    `<div class="nb-grid">${items.slice(0, names.length).join("")}</div>
+      <details${open ? " open" : ""}><summary>Extra meals and travel snacks</summary>
+        <div class="nb-grid">${items.slice(names.length).join("")}</div></details>`, "Preview menu", "previewMenu", "", "clubTemplates");
 }
 
 function defaultsPage({ data }) {
@@ -152,26 +175,26 @@ function previewCell(cell, k, replace) {
   const label = same ? tag("Unchanged", "plain") : !old ? tag("Add") :
     replace ? tag("Replace", "wait") : tag("Keep existing", "plain");
   const mealText = meal => clean([meal[2], meal[0], meal[1], meal[3]].filter(Boolean).join(" · "));
-  return `<div class="nb-cell"><small class="nb-slot">${names[k]}</small>${label}
+  return `<div class="nb-cell${k >= names.length ? " nb-extra" : ""}"><small class="nb-slot">${labels[k]}</small>${label}
     <div>${mealText(incoming)}</div>
     ${old && !same ? `<small>Existing · ${mealText(old)}${old[4] ? " · Review order if replaced" : ""}</small>` : ""}</div>`;
 }
 
 function preview(ctx) {
   const { fields, replace } = ctx.temp;
-  const { rows, conflicts, unchanged, writes, skipped } = reviewMenu(ctx, fields, replace);
+  const { rows, conflicts, unchanged, writes, skipped, reasons } = reviewMenu(ctx, fields, replace);
   const toggle = conflicts ? `<div class="between nb-note"><b>Existing meals</b>
     <div class="segment" role="group" aria-label="Existing meals">
       ${button("Keep existing", "menuPolicy", "keep", "", pressed(!replace))}
       ${button("Replace", "menuPolicy", "replace", "", pressed(replace))}
     </div></div>` : "";
-  const warning = skipped.length ? `<small class="amber">Skipped rows · ${skipped.join(", ")}.
-    Check duplicate dates, empty rows, invalid columns or names over 100 characters.</small>` : "";
+  const warning = skipped.length ? `<div class="nb-note amber" role="status">Skipped rows · ${skipped.join(", ")}
+    ${reasons.map(reason => `<small>${reason}</small>`).join("")}</div>` : "";
   const summary = `<div class="pack" aria-live="polite"><h4>${countLabel(writes.length)} to draft</h4>
     ${conflicts ? tag(conflicts + (conflicts === 1 ? " conflict" : " conflicts"), "wait") : ""}
     ${unchanged ? tag(unchanged + " unchanged", "plain") : ""}</div>`;
   const grid = rows.map(row => `<div class="nb-review"><b>${showDate(row.date)}</b>
-    ${row.items.map((cell, i) => previewCell(cell, i, replace)).join("")}</div>`).join("");
+    ${row.items.map((cell, i) => i >= names.length && !cell ? "" : previewCell(cell, i, replace)).join("")}</div>`).join("");
   const title = ctx.view === "importMenu" ? "Preview import" : ctx.view === "copyMenu" ? "Preview copies" : "Preview menu";
   return form(title, "Players see changes after you share the new drafts.", summary + warning + toggle,
     "Add to drafts", "applyMenu", button("Edit selection", "editBulk", "", "ghost"), "close", !writes.length) +

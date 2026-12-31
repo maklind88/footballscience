@@ -131,7 +131,7 @@ test("The all-weeks inbox updates in place and clears unread only when the conve
   await expect(page.locator("textarea[name=msg]")).toHaveAccessibleName(/Private message to QA Player.*Jan 4/);
   await expect.poll(() => state.data.plans[key].pending).toBe(false);
   await page.getByRole("button", { name: "Messages (1)" }).click();
-  await expect(page.locator(".n-thread")).toContainText("To reply");
+  await expect(page.locator(".n-thread")).toContainText("1 open");
   await page.locator(".n-thread").click();
   await expect(page.locator(".bubble")).toContainText("Can I change my snack?");
   expect(requests.writes).toBe(1);

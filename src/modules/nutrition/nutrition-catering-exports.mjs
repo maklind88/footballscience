@@ -1,11 +1,11 @@
-import { names } from "./nutrition-state.mjs";
+import { labels } from "./nutrition-state.mjs";
 import { clean } from "./nutrition-renderer.mjs";
 
 const columns = ["Service", "Meal", "Supplier", "Location", "Portions", "Order by", "Status"];
 const status = ["To order", "Ordered", "Review"];
 const service = r => `${r.date} ${r.time}`;
 const orderBy = r => `${r.deadlineDate} ${r.deadline}`;
-const values = r => [service(r), `${names[r.slot]} · ${r.title}`, r.supplier, r.place, r.count || "", orderBy(r), status[r.order]];
+const values = r => [service(r), `${labels[r.slot]} · ${r.title}`, r.supplier, r.place, r.count || "", orderBy(r), status[r.order]];
 
 export function excelPreview(rows) {
   const headings = columns.map(label => `<th scope="col">${label}</th>`).join("");
@@ -27,7 +27,7 @@ export function cateringPaper(rows) {
     return `<h3>${clean(name || "Supplier unset")}<small>${portions(meals)}</small></h3>` +
       meals.map(r => `<div class="ca-print-row">
         <div><b>${clean(r.date)}</b> <small>${clean(r.time)}</small></div>
-        <div>${clean(r.title)}<small>${names[r.slot]} · ${clean(r.place)}</small>
+        <div>${clean(r.title)}<small>${labels[r.slot]} · ${clean(r.place)}</small>
           <small>Order by ${clean(orderBy(r))} · ${status[r.order]}</small></div>
         <b>${r.count ? "× " + r.count : "Unset"}</b></div>`).join("");
   });

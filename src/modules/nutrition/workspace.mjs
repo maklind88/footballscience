@@ -57,7 +57,7 @@ function createPersistence({ props, root, ui, query, render, signal }) {
     status.textContent = change ? "Saving…" : "Refreshing…";
     status.hidden = false;
     try {
-      const updated = change ? await props.save(change.next) : await props.reload();
+      const updated = change ? await props.save(change.next, change.op) : await props.reload();
       if (signal.aborted) return;
       const next = change?.ui || { message: "Nutrition refreshed" };
       const players = props.getRoster?.() || ui.roster;
@@ -100,7 +100,7 @@ export function mountNutritionWorkspace(root, props) {
   function render(state = {}) {
     if (signal.aborted) return;
     const scroll = query(".squadlist")?.scrollTop || 0;
-    Object.assign(ui, { view: "", temp: {}, message: "", wide: false }, state);
+    Object.assign(ui, { undo: null, view: "", temp: {}, message: "", wide: false }, state);
     const ctx = getContext(ui);
     const body = ["inbox", "checks"].includes(ctx.view) ? "" : ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
     root.innerHTML = workspaceShell(ctx, body);
@@ -117,9 +117,16 @@ export function mountNutritionWorkspace(root, props) {
     clearTimeout(feedbackTimer);
     const feedback = query(".nflash");
     if (ui.message) {
+      if (ui.undo) {
+        const undo = document.createElement("button");
+        undo.type = "button";
+        undo.dataset.act = "undoOrder";
+        undo.textContent = "Undo";
+        feedback.append(" ", undo);
+      }
       feedbackTimer = setTimeout(() => {
         if (feedback.isConnected && !io.blocked()) feedback.hidden = true;
-      }, 3000);
+      }, ui.undo ? 9000 : 3000);
     }
   }
 
@@ -133,8 +140,6 @@ export function mountNutritionWorkspace(root, props) {
 
   function dispatch(action, key = "", submit = false) {
     if (signal.aborted || (io.blocked() && action !== "reload")) return;
-    if (action === "tools") return editor.tools(query(".toolpop").hidden);
-    editor.tools(false);
     const values = fields(query("form"));
     if (editor.localControl(action, key, values)) return;
     if (!submit && !["close", "removeMeal", "remove"].includes(action) && !editor.confirmLeave()) return;
@@ -166,7 +171,7 @@ export function mountNutritionWorkspace(root, props) {
 
   on("click", event => {
     const b = event.target.closest("button[data-act]");
-    if (!b) return editor.tools(false);
+    if (!b) return;
     if (!b.disabled) dispatch(b.dataset.act, b.dataset.key);
   });
   on("submit", event => {
@@ -179,6 +184,9 @@ export function mountNutritionWorkspace(root, props) {
 }
 
 function plansAction(ctx, action, key) {
+  if (action === "resolveRequest" || action === "reopenRequest") {
+    return { write: action, temp: { index: Number(key) } };
+  }
   if (action === "openPersonal" && ctx.week) {
     const [date, slot] = key.split("/");
     if (weekDays(ctx.date).includes(date) && /^[0-7]$/.test(slot)) return { view: "meal", date, temp: { slot: Number(slot) } };
@@ -235,7 +243,7 @@ function navigation(ctx, action, key, values) {
   if (ctx.tab === "plans") return plansAction(ctx, action, key);
   if (ctx.tab === "calendar" && action === "openSlot") {
     const [date, slot] = key.split("/");
-    if (validDate(date) && /^[0-3]$/.test(slot)) return { date, view: "meal", temp: { slot: Number(slot) } };
+    if (validDate(date) && /^[0-7]$/.test(slot)) return { date, view: "meal", temp: { slot: Number(slot) } };
     return;
   }
   if (ctx.tab === "calendar") return calendarAction(ctx, action, key);

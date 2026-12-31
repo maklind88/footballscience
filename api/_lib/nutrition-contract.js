@@ -31,7 +31,7 @@ function validDay(day, type) {
     [-1, 0, 1, 2, 3].includes(day.c) && typeof day.md === "boolean" && typeof day.game === "boolean" &&
     optional(day.away, v => typeof v === "boolean") && optional(day.activity, v => text(v, 320)) &&
     (day.a === null && type === "draft" || pair(day.a)) &&
-    map(day.m, (k, row) => /^[0-3]$/.test(k) && validMeal(row, type));
+    map(day.m, (k, row) => /^[0-7]$/.test(k) && validMeal(row, type));
 }
 
 const weekRows = w => Array.isArray(w) && w.length === 7 && w.every(day =>
@@ -51,13 +51,15 @@ function rangeFits(range, week, rows) {
 function validPlan(key, plan) {
   const week = key.slice(-10);
   return key.at(-11) === "/" && validPlayer(key.slice(0, -11)) && monday(week) &&
-    only(plan, ["draft", "live", "alerts", "pending", "reply", "ack", "chat", "range", "draftRange"]) &&
+    only(plan, ["draft", "live", "alerts", "pending", "reply", "ack", "chat", "resolved", "range", "draftRange"]) &&
     optional(plan.draft, weekRows) && optional(plan.live, hasPlan) &&
     optional(plan.range, v => rangeFits(v, week, plan.live)) &&
     optional(plan.draftRange, v => rangeFits(v, week, plan.draft)) &&
     optional(plan.alerts, a => Array.isArray(a) && a.length <= 7 && a.every(n => during(n, week))) &&
     ["pending", "reply", "ack"].every(k => optional(plan[k], v => typeof v === "boolean")) &&
-    optional(plan.chat, chat => messages(chat, week));
+    optional(plan.chat, chat => messages(chat, week)) &&
+    optional(plan.resolved, ids => Array.isArray(ids) && ids.length <= 100 && new Set(ids).size === ids.length &&
+      ids.every(i => Number.isInteger(i) && i >= 0 && plan.chat?.[i]?.type === "Adjustment"));
 }
 
 function validService(row, date) {
@@ -84,15 +86,15 @@ function validDocument(data) {
     optional(data.defaults, v => four(v, freshMeal)) &&
     optional(data.serviceDefaults, v => four(v, row => validService(row))) &&
     optional(data.catering, obj => map(obj, (date, values) => validDate(date) &&
-      map(values, (k, row) => /^[0-3]$/.test(k) && validService(row, date)))) &&
+      map(values, (k, row) => /^[0-7]$/.test(k) && validService(row, date)))) &&
     optional(data.clubWeeks, v => Array.isArray(v) && v.every(f => only(f, ["name", "week"]) && text(f.name, 60, true) &&
       Array.isArray(f.week) && f.week.length === 7 &&
-      f.week.every(day => map(day, (k, row) => /^[0-3]$/.test(k) && freshMeal(row))))) &&
+      f.week.every(day => map(day, (k, row) => /^[0-7]$/.test(k) && freshMeal(row))))) &&
     map(data.d, (date, day) => validDate(date) && validDay(day, "draft")) &&
     map(data.p, (date, day) => validDate(date) && validDay(day, "public") && Object.keys(day.m).length > 0) &&
     map(data.plans, validPlan) && map(data.t, (k, v) => /^[0-8]$/.test(k) && pair(v)) &&
     (data.b === null || validMeal(data.b, "draft")) &&
-    Array.isArray(data.foods) && data.foods.every(f => only(f, ["k", "m"]) && [0, 1, 2, 3].includes(f.k) && validMeal(f.m, "draft")) &&
+    Array.isArray(data.foods) && data.foods.every(f => only(f, ["k", "m"]) && [0, 1, 2, 3, 4, 5, 6, 7].includes(f.k) && validMeal(f.m, "draft")) &&
     Array.isArray(data.saved) && data.saved.every(f => only(f, ["name", "week"]) && text(f.name, 60, true) &&
       hasPlan(f.week) && f.week.every(day => Object.values(day).every(m => !m[3])));
 }

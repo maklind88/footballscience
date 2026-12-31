@@ -142,6 +142,13 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await field("regular").check();
   await click("Save meal");
   await click("Breakfast · To order");
+  expect(state.data.d[today].m[0][4]).toBe(0);
+  await field("caSupplier").fill("Club kitchen");
+  await field("caCount").fill("30");
+  await click("Mark ordered");
+  await click("Undo");
+  expect(state.data.d[today].m[0][4]).toBe(0);
+  await click("Breakfast · To order");
   expect(state.data.p).toEqual({});
   await click("Settings");
   await field("shortText").fill("Team education");
@@ -165,18 +172,20 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await click("Breakfast · Review order");
   await click("Mark ordered");
   expect(state.data.p["2026-12-30"].m[0][2]).toBe("Test <eggs>");
-  await click(/Tools/);
-  await click("Copy breakfast");
+  await click("Copy & repeat");
+  await click("Single meal");
+  await field("to").fill("2026-12-31");
+  await click("Preview copies");
   await click("Add to drafts");
   expect(state.data.d["2026-12-30"].m[0][2]).toBe("New breakfast");
   expect(state.data.d["2026-12-31"].m[0][4]).toBe(0);
-  await click(/Tools/);
-  await click("Paste catering menu");
-  await field("table").fill("2026-12-31 | Pasta\n2026-12-31 | Duplicate\n2027-01-01 | Soup");
-  await field("place").fill("Club");
+  await click("Import menu");
+  await field("menuTable").fill("Date | Lunch\n2026-12-31 | Pasta\n2026-12-31 | Duplicate\n2027-01-01 | Soup");
+  await field("menuPlace").fill("Club");
+  await click("Preview import");
   await click("Add to drafts");
   expect(state.data.d["2026-12-31"].m[1][2]).toBe("Pasta");
-  await click("Share week");
+  await click("Share changes");
   await field("publish2026-12-30").uncheck();
   await click("Share selected");
   expect(state.data.p["2026-12-30"].m[0][2]).toBe("Test <eggs>");
@@ -340,6 +349,61 @@ test("Nutrition staff shares optional private weeks and preserves changes and fe
   await expect.poll(() => pane.evaluate(root => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
 });
 
+test("A receipt during an edit keeps both the player receipt and private unsent meal", async ({ page }) => {
+  const { click, state, field } = await setup(page, { populated: true, personal: true });
+  await click("Player Plans");
+  await click(/Edit personal Lunch for Wednesday/);
+  await field("ptitle").fill("Updated meal");
+  state.version++;
+  state.data.plans[key].ack = true;
+  await click("Save to draft");
+  expect(state.data.plans[key].live[2][1][2]).toBe("Personal pickup");
+  expect(state.data.plans[key].draft[2][1][2]).toBe("Updated meal");
+  expect(state.data.plans[key].ack).toBe(true);
+  expect(state.writes).toBe(2);
+});
+
+test("Due profiles stay visible in both staff queues on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { pane, click, field } = await setup(page, { populated: true, personal: true });
+  await click("Player Plans");
+  await click("Profile");
+  await field("review").fill(today);
+  await click("Save profile");
+  await click("Follow up 1");
+  await expect(pane.locator(".person:visible")).toHaveCount(1);
+  await expect(pane.locator(".person:visible")).toContainText("Review due");
+  await click("Meal Planner");
+  await click("Needs review · 2");
+  await expect(pane.locator(".n-queue")).toContainText("Profile review due");
+});
+
+test("Resolving one adjustment never closes a second request after an unrelated reply", async ({ page }) => {
+  const { pane, state, click, field } = await setup(page, { populated: true, personal: true });
+  state.data.plans[key].chat = [
+    { n: today, type: "Adjustment", text: "Change lunch" },
+    { n: "2026-12-31", type: "Adjustment", text: "Change snack" },
+    { n: today, type: "Question", text: "Where is breakfast?" },
+  ];
+  state.data.plans[key].pending = true;
+  state.version++;
+  await click("Refresh");
+  await click("Messages · 1");
+  await click(/Where is breakfast/);
+  await field("msg").fill("Breakfast at the club");
+  await click("Send");
+  await click("Follow up 1");
+  await expect(pane.locator(".person:visible")).toContainText("Adjustment requested");
+  await pane.locator(".adjustment").filter({ hasText: "Change lunch" }).getByRole("button", { name: "Mark resolved" }).click();
+  await expect(pane.locator(".adjustment")).toHaveCount(1);
+  await expect(pane.locator(".adjustment")).toContainText("Change snack");
+  await click("Mark resolved");
+  expect(state.data.plans[key].resolved).toEqual([0, 1]);
+  await click("Reopen");
+  expect(state.data.plans[key].resolved).toEqual([0]);
+  expect(state.data.plans[key].chat).toHaveLength(4);
+});
+
 test("Nutrition conflicts keep unsaved form fields without silently replacing another save", async ({ page }) => {
   const { state, pane, click, field, b } = await setup(page);
   await click(/Add meal/);
@@ -415,6 +479,9 @@ test("Plan all four meals in one draft and compare the team menu before sharing"
   await click("Share day");
   await click("Share selected");
   await click("Lunch · To order");
+  await field("caSupplier").fill("Club kitchen");
+  await field("caCount").fill("30");
+  await click("Mark ordered");
   await click("Edit day");
   await field("at1").fill("14:00");
   await click("Save draft");
@@ -447,6 +514,9 @@ test("A removed ordered meal stays visible to players pending deliberate unpubli
   await click("Share day");
   await click("Share selected");
   await click("Breakfast · To order");
+  await field("caSupplier").fill("Club kitchen");
+  await field("caCount").fill("30");
+  await click("Mark ordered");
   await click("Edit Breakfast");
   await click("Remove");
   await click("Remove meal");
@@ -491,7 +561,7 @@ test("A personal slot opens directly from the week and plan impact is shown befo
 test("Importing and ordering meals leaves the player menu untouched until sharing", async ({ page }) => {
   const { pane, state, click, field } = await setup(page);
   await click("Import menu");
-  await field("menuTable").fill("2026-12-30 | Porridge | Bean bowl | Banana | Pasta");
+  await field("menuTable").fill("Date | Breakfast | Lunch | Snack | Dinner\n2026-12-30 | Porridge | Bean bowl | Banana | Pasta");
   await field("menuPlace").fill("Club");
   await click("Preview import");
   await expect(pane).toContainText("Bean bowl");

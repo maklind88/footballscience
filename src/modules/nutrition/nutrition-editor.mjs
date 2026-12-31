@@ -1,9 +1,8 @@
-import { level, lunchRows, times } from "./nutrition-state.mjs";
-import { breakfastRange } from "./nutrition-actions.mjs";
+import { level, times } from "./nutrition-state.mjs";
 import { suggestedText } from "./nutrition-library.mjs";
 import { weekStart } from "./nutrition-dates.mjs";
 
-export const fields = form => form ? Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()])) : {};
+export const fields = form => form ? Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, k === "menuTable" ? v : v.trim()])) : {};
 
 function showDetails(box, show) {
   if (!box) return;
@@ -57,21 +56,6 @@ function rosterFilters(query, ui) {
 export function createEditor({ query, on, ui, render, blocked }) {
   let dirty = false;
   const roster = rosterFilters(query, ui);
-  function tools(show) {
-    const pop = query(".toolpop");
-    if (!pop) return;
-    pop.hidden = !show;
-    query('[data-act="tools"]').setAttribute("aria-expanded", String(show));
-  }
-
-  function refreshSummary() {
-    const message = query(".editor .message");
-    if (!message) return;
-    const values = fields(query("form"));
-    if (ui.view === "paste") message.textContent = lunchRows(values.table, ui.data).summary;
-    if (ui.view === "repeat" && values.from) message.textContent = breakfastRange(values, ui.data).summary;
-  }
-
   function confirmLeave() {
     return !dirty || window.confirm("Leave without saving these edits?");
   }
@@ -155,14 +139,12 @@ export function createEditor({ query, on, ui, render, blocked }) {
       const input = target.form.elements.namedItem("foodTime");
       if (input.value === input.defaultValue) input.value = input.defaultValue = times[Number(value)];
     }
-    refreshSummary();
   }
 
   on("input", ({ target }) => {
     if (target.matches(".player-search")) return roster.find(target.value);
     if (!target.closest("form")) return;
     if (!["kind", "personalSlot", "kit"].includes(target.name)) dirty = true;
-    refreshSummary();
   });
   on("change", change);
   on("pointerover", event => {
@@ -179,16 +161,14 @@ export function createEditor({ query, on, ui, render, blocked }) {
       return;
     }
     if (event.key !== "Escape") return;
-    tools(false);
     const box = query(".learn");
     if (box) { box.dataset.pinned = ""; showDetails(box, false); }
   });
   return {
-    tools, localControl, confirmLeave,
+    localControl, confirmLeave,
     reset() {
       dirty = false;
       roster.restore();
-      refreshSummary();
     },
   };
 }

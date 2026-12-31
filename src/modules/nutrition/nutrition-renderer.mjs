@@ -40,7 +40,7 @@ const paths = {
   add: "M12 5v14M5 12h14",
 };
 export const icon = name => `<svg class="n-icon" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor"
-  stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+  stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.Snack}"/></svg>`;
 export const lockIcon = '<svg viewBox="0 0 20 20" width="14" height="14" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V5a4 4 0 0 1 8 0v3M10 12v2.5"/></svg>';
 export const pen = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7q2-2 0-4t-4 0L5 15z"/></svg>';
 
@@ -110,18 +110,20 @@ export function workspaceShell(ctx, body) {
       ` aria-label="${label}"` + (pending ? ` aria-description="${alerts.length} to review"` : ""));
   }).join("");
   const settings = tab === "education" || tab === "templates";
-  const isCalendar = tab === "calendar" && !["teamPreview", "importMenu", "copyMenu", "clubTemplates", "defaults", "focus", "catering"].includes(view);
+  const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "defaults", "focus", "catering"].includes(view);
   const pending = tab === "plans" ? conversations(ctx).filter(row => row.waiting).length : 0;
   const actions = tab === "calendar" && !view ?
     button(icon("upload") + "Import menu", "importMenu", "", "inline") + button(icon("share") + "Share week", "weekShare", "", "inline primary")
     : tab === "plans" && view !== "inbox" ? button(icon("chat") + "Messages" + (pending ? " (" + pending + ")" : ""), "inbox", "", "inline") : "";
-  return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition">
+  const tools = actions ? `<div class="pack n-tools">${actions}</div>` : "";
+  return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition"${isCalendar ? ' class="n-planner"' : ""}>
     <div class="nbar">
       <nav class="ntabs" aria-label="Nutrition sections">${nav}</nav>
-      ${actions ? `<div class="pack n-tools">${actions}</div>` : ""}
+      ${isCalendar ? "" : tools}
       ${button(icon("settings"), "tab", "education", "n-refresh n-settings", pressed(settings) + ' aria-label="Settings" title="Nutrition settings"')}
       ${button(icon("reload"), "reload", "", "n-refresh", 'aria-label="Refresh" title="Refresh Nutrition"')}
     </div>
+    ${isCalendar ? tools : ""}
     <div role="status" class="nflash" ${message ? "" : "hidden"}>${clean(message)}</div>
     ${settings && !["inbox", "checks"].includes(view) ? `<div class="pack n-config">
       ${button("Education", "tab", "education", "ghost", pressed(tab === "education"))}

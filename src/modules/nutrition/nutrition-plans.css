@@ -131,6 +131,9 @@
   font-size: 13px;
   cursor: pointer;
 }
+#fs-nutrition-suite .nx .bubble.adjustment { margin: 0; background: var(--cream); }
+#fs-nutrition-suite .nx .bubble .pack { margin-top: 8px; }
+#fs-nutrition-suite .nx .bubble button { min-height: 42px; }
 #fs-nutrition-suite .nx .older-replies .bubble { margin-top: 12px; }
 @container (min-width:631px) and (max-width:900px) {
   #fs-nutrition-suite .nx .fullplans .roster {

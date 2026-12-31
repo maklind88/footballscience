@@ -53,7 +53,7 @@ export function bindNutritionUpdates({ props, root, ui, query, render, signal, i
     const banner = query(".nflash");
     if (banner && !banner.classList.contains("problem") && (target || banner.hidden)) {
       banner.textContent = target ? "Finish editing, then open the notification again."
-        : "Nutrition has changed. Copy any edits before closing this form to refresh.";
+        : "Nutrition has changed. Finish your draft here. We’ll check for conflicts when you save.";
       banner.hidden = false;
     }
     target = null;

@@ -1,4 +1,4 @@
-import { active, labels, mealRows, planStatus, record, times } from "./nutrition-state.mjs";
+import { active, labels, mealRows, openRequests, planStatus, record, times } from "./nutrition-state.mjs";
 import { dateNumber, indexInWeek, shortDate, showDate, weekDays, weekName, weekStart, weekday } from "./nutrition-dates.mjs";
 import { area, button, clean, context, form, hint, icon, input, lockIcon, mealInfo, notice, pressed, previewMeals, select, tag, weekStrip, why } from "./nutrition-renderer.mjs";
 import { kitForm } from "./nutrition-library.mjs";
@@ -8,19 +8,18 @@ import { dateEditor, dateFields, periodName, profileEditor, profileStrip, repeat
 
 function requestLabel(plan) {
   const latest = plan?.chat?.at(-1);
-  if (latest && latest.type !== "Reply") {
-    return latest.type === "Adjustment" ? "Adjustment requested" : "Question";
-  }
+  if (openRequests(plan).length) return "Adjustment requested";
+  if (latest?.type === "Question") return "Question";
   return plan?.pending ? "New message" : "";
 }
 
 const displayedStatus = plan => plan?.live && plan.draft ? "Draft changes" : planStatus(plan);
 
-function rosterList({ roster, player, shared, data, date }) {
+function rosterList({ roster, player, shared, data, date, today }) {
   let follow = 0;
   const people = roster.map(({ id, name, number }) => {
     const plan = record(data, id, date);
-    const alert = requestLabel(plan) || (plan?.alerts?.length ? "Review menu" : "");
+    const alert = requestLabel(plan) || (plan?.alerts?.length ? "Review menu" : due({ data, player: { id }, today }) ? "Review due" : "");
     if (alert) follow++;
     const initials = String(name).split(" ").slice(0, 2).map(word => word[0]).join("");
     const flags = `data-plans="${!!(plan?.draft || plan?.live)}" data-follow="${!!alert}"`;
@@ -152,11 +151,11 @@ function overview(ctx) {
   const mode = view === "day";
   const alerts = plan?.alerts || [];
   const messages = plan?.chat || [];
-  const latest = messages.at(-1);
+  const latest = openRequests(plan)[0] || messages.at(-1);
   const request = requestLabel(plan);
   const chat = plan?.live || messages.length ? button(request ? "Reply" : messages.length ? "Conversation" : "Message player", "chat", "", request ? "" : "ghost") : "";
   return `${playerHeading(ctx)}${linkNotice(player)}${profileStrip(ctx)}
-    ${request ? notice(`<div class="between"><b>${request}${latest ? " · " + shortDate(latest.n) : ""}</b>${chat}</div>`, "warnbox plan-alert") : ""}
+    ${request ? notice(`<div class="between"><b>${request}${latest ? " · " + shortDate(latest.n) : ""}</b><div class="pack">${latest?.type === "Adjustment" ? button("View meals", "pickDay", latest.n, "ghost") : ""}${chat}</div></div>`, "warnbox plan-alert") : ""}
     ${alerts.length ? notice(`<div class="between"><b>Club menu changed · ${alerts.map(shortDate).join(", ")}</b>${button("Review", "review", alerts[0])}</div>`, "warnbox plan-alert") : ""}
     <div class="between private-tools"><div class="pack">
       ${week ? button(icon("pending") + periodName(planDates(ctx)), "planDates", "", "ghost", 'aria-label="Edit plan dates"') : ""}
@@ -267,15 +266,25 @@ function chat({ player, plan, date }) {
   const name = clean(player.name);
   const messages = plan.chat || [];
   const latest = messages.at(-1);
-  const items = messages.map(({ type, n, text }) => {
+  const open = openRequests(plan);
+  const requests = open.map(({ text, n, index }) =>
+    `<div class="bubble adjustment"><small>Adjustment requested · ${shortDate(n)}</small>${clean(text)}
+      <div class="pack">${button("View " + shortDate(n) + " meals", "pickDay", n, "ghost")}
+        ${button("Mark resolved", "resolveRequest", index)}</div></div>`).join("");
+  const items = messages.flatMap(({ type, n, text }, i) => {
+    if (type === "Adjustment") {
+      if (!plan.resolved?.includes(i)) return [];
+      return `<div class="bubble"><small>Adjustment resolved · ${shortDate(n)}</small>${clean(text)}
+        ${button("Reopen", "reopenRequest", i, "ghost")}</div>`;
+    }
     const reply = type === "Reply";
-    const from = reply ? "Nutrition staff" : name + " · " + (type === "Adjustment" ? "Adjustment requested" : clean(type));
+    const from = reply ? "Nutrition staff" : name + " · " + clean(type);
     return `<div class="bubble ${reply ? "ownmsg" : ""}"><small>${from} · ${shortDate(n)}</small>${clean(text)}</div>`;
   });
   const older = items.length > 3 ? `<details class="older-replies"><summary>Earlier messages (${items.length - 3})</summary>${items.slice(0, -3).join("")}</details>` : "";
-  const day = latest && latest.type !== "Reply" ? button("View " + shortDate(latest.n) + " meals", "pickDay", latest.n, "ghost") : "";
+  const day = latest?.type === "Question" ? button("View " + shortDate(latest.n) + " meals", "pickDay", latest.n, "ghost") : "";
   const canReply = plan.live || messages.length;
-  const fields = older + (items.slice(-3).join("") || notice("No messages this week.")) +
+  const fields = requests + older + (messages.length ? items.slice(-3).join("") : notice("No messages this week.")) +
     (canReply ? area("Private message to " + name + " · " + shortDate(date), "msg", "", 320, 3) : "");
   return form("Messages", name + " · " + weekName(date), fields, canReply ? "Send" : "", "send", day);
 }

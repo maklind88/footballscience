@@ -69,7 +69,7 @@ test("Flexible headers, pipes and short US dates preserve blanks and reject unsa
   for (const bad of ["", "Date|Dinner|Dinner", "13/3/2026|Lunch", "2027-02-29|Test", "2027-01-03|" + "x".repeat(101)]) {
     expect(() => navigate(ctx, "previewMenu", "", { menuTable: bad, menuPlace: "Club" })).toThrow(NutritionInputError);
   }
-  expect(() => navigate(ctx, "previewMenu", "", { menuTable: "2027-01-03|Lunch" })).toThrow("location");
+  expect(() => navigate(ctx, "previewMenu", "", { menuTable: "2027-01-03|Lunch", menuColumns: "1" })).toThrow("location");
   expect(() => save(ctx)).toThrow("Preview");
 });
 
@@ -122,11 +122,50 @@ test("Defaults can be configured by slot, weekly focus is a Monday-keyed draft",
   expect(saved.data.serviceDefaults[1]).toEqual({ count: 30, supplier: "Catering", deadline: "15:00" });
   expect(() => save(ctx, "saveDefaults", { ...fields, defaultCount1: "10000" })).toThrow("portions");
   const importing = navigate(saved, "importMenu");
-  const menu = save(navigate(importing, "previewMenu", "", { menuTable: "2027-01-01|Lunch", menuPlace: "Hall" }));
+  const menu = save(navigate(importing, "previewMenu", "", { menuTable: "2027-01-01|Lunch", menuColumns: "1", menuPlace: "Hall" }));
   expect(menu.data.catering["2027-01-01"][1].deadlineDate).toBe("2026-12-31");
   const focus = navigate(saved, "focus");
   const updated = save(focus, "saveFocus", { focusTitle: "Travel", focusInfo: "Check departure times." });
   expect(updated.data.focus[monday]).toEqual(["Travel", "Check departure times."]);
   expect(save(updated, "saveFocus", { focusTitle: "", focusInfo: "" }).data.focus[monday]).toBeUndefined();
   expect(() => save(focus, "saveFocus", { focusInfo: "No title" })).toThrow("title");
+});
+
+test("Mixed-width imports require headings and give a reason for every skipped row", () => {
+  const ctx = navigate(setup(), "importMenu");
+  const rows = ["2027-01-02|Oats|Pasta", "2027-01-03|Eggs"];
+  for (const menuTable of [rows.join("\n"), rows.reverse().join("\n"), "2027-01-02|A|B", "2027-01-02|A|B|C|D|E"]) {
+    expect(() => navigate(ctx, "previewMenu", "", { menuTable, menuPlace: "Hall" })).toThrow("heading row");
+  }
+  const blank = { menuTable: "2027-01-02|Pasta", menuPlace: "Hall" };
+  expect(() => navigate(ctx, "previewMenu", "", blank)).toThrow("column format");
+  const dinner = save(navigate(ctx, "previewMenu", "", { ...blank, menuColumns: "3" }));
+  expect(dinner.data.d["2027-01-02"].m[3][2]).toBe("Pasta");
+  const menuTable = ["Date|Breakfast|Lunch", ...rows, rows[0], "2027-02-29|Coffee", "2027-01-05|||Tea"].join("\n");
+  const review = navigate(ctx, "previewMenu", "", { menuTable, lunchTime: "13:00", lunchPlace: "Hotel" });
+  const html = renderBulk(review);
+  expect(html).toContain("Row 4 · Duplicate date");
+  expect(html).toContain("Row 5 · Invalid date");
+  expect(html).toContain("Row 6 · Too many columns");
+  expect(save(review).data.d["2027-01-02"].m[1]).toEqual(["13:00", "Hotel", "Pasta", "", 0]);
+});
+
+test("Copy standard breakfast without a source meal, and include extra snacks in repeated days and week templates", () => {
+  const ctx = setup();
+  const fields = { from: "2027-01-06", to: "2027-01-06", weekday2: "on" };
+  const standard = navigate(ctx, "copyMenu", "standard");
+  expect(save(navigate(standard, "previewMenu", "", fields)).data.d[fields.from].m[0]).toEqual(ctx.data.b);
+  const menuTable = "Date|Travel snack|Extra meal|Evening snack|Morning snack\n2026-12-30|Box|Pasta|Fruit|Shake";
+  const review = navigate(navigate(ctx, "importMenu"), "previewMenu", "", { menuTable, menuPlace: "Bus" });
+  expect(renderBulk(review)).toContain("Travel snack");
+  const saved = save(review);
+  const snack = ["20:00", "Bus", "Box", "", 0];
+  expect(saved.data.d[date].m[7]).toEqual(snack);
+  const day = save(navigate(navigate(saved, "copyMenu", "day"), "previewMenu", "", fields));
+  expect(day.data.d[fields.from].m[7]).toEqual(snack);
+  expect(day.data.d[fields.from].m[4][2]).toBe("Shake");
+  const template = save(navigate(saved, "clubTemplates"), "saveClubWeek", { clubName: "Travel" });
+  expect(template.data.clubWeeks[0].week[2][7]).toEqual(snack);
+  const single = navigate(saved, "copyMenu", "7");
+  expect(save(navigate(single, "previewMenu", "", { ...fields, copySlot: "7" })).data.d[fields.from].m).toEqual({ 7: snack });
 });

@@ -1,6 +1,6 @@
 const { isDeepStrictEqual: same } = require("node:util");
 const { shift, validDate } = require("./nutrition-contract.js");
-const slots = ["Breakfast", "Lunch", "Snack", "Dinner"];
+const slots = ["Breakfast", "Lunch", "Snack", "Dinner", "Morning snack", "Evening snack", "Extra meal", "Travel snack"];
 const keys = (before, after) => new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
 
 // Multi-week ranges can begin well before the first personalised meal.
@@ -37,27 +37,34 @@ function noticeLog(snapshot, after) {
     }
   }
   for (const date of weekly) post("weekly", date, "Team menu available");
-  const announced = new Map();
+  // A shared range can span many weekly records. Match renamed periods via
+  // retained weeks and distinguish a removed week from the end of the plan.
+  const period = (key, plan) => JSON.stringify([key.slice(0, -11), plan.range || [key.slice(-10), shift(key.slice(-10), 6)]]);
+  const moved = new Map(), live = new Set(), announced = new Map();
+  for (const [key, next] of Object.entries(after.plans)) {
+    if (!next.live) continue;
+    const current = period(key, next);
+    live.add(current);
+    const old = before.plans[key];
+    if (old?.live) moved.set(period(key, old), current);
+  }
   for (const key of keys(before.plans, after.plans)) {
     const player = key.slice(0, -11), date = key.slice(-10);
     const old = before.plans[key] || {}, next = after.plans[key] || {};
-    // Studio may make the implicit full week of a legacy publication explicit.
-    const week = [date, shift(date, 6)];
-    if (!same(old.live, next.live) || !same(old.range || week, next.range || week)) {
-      const range = next.live ? next.range || week : old.range || week;
-      const group = JSON.stringify([player, !!next.live, range]);
+    const from = period(key, old), to = period(key, next);
+    if ((old.live || next.live) && (!same(old.live, next.live) || from !== to)) {
+      const group = next.live ? to : moved.get(from) || from;
       const prior = announced.get(group);
-      if (next.live) {
-        const target = planTarget(date, old.live, next.live);
-        if (!prior) {
-          const entry = post("personal", target.date, "Your plan was updated", { player, publishedAt });
-          announced.set(group, { entry, changed: target.changed });
-        } else if (target.changed === prior.changed ? target.date < prior.entry.date : target.changed) {
-          prior.entry.date = target.date;
-          prior.changed = target.changed;
-        }
-      } else if (!prior) {
-        announced.set(group, post("personal", range[0], "Your plan ended", { player }));
+      const target = next.live ? planTarget(date, old.live, next.live) : planTarget(date, null, old.live);
+      // Prefer changed published meals over removed weeks, then range-only edits.
+      const priority = next.live ? (target.changed ? 2 : 0) : 1;
+      if (!prior || priority > prior.priority || (priority === prior.priority && target.date < prior.entry.date)) {
+        const title = live.has(group) ? "Your plan was updated" : "Your plan ended";
+        const entry = prior?.entry || post("personal", target.date, title, { player });
+        entry.date = target.date;
+        if (next.live) entry.publishedAt = publishedAt;
+        else delete entry.publishedAt;
+        announced.set(group, { entry, priority });
       }
     }
     if ((next.chat?.length || 0) > (old.chat?.length || 0) && next.chat.at(-1).type === "Reply") {

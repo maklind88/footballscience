@@ -21,7 +21,7 @@
 }
 #fs-nutrition-suite .n-bulk .xform > small { margin: 6px 0 10px; }
 #fs-nutrition-suite .n-bulk .editor { max-width: none; gap: 14px; }
-#fs-nutrition-suite .n-bulk .editor > .segment { justify-self: start; }
+#fs-nutrition-suite .n-bulk .editor > .segment { justify-self: start; flex-wrap: wrap; max-width: 100%; }
 #fs-nutrition-suite .n-bulk .editor .bar .ghost { margin-right: auto; }
 #fs-nutrition-suite .n-bulk .editor textarea { line-height: 1.5; tab-size: 2; }
 #fs-nutrition-suite .n-bulk .editor input[type="date"] { min-width: 0; }
@@ -86,7 +86,18 @@
 #fs-nutrition-suite .n-bulk .nb-empty { color: var(--sub); }
 #fs-nutrition-suite .n-bulk .amber { color: var(--amber); }
 
+#fs-nutrition-suite .n-bulk details > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--action);
+  padding-block: 8px;
+}
+#fs-nutrition-suite .n-bulk .nb-extra .nb-slot { display: block; }
+#fs-nutrition-suite .n-bulk .nb-extra:nth-child(6) { grid-column: 2; }
+
 @container (max-width: 740px) {
+  #fs-nutrition-suite .n-bulk .nb-extra:nth-child(6) { grid-column: auto; }
   #fs-nutrition-suite .n-bulk .nb-grid { grid-template-columns: minmax(0, 1fr); }
   #fs-nutrition-suite .n-bulk .nb-review { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #fs-nutrition-suite .n-bulk .nb-review > b { grid-column: 1 / -1; }

@@ -1,3 +1,5 @@
+import { mergeDraft } from "./nutrition-merge.mjs";
+
 const legacyTeam = "team-north-carolina-courage";
 const errors = {
   400: "Check the selected dates and required fields.",
@@ -61,11 +63,21 @@ export function createNutritionClient(options) {
     }
   }
 
-  async function exchange(body) {
+  async function exchange(body, op) {
     if (pending) throw failure(409);
     pending = true;
     try {
-      snapshot = await read(body);
+      try {
+        snapshot = await read(body);
+      } catch (error) {
+        if (error.status !== 409 || !body || !op) throw error;
+        const latest = await read();
+        if (latest.version <= body.version || latest.today !== snapshot.today ||
+            JSON.stringify(latest.roster) !== JSON.stringify(snapshot.roster)) throw error;
+        const data = mergeDraft(op, snapshot.data, body.data, latest.data);
+        if (!data) throw error;
+        snapshot = await read({ ...body, version: latest.version, data });
+      }
       return structuredClone(snapshot.data);
     } finally { pending = false; }
   }
@@ -91,9 +103,9 @@ export function createNutritionClient(options) {
     today: () => snapshot?.today,
     roster: () => structuredClone(snapshot?.roster || []),
     reload: () => exchange(),
-    save: data => {
+    save: (data, op) => {
       if (!snapshot) throw failure(409);
-      return exchange({ actorId: options.actorId, teamId: snapshot.teamId, version: snapshot.version, data });
+      return exchange({ actorId: options.actorId, teamId: snapshot.teamId, version: snapshot.version, data }, op);
     },
   };
 }

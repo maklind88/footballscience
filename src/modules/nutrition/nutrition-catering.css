@@ -15,6 +15,7 @@
 #fs-nutrition-suite .nutrition-catering .ca-filters { padding-bottom: 0; gap: 5px; }
 #fs-nutrition-suite .nutrition-catering .ca-filters button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  max-width: 100%; overflow-wrap: anywhere; white-space: normal;
   min-height: 34px; border-color: transparent; background: transparent; color: var(--sub);
 }
 #fs-nutrition-suite .nutrition-catering .ca-filters button[aria-pressed=true] {

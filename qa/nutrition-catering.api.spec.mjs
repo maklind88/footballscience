@@ -88,3 +88,37 @@ test("Catering previews and native workbook select club fields and keep formula-
     expect(output).not.toMatch(/<f>|Published title|Private note|Staff note|Secret player/);
   }
 });
+
+test("Filter changes require re-selection and exports show supplier scope, incomplete orders and extra slots", () => {
+  const ctx = fixture();
+  ctx.data.d[date].m[7] = ["21:30", "Bus", "Travel box", "", 1];
+  ctx.data.catering = { [date]: { 7: { ...defaults, supplier: "Road & Air", deadlineDate: date } } };
+  click(ctx, "caSelect", "week");
+  click(ctx, "caPreview", "PDF");
+  expect(renderCatering(ctx)).toContain("multiple suppliers");
+  expect(renderCatering(ctx)).toContain("2 incomplete");
+  click(ctx, "caBack");
+  click(ctx, "caSupplierFilter", "/Road & Air");
+  expect(renderCatering(ctx)).toContain("Selection cleared");
+  expect(renderCatering(ctx)).not.toContain("caPreview");
+  expect(() => click(ctx, "caPreview", "Excel")).toThrow("Select meals");
+  click(ctx, "caSelect", "week");
+  expect(ctx.temp.picked).toEqual([date + "/7"]);
+  click(ctx, "caPreview", "Excel");
+  expect(renderCatering(ctx)).toContain("Travel snack · Travel box");
+  expect(renderCatering(ctx)).not.toMatch(/Pasta|Fruit|Toast|multiple suppliers/);
+  click(ctx, "caBack");
+  click(ctx, "caFilter", "ordered");
+  expect(() => click(ctx, "caPreview", "PDF")).toThrow("Select meals");
+});
+
+test("Reopening an order needs no details and never invents a supplier", () => {
+  const ctx = fixture();
+  click(ctx, "catering", date + "/0");
+  expect(renderCatering(ctx)).toContain('formnovalidate data-submit="caReopen"');
+  const next = structuredClone(ctx.data);
+  saveCatering(ctx, "caReopen", {}, next);
+  expect(next.d[date].m[0][4]).toBe(0);
+  expect(next.catering).toBeUndefined();
+  expect(next.p).toEqual(ctx.data.p);
+});

@@ -1,5 +1,5 @@
 import { indexInWeek, showDate, weekDays, weekName } from "./nutrition-dates.mjs";
-import { level, levelTitle, levels, names, newWeek, times } from "./nutrition-state.mjs";
+import { level, levelTitle, levels, labels, newWeek, times } from "./nutrition-state.mjs";
 import { area, button, clean, form, hint, icon, input, options, pressed, select } from "./nutrition-renderer.mjs";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -88,14 +88,14 @@ export function educationPage({ date, data, day, edu }) {
 function libraryForm({ date, data, player, roster, temp, view }) {
   if (view === "addFood") {
     return form("New meal template", "Save a club meal to add to future menus.",
-      select("Type", "foodKind", options(names), 1) + input("Title", "foodTitle", "", 60) +
+      select("Type", "foodKind", options(labels), 1) + input("Title", "foodTitle", "", 60) +
       area("What’s served · optional", "foodDetails", "", 240, 2) +
       `<div class="spread">${input("Time", "foodTime", times[1], 5, "time")}${input("Location", "foodPlace", "", 54)}</div>`,
       "Save meal template", "saveFood");
   }
   if (view === "useFood") {
     const { k, m } = data.foods[temp.k];
-    return form("Use " + clean(m[2]), names[k] + " · " + clean(m[0]) + " · " + clean(m[1]),
+    return form("Use " + clean(m[2]), labels[k] + " · " + clean(m[0]) + " · " + clean(m[1]),
       input("Club menu date", "target", date, 10, "date") + hint("Adds a draft to an empty meal slot. Existing meals stay in place."),
       "Add to calendar", "applyFood");
   }
@@ -118,7 +118,7 @@ function templateList(data, plans, hasPlayers) {
   </section>`).join("");
   return data.foods.map(({ k, m }, i) => `<section>
     <div><h4>${clean(m[2])}</h4>
-      <small class="n-food-info">${icon(names[k])}${names[k]} · ${clean(m[0])} · ${clean(m[1])}</small>
+      <small class="n-food-info">${icon(labels[k])}${labels[k]} · ${clean(m[0])} · ${clean(m[1])}</small>
       ${m[3] ? `<small>${clean(m[3])}</small>` : ""}
     </div>
     ${button("Use meal" + icon("right"), "useFood", i, "inline")}

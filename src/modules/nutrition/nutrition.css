@@ -84,15 +84,25 @@
   position: fixed; z-index: 10; bottom: 22px; left: 50%; transform: translateX(-50%);
   max-width: 85%; color: var(--paper); background: var(--ink); box-shadow: var(--fs-shadow-soft); pointer-events: none;
 }
+#fs-nutrition-suite .nflash:not(.problem):has(button) {
+  display: flex; gap: 12px; align-items: center; width: max-content;
+  padding-block: 4px; pointer-events: auto;
+}
+#fs-nutrition-suite .nflash button {
+  display: block; flex: none; min-height: 44px; text-decoration: underline; text-underline-offset: 3px;
+  color: inherit; background: transparent; border: 0;
+}
+@media (max-width: 930px) {
+  #fs-nutrition-suite .nflash:not(.problem) {
+    bottom: var(--platform-rail-chat-mobile-bottom, calc(5.35rem + env(safe-area-inset-bottom, 0px)));
+  }
+}
 #fs-nutrition-suite .nflash.problem { margin-bottom: 12px; background: var(--cream); color: var(--amber); }
 #fs-nutrition-suite :is(.left,aside,.nx) { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 #fs-nutrition-suite .nx { overflow: clip; }
 #fs-nutrition-suite .plan { display: grid; grid-template-columns: minmax(0,1.95fr) minmax(340px,1fr); gap: 16px; align-items: start; }
 #fs-nutrition-suite .headbar { padding: 14px var(--space); gap: 10px; }
 #fs-nutrition-suite .period { margin-right: 6px; font-variant-numeric: tabular-nums; }
-#fs-nutrition-suite .tools { position: relative; }
-#fs-nutrition-suite .pop { position: absolute; top: calc(100% + 5px); right: 0; z-index: 5; min-width: 196px; padding: 5px; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--fs-shadow); border-radius: 10px; }
-#fs-nutrition-suite .pop button { display: block; width: 100%; border: 0; text-align: left; font-weight: 520; }
 #fs-nutrition-suite .stepper { display: flex; }
 #fs-nutrition-suite .stepper button { border-radius: 0; }
 #fs-nutrition-suite .stepper button:first-child { border-radius: 8px 0 0 8px; }
@@ -158,7 +168,7 @@
 #fs-nutrition-suite .food b { font-weight: 640; font-size: 15px; letter-spacing: -.012em; }
 #fs-nutrition-suite .food svg { display: inline-block; vertical-align: middle; margin-left: 7px; color: var(--sub); width: 13px; height: 13px; }
 #fs-nutrition-suite .food .meta span { font-weight: 440; }
-#fs-nutrition-suite .menurow .order { border: none; font-size: 12px; border-radius: 6px; min-height: 28px; padding: 4px 8px; font-weight: 570; }
+#fs-nutrition-suite .menurow .order { border: none; font-size: 12px; border-radius: 6px; min-height: 44px; padding: 4px 8px; font-weight: 570; }
 #fs-nutrition-suite .order.status0 { background: var(--cream); }
 #fs-nutrition-suite .order.status1 { background: var(--fs-success-soft); }
 #fs-nutrition-suite .order.status2 { background: var(--fs-danger-soft); }
@@ -436,7 +446,6 @@
 @container (max-width: 1110px) {
   #fs-nutrition-suite .plan { gap: 12px; grid-template-columns: minmax(0,1fr) minmax(315px,35%); }
   #fs-nutrition-suite .calendar { --columns: 76px repeat(4,minmax(0,1fr)) 16px; }
-  #fs-nutrition-suite .headbar .pack { gap: 8px; }
   #fs-nutrition-suite .headbar .period { margin-right: 0; font-size: 16px; }
   #fs-nutrition-suite .headbar .segment button { padding-inline: 8px; }
   #fs-nutrition-suite .month .date { padding-inline: 6px; }
@@ -452,7 +461,6 @@
   #fs-nutrition-suite .ntabs { flex: 1; justify-content: space-between; gap: 6px; }
   #fs-nutrition-suite .ntabs button { font-size: 12px; padding: 7px 0; }
   #fs-nutrition-suite .n-refresh { min-width: 30px; width: 30px; }
-  #fs-nutrition-suite .headbar .pack { width: 100%; justify-content: space-between; }
   #fs-nutrition-suite .calendar .columns, #fs-nutrition-suite .week .service,
   #fs-nutrition-suite .week .extra, #fs-nutrition-suite .week .state, #fs-nutrition-suite .month .extra,
   #fs-nutrition-suite .month .dish, #fs-nutrition-suite .month .sign { display: none; }
@@ -475,7 +483,7 @@
   #fs-nutrition-suite .editor .spread { grid-template-columns: 1fr; }
 }
 @media (pointer:coarse) {
-  #fs-nutrition-suite :is(button,button.ghost,.pop button,.segment button,.menurow .order,.tones button) { min-height: 44px; }
+  #fs-nutrition-suite :is(button,button.ghost,.segment button,.menurow .order,.tones button) { min-height: 44px; }
   #fs-nutrition-suite .editor :is(input,textarea,select), #fs-nutrition-suite .nx .player-search { font-size: 16px; }
 }
 

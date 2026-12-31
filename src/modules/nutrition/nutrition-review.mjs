@@ -1,12 +1,12 @@
 import { shortDate, showDate, weekDays, weekName, weekStart } from "./nutrition-dates.mjs";
-import { affectedPlans, changed, equal, hasMeals, level, levelTitle, names, publicDay, scheduleChanged, times } from "./nutrition-state.mjs";
+import { affectedPlans, changed, equal, hasMeals, labels, level, levelTitle, names, publicDay, scheduleChanged, times } from "./nutrition-state.mjs";
 import { button, checkbox, clean, form, hint, input, notice, tag } from "./nutrition-renderer.mjs";
 import { defaultMeal } from "./nutrition-bulk-model.mjs";
 
 export function editDay({ day, date, data, schedule }) {
   const values = Object.values(day.m);
   const venues = [...new Set(values.map(meal => meal[1]))];
-  const fields = names.map((name, slot) => {
+  const fields = labels.map((name, slot) => {
     const meal = day.m[slot];
     const defaults = defaultMeal(data, slot);
     return `<div class="day-entry">
@@ -14,13 +14,16 @@ export function editDay({ day, date, data, schedule }) {
       ${input("Time", "at" + slot, meal?.[0] || defaults?.[0] || times[slot], 5, "time")}
       ${input("Location", "venue" + slot, meal?.[1] || defaults?.[1] || "", 100)}
     </div>`;
-  }).join("");
-  const venue = values.length < names.length
+  });
+  const regular = fields.filter((_, k) => k < names.length || day.m[k]).join("");
+  const extras = fields.filter((_, k) => k >= names.length && !day.m[k]).join("");
+  const optional = extras ? `<details class="day-extras"><summary>Extra meals &amp; travel snacks</summary>${extras}</details>` : "";
+  const venue = values.length < labels.length
     ? input("Default location for new meals", "defaultVenue", venues.length === 1 ? venues[0] : "", 100) : "";
   return form(values.length ? "Edit day" : "Plan day", showDate(date),
     scheduleWarning({ data, date, schedule }, false) +
     hint("Leave new meal names blank to skip them. Open a single meal to change its description or remove it.") +
-    venue + fields, "Save draft", "saveDayMeals");
+    venue + regular + optional, "Save draft", "saveDayMeals");
 }
 
 export function planImpact(data, date, next) {
@@ -55,7 +58,7 @@ function describe(meal) {
 }
 
 function updates(before, after) {
-  const changes = names.map((name, k) => {
+  const changes = labels.map((name, k) => {
     const a = before?.m[k], b = after.m[k];
     if (equal(a, b)) return "";
     return `<div class="share-change"><b>${name}</b>

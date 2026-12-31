@@ -1,4 +1,4 @@
-import { indexInWeek, shortDate, validDate, weekStart } from "./nutrition-dates.mjs";
+import { indexInWeek, weekStart } from "./nutrition-dates.mjs";
 
 export const sections = { calendar: "Meal Planner", plans: "Player Plans", education: "Education", templates: "Templates" };
 export const names = ["Breakfast", "Lunch", "Snack", "Dinner"];
@@ -67,24 +67,9 @@ export function saveClubMeal(day, slot, meal) {
   day.m[slot] = [...meal, review ? 2 : old?.[4] || 0];
 }
 
-export function lunchRows(value, data) {
-  const map = new Map();
-  let skipped = 0;
-  for (const line of value.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const fields = line.split(/[\t|]/).map(cell => cell.trim());
-    const [iso, title] = fields;
-    if (fields.length !== 2 || !validDate(iso) || !title || title.length > 60 || map.has(iso) || data.d[iso]?.m[1]) {
-      skipped++;
-    } else {
-      map.set(iso, title);
-    }
-  }
-  const rows = [...map];
-  const summary = rows.length + " new lunches · " + skipped + " skipped (existing or invalid)" +
-    (rows.length ? " · First date " + shortDate(rows[0][0]) : "");
-  return { rows, summary };
-}
+// Chat history is append-only. A reply can concern a different meal.
+export const openRequests = plan => (plan?.chat || []).flatMap((message, index) =>
+  message.type === "Adjustment" && !plan.resolved?.includes(index) ? [{ ...message, index }] : []);
 
 export const planKey = (id, iso) => id + "/" + weekStart(iso);
 export const record = (data, id, iso) => data.plans[planKey(id, iso)];
@@ -98,7 +83,7 @@ export function affectedPlans(data, iso, next) {
   const before = data.p[iso]?.m || {};
   const suffix = "/" + weekStart(iso);
   const j = indexInWeek(iso);
-  return Object.entries(data.plans).filter(([key, plan]) => key.endsWith(suffix) && names.some((_, k) =>
+  return Object.entries(data.plans).filter(([key, plan]) => key.endsWith(suffix) && labels.some((_, k) =>
     (plan.live?.[j][k] || plan.draft?.[j][k]) && !equal(before[k], next?.m[k])
   )).map(([, plan]) => plan);
 }
@@ -166,7 +151,7 @@ export function getContext(ctx) {
   const plan = player ? record(data, player.id, date) : null;
   const alerts = roster.filter(row => {
     const info = record(data, row.id, date);
-    return info?.pending || info?.alerts?.length;
+    return info?.pending || info?.alerts?.length || openRequests(info).length;
   });
   const shared = roster.filter(row => record(data, row.id, date)?.live).length;
   return {

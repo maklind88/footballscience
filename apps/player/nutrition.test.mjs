@@ -132,7 +132,7 @@ test("the bound route projects only published club slots and that active player'
   const { handler } = setup({ dependencies: {
     readRoster: async () => roster,
     rpc: async (name, params) => {
-      assert.equal(name, "nutrition_player_week");
+      assert.equal(name, "nutrition_player_week_status");
       assert.equal(params.p_actor, actor.id);
       assert.equal(params.p_player, playerId);
       assert.equal(params.p_team, link.team_id);

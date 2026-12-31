@@ -1,10 +1,10 @@
 import { saveBulk } from "./nutrition-bulk.mjs";
-import { saveCatering } from "./nutrition-catering.mjs";
+import { quickOrder, saveCatering } from "./nutrition-catering.mjs";
 import { savePersonal } from "./nutrition-personal.mjs";
-import { addDays, weekStart, dateRange, indexInWeek, shiftPeriod, validDate } from "./nutrition-dates.mjs";
+import { addDays, weekStart, shiftPeriod, validDate } from "./nutrition-dates.mjs";
 import {
   active, copy, dayDraft, equal, hasMeals, level,
-  lunchRows, names, planKey, publishClub, saveClubMeal, templateWeek,
+  labels, planKey, publishClub, saveClubMeal, templateWeek,
 } from "./nutrition-state.mjs";
 import { shareable } from "./nutrition-calendar.mjs";
 import { templates } from "./nutrition-library.mjs";
@@ -14,40 +14,8 @@ function check(value, warning) {
   if (!value) throw new NutritionInputError(warning);
 }
 
-export function breakfastRange(fields, data) {
-  const days = dateRange(fields.from, fields.to)
-    .filter(iso => !fields.weekdays || indexInWeek(iso) < 5);
-  const dates = days.filter(iso => !data.d[iso]?.m[0]);
-  const summary = days.length ? `${dates.length} to add · ${days.length - dates.length} already planned` :
-    "Choose a range of up to 62 days.";
-  return { dates, summary };
-}
-
 function submitBatch(ctx, op, fields, next) {
-  const { data, day, schedule } = ctx;
-  if (op === "copyBreakfast") {
-    const { dates } = breakfastRange(fields, data);
-    check(dates.length, "No empty breakfasts in this range.");
-    const meal = fields.source === "1" ? day.m[0] : data.b;
-    check(meal, "Select a breakfast first.");
-    for (const iso of dates) {
-      const item = dayDraft(next, iso, schedule);
-      item.m[0] = [...meal.slice(0, 4), 0];
-      next.d[iso] = item;
-    }
-    return { date: dates[0], message: "Breakfast drafts added · " + dates.length };
-  }
-  if (op === "pasteLunch") {
-    const { rows } = lunchRows(fields.table, data);
-    check(rows.length && fields.time && fields.place, "Add a new lunch, time and location.");
-    for (const [iso, title] of rows) {
-      const item = dayDraft(next, iso, schedule);
-      item.m[1] = [fields.time, fields.place, title, "", 0];
-      if (fields.withB && data.b && !item.m[0]) item.m[0] = [...data.b.slice(0, 4), 0];
-      next.d[iso] = item;
-    }
-    return { date: rows[0][0], message: "Lunch drafts added · " + rows.length };
-  }
+  const { schedule } = ctx;
   if (op === "shareSelected") {
     const days = shareable(ctx).filter(iso => fields["publish" + iso]);
     check(days.length || fields.shareFocus, "Select at least one change to share.");
@@ -79,12 +47,12 @@ function saveDay(ctx, op, fields, next) {
   if (op === "saveDayMeals") {
     let changed = 0;
     let flagged = 0;
-    for (const [slot, name] of names.entries()) {
+    for (const [slot, name] of labels.entries()) {
       const old = day.m[slot];
       const title = fields["dish" + slot];
       const time = fields["at" + slot];
       const place = fields["venue" + slot];
-      if (!title && !old) continue;
+      if (title === undefined || (!title && !old)) continue;
       check(title, name + " needs a title. Use the individual meal editor to remove an existing meal.");
       check(time && (place || (!old && fields.defaultVenue)), "Enter a time and location for " + name.toLowerCase() + ".");
       const meal = [time, place || fields.defaultVenue, title, old?.[3] || ""];
@@ -98,7 +66,7 @@ function saveDay(ctx, op, fields, next) {
   }
   if (op === "saveMeal") {
     const meal = [fields.time, fields.place, fields.title, fields.details];
-    check(names[k] && meal[0] && meal[1] && meal[2], "Enter a meal title, time and location.");
+    check(labels[k] && meal[0] && meal[1] && meal[2], "Enter a meal title, time and location.");
     saveClubMeal(day, k, meal);
     if (k === 0 && fields.regular) next.b = [...meal, 0];
     return { message: day.m[k][4] === 2 ? "Saved · Review the existing order" : "Meal saved to draft" };
@@ -109,12 +77,20 @@ function saveDay(ctx, op, fields, next) {
     if (next.catering?.[date]) delete next.catering[date][k];
     return { message: "Removed from draft · Check with caterer" };
   }
+  if (op === "undoOrder") {
+    const undo = ctx.undo;
+    check(undo && date === undo.date && day.m[undo.slot]?.[4] === undo.set, "Review the current order status first.");
+    day.m[undo.slot][4] = undo.previous;
+    if (!undo.hadDetails && next.catering?.[date]) delete next.catering[date][undo.slot];
+    return { message: "Previous order status restored" };
+  }
   if (op === "updateOrder") {
+    const undo = { date, slot: k, previous: day.m[k][4], set: temp.order, hadDetails: !!next.catering?.[date]?.[k] };
     if (temp.order === 1 && next.serviceDefaults?.[k] && !next.catering?.[date]?.[k]) {
       ((next.catering ??= {})[date] ??= {})[k] = { ...next.serviceDefaults[k], deadlineDate: addDays(date, -1) };
     }
     day.m[k][4] = temp.order;
-    return { message: "Order status updated · Menu unchanged" };
+    return { undo, message: labels[k] + (temp.order ? " marked ordered" : " moved to To order") };
   }
   if (op === "saveNote") {
     check(fields.one, "Write one short sentence for the team.");
@@ -136,7 +112,7 @@ function saveLibrary(ctx, op, fields, next) {
   }
   if (op === "saveFood") {
     const { foodKind, foodTitle, foodTime, foodPlace, foodDetails } = fields;
-    check(names[foodKind] && foodTime && foodPlace && foodTitle, "Enter a title, location and time.");
+    check(labels[foodKind] && foodTime && foodPlace && foodTitle, "Enter a title, location and time.");
     next.foods.push({ k: Number(foodKind), m: [foodTime, foodPlace, foodTitle, foodDetails, 0] });
     return { message: "Meal template saved" };
   }
@@ -158,6 +134,15 @@ function savePlan(ctx, op, fields, next) {
   const key = planKey(player.id, date);
   const plan = next.plans[key];
   check(plan, "Open the player plan first.");
+  if (op === "resolveRequest" || op === "reopenRequest") {
+    const i = temp.index;
+    check(Number.isInteger(i) && plan.chat?.[i]?.type === "Adjustment", "Open the request first.");
+    const resolved = new Set(plan.resolved);
+    if (op === "resolveRequest") resolved.add(i);
+    else resolved.delete(i);
+    plan.resolved = [...resolved];
+    return { view: "chat", message: op === "resolveRequest" ? "Adjustment resolved" : "Adjustment reopened" };
+  }
   if (op === "clearReview") {
     plan.alerts = plan.alerts.filter(iso => iso !== date);
     return { message: "Personal meals kept" };
@@ -184,12 +169,12 @@ function savePlan(ctx, op, fields, next) {
 // Each operation writes an isolated candidate. The mounted data changes only after server acknowledgement.
 export function prepareChange(ctx, op, fields) {
   const next = copy(ctx.data);
-  const action = ["copyBreakfast", "pasteLunch", "shareSelected"].includes(op) ? submitBatch :
+  const action = op === "shareSelected" ? submitBatch :
     ctx.tab === "calendar" ? saveDay : ctx.tab === "plans" ? savePlan : saveLibrary;
   const ui = saveBulk(ctx, op, fields, next) || saveCatering(ctx, op, fields, next)
     || (ctx.tab === "plans" && savePersonal(ctx, op, fields, next)) || action(ctx, op, fields, next);
   check(ui, "Check the current selection and try again.");
-  return { next, ui };
+  return { next, ui, op };
 }
 
 export function calendarAction(ctx, action, key) {
@@ -203,22 +188,23 @@ export function calendarAction(ctx, action, key) {
   if (action === "mealTemplates") return { tab: "templates", library: "food" };
   if (action === "orderDay" && validDate(key)) return { date: key };
   if (action === "previewMode") return { view: "teamPreview", temp: { live: key === "live" } };
+  if (action === "undoOrder" && ctx.undo) return { write: action };
   if (action === "order") {
     const state = day.m[k][4];
     return state === 2 ? { view: "order", temp: { slot: k } } :
-      { write: "updateOrder", temp: { slot: k, order: state === 0 ? 1 : 0 } };
+      state === 0 ? quickOrder(ctx, k) : { write: "updateOrder", temp: { slot: k, order: 0 } };
   }
   if (action === "pending") return { write: "updateOrder", temp: { ...ctx.temp, order: 0 } };
-  if (action === "ordered") return { write: "updateOrder", temp: { ...ctx.temp, order: 1 } };
+  if (action === "ordered") return quickOrder(ctx, ctx.temp.slot);
   if (action === "add" || action === "edit") {
-    return { view: "meal", temp: { slot: action === "add" ? names.findIndex((_, i) => !day.m[i]) : k } };
+    return { view: "meal", temp: { slot: action === "add" ? labels.findIndex((_, i) => !day.m[i]) : k } };
   }
   if (action === "remove") return { view: "remove", temp: { slot: k } };
   if (action === "daynote") {
     const pairs = day.a ? { [level(day)]: day.a } : {};
     return { view: "daynote", temp: { c: day.c, md: day.md, game: day.game, extra: day.extra, pairs } };
   }
-  if (["repeat", "paste", "weekShare", "teamPreview", "editDay", "orders"].includes(action)) return { view: action };
+  if (["weekShare", "teamPreview", "editDay", "orders"].includes(action)) return { view: action };
   if (action === "keepTimes") return { write: "confirmTiming" };
   if (action === "share") return hasMeals(day) ? { view: "weekShare", temp: { single: true } } : { view: "withdraw" };
 }

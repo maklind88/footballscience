@@ -1,5 +1,5 @@
 import { addDays, dateRange, indexInWeek, validDate, weekDays, weekStart } from "./nutrition-dates.mjs";
-import { dayDraft, equal, hasMeals, names, saveClubMeal, times } from "./nutrition-state.mjs";
+import { dayDraft, equal, hasMeals, labels, names, saveClubMeal, times } from "./nutrition-state.mjs";
 import { NutritionInputError } from "./nutrition-actions.mjs";
 
 function requireInput(value, message) {
@@ -27,23 +27,32 @@ function importedRows({ data }, fields) {
   requireInput(raw.length <= 50000 && !raw.includes("\0"), "Paste up to 50,000 characters of plain text.");
   const found = new Map();
   const skipped = [];
+  const reasons = [];
+  const lines = raw.split(/\r\n?|\n/).flatMap((line, index) => line.trim() ?
+    [{ number: index + 1, cells: line.split(line.includes("\t") ? "\t" : "|").map(s => s.trim()) }] : []);
+  const headings = labels.map(label => label.toLowerCase());
   let columns;
-  const labels = names.map(label => label.toLowerCase());
-  for (const [index, line] of raw.split(/\r\n?|\n/).entries()) {
-    if (!line.trim()) continue;
-    const [first, ...cells] = line.split(line.includes("\t") ? "\t" : "|").map(s => s.trim());
-    if (!found.size && !columns && /^(date|datum)$/i.test(first)) {
-      columns = cells.map(label => labels.indexOf(label.toLowerCase()));
-      requireInput(columns.length && !columns.includes(-1) && new Set(columns).size === columns.length,
-        "Use Date followed by Breakfast, Lunch, Snack or Dinner. Each heading can appear once.");
-      continue;
-    }
+  if (/^(date|datum)$/i.test(lines[0]?.cells[0])) {
+    columns = lines.shift().cells.slice(1).map(label => headings.indexOf(label.toLowerCase()));
+    requireInput(columns.length && !columns.includes(-1) && new Set(columns).size === columns.length,
+      "Use Date followed by unique meal headings. Choose from " + labels.join(", ") + ".");
+  } else {
+    const width = lines[0]?.cells.length;
+    requireInput(!width || ([2, 5].includes(width) && lines.every(line => line.cells.length === width)),
+      "Add a heading row such as Date | Breakfast | Lunch. Without headings, every row needs the same one or four meal columns.");
+    const format = fields.menuColumns || "";
+    requireInput(!width || (width === 2 ? /^[0-7]$/.test(format) : format === "full"),
+      "Choose the column format for rows without headings, or add a heading row.");
+    columns = format === "full" ? [0, 1, 2, 3] : [Number(format)];
+  }
+  for (const { number, cells: [first, ...cells] } of lines) {
     const date = spreadsheetDate(first);
-    // The legacy editor trims trailing whitespace, including trailing empty Excel cells.
-    columns ??= cells.length === 1 ? [1] : [0, 1, 2, 3];
-    if (!withinCalendar(date) || found.has(date) || cells.length > columns.length ||
-      !cells.some(Boolean) || cells.some(value => value.length > 100)) {
-      skipped.push(index + 1);
+    const reason = !withinCalendar(date) ? "Invalid date" : found.has(date) ? "Duplicate date" :
+      cells.length > columns.length ? "Too many columns" : !cells.some(Boolean) ? "No meal entered" :
+      cells.some(value => value.length > 100) ? "Meal name exceeds 100 characters" : "";
+    if (reason) {
+      skipped.push(number);
+      reasons.push(`Row ${number} · ${reason}`);
       continue;
     }
     const meals = {};
@@ -51,9 +60,11 @@ function importedRows({ data }, fields) {
       if (!title) return;
       const slot = columns[i];
       const defaults = defaultMeal(data, slot);
-      const place = defaults?.[1] || fields.menuPlace;
+      const place = (slot === 1 && fields.lunchPlace) || defaults?.[1] || fields.menuPlace;
+      const time = (slot === 1 && fields.lunchTime) || defaults?.[0] || times[slot];
+      requireInput(validTime(time), "Enter a valid serving time for " + labels[slot] + ".");
       requireInput(place && place.length <= 100, "Enter a fallback location or set meal defaults.");
-      meals[slot] = [defaults?.[0] || times[slot], place, title, "", 0];
+      meals[slot] = [time, place, title, "", 0];
     });
     const breakfast = defaultMeal(data, 0);
     if (!meals[0] && fields.addBreakfast && breakfast && !data.d[date]?.m[0] && !data.p[date]?.m[0]) {
@@ -61,22 +72,29 @@ function importedRows({ data }, fields) {
     }
     found.set(date, meals);
   }
+  requireInput(found.size || !reasons.length, reasons.slice(0, 3).join(". "));
   requireInput(found.size && found.size <= 62, "Paste 1–62 valid dates. Use one row per date and up to 100 characters per meal.");
   const rows = Array.from(found, ([date, meals]) => ({ date, meals })).sort((a, b) => a.date.localeCompare(b.date));
-  return { rows, skipped };
+  return { rows, skipped, reasons };
 }
 
 function copyRows({ data, date, temp }, fields) {
-  const single = temp.single;
+  const { single, standard } = temp;
+  const breakfast = defaultMeal(data, 0);
+  requireInput(!standard || breakfast, "Save a standard breakfast first.");
   const slot = Number(fields.copySlot);
-  requireInput(!single || (names[slot] && data.d[date]?.m[slot]), "Choose a meal from the selected day.");
+  requireInput(!single || (labels[slot] && data.d[date]?.m[slot]), "Choose a meal from the selected day.");
   const dates = dateRange(fields.from, fields.to);
   requireInput(dates.length && dates.every(withinCalendar), "Select a period of 1–62 days.");
   const rows = [];
   for (const target of dates) {
     const index = indexInWeek(target);
     if (!fields["weekday" + index]) continue;
-    const source = single ? date : addDays(weekStart(date), index);
+    if (standard) {
+      rows.push({ date: target, meals: { 0: breakfast } });
+      continue;
+    }
+    const source = single || temp.day ? date : addDays(weekStart(date), index);
     if (source === target || !hasMeals(data.d[source])) continue;
     const meals = data.d[source].m;
     rows.push({ date: target, meals: single ? { [slot]: meals[slot] } : meals, source });
@@ -104,7 +122,7 @@ function templateRows(ctx, fields) {
   if (temp.game) {
     const meals = {};
     const original = gameSource(ctx, temp.game === "away").meals;
-    for (const [k, label] of names.entries()) {
+    for (const [k, label] of labels.entries()) {
       const title = fields["gameTitle" + k];
       if (!title) continue;
       const time = fields["gameTime" + k];
@@ -126,12 +144,12 @@ function templateRows(ctx, fields) {
 export function reviewMenu(ctx, fields, replace = false) {
   const { data, view } = ctx;
   const source = view === "importMenu" ? importedRows : view === "copyMenu" ? copyRows : templateRows;
-  const { rows, skipped = [] } = source(ctx, fields);
+  const { rows, skipped = [], reasons = [] } = source(ctx, fields);
   const writes = [];
   let conflicts = 0, unchanged = 0;
   for (const row of rows) {
     requireInput(withinCalendar(row.date), "Choose a date within the supported calendar.");
-    row.items = names.map((_, k) => {
+    row.items = labels.map((_, k) => {
       const incoming = row.meals[k];
       if (!incoming) return null;
       const existing = data.d[row.date]?.m[k];
@@ -143,7 +161,7 @@ export function reviewMenu(ctx, fields, replace = false) {
       return { incoming, old, same };
     });
   }
-  return { rows, skipped, conflicts, unchanged, writes };
+  return { rows, skipped, reasons, conflicts, unchanged, writes };
 }
 
 function applyMenu(ctx, next) {

@@ -22,7 +22,7 @@ export function createSkunksRuntime({ root, win, platformModuleLoader, getAssetV
     const current = scope();
     if (!current) {
       clear();
-      root.textContent = "Välj ett lag för att öppna Skunks.";
+      root.textContent = "Choose a team to open Skunk Room.";
       return;
     }
     if (active?.key === current.key) return;
@@ -31,7 +31,7 @@ export function createSkunksRuntime({ root, win, platformModuleLoader, getAssetV
     current.controller = new AbortController();
     const isCurrent = () => active === current && getHubState()?.activeWorkspaceId === "skunks" &&
       scope()?.key === current.key;
-    root.textContent = "Öppnar Skunks…";
+    root.textContent = "Opening Skunk Room…";
     try {
       const [module] = await Promise.all([
         platformModuleLoader.loadModule("skunks", () => import(`./index.mjs?v=${encodeURIComponent(getAssetVersion())}`)),
@@ -43,7 +43,7 @@ export function createSkunksRuntime({ root, win, platformModuleLoader, getAssetV
         getAuthToken, isCurrent, signal: current.controller.signal });
     } catch {
       if (!isCurrent()) return;
-      root.innerHTML = '<p role="alert">Skunks kunde inte öppnas.</p><button type="button">Försök igen</button>';
+      root.innerHTML = '<p role="alert">Could not open Skunk Room.</p><button type="button">Try again</button>';
       root.querySelector("button").onclick = () => { clear(); sync(viewId); };
     }
   }

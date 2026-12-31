@@ -7,9 +7,9 @@ class BriefError extends Error {
     this.status = status;
   }
 }
-const deny = () => { throw new BriefError(403, "Du har inte behörighet till uppdraget."); };
-const invalid = message => { throw new BriefError(400, message || "Kontrollera uppgifterna."); };
-const conflict = () => { throw new BriefError(409, "Uppdraget har ändrats. Kontrollera resultatet innan du försöker igen."); };
+const deny = () => { throw new BriefError(403, "You do not have access to this assignment."); };
+const invalid = message => { throw new BriefError(400, message || "Check the assignment details."); };
+const conflict = () => { throw new BriefError(409, "This assignment has changed. Check the latest result before trying again."); };
 const canAssign = ctx => ["admin", "team-admin", "club-admin", "coach"].includes(ctx.role);
 const participant = (ctx, item) => item?.teamId === ctx.team.id &&
   (item.coach.id === ctx.actor.id || item.analyst.id === ctx.actor.id);
@@ -24,7 +24,7 @@ function text(s, size, required = true) {
   return s.trim();
 }
 function date(s) {
-  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s) || !DateTime.fromISO(s).isValid) invalid("Välj ett datum.");
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s) || !DateTime.fromISO(s).isValid) invalid("Select a valid date.");
   return s;
 }
 function exercise(input) {
@@ -36,7 +36,7 @@ function exercise(input) {
 function newBrief(ctx, input, recipient) {
   if (!canAssign(ctx) || !recipient || recipient.id !== input.analystId) deny();
   if (!isUuid(input.uid)) invalid();
-  const name = ctx.actor.displayName || [ctx.actor.firstName, ctx.actor.lastName].filter(Boolean).join(" ") || "Tränare";
+  const name = ctx.actor.displayName || [ctx.actor.firstName, ctx.actor.lastName].filter(Boolean).join(" ") || "Coach";
   const coach = { id: ctx.actor.id, name: name.slice(0, 120) };
   return {
     id: [coach.id, recipient.id, input.uid].join(":"), teamId: ctx.team.id, coach,
@@ -47,10 +47,10 @@ function newBrief(ctx, input, recipient) {
 function playlist(link) {
   if (!link) return "";
   let url;
-  try { url = new URL(text(link, 1024)); } catch { invalid("Klistra in en länk till en spellista i FS Player."); }
+  try { url = new URL(text(link, 1024)); } catch { invalid("Paste a link to an FS Player playlist."); }
   const id = url.searchParams.get("playlist");
   if (url.origin !== "https://footballscience.xyz" || url.searchParams.get("workspace") !== "analysis-room" ||
-    !id || !/^(timeline|presentation):[a-zA-Z0-9_.:-]{1,400}$/.test(id)) invalid("Ogiltig spellista i FS Player.");
+    !id || !/^(timeline|presentation):[a-zA-Z0-9_.:-]{1,400}$/.test(id)) invalid("Invalid FS Player playlist.");
   return id;
 }
 function transition(ctx, old, input) {
@@ -63,7 +63,7 @@ function transition(ctx, old, input) {
   if (old.state === "assigned" && input.type === "accept") return { ...item, state: "live", started: ctx.now };
   if (old.state === "sent" && input.type === "close") return { ...item, state: "done" };
   if (old.state === "sent" && input.type === "follow") {
-    if (item.previous.length >= 20) invalid("Starta ett nytt uppdrag.");
+    if (item.previous.length >= 20) invalid("Start a new assignment.");
     const { previous, teamId, id, coach, analyst, revision, ...round } = item;
     return { id, teamId, coach, analyst, ...exercise(input), previous: [...previous, round], created: ctx.now,
       state: "assigned", events: [], note: "" };
@@ -87,7 +87,7 @@ function transition(ctx, old, input) {
       item.note = text(input.note, 400);
       break;
     case "send":
-      if (!last) invalid("Registrera minst en observation.");
+      if (!last) invalid("Record at least one observation.");
       item.summary = text(input.summary, 600);
       item.playlist = playlist(input.playlist);
       item.state = "sent";

@@ -7,7 +7,7 @@ import { explicitWorkspaceLevel, normalizePeople, normalizeRules, personalLevel 
 
 const ownerPreviewWorkspaces = new Set(platformSidebarMoreOrder);
 const skunks = Object.freeze({
-  id: "skunks", kind: "skunks", title: "Skunks", meta: "Training observations", status: "",
+  id: "skunks", kind: "skunks", title: "Skunk Room", meta: "Training observations", status: "",
 });
 // Nutrition has a server-verified assignment, independent of shared hub roles.
 const nutritionWorkspace = Object.freeze({

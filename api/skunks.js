@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
       const maxBytes = 8192;
       const body = req.body && typeof req.body === "object" ? req.body : await parseJsonBody(req, { maxBytes });
       if (!body || typeof body.type !== "string" || Buffer.byteLength(JSON.stringify(body)) > maxBytes)
-        return fail(400, "Ogiltigt uppdrag.");
+        return fail(400, "Invalid assignment.");
       return success({ item: await save(ctx, body) });
     }
     if (query.has("setup")) {
@@ -41,6 +41,6 @@ module.exports = async (req, res) => {
     return success({ canAssign: canAssign(ctx), today: ctx.date, items: await list(ctx) });
   } catch (error) {
     if (error instanceof BriefError) return fail(error.status, error.message);
-    return fail(503, "Skunks kunde inte bekräfta uppgifterna. Kontrollera anslutningen och försök igen.");
+    return fail(503, "Skunk Room could not confirm the update. Check your connection and try again.");
   }
 };

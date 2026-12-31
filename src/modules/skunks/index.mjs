@@ -1,13 +1,14 @@
-import { view } from "./view.mjs";
+import { view, shell, tabs, sectionOf } from "./view.mjs";
 
 const open = x => !["done","cancelled"].includes(x.state);
 const stamp = items => items.map(x => x.id + "/" + x.revision).join("|");
 export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }) {
-  const vm = { actorId, items: [], id: "", mode: "show", draft: {}, staff: [], blocks: [], asAnalyst: false };
+  const vm = { actorId, tab: "assignments", items: [], id: "", mode: "show", draft: {}, staff: [], blocks: [], asAnalyst: false };
   let busy = false, reading = false, generation = 0, videoURL, offline = false;
-  root.innerHTML = '<section class="sk-app"><div class="sk-panel" aria-busy="true">Hämtar uppdrag…</div><div role="alert" hidden></div></section>';
+  root.innerHTML = shell();
+  const nav = root.querySelector(".sk-tabs");
   const panel = root.querySelector(".sk-panel");
-  const alert = root.querySelector('[role="alert"]');
+  const alert = root.querySelector('.sk-app [role="alert"]');
   const item = () => vm.items.find(x => x.id === vm.id);
   function clearVideo() {
     if (videoURL) URL.revokeObjectURL(videoURL);
@@ -16,6 +17,8 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
   function draw() {
     if (!isCurrent()) return;
     clearVideo();
+    const navigation = tabs(vm);
+    if (nav.innerHTML !== navigation) nav.innerHTML = navigation;
     panel.innerHTML = view(vm);
     panel.setAttribute("aria-busy", "false");
   }
@@ -24,14 +27,14 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
     alert.hidden = !message;
     if (retry) {
       const button = document.createElement("button");
-      button.textContent = "Hämta igen";
+      button.textContent = "Reload";
       button.dataset.do = "refresh";
       alert.append(button);
     }
   }
   async function request(params = {}, body) {
     const token = await getAuthToken();
-    if (!token || !isCurrent()) throw new Error("Logga in igen.");
+    if (!token || !isCurrent()) throw new Error("Sign in again.");
     const url = "/api/skunks?" + new URLSearchParams({ teamId, actorId, ...params });
     const response = await fetch(url, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(18000)]), cache: "no-store", redirect: "error",
@@ -39,7 +42,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
       method: body ? "POST" : "GET", body: body && JSON.stringify(body),
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data?.ok) throw Object.assign(new Error(data?.reason || "Kunde inte hämta uppdraget."), { status: response.status });
+    if (!response.ok || !data?.ok) throw Object.assign(new Error(data?.reason || "Could not load the assignment."), { status: response.status });
     return data;
   }
   function failure(error) {
@@ -47,33 +50,43 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
     if ([401,403].includes(error.status)) {
       clearVideo();
       vm.items = [];
-      panel.textContent = "Skunks är inte tillgängligt.";
+      nav.replaceChildren();
+      panel.textContent = "Skunk Room is unavailable.";
     }
-    warn(error.status ? error.message : "Kunde inte visa senaste resultatet. Hämta igen innan du fortsätter.", true);
+    warn(error.status ? error.message : "Could not confirm the latest result. Reload before continuing.", true);
   }
   async function refresh(force = false) {
-    if (!isCurrent() || busy || reading || (!force && (document.hidden || vm.mode !== "show"))) return;
+    const idleEditor = vm.mode === "create" && !vm.id && vm.tab === "assignments";
+    if (!isCurrent() || busy || reading || (!force && (document.hidden || (vm.mode !== "show" && !idleEditor)))) return;
     reading = true;
     const version = generation;
     try {
       const data = await request();
       if (!isCurrent() || generation !== version) return;
       const items = data.items.sort((a,b) => Number(open(b))-Number(open(a)));
+      if (!force && idleEditor && (panel.querySelector("form[data-changed], form :focus") ||
+        !items.some(x => sectionOf(x) === vm.tab))) return;
       const selected = items.find(x => x.id === vm.id);
       const changed = force || stamp(items) !== stamp(vm.items) || vm.canAssign !== data.canAssign;
       if (offline || force) warn("");
       offline = false;
       if (!changed) return;
+      const initial = vm.canAssign === undefined;
       if (!selected || force) {
         vm.mode = "show";
         vm.draft = {};
         if (!selected) {
-          vm.id = items[0]?.id || "";
+          vm.id = vm.tab === "history" ? "" : items.find(x => sectionOf(x) === vm.tab)?.id || "";
           vm.asAnalyst = false;
         }
       }
       const stable = selected && selected.revision === item()?.revision;
       Object.assign(vm, { items, canAssign: data.canAssign, today: data.today });
+      if (initial && !vm.id && vm.canAssign) {
+        draw();
+        return await setup("create", false, null, version);
+      }
+      if (selected && !open(selected)) vm.tab = "history";
       // A different assignment arriving must not interrupt reviewing a local video or typing a note.
       if (!force && stable && (videoURL || panel.querySelector("textarea:focus"))) {
         const picker = panel.querySelector('[name="pick"]');
@@ -90,16 +103,16 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
       }
     } finally { reading = false; }
   }
-  async function setup(mode, test = false, fields) {
+  async function setup(mode, test = vm.tab === "practice", fields, version = generation) {
     const old = item();
     const base = mode === "follow" ? { ...old, question: "", time: "", date: vm.today } : {
       analystId: test ? actorId : "", date: vm.today,
-      ...(test ? { exercise: "Build With GK", question: "Spelar vi förbi första pressen via sexan?",
-        criterion: "Vid varje uppspel: ja om vi når sexan bakom första pressen." } : {}),
+      ...(test ? { exercise: "Build With GK", question: "Can we play through the first press using our No. 6?",
+        criterion: "Count a yes when our No. 6 receives beyond the first line of pressure." } : {}),
     };
     const draft = fields || { ...base, uid: crypto.randomUUID() };
-    const data = await request({ setup: "1", date: draft.date });
-    if (!isCurrent()) return;
+    const data = test ? { blocks: [], staff: [] } : await request({ setup: "1", date: draft.date });
+    if (!isCurrent() || version !== generation) return;
     const block = !test && mode === "create" && data.blocks[0];
     if (block) Object.assign(draft, { exercise: block.title, time: block.time, block: "0" });
     else draft.block = "";
@@ -115,6 +128,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
     if (command.type === "send") vm.asAnalyst = false;
     vm.items = [saved, ...vm.items.filter(x => x.id !== saved.id)];
     vm.id = saved.id;
+    vm.tab = sectionOf(saved);
     vm.mode = "show";
     const writingNote = panel.querySelector('details[open] textarea[name="note"]') && command.type !== "note";
     vm.draft = writingNote ? { note: vm.draft.note } : {};
@@ -139,30 +153,46 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
       panel.setAttribute("aria-busy","false");
       if (reload) {
         await refresh(true);
-        if (isCurrent()) warn("En annan enhet har sparat. Kontrollera resultatet innan du fortsätter.");
+        if (isCurrent()) warn("Another device saved a change. Check the result before continuing.");
       }
     }
   }
   function review(action) {
     const video = panel.querySelector("video");
     const offset = panel.querySelector('[name="offset"]').value;
-    if (!/^\d{1,2}:[0-5]\d:[0-5]\d$/.test(offset)) return warn("Ange videotid som 00:00:00.");
+    if (!/^\d{1,2}:[0-5]\d:[0-5]\d$/.test(offset)) return warn("Enter a video time as hh:mm:ss.");
     const at = offset.split(":").reduce((n,v) => n*60 + Number(v), 0) + Number(action.dataset.at);
-    if (!video.duration || at >= video.duration) return warn("Markeringen ligger utanför videon. Kontrollera starttiden.");
+    if (!video.duration || at >= video.duration) return warn("This marker is outside the video. Check the start time.");
     warn("");
     video.currentTime = Math.max(0, at - 5);
     video.scrollIntoView({ block: "nearest" });
-    video.play().catch(() => warn("Videon kunde inte spelas upp."));
+    video.play().catch(() => warn("Could not play this video."));
   }
   root.addEventListener("click", event => {
     const button = event.target.closest("[data-do]");
-    if (!button || busy || !isCurrent()) return;
+    if (!button || (!panel.contains(button) && !nav.contains(button)) || busy || !isCurrent()) return;
     const type = button.dataset.do;
+    if (type === "tab" && button.dataset.tab === vm.tab && vm.tab !== "history" && vm.mode === "show") return;
+    if (type === "tab" && panel.querySelector("form[data-changed]") && !confirm("Discard your unsaved changes?")) return;
     if (type === "refresh") return refresh(true);
     if (type === "seek") return review(button);
-    if (type === "cancel" && !confirm("Avbryt uppdraget för er båda?")) return;
+    if (type === "cancel" && !confirm("Cancel this assignment?")) return;
     run(async () => {
-      if (["test","new"].includes(type)) return setup("create", type === "test");
+      if (type === "tab") {
+        const tab = button.dataset.tab;
+        const next = tab === "history" ? null : vm.items.find(x => sectionOf(x) === tab);
+        Object.assign(vm, { tab, id: next?.id || "", mode: "show", asAnalyst: false, draft: {} });
+        draw();
+        if (tab !== "history" && !next && vm.canAssign) await setup("create");
+        return;
+      }
+      if (type === "open") {
+        vm.id = button.dataset.id;
+        vm.asAnalyst = false;
+        draw();
+        return;
+      }
+      if (type === "new") return setup("create");
       if (type === "follow") return setup(type);
       if (["coach","analyst"].includes(type)) vm.asAnalyst = type === "analyst";
       else if (type === "finish") vm.mode = "finish";
@@ -174,6 +204,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
     });
   }, { signal });
   root.addEventListener("input", event => {
+    if (event.target.form) event.target.form.dataset.changed = "true";
     if (event.target.name === "note") vm.draft.note = event.target.value;
   }, { signal });
   root.addEventListener("change", event => {
@@ -183,7 +214,7 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
       clearVideo();
       const video = panel.querySelector("video");
       video.src = videoURL = URL.createObjectURL(files[0]);
-      video.onerror = () => warn("Videoformatet stöds inte.");
+      video.onerror = () => warn("This video format is not supported.");
       panel.querySelector("[data-review]").hidden = false;
       panel.querySelectorAll('[data-do="seek"]').forEach(b => { b.hidden = false; });
     }
@@ -193,8 +224,6 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
       warn("");
       draw();
     }
-    if (name === "analystId") form.querySelector('[type="submit"]').textContent =
-      value === actorId ? "Starta privat test" : "Skicka uppdrag";
     if (name === "block") {
       const block = vm.blocks[value];
       form.elements.exercise.closest("label").hidden = Boolean(block);
@@ -204,7 +233,9 @@ export function mount({ root, actorId, teamId, getAuthToken, isCurrent, signal }
     if (name === "date" && value) {
       const fields = { ...vm.draft, ...Object.fromEntries(new FormData(form)) };
       if (fields.block) Object.assign(fields, { exercise: "", block: "", time: "" });
-      run(() => setup(vm.mode, false, fields).catch(error => {
+      run(() => setup(vm.mode, vm.tab === "practice", fields).then(() => {
+        panel.querySelector("form").dataset.changed = "true";
+      }).catch(error => {
         form.elements.date.value = vm.draft.date;
         throw error;
       }));

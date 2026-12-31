@@ -99,7 +99,7 @@ async function save(ctx, input, write = writeAppStateRecord, recipients = people
   delete next.revision;
   const record = { organizationId, key: key(ctx, next.id), moduleId: "skunks", mergePolicy: "skunks-v1",
     updatedBy: ctx.actor.id, revision: previous + 1, value: JSON.stringify(next) };
-  if (Buffer.byteLength(record.value) > 256000) throw new BriefError(400, "Starta ett nytt uppdrag.");
+  if (Buffer.byteLength(record.value) > 256000) throw new BriefError(400, "Start a new assignment.");
   const { ok, entry, status } = await write(record, previous);
   if (status === 409) conflict();
   if (!ok || entry?.key !== record.key || entry.organizationId !== organizationId ||

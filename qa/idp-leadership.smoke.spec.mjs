@@ -13,7 +13,8 @@ async function board(page, { allowed = true, role = "performance", failOnce = fa
     description: "Recognize a teammate’s recovery run.", reflectionPrompt: "How did the team respond?",
     shared: true, latestReflection: { id: thread.id, hasCoachReply: false },
     nextReflection: { id: followUp.id, hasCoachReply: false, staffSeenAt: followUp.staffSeenAt }, needsReplyCount: 2 };
-  const main = { ...goal, id: "main", title: "Lead the warm-up", latestReflection: null, nextReflection: null, needsReplyCount: 0, isMain: true };
+  const main = { ...goal, id: "main", title: "Lead the warm-up", reflectionPrompt: null,
+    latestReflection: null, nextReflection: null, needsReplyCount: 0, isMain: true };
   const players = [
     { profile: { playerName: "Example One", playerId: "p1" }, leadershipGoals: [main, goal] },
     { profile: { playerName: "Example Two", playerId: "p2" }, leadershipGoals: [] },
@@ -167,6 +168,11 @@ for (const role of ["performance", "coach"]) {
     await first.getByText("Finish challenge").click();
     await page.getByRole("dialog").getByRole("button", { name: "Finish challenge" }).click();
     await expect(first.getByLabel("Challenges and history")).toHaveValue("main");
+    const defaultQuestion = "What did you do, and how did your teammate respond?";
+    await expect(first.locator(".idp-leader-task")).toContainText(defaultQuestion);
+    await first.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(first.getByLabel("Reflection question")).toHaveValue(defaultQuestion);
+    await first.getByRole("button", { name: "Cancel", exact: true }).click();
     expect(updates.find(update => update.action === "leadership-goal" && update.data.operation)?.data)
       .toEqual({ operation: "finish", playerId: "p1", id: "goal-1", rowVersion: 2, publishedRevision: 1 });
     await first.getByLabel("Challenges and history").selectOption("goal-1");

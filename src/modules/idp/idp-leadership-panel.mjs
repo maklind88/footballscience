@@ -54,6 +54,10 @@ function editor(goal, draft, changed) {
 }
 
 export function renderPanel({ goals, goal, editing, draft, changed }) {
+  // Older publications have no custom prompt. Show exactly what FS Player asks.
+  if (goal?.shared && !goal.reflectionPrompt?.trim()) {
+    goal = { ...goal, reflectionPrompt: "What did you do, and how did your teammate respond?" };
+  }
   const edit = !goal?.completed && (!goal?.shared || editing);
   const canFinish = goal?.shared && !goal.completed && !waitingReplies(goal);
   const choose = picker(goals, goal);

@@ -1,3 +1,4 @@
+import { icon, pitch } from "./day-identity.mjs";
 import { createListener } from "./listening.mjs";
 import { meetingConflict, sameFocus } from "./process.mjs";
 import { readPriorities } from "./priorities.mjs";
@@ -7,7 +8,9 @@ import { avatar, button, displayDate, e, unique } from "./ui.mjs";
 function identity(row, meeting) {
   const focus = row.plan.areas.find(a => a.id === meeting.areaId);
   return `<div class="sd-person">${avatar(row.staff)}
-    <div><strong>${e(row.staff.name)}</strong><small>${e(focus?.name || "General development")} · ${displayDate(meeting.date)}</small></div></div>`;
+    <div><strong>${e(row.staff.name)}</strong>
+      <small>${e(focus?.name || "General development")}<span> · </span><time>${displayDate(meeting.date)}</time></small>
+    </div></div>`;
 }
 
 function lastTimePanel(lastTime, staff) {
@@ -35,16 +38,18 @@ function conversation(model, row, meeting) {
   const agreements = unique([...lines,
     ...row.open.filter(c => !c.meetingId && sameFocus(c, meeting)).map(c => c.action)]);
   return `<div class="sd-line sd-live-header"><div id="sd-live-title">${identity(row, meeting)}</div>
-    <button type="button" class="quiet" data-action="pauseConversation">Pause</button></div>
+    <button type="button" data-action="pauseConversation">${icon("pause")}Pause</button></div>
     ${lastTimePanel(lastTime, staff)}
-    <div aria-live="polite" aria-atomic="true">
-      <div class="sd-line sd-progress-line"><span data-question-count></span><span data-progress aria-hidden="true"></span></div>
-      <h2 class="sd-live-question"></h2>
-    </div>
-    <div class="sd-line sd-stepper">
-      <button type="button" class="quiet" data-mode="previous"><span aria-hidden="true">‹</span> Previous</button>
-      <button type="button" class="primary" data-advance data-mode="next">
-        <span>Next question</span><span aria-hidden="true">→</span></button>
+    <div class="sd-prompt">
+      ${pitch}
+      <div aria-live="polite" aria-atomic="true">
+        <div class="sd-progress-line"><span data-question-count></span><span data-progress aria-hidden="true"></span></div>
+        <h2 class="sd-live-question"></h2>
+      </div>
+      <div class="sd-line sd-stepper">
+        <button type="button" class="quiet" data-mode="previous">${icon("arrow")}Previous</button>
+        <button type="button" class="primary" data-advance data-mode="next">Next question${icon("arrow")}</button>
+      </div>
     </div>
     ${agreements.length ? `<details class="sd-agreements"><summary>Previous agreements</summary>
       ${agreements.map(a => `<p${shown.has(a) ? " data-last-line" : ""}>${e(a)}</p>`).join("")}</details>` : ""}`;

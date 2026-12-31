@@ -9,13 +9,24 @@
   max-height: calc(100dvh - 1.2rem);
   box-shadow: none;
 }
-.sdp dialog.sd-in-session .sd-fields {
+/* The question stays put as the microphone, player and notes change height. */
+.sdp dialog.sd-in-session {
+  --conversation-inset: clamp(1rem, 4vw, 2rem);
+  /* Expanding the transcript must not move Remove audio under the pointer. */
+  --session-top: max(.6rem, 50dvh - 22rem);
+  margin-block: var(--session-top) auto;
+  max-height: calc(100dvh - var(--session-top) - .6rem);
+  width: min(50rem, calc(100% - 1.2rem));
+  background: var(--sd-paper);
+  box-shadow: 0 12px 42px rgb(18 47 68 / 7%);
+  scroll-padding-bottom: 5rem;
+}
+.sdp dialog.sd-in-session form .sd-fields {
   display: flex;
   flex-direction: column;
   min-height: min(40rem, calc(100dvh - 1.5rem));
-  padding: var(--conversation-inset);
+  padding: 0 var(--conversation-inset);
 }
-.sdp .sd-in-session [data-live-view] { flex: 1; }
 .sdp dialog:is(.sd-in-session, .sd-closing) .sd-person {
   line-height: 1.3;
   gap: .65rem;
@@ -32,46 +43,56 @@
   color: var(--sd-on-primary);
   padding-inline: 1rem;
 }
-.sdp .sd-in-session .sd-live-header { flex-wrap: nowrap; }
-.sdp .sd-live-header button { flex-shrink: 0; }
-.sdp .sd-live-header .sd-person small { margin-top: .1rem; }
-.sdp .sd-progress-line {
-  margin-block: clamp(1rem, 4dvh, 1.9rem) 1rem;
-  font-size: .71rem;
-  font-weight: 700;
-  color: var(--sd-accent);
-  letter-spacing: .12em;
-  text-transform: uppercase;
+.sdp .sd-in-session .sd-live-header {
+  flex-wrap: nowrap; padding-block: 1.1rem;
 }
-.sdp [data-progress] { display: flex; gap: .4rem; }
+.sdp dialog.sd-in-session .sd-live-header .sd-avatar { width: 3rem; height: 3rem; font-size: 1rem; }
+.sdp .sd-live-header .sd-person strong { font-size: 1.12rem; }
+.sdp .sd-live-header .sd-person small { margin-top: .15rem; text-wrap: pretty; }
+.sdp .sd-in-session :is(.sd-live-header, .sd-stepper) button {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+}
+.sdp .sd-live-header button { color: var(--sd-muted); }
+.sdp .sd-live-header button .sd-icon { width: 1rem; }
+.sdp .sd-prompt {
+  position: relative;
+  isolation: isolate;
+  margin-inline: calc(-1 * var(--conversation-inset));
+  padding: clamp(1.25rem, 3.5dvh, 2rem) var(--conversation-inset) 1.35rem;
+  background: var(--sd-mint);
+}
+.sdp .sd-prompt .sd-pitch {
+  right: 0; top: 0; height: 100%; max-width: none; width: 42%; opacity: .32;
+  mask-image: linear-gradient(to left, black, transparent 92%);
+}
+.sdp .sd-progress-line, .sdp [data-progress] { display: flex; align-items: center; gap: .8rem; }
+.sdp .sd-progress-line {
+  font-size: .84rem; font-weight: 650; color: var(--sd-accent);
+}
+.sdp [data-progress] { gap: .28rem; }
 .sdp [data-progress] i {
-  width: 1.5rem;
+  width: 1.36rem;
   height: .25rem;
   border-radius: .25rem;
-  background: var(--sd-border);
+  background: color-mix(in srgb, var(--sd-accent) 18%, transparent);
 }
 .sdp [data-progress] i.reached { background: var(--sd-accent); }
 .sdp dialog.sd-in-session .sd-live-question {
-  font-size: clamp(1.62rem, 4vw, 2.38rem);
-  letter-spacing: -.045em;
-  font-weight: 680;
+  font-size: clamp(1.58rem, 4vw, 2.22rem);
+  letter-spacing: -.04em;
+  font-weight: 660;
   line-height: 1.2;
   text-wrap: balance;
-  min-height: 2.4em;
+  max-width: 33ch;
+  margin-block: .75rem 1.25rem;
   white-space: pre-line;
 }
-.sdp .sd-in-session .sd-stepper {
-  margin-block: 1.2rem;
-  gap: .3rem;
-}
-.sdp .sd-stepper button:disabled { cursor: default; text-decoration: none; }
-.sdp .sd-stepper button span, .sdp .sd-close-heading button span {
-  font-size: 1.3em;
-  line-height: 1;
-  margin-inline: .22rem;
-}
+.sdp .sd-in-session .sd-stepper { gap: .5rem; flex-wrap: nowrap; }
+.sdp .sd-stepper [data-mode="previous"] svg { transform: rotate(180deg); }
+.sdp .sd-stepper button:disabled { cursor: default; text-decoration: none; color: var(--sd-muted); opacity: .65; }
+.sdp .sd-close-heading button span { font-size: 1.3em; line-height: 1; margin-inline: .22rem; }
 .sdp .sd-last-time {
-  display: grid; gap: .5rem; margin-top: 1.2rem; padding: .9rem 1rem; border-radius: .85rem;
+  display: grid; gap: .5rem; margin-bottom: 1rem; padding: .9rem 1rem; border-radius: .85rem;
   background: var(--sd-soft); font-size: .93rem; line-height: 1.4;
 }
 .sdp .sd-last-time h3 { font-size: .94rem; letter-spacing: -.015em; }
@@ -81,7 +102,7 @@
 .sdp .sd-past-step > div { max-height: 7rem; overflow: auto; }
 .sdp .sd-past-step > span { flex-shrink: 0; }
 .sdp .sd-in-session .sd-agreements {
-  margin-block: -.25rem 1rem;
+  margin-block: .7rem 0;
   padding: 0 .85rem;
   font-size: .86rem;
 }
@@ -91,25 +112,37 @@
   color: var(--sd-ink);
   gap: .43rem;
 }
+.sdp dialog.sd-in-session label:has([name="notes"]) {
+  flex: 1;
+  grid-template-rows: auto 1fr;
+  margin-top: 1rem;
+  font-size: .88rem;
+  font-weight: 600;
+}
 .sdp .sd-in-session textarea[name="notes"] {
-  min-height: 6.12rem;
+  min-height: 4.8rem;
+  align-self: stretch;
   font-size: 1rem;
   padding: .72rem;
 }
+@supports (field-sizing: content) {
+  .sdp .sd-in-session textarea[name="notes"] {
+    field-sizing: content; max-height: 14rem; resize: none;
+  }
+}
 .sdp .sd-in-session [data-live-actions] {
   border-top: 1px solid var(--sd-border);
-  margin-top: 1.15rem;
-  padding-top: 1rem;
+  margin-top: 1.1rem;
+  padding-block: 1rem;
   position: sticky;
   bottom: 0;
   z-index: 1;
   background: var(--sd-paper);
 }
-.sdp dialog.sd-in-session .sd-stepper [data-advance] {
-  width: min(12rem, 56%);
-  padding-inline: .25rem;
-}
-.sdp .sd-in-session [data-advance] [aria-hidden] { margin-inline-start: .55rem; }
+.sdp .sd-in-session [data-live-actions] [data-mode="back"] { color: var(--sd-muted); }
+.sdp .sd-in-session [data-live-view][data-listening] { margin-bottom: auto; }
+.sdp dialog.sd-in-session .sd-stepper [data-advance] { width: min(11rem, 58%); padding-inline: .5rem; }
+.sdp dialog.sd-in-session .sd-stepper [data-advance].quiet { background: var(--sd-paper); }
 .sdp .sd-in-session [data-live-actions] [data-finish] { width: 12rem; }
 
 .sdp dialog.sd-closing { width: min(37rem, calc(100% - 1.2rem)); }
@@ -161,33 +194,61 @@
 .sdp dialog.sd-closing footer [name="finish"] { width: 100%; }
 
 @media (max-width: 31rem) {
-  .sdp .sd-in-session [data-live-actions] { flex-direction: column-reverse; gap: .25rem; padding-top: .9rem; }
+  .sdp .sd-in-session .sd-live-header { padding-block: .85rem; }
+  .sdp .sd-live-header small span { display: none; }
+  .sdp .sd-live-header time { display: block; }
+  .sdp .sd-in-session .sd-prompt { padding-block: 1.35rem; }
+  .sdp dialog.sd-in-session .sd-live-header .sd-avatar { width: 2.5rem; height: 2.5rem; }
+  .sdp .sd-in-session .sd-live-header button { padding-inline: .55rem; gap: .35rem; }
+  .sdp .sd-in-session .sd-prompt .sd-pitch { opacity: .18; }
+  .sdp .sd-in-session .sd-stepper button { gap: .32rem; }
+  .sdp .sd-in-session [data-live-actions] { gap: .25rem; flex-wrap: nowrap; padding-block: .75rem; }
+  .sdp .sd-in-session [data-live-actions] button { padding-inline: .3rem; }
+  .sdp .sd-in-session [data-live-actions] [data-finish] { flex: none; width: 53%; }
+}
+@media (max-width: 23rem) {
+  .sdp .sd-in-session [data-live-actions] { flex-direction: column-reverse; }
   .sdp .sd-in-session [data-live-actions] :is(button, [data-finish]) { width: 100%; }
-  .sdp .sd-in-session .sd-stepper { margin-block: .95rem; flex-wrap: nowrap; }
-  .sdp .sd-in-session .sd-stepper button { padding-inline: .4rem; }
+  .sdp .sd-in-session .sd-stepper .sd-icon { display: none; }
 }
 
 /* Keep setup and the temporary transcript out of the main conversation until requested. */
-.sdp .sd-listening { margin: 0 0 .72rem; }
+.sdp .sd-listening { margin-top: 1.25rem; }
+.sdp .sd-listening .sd-audio-privacy, .sdp .sd-listening [data-transcript-toggle] {
+  display: inline-flex; align-items: center; gap: .4rem; margin-left: auto;
+}
+.sdp .sd-listening .sd-audio-privacy svg { width: 1rem; }
+.sdp .sd-listening:has(:is(.sr-speech-info, [data-consent], [data-transcript-toggle], .sr-clip):not([hidden])) .sd-audio-privacy,
+.sdp .sd-listening[data-active] :is([data-transcript-toggle], #sd-transcript) { display: none; }
+.sdp .sd-listening [data-transcript-toggle][aria-expanded=true] svg { transform: rotate(180deg); }
+.sdp .sd-listening #sd-transcript { margin-top: .7rem; }
+.sdp .sd-listening #sd-transcript small { margin-top: .4rem; }
+.sdp .sd-listening #sd-transcript textarea {
+  display: block; font-size: 1rem; min-height: 4.8rem; max-height: 14rem; field-sizing: content;
+}
 .sdp .sd-listening .sd-line { gap: .45rem .8rem; justify-content: start; }
 .sdp .sd-listening button[data-dictate] {
   display: inline-flex; align-items: center; gap: .45rem; color: var(--sd-accent);
   background: var(--sd-mint); border: 0; padding: .5rem .8rem;
 }
-.sdp .sd-listening[data-active] { margin: 0; }
 .sdp .sd-listening[data-active] .sd-line {
   padding: .15rem .65rem; gap: .5rem; border-radius: .75rem; background: var(--sd-mint);
 }
 .sdp .sd-listening :is(.sr-speech-info, .sr-clip) {
-  display: flex; align-items: center; gap: .4rem .65rem; flex-wrap: wrap; width: 100%;
+  display: flex; align-items: center; gap: .4rem .65rem; flex-wrap: wrap;
 }
-.sdp .sd-listening .sr-speech-info small { flex: 1 1 12rem; }
+.sdp .sd-listening .sr-speech-info { flex: 1 1 10rem; }
+.sdp .sd-listening .sr-speech-info small { flex: 1 1 9rem; }
 .sdp .sd-listening .sr-clip { margin-top: .55rem; }
-.sdp .sd-listening .sr-clip audio { flex: 1 1 13rem; width: 100%; height: 2.6rem; }
-.sdp .sd-listening .sr-clip button { border: 0; background: transparent; color: var(--sd-accent); }
+.sdp .sd-listening .sr-clip audio { flex: 1 1 12rem; width: 100%; height: 2.6rem; }
+.sdp .sd-listening .sr-clip button { border: 0; background: transparent; color: var(--sd-muted); padding-inline: .3rem; }
+.sdp .sd-listening .sr-clip [data-speech-clear] {
+  display: inline-flex; justify-content: center; align-items: center; gap: .35rem; min-width: 2.75rem;
+}
+.sdp .sd-listening .sr-clip [data-speech-clear]:hover { color: var(--fs-danger, #a7231a); }
 .sdp .sd-listening[data-active] .sr-clip { display: none; }
 .sdp .sd-listening[data-active] .sr-speech-info {
-  order: -1; width: auto; font-weight: 650;
+  flex: 1 1 6rem; font-weight: 650;
 }
 .sdp .sd-listening[data-active] [role=status] { font-size: .86rem; color: var(--sd-accent); }
 .sdp .sd-listening[data-active] [role=status]::before {
@@ -212,10 +273,22 @@
   margin: 0; max-height: 4.5em; line-height: 1.5; overflow: auto;
   overflow-wrap: anywhere; white-space: pre-line; color: var(--sd-ink);
 }
-.sdp .sd-listening[data-active] details { display: none; }
+@media (max-width: 33rem) {
+  .sdp .sd-listening { margin-top: .95rem; }
+  .sdp .sd-listening .sd-line { gap: .4rem .55rem; }
+  .sdp .sd-listening .sr-speech-info { flex-basis: 6.5rem; }
+  .sdp .sd-listening .sr-clip [data-speech-clear] span { display: none; }
+  .sdp .sd-listening .sr-clip { gap: .25rem .5rem; }
+  .sdp .sd-listening .sr-clip select { width: 100%; }
+  .sdp .sd-listening .sr-clip button { padding-inline: .15rem; }
+  .sdp .sd-listening:has([data-speech-setup]:not([hidden])) .sr-speech-info { order: 1; flex-basis: 100%; }
+}
 .sdp dialog.sd-in-session [data-live-actions] [data-finish].quiet { color: var(--sd-ink); border: 1px solid var(--sd-border); }
 @media (max-width: 23rem) {
+  .sdp .sd-listening .sr-speech-info { order: 1; flex-basis: 100%; }
   .sdp .sd-listening[data-active] .sd-line { padding-inline: .35rem; gap: .25rem; }
+  .sdp .sd-listening[data-active] .sr-speech-info { flex-basis: 100%; padding-inline: .4rem; }
+  .sdp .sd-listening .sd-audio-privacy { flex: 1; }
   .sdp .sd-listening[data-active] [data-note-toggle] svg { display: none; }
 }
 .sdp .sd-listening[data-active] button[data-dictate] svg { display: none; }
@@ -231,8 +304,7 @@
 .sdp .sd-listening [data-agree], .sdp .sd-listening [data-speech-setup] {
   background: var(--sd-primary); color: var(--sd-on-primary);
 }
-.sdp .sd-listening details { margin-top: .5rem; }
-.sdp .sd-listening summary, .sdp .sd-review-source summary, .sdp [data-manual-steps] summary {
+.sdp .sd-review-source summary, .sdp [data-manual-steps] summary {
   color: var(--sd-accent); font-size: .86rem;
 }
 

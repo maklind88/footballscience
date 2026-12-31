@@ -304,7 +304,7 @@ test("Listening keeps notes out of the way and preserves a manual note between q
 });
 
 for (const width of [390, 1280]) {
-  test("Recording keeps Next and Finish in place at " + width + "px", async ({page}) => {
+  test("Recording keeps Next and Finish in place through playback at " + width + "px", async ({page}) => {
     await page.setViewportSize({width, height: width === 390 ? 844 : 800});
     async function measure(dialog) {
       const positions = [];
@@ -317,10 +317,40 @@ for (const width of [390, 1280]) {
       return positions;
     }
     let before;
-    const {dialog, click} = await listening(page, async d => { before = await measure(d); });
-    const after = await measure(dialog);
-    for (const [i, value] of after.entries()) expect(Math.abs(value - before[i]), JSON.stringify({before, after})).toBeLessThan(3);
-    await expect(dialog.locator("button.primary:visible")).toHaveCount(1);
+    const {dialog, click, say, field, privacy, writes} = await listening(page, async d => { before = await measure(d); });
+    async function stable() {
+      const after = await measure(dialog);
+      for (const [i, value] of after.entries()) expect(Math.abs(value - before[i]), JSON.stringify({before, after})).toBeLessThan(3);
+      await expect(dialog.locator("button.primary:visible")).toHaveCount(1);
+      expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await stable();
+    await say(spoken);
+    await dialog.locator("[data-dictate]").click();
+    const transcript = dialog.getByLabel("Temporary transcript");
+    const toggle = dialog.getByRole("button", {name: "Transcript", exact: true});
+    await expect(transcript).toHaveValue(spoken);
+    await expect(transcript).toBeHidden();
+    await stable();
+    for (const control of [toggle, dialog.getByLabel("Temporary recording"),
+      dialog.getByRole("button", {name: "Remove audio"}), field("notes")]) {
+      await expect(control).toBeInViewport({ratio:.98});
+    }
+    const buttonY = (await toggle.boundingBox()).y;
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(transcript).toBeEditable();
+    // Growing the dialog must not put the destructive audio control under a second click.
+    expect(Math.abs((await toggle.boundingBox()).y - buttonY)).toBeLessThan(3);
+    await transcript.fill(answer);
+    await toggle.click();
+    await expect(transcript).toBeHidden();
+    await click("Next question", dialog);
+    await toggle.click();
+    await expect(transcript).toHaveValue(answer);
+    await expect(field("notes")).toHaveValue("");
     await click("Pause", dialog);
+    expect(writes).toEqual([]);
+    await privacy();
   });
 }

@@ -1,6 +1,7 @@
 import { avatar, e } from "./ui.mjs";
 
 const icons = {
+  pause: '<rect x="5" y="4" width="4" height="16" rx="1"/><rect x="15" y="4" width="4" height="16" rx="1"/>',
   filters: '<path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
   summary: '<path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/>',
@@ -27,7 +28,7 @@ export function icon(name) {
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
 }
 
-const pitch = `<svg class="sd-pitch" aria-hidden="true" viewBox="0 0 250 155" fill="none" stroke="currentColor" stroke-width="1.2">
+export const pitch = `<svg class="sd-pitch" aria-hidden="true" viewBox="0 0 250 155" fill="none" stroke="currentColor" stroke-width="1.2">
   <g opacity=".33" transform="rotate(-17 153 99)">
     <path d="M12-38h187V200H12zM199 9h-69v128h69m0-94h-25v62h25m0-48h9v32h-9zM130 43q-30 30 0 60"/>
     <circle cx="151" cy="73" r="2" fill="currentColor"/><circle cx="12" cy="73" r="32"/>

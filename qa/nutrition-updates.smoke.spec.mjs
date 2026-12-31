@@ -119,11 +119,13 @@ test("Incomplete and behind responses keep the previous snapshot until a complet
   await expect(page.locator(".bubble")).toContainText("Can I change my snack?");
   expect(requests.writes).toBe(1);
   await page.getByRole("button", { name: "Meal Planner" }).click();
-  await expect(page.locator(".period")).toContainText("Dec 28");
+  await expect(page.locator(".period")).toHaveText("December 2026");
+  await expect(page.locator(".days.month [aria-pressed=true]")).toHaveAttribute("data-key", state.today);
 });
 
 test("The all-weeks inbox updates in place and clears unread only when the conversation opens", async ({ page }) => {
   const { state, requests, push, requestChange } = await setup(page);
+  await page.getByRole("button", { name: "Week", exact: true }).click();
   await page.getByRole("button", { name: "Inbox" }).click();
   await expect(page.locator(".ni-blank")).toContainText("No private messages yet.");
   requestChange();

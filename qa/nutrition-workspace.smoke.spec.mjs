@@ -128,9 +128,8 @@ test("Private profiles and repeated meals require deliberate review, sharing and
 test("Nutrition staff calendar separates ordering and sharing, reviews edits and preserves saved menus", async ({ page }) => {
   const { pane, state, click, field, b } = await setup(page);
   await expect(pane.locator(".menurow")).toHaveCount(0);
-  await expect(b("Week")).toHaveAttribute("aria-pressed", "true");
-  await click("Month");
   await expect(b("Month")).toHaveAttribute("aria-pressed", "true");
+  await expect(pane.locator(".period")).toHaveText("December 2026");
   await click("Next period");
   await expect(pane.locator(".period")).toHaveText("January 2027");
   await click("Today");
@@ -236,11 +235,11 @@ for (const width of [1440, 1024, 390]) {
   test("Nutrition staff populated week and month stay usable at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
     const { pane, state, click, b, field } = await setup(page, { populated: true, personal: true });
-    await expect(b("Week")).toHaveAttribute("aria-pressed", "true");
-    await inspectCalendar(page, pane, width, "week");
-    await click("Month");
+    await expect(b("Month")).toHaveAttribute("aria-pressed", "true");
     await inspectCalendar(page, pane, width, "month");
     await click("Week");
+    await expect(b("Week")).toHaveAttribute("aria-pressed", "true");
+    await inspectCalendar(page, pane, width, "week");
     const selectDay = iso => pane.locator('button.date[data-key="' + iso + '"]');
     await selectDay("2027-01-01").click();
     await expect(selectDay("2027-01-01")).toHaveAttribute("aria-pressed", "true");

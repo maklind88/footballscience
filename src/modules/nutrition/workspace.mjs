@@ -93,7 +93,7 @@ export function mountNutritionWorkspace(root, props) {
   const player = roster.find(p => record(data, p.id, today)?.live) || roster[0];
   const ui = {
     data, today, roster, schedule, date: today, player, tab: "calendar",
-    format: "week",
+    format: "month",
     edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
   };
   const replies = bindReplies({ on, ui, query, signal });

@@ -33,6 +33,8 @@ test("Planner carries the selected date across week, day, month and the shared t
   const field = name => pane.locator(`[name="${name}"]`);
   const inApp = pane.locator(".club-preview");
   const friday = "2027-01-01";
+  await expect(pane.locator(".days.month [aria-pressed=true]")).toHaveAttribute("data-key", state.today);
+  await click("Week");
   await click("Plan meals · Jan 1");
   await field("defaultVenue").fill("Hotel");
   await field("dish0").fill("Oats");

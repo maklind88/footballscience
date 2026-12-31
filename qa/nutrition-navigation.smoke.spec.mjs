@@ -72,7 +72,7 @@ test("An assigned staff member sees Nutrition in the primary menu after verifica
   await expect(entry.locator("svg circle")).toHaveCount(2);
   await entry.click();
   await expect(page.locator(pane + " #fs-nutrition-suite")).toBeVisible();
-  await expect(page.locator(pane + ' [aria-current="date"] b')).toHaveText("Thu 14");
+  await expect(page.locator(pane + ' .days.month [aria-current="date"]')).toHaveAttribute("data-key", "2027-01-14");
   await page.locator('#workspaceList > [data-open-workspace="home"]').click();
   await expect(page.locator(pane)).toBeEmpty();
   stats.rejectRead = true;

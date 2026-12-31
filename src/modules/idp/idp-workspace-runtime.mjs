@@ -1,6 +1,7 @@
 import { bindReloadView } from "../../core/workspace-reload-position.mjs";
 import { trainingState } from "./idp-training-controller.mjs";
 import { syncArchive } from "./idp-archive.mjs";
+import { syncLeadershipBoard } from "./idp-leadership-dialog.mjs";
 import { getDocument } from "./idp-view-helpers.mjs";
 import { syncIdpShareStatus } from "./idp-player-share-status.mjs";
 import { syncIdpClipDeliveries } from "./idp-clip-delivery-status.mjs";
@@ -270,6 +271,7 @@ function paint(activeRuntime = runtime) {
   void syncIdpPlayerFeedback(activeRuntime, canEdit);
   void syncConversation(activeRuntime, canEdit);
   if (previous?.root === root && previous.markup === markup) {
+    syncLeadershipBoard(activeRuntime, root);
     mountIdpBoardPreview(activeRuntime, root, retainedBoardPreview);
     void syncIdpShareStatus(activeRuntime);
     void syncIdpClipDeliveries(activeRuntime);
@@ -282,6 +284,7 @@ function paint(activeRuntime = runtime) {
     preserveSections: previous?.root === root && previous.uiSignature === uiSignature,
   });
   activeRuntime.lastPaint = { root, markup, uiSignature };
+  syncLeadershipBoard(activeRuntime, root);
   activeRuntime.clipPrincipleObserver?.disconnect();
   activeRuntime.clipPrincipleObserver = observeClipPrinciples(root);
   mountClipBankSelection(root, activeRuntime);

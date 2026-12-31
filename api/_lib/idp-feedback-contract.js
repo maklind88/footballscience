@@ -96,5 +96,11 @@ function projectFeedbackEntries(entries) {
   return entries.slice(0, 50).map(projectFeedbackEntry);
 }
 
+function leadershipThread(rows, goalId) {
+  return validId(goalId) && Array.isArray(rows) && rows.every(row => row?.leadership === true
+    && row.context?.kind === "goal" && row.context.goalId === goalId.toLowerCase());
+}
+
 module.exports = { feedbackMessage, maxFeedbackBytes, maxFeedbackCharacters, projectFeedbackEntries, projectFeedbackEntry,
+  validId, leadershipThread,
   feedbackSubmission, publication, projectReceipt };

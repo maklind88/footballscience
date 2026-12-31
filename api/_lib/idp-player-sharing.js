@@ -182,6 +182,11 @@ function projectSharingRecords(value, focusIds, kind) {
       if (coach) details.leadershipCoach = coach;
       if (creator && !creator.includes("@")) details.assignedBy = { name:creator };
       if (prompt) details.reflectionPrompt = prompt;
+      if (typeof item.completed === "boolean") details.completed = item.completed;
+      if (typeof item.isMain === "boolean") details.isMain = item.isMain;
+      if (typeof item.latestCoachReplyAt === "string" && Number.isFinite(Date.parse(item.latestCoachReplyAt))) {
+        details.latestCoachReplyAt = new Date(item.latestCoachReplyAt).toISOString();
+      }
     }
     return [{ ...card, ...details, ...projectPublicationReceipt(item), focusId: item.focusId }];
   });

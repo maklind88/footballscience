@@ -40,6 +40,27 @@ test("An IDP proposal only names an exact, active player from the coach's author
   }
 });
 
+test("Grant's Home action opens Needs reply and clears any prior squad search", async ({ page }) => {
+  const [row] = noticeRows({ role: "performance", notices: [{ kind: "leadership", count: 1, date:"2026-12-31", revision:"e".repeat(64) }] },
+    { getWorkspaces: () => [{id:"home"},{id:"idp"}], getPlayers: () => [] });
+  expect(row.title).toBe("1 player needs a reply");
+  await page.route("**/__leadership_link__", route => route.fulfill({ contentType: "text/html",
+    body: '<main data-workspace-view="idp"><button type="button" data-idp-overview-mode="leadership">Leadership</button></main>' }));
+  await page.goto("/__leadership_link__");
+  await page.evaluate(async notice => {
+    const { openNoticeDestination } = await import("/src/modules/home/home-notice-destinations.mjs");
+    const main = document.querySelector("main");
+    main.querySelector("button").onclick = () => setTimeout(() => {
+      main.innerHTML = '<input data-idp-search value="previous"><button type="button" data-idp-leadership-action="needs">Needs reply</button>';
+      main.querySelector("button").onclick = event => event.target.setAttribute("aria-pressed","true");
+    },0);
+    openNoticeDestination(notice, { doc:document, getActive:()=>"idp", getTeam:()=>({id:"team"}),
+      getUser:()=>({id:"head",role:"performance"}) });
+  },row);
+  await expect(page.getByRole("button",{ name:"Needs reply" })).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator("input")).toHaveValue("");
+});
+
 test("Home opens the feedback dialog only for an exact player and cancels stale requests", async ({ page }) => {
   await page.route("**/__notice_destinations__", route => route.fulfill({ contentType: "text/html", body: "<main></main>" }));
   await page.goto("/__notice_destinations__");

@@ -1,4 +1,4 @@
-const { projectFeedbackEntries, feedbackSubmission, projectReceipt } = require("./idp-feedback-contract.js");
+const { projectFeedbackEntries, feedbackSubmission, projectReceipt, validId, leadershipThread } = require("./idp-feedback-contract.js");
 const { isUuid } = require("./leaderboard-contract.js");
 const { callCheckinRpc } = require("./performance-checkins.js");
 const { resolvePerformanceTeam } = require("./performance-load-sources.js");
@@ -20,8 +20,11 @@ async function handleStaffPlayerFeedback({ actor, query, body }, {
   const playerId = playerIds[0]?.trim();
   const replying = query.get("action") === "player-feedback-reply";
   const statusOnly = query.get("action") === "player-feedback-status";
+  const goalId = query.get("goalId");
+  if (goalId !== null && (query.get("action") !== "player-feedback" || body !== undefined
+    || query.getAll("goalId").length !== 1 || !validId(goalId))) return fail(400, "Choose one Leadership challenge.");
   if (playerIds.length !== 1 || !playerId || playerId.length > 160 || playerId.includes("\0")
-    || [...query.keys()].some((key) => key !== "action" && key !== "playerId")
+    || [...query.keys()].some((key) => key !== "action" && key !== "playerId" && key !== "goalId")
     || query.getAll("action").length !== 1) {
     return fail(400, "Choose a single player.");
   }
@@ -66,8 +69,10 @@ async function handleStaffPlayerFeedback({ actor, query, body }, {
       if (typeof hasUnread !== "boolean") return fail(503, unavailable);
       return { status: 200, payload: { ok: true, hasUnread } };
     }
-    const rows = await rpc("read_staff_player_idp_feedback", scopeFields);
-    if (rows === null) return fail(403, accessRequired);
+    const rows = goalId
+      ? await rpc("read_staff_leadership_feedback", { ...scopeFields, p_goal_id: goalId })
+      : await rpc("read_staff_player_idp_feedback", scopeFields);
+    if (rows === null || (goalId && !leadershipThread(rows,goalId))) return fail(403, accessRequired);
     if (actor.role === "performance" && rows.some(entry => entry?.leadership !== true)) return fail(403,accessRequired);
     return { status: 200, payload: { ok: true, feedback: projectFeedbackEntries(rows) } };
   } catch (error) {

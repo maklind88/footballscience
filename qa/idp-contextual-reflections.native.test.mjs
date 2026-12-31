@@ -59,6 +59,7 @@ test("Leadership routes shared goals, reflections, replies and unread status to 
     "20261207181929_idp_feedback_assigned_coach_push.sql",
     migrationBySuffix("_idp_leadership_reflections.sql"),
     migrationBySuffix("_idp_leadership_workspace.sql"),
+    migrationBySuffix("_idp_leadership_dialog.sql"),
   ]);
   await sql(readFileSync(new URL("./leadership-db-acceptance.sql", import.meta.url), "utf8"));
   assert.equal((await sql("select count(*) from app_private.idp_leadership_assignments")).trim(), "0");

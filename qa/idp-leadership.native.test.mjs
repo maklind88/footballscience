@@ -60,6 +60,47 @@ test("Only a verified head can see assignments and save to active players", asyn
   assert.equal((await saveLeadershipGoal(actor,input,{ ...deps,readScope:async () => ({ ok:true,actor:{ id:goal.id } }) })).status,403);
 });
 
+test("Finishing requires the exact active player, version and challenge and a verified completion receipt", async () => {
+  const finish = { ...goal, operation: "finish", playerId: "p1" };
+  const saved = { state:"saved", completed:true, shared:true, goal:{ ...goal, rowVersion:3, private:"omit" } };
+  const result = (payload, response = saved) => saveLeadershipGoal(actor, payload, { ...deps, rpc:async (op,args) => {
+    if (op === "is_idp_leadership_head") return true;
+    assert.equal(op,"finish_idp_leadership_goal");
+    assert.deepEqual(args,{ p_actor_id:id, p_organization_id:"org", p_team_id:"team", p_player_id:input.playerId,
+      p_goal_id:goal.id, p_version:2, p_revision:1 });
+    return response;
+  } });
+  assert.deepEqual(await result(finish), { status:200, payload:{ ok:true, completed:true, shared:true, goal:{ ...goal,rowVersion:3 } } });
+  for (const extra of [{ title:"changed" },{ operation:"delete" },{ rowVersion:0 },{ publishedRevision:0 },
+    { id:"bad" },{ id:[goal.id] },{ share:true }]) assert.equal((await result({ ...finish,...extra })).status,400);
+  assert.equal((await result({ ...finish,playerId:"p2" })).status,403);
+  assert.equal((await result(finish,null)).status,403);
+  for (const state of ["pending","conflict"]) assert.equal((await result(finish,{ state })).status,409);
+  assert.equal((await result(finish,{ ...saved,completed:false })).status,503);
+  assert.equal((await result(finish,{ ...saved,goal:{ ...goal,id } })).status,503);
+});
+
+test("Staff can read a single Leadership history only in the authorized team and goal", async () => {
+  const query = new URLSearchParams({ action:"player-feedback", playerId:"p1", goalId:goal.id });
+  const row = { id,createdAt:"2026-12-28T10:00:00Z",message:"Example",leadership:true,
+    context:{kind:"goal",goalId:goal.id,weekStart:"2026-12-28",available:true} };
+  const call = (q, data=[row]) => handleStaffPlayerFeedback({actor,query:q}, { ...deps,rpc:async (op,args) => {
+    if (op === "is_idp_leadership_head") return true;
+    assert.equal(op,"read_staff_leadership_feedback");
+    assert.deepEqual(args,{p_actor_id:id,p_organization_id:"org",p_team_id:"team",p_player_id:"p1",p_goal_id:goal.id});
+    return data;
+  } });
+  assert.deepEqual((await call(query)).payload.feedback,[row]);
+  for (const data of [null,[row,{ ...row,leadership:false }],[{ ...row,context:{ ...row.context,goalId:id } }]]) {
+    assert.equal((await call(query,data)).status,403);
+  }
+  for (const update of [{goalId:" "},{action:"player-feedback-status"},{action:"player-feedback-reply"},{userId:id}]) {
+    assert.equal((await call(new URLSearchParams({ ...Object.fromEntries(query),...update }))).status,400);
+  }
+  query.append("goalId",goal.id);
+  assert.equal((await call(query)).status,400);
+});
+
 test("Grant's public title matches in the staff board and FS Player without changing the access role", async () => {
   const assigned = Object.freeze({ ...coach, name: "Grant Barge", userId: id });
   const expected = { name: assigned.name, role: "Senior Director of Leadership" };
@@ -81,12 +122,16 @@ test("Grant's public title matches in the staff board and FS Player without chan
 
 test("Expose attribution and question only for Leadership. Never expose account identifiers", () => {
   const createdAt = "2026-12-28T10:00:00Z";
-  const shared = { ...input,...goal,focusId:null,publishedAt:createdAt,
+  const shared = { ...input,...goal,focusId:null,publishedAt:createdAt,completed:false,isMain:true,latestCoachReplyAt:createdAt,
     leadershipCoach:{ ...coach,userId:id },assignedBy:{ name:"Assignment author",email:"private@example.com" } };
   const [leadership,ordinary] = projectIdpPlayerSharing({ goals:[{ ...shared,isLeadership:true },shared] }).goals;
   assert.deepEqual(leadership.leadershipCoach,coach);
   assert.deepEqual(leadership.assignedBy,{ name:"Assignment author" });
   assert.equal(leadership.reflectionPrompt,input.reflectionPrompt);
+  assert.equal(leadership.isMain,true);
+  assert.equal(leadership.completed,false);
+  assert.equal(leadership.latestCoachReplyAt,new Date(createdAt).toISOString());
+  for (const key of ["isMain","completed","latestCoachReplyAt"]) assert.equal(ordinary[key],undefined);
   assert.equal(ordinary.leadershipCoach,undefined);
   assert.equal(ordinary.assignedBy,undefined);
   assert.equal(ordinary.reflectionPrompt,undefined);

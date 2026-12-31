@@ -23,6 +23,9 @@ function idpSteps(root, id, row) {
   if (row.kind === "leadership") return [() => {
     press(root.querySelector("button[data-idp-back-overview]"));
     return press(root.querySelector('button[data-idp-overview-mode="leadership"]'));
+  }, () => {
+    update(root.querySelector("[data-idp-search]"), "", "input");
+    return press(root.querySelector('button[data-idp-leadership-action="needs"]'));
   }];
   const training = row.kind === "idp-training";
   const player = (training || row.kind === "reflections") && row.playerId;

@@ -55,6 +55,25 @@ test("player IDP feedback is fetched and saved only for the authenticated bindin
   } }]);
 });
 
+test("Leadership history binds the account, rejects mixed scopes and fails closed on unrelated content", async () => {
+  const goalId = "99999999-2222-4222-a222-222222222222";
+  const search = "&goalId=" + goalId;
+  const context = { kind:"goal",goalId,weekStart:"2026-12-28",available:true };
+  const row = { ...entry,leadership:true,context };
+  const response = await request("GET",{ search,payload:[{...row,private:"omit"}] });
+  expect(response.body.entries).toEqual([row]);
+  expect(response.calls).toEqual([{ name:"read_player_leadership_feedback",fields:{
+    p_user_id:actor.id,p_player_id:playerId,p_goal_id:goalId,
+  } }]);
+  for (const payload of [null,[row,entry],[{...row,context:{...context,goalId:entry.id}}]]) {
+    expect((await request("GET",{ search,payload })).status).toBe(403);
+  }
+  for (const invalid of [search + search,search + "&sharedAt=x","&goalId=x","&goalId="]) {
+    expect((await request("GET",{search:invalid})).status).toBe(400);
+  }
+  expect((await request("POST",{ search,body:{id:entry.id,message:"Question"} })).status).toBe(400);
+});
+
 test("player IDP feedback rejects invalid text, identity overrides, and oversized bodies", async () => {
   for (const body of [{ id: "invalid", message: entry.message }, { id: entry.id, message: "   \n" },
     { id: entry.id, message: "x".repeat(1201) }, { id: entry.id, message: "text\0more" },

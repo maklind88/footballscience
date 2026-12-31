@@ -2,7 +2,7 @@ const { callCheckinRpc } = require("../../../api/_lib/performance-checkins.js");
 const { readPerformanceRoster } = require("../../../api/_lib/performance-load-sources.js");
 const { guardApiRequest } = require("../../../api/_lib/platform-security.js");
 const { parseJsonBody, sendJson } = require("../../../api/_lib/supabase-admin.js");
-const { feedbackSubmission, maxFeedbackBytes, maxFeedbackCharacters, projectFeedbackEntries, projectReceipt, publication } =
+const { feedbackSubmission, maxFeedbackBytes, maxFeedbackCharacters, projectFeedbackEntries, projectReceipt, publication, validId, leadershipThread } =
   require("../../../api/_lib/idp-feedback-contract.js");
 const { authorizationHeader, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
@@ -26,6 +26,10 @@ function createPlayerIdpFeedbackHandler({
     if (write && !submitted) return fail(400, invalid);
     const params = new URL(req.url, "https://footballscience.local").searchParams;
     const filtered = params.has("clipId") || params.has("sharedAt");
+    const goalId = params.get("goalId");
+    if (goalId !== null && (filtered || write || params.getAll("goalId").length !== 1 || !validId(goalId))) {
+      return fail(400, "Choose one Leadership challenge.");
+    }
     const clip = filtered && publication(params.get("clipId"), params.get("sharedAt"));
     if (filtered && (!clip || write)) return fail(400, "Choose a shared video.");
 
@@ -44,10 +48,11 @@ function createPlayerIdpFeedbackHandler({
     };
     const binding = { p_user_id: actor.id, p_player_id: playerId };
     if (!write) {
-      const entries = clip ? await rpc("read_player_video_reflections", {
+      const entries = goalId ? await rpc("read_player_leadership_feedback", { ...binding, p_goal_id: goalId })
+        : clip ? await rpc("read_player_video_reflections", {
         ...binding, p_clip_id: clip.clipId, p_shared_at: clip.sharedAt,
       }) : await rpc("read_player_idp_feedback", binding);
-      if (entries === null) return rejectPlayer(res);
+      if (entries === null || (goalId && !leadershipThread(entries,goalId))) return rejectPlayer(res);
       return sendJson(res, 200, { ok: true, entries: projectFeedbackEntries(entries).map(visibleEntry) });
     }
 

@@ -44,8 +44,8 @@ export function createIdpApiService(context = {}) {
       request(`/api/idp?${new URLSearchParams({ action: "profile-conversation", playerId })}`, { signal }),
     saveProfileConversation: (playerId, body) =>
       request(`/api/idp?${new URLSearchParams({ action: "profile-conversation", playerId })}`, { method: "POST", body }),
-    loadStaffPlayerFeedback: (playerId, signal) =>
-      request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId })}`, { signal }),
+    loadStaffPlayerFeedback: (playerId, signal, goalId) =>
+      request(`/api/idp?${new URLSearchParams({ action: "player-feedback", playerId, ...(goalId ? { goalId } : {}) })}`, { signal }),
     async openStaffFeedbackVideo(playerId, id, expectedOffsetMs, signal) {
       const { url, offsetMs } = await request(`/api/idp?${new URLSearchParams({ action: "player-feedback-video", playerId })}`, {
         method: "POST", body: { id }, signal,

@@ -70,7 +70,7 @@ module.exports = async function playerApp(req, res) {
   const allowedParams = operation === "checkins" ? ["operation", "view", "week"]
     : ["lift", "rehab", "nutrition"].includes(operation) && req.method === "GET" ? ["operation", "week"]
     : operation === "archive" ? ["operation", "offset"]
-    : operation === "idp-feedback" && req.method === "GET" ? ["operation", "clipId", "sharedAt"]
+    : operation === "idp-feedback" && req.method === "GET" ? ["operation", "clipId", "sharedAt", "goalId"]
     : operation === "videos" && params.get("library") === "1" ? ["operation", "library", "id"]
     : operation === "video-playback" ? ["operation", "id"] : ["operation"];
   const keys = [...params.keys()];

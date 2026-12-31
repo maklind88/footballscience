@@ -28,7 +28,7 @@ function copy(item, today) {
   const players = count + " player" + plural;
   const day = date === today ? "Today" : formatHomeDate(date);
   switch (kind) {
-    case "leadership": return [players + " shared leadership feedback", "FS Player · Unread reflections"];
+    case "leadership": return [players + (count === 1 ? " needs" : " need") + " a reply", "Leadership · Player reflections"];
     case "training-review": {
       const session = date === today ? "Today’s training" : "Training · " + day;
       const range = item.start && item.end ? " · " + item.start + "–" + item.end : "";

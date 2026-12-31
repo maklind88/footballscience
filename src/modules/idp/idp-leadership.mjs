@@ -3,7 +3,7 @@ import { escapeHtml, isInactiveIdpProfile, renderOverviewPlayerAvatar } from "./
 export function leadershipAccess(payload) {
   if (payload?.canManageLeadership !== true) return null;
   const coach = payload.leadershipCoach;
-  return { name: coach?.name || "", role: coach?.role || "Head of Leadership" };
+  return { name: coach?.name || "", role: coach?.role || "Leadership coach" };
 }
 
 export function leadershipSelected(state, options) {
@@ -24,60 +24,85 @@ export function renderLeadershipSwitch(state, options) {
   </nav>`;
 }
 
-function progress(profile, goal) {
-  if (isInactiveIdpProfile(profile)) return ["IDP paused", "muted", 6];
-  if (!goal) return ["Not assigned", "muted", 5];
-  const reflection = goal.latestReflection;
-  if (reflection?.id && !reflection.hasCoachReply) {
-    if (!reflection.staffSeenAt) return ["New reflection", "new", 0];
-    return ["Ready for reply", "new", 1];
-  }
-  if (!goal.shared) return ["Not shared", "draft", 2];
-  if (!reflection?.id) return ["Awaiting reflection", "waiting", 3];
-  return ["Replied", "done", 4];
+export function waitingReplies(goal) {
+  if (!goal?.shared || goal.completed) return 0;
+  return goal.needsReplyCount ?? Number(Boolean(goal.latestReflection?.id && !goal.latestReflection.hasCoachReply));
 }
 
-function row({ profile, goal, status }) {
+export function playerChallenges(entry) {
+  return (entry.leadershipGoals || []).filter(goal => goal?.id).sort((a, b) =>
+    Number(!!a.completed) - Number(!!b.completed) ||
+    Number(!!waitingReplies(b)) - Number(!!waitingReplies(a)) ||
+    Number(!!b.isMain) - Number(!!a.isMain) || Number(b.shared) - Number(a.shared));
+}
+
+function progress(profile, active, pending) {
+  if (isInactiveIdpProfile(profile)) return ["IDP paused", "muted", 5];
+  if (pending) return ["Needs reply", "new", 0];
+  if (!active) return ["Assign", "assign", 4];
+  if (!active.shared) return ["Draft", "draft", 1];
+  if (!active.latestReflection?.id) return ["Awaiting player", "waiting", 2];
+  return ["Replied", "done", 3];
+}
+
+export function leadershipRows(state) {
+  return state.dashboardPlayers.map(entry => {
+    const { profile } = entry;
+    const goals = playerChallenges(entry);
+    const active = goals.find(goal => !goal.completed);
+    const pending = isInactiveIdpProfile(profile) ? 0 : goals.reduce((count, goal) => count + waitingReplies(goal), 0);
+    return { profile, goals, active, pending, status: progress(profile, active, pending) };
+  }).sort((a, b) => a.status[2] - b.status[2]);
+}
+
+function row({ profile, goals, active, pending, status }, ui, index) {
   const [label, tone] = status;
-  const player = profile.playerName || "Player";
-  const id = goal?.id || "";
-  const thread = goal?.latestReflection;
-  const button = (action, title) => `<button type="button" data-idp-leadership-action="${action}" aria-label="${title} · ${escapeHtml(player)}${goal ? " · " + escapeHtml(goal.title) : ""}">${title}</button>`;
-  return `<tr data-idp-leader-player="${escapeHtml(profile.playerId)}" data-idp-leader-goal="${escapeHtml(id)}">
-    <th scope="row"><span class="idp-leader-profile">${renderOverviewPlayerAvatar(profile)}<strong>${escapeHtml(player)}</strong></span></th>
-    <td class="idp-leader-title">${escapeHtml(goal?.title || "—")}</td>
-    <td><span class="idp-leader-status is-${tone}">${label}</span></td>
-    <td><div class="idp-leader-tools">${isInactiveIdpProfile(profile) ? "" : [
-      button("edit", !goal ? "Assign focus" : goal.shared ? "Edit" : "Review & share"),
-      thread?.id ? button("thread", thread.hasCoachReply ? "View reply" : "Reply") : "",
-    ].join("")}</div></td>
-  </tr>`;
+  const paused = isInactiveIdpProfile(profile);
+  const open = !paused && profile.playerId === ui.leaderPlayer;
+  const goal = (open && goals.find(item => item.id === ui.leaderGoal)) || active;
+  const title = active?.title || (goals.length ? "No active challenge" : "No challenge yet");
+  const panelId = `idp-leader-panel-${index}`;
+  const attrs = paused ? "" : `type="button" data-idp-leadership-action="toggle" aria-expanded="${open}"${open ? ` aria-controls="${panelId}"` : ""}`;
+  const tag = paused ? "div" : "button";
+  return `<div data-idp-leader-player="${escapeHtml(profile.playerId)}" data-idp-leader-goal="${escapeHtml(goal?.id)}">
+    <${tag} class="idp-leader-row" ${attrs}>
+      ${renderOverviewPlayerAvatar(profile)}
+      <span class="idp-leader-person"><strong>${escapeHtml(profile.playerName || "Player")}</strong>
+        <span>${escapeHtml(title)}</span></span>
+      <span class="idp-leader-status is-${tone}">${pending > 1 ? pending + " replies needed" : label}</span>
+      ${paused ? "" : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'}
+    </${tag}>
+    ${open ? `<div class="idp-leader-panel" id="${panelId}" role="region" aria-label="Challenge for ${escapeHtml(profile.playerName)}"></div>` : ""}
+  </div>`;
 }
 
 export function renderLeadershipBoard(state, ui) {
   const coach = state.leadership;
   const query = String(ui.searchQuery || "").trim().toLowerCase();
-  const rows = state.dashboardPlayers.flatMap(({ profile, leadershipGoals }) => {
-    const goals = leadershipGoals?.filter(goal => goal?.id);
-    return (goals?.length ? goals : [null]).map(goal => ({ profile, goal, status: progress(profile, goal) }));
-  }).filter(({ profile, goal, status }) =>
-    [profile.playerName, profile.squadNumber, goal?.title, status[0]].join(" ").toLowerCase().includes(query)
-  ).sort((a, b) => a.status[2] - b.status[2]);
+  const players = leadershipRows(state);
+  const count = players.filter(player => player.pending).length;
+  const needs = !!(ui.leaderNeeds && count);
+  const rows = players.filter(({ profile, goals, pending, status }) =>
+    (!needs || pending) && [profile.playerName, profile.squadNumber, status[0], ...goals.map(goal => goal.title)]
+      .join(" ").toLowerCase().includes(query));
   return `<section class="idp-overview-board idp-leader-board" aria-label="Leadership">
     <div class="idp-leader-header">
       <div><h2>Leadership</h2>
         <span>${coach.name ? escapeHtml(coach.name + " · " + coach.role) : "Leadership coach unavailable"}</span>
       </div>
+      <div class="idp-leader-filters" role="group" aria-label="Leadership players">
+        <button type="button" data-idp-leadership-action="needs" aria-pressed="${needs}" ${count ? "" : "disabled"}>Needs reply · ${count}</button>
+        <button type="button" data-idp-leadership-action="all" aria-pressed="${!needs}">All players</button>
+      </div>
       <label class="idp-search-box">
         <span class="idp-search-icon" aria-hidden="true"></span>
         <input data-idp-search value="${escapeHtml(ui.searchQuery)}" placeholder="Player, focus or status" aria-label="Search by player, leadership focus or status">
       </label>
-      <button type="button" data-idp-leadership-action="refresh">Refresh</button>
+      <button type="button" data-idp-leadership-action="refresh" aria-label="Refresh Leadership" title="Refresh Leadership">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15-6l3 3M21 3v5h-5M21 13a9 9 0 0 1-15 6l-3-3M3 21v-5h5"/></svg>
+      </button>
     </div>
-    <table aria-label="Leadership assignments">
-      <thead><tr><th>Player</th><th>Leadership focus</th><th>Status</th><th>Next step</th></tr></thead>
-      <tbody>${rows.map(row).join("")}</tbody>
-    </table>
+    <div class="idp-leader-list">${rows.map((item, index) => row(item, ui, index)).join("")}</div>
     ${rows.length ? "" : '<p class="idp-empty-row">No players match this search.</p>'}
   </section>`;
 }

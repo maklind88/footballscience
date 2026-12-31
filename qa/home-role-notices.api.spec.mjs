@@ -128,7 +128,7 @@ test("Leadership notice counts active players returned by the assignment check o
   ctx.platform.actor.profile.title = "Head of Leadership";
   const sources = { health: async () => [], schedule: async () => [] };
   ctx.deps.rpc = async (name, args) => {
-    expect(name).toBe("unread_idp_leadership_players");
+    expect(name).toBe("pending_idp_leadership_players");
     expect(args).toEqual({ p_actor_id: id, p_team_id: teamId, p_organization_id: organizationId });
     return ["a", "a", "b", "unknown"];
   };

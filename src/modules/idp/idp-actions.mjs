@@ -139,6 +139,7 @@ export function createIdpActions({ store, api, context = {} }) {
   }
 
   async function refreshSelectedPlayer({ background = false } = {}) {
+    const scope = readScope();
     roster.clearArchivedSelection();
     const initial = store.getState();
     const playerId = selectedPlayerIdFromState(initial);
@@ -152,7 +153,7 @@ export function createIdpActions({ store, api, context = {} }) {
       playerId ? api.loadPlayer(playerId) : Promise.resolve(null),
     ]);
     const latest = store.getState();
-    if (generation !== loadGeneration || latest.ui.selectedPlayerId !== playerId || roster.clearArchivedSelection()) return false;
+    if (scope !== readScope() || generation !== loadGeneration || latest.ui.selectedPlayerId !== playerId || roster.clearArchivedSelection()) return false;
     if (background && (
       hasActiveEditingSurface(latest.ui) || JSON.stringify(latest.ui) !== initialUi ||
       latest.playerDetail !== initial.playerDetail || latest.dashboardPlayers !== initial.dashboardPlayers

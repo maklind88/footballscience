@@ -17,6 +17,20 @@ function version(row, expected) {
   check((row?.revision ?? 0) === expected, "This day changed. Refresh before editing.", 409);
 }
 
+function validIds(ids) {
+  return Array.isArray(ids) && ids.length > 0 && ids.length <= 32 &&
+    ids.every(id) && new Set(ids).size === ids.length;
+}
+
+function pasteIds(body) {
+  if (body.exerciseIds !== undefined) {
+    check(body.exerciseId === undefined && validIds(body.exerciseIds));
+    return body.exerciseIds;
+  }
+  check(body.exerciseId === null || id(body.exerciseId));
+  return body.exerciseId === null ? null : [body.exerciseId];
+}
+
 function prescription(input, library, media) {
   const name = line(input?.name, 90, true);
   const catalog = input.catalog || "";
@@ -30,8 +44,12 @@ function planWindow(body, today) {
   check(isDay(day) && isDay(until) && day <= until && until <= shift(day, 90));
   check(day >= today && day <= shift(today, 730), "Only today and future dates can be planned.");
   if (action === "paste") {
-    check(isDay(body.source) && body.source !== day && until === day &&
-      (body.exerciseId === null || id(body.exerciseId)) && Number.isInteger(body.sourceRevision));
+    check(isDay(body.source) && body.source !== day && until === day && Number.isInteger(body.sourceRevision));
+    pasteIds(body);
+    return [day, day];
+  }
+  if (action === "reorder") {
+    check(until === day && validIds(body.exerciseIds));
     return [day, day];
   }
   if (action === "copy") {
@@ -61,13 +79,18 @@ function changeSchedule(body, snapshot, library, source = [], media) {
     const original = source.find(row => row.day === body.source && row.playerId === body.playerId && row.planId === body.planId);
     check(original && original.revision === body.sourceRevision, "The original day changed. Copy it again.", 409);
     version(rows.get(day), body.revision);
-    if (exerciseId !== null) {
-      const exercise = original.exercises.find(item => item.id === exerciseId);
-      check(exercise, "Exercise not found. Copy it again.", 409);
-      const item = { id: randomUUID(), ...prescription(exercise, library, exercise.media) };
+    const ids = pasteIds(body);
+    if (ids) {
+      const selected = original.exercises.filter(item => ids.includes(item.id));
+      check(selected.length === ids.length, "Exercise not found. Copy it again.", 409);
       const next = read(day);
-      checkExercise(next, item);
-      return [{ ...next, exercises: [...next.exercises, item] }];
+      next.exercises = [...next.exercises];
+      for (const exercise of selected) {
+        const item = { id: randomUUID(), ...prescription(exercise, library, exercise.media) };
+        checkExercise(next, item);
+        next.exercises.push(item);
+      }
+      return [next];
     }
     source = [original];
   }
@@ -91,6 +114,15 @@ function changeSchedule(body, snapshot, library, source = [], media) {
 
   version(rows.get(day), body.revision);
   const current = read(day);
+  if (action === "reorder") {
+    const ids = body.exerciseIds;
+    const byId = new Map(current.exercises.map(item => [item.id, item]));
+    check(!current.rest && validIds(ids) && ids.length === current.exercises.length && ids.every(key => byId.has(key)),
+      "Exercise list changed. Reload the day.", 409);
+    check(current.exercises.every((item, i) => !item.response || ids[i] === item.id),
+      "Reported exercises cannot be moved.", 409);
+    return [{ ...current, exercises: ids.map(key => byId.get(key)) }];
+  }
   const existing = current.exercises.find(x => x.id === exerciseId);
   if (action === "board") {
     const b = body.drawing;

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { enableSelectablePlatformTheme } from "./helpers/selectable-platform-theme.mjs";
 import { installMedicalVideoFixture } from "./helpers/medical-video-fixture.mjs";
 import { mountRehabList, openRehabSchedule, verifyExercisePicker, verifyRehabMedia } from "./helpers/medical-rehab-media.mjs";
-import { verifyRehabCopy } from "./helpers/medical-rehab-copy.mjs";
+import { verifyRehabCopy, verifyRehabSelection } from "./helpers/medical-rehab-copy.mjs";
 
 test.beforeEach(async ({ page }) => {
   await enableSelectablePlatformTheme(page);
@@ -605,6 +605,13 @@ for (const width of [1406, 1180, 820, 390]) {
 }
 
 for (const width of [1470, 820, 390, 320]) {
+  test(`Medical Rehab reorders and copies selected exercises at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await openMedical(page);
+    if (width === 820) await setMedicalTheme(page, true);
+    await verifyRehabSelection(page, testInfo, width);
+  });
+
   test(`Medical Rehab pastes a day and a single exercise across weeks at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 850 });
     await openMedical(page);

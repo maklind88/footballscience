@@ -76,6 +76,52 @@ test("Rehab paste only uses the selected plan, day and revision; copies never in
   expect(changeSchedule(paste, initial, new Map(), [rest])).toMatchObject([{ day, rest: true, exercises: [] }]);
 });
 
+test("Rehab selection appends atomically in program order, without responses, drawing or client overrides", () => {
+  const source = { ...target, revision: 2, drawing: { version: 1 }, exercises: [
+    { ...exercise, id: "first", media: { image: "demo" }, response: { state: "issue", note: "private" } },
+    { ...exercise, id: "middle", name: "Other" }, { ...exercise, id: "last", name: "Balance" },
+  ] };
+  const day = "2026-12-27";
+  const paste = { ...target, day, revision: 3, action: "paste", source: today, sourceRevision: 2,
+    exerciseIds: ["last", "first"], exercise: { name: "Injected" } };
+  const old = { day, revision: 3, exercises: [{ id: "old", name: "Saved" }] };
+  const apply = (values, row = old) => changeSchedule({ ...paste, ...values }, { days: [row] }, new Map(), [source])[0];
+  expect(planWindow(paste, today)).toEqual([day, day]);
+  const added = apply({});
+  expect(added.exercises.map(x => x.name)).toEqual(["Saved", "Test", "Balance"]);
+  expect(added.exercises[1]).toMatchObject({ media: { image: "demo" }, dose: exercise.dose });
+  expect(added.exercises[1].response).toBeUndefined();
+  expect(added.exercises[1].id).not.toBe("first");
+  expect(added).not.toHaveProperty("drawing");
+  for (const values of [{ exerciseId: null }, { exerciseIds: [] }, { exerciseIds: ["first", "first"] },
+    { exerciseIds: ["first", "missing"] }, { sourceRevision: 1 }, { revision: 2 }, { planId: "other" }]) {
+    expect(() => apply(values)).toThrow();
+  }
+  const duplicate = { ...old, exercises: [source.exercises[2]] };
+  expect(() => apply({}, duplicate)).toThrow(/already scheduled/);
+  expect(duplicate.exercises).toHaveLength(1);
+  expect(() => apply({}, { ...old, exercises: Array.from({ length: 31 }, (_, i) => ({ name: String(i) })) })).toThrow(/32/);
+  expect(old.exercises).toHaveLength(1);
+});
+
+test("Rehab order is an exact permutation of saved exercises, with reported positions locked", () => {
+  const list = ["a", "b", "c"].map(id => ({ ...exercise, id, name: id }));
+  list[1].response = { state: "done" };
+  const command = { ...target, revision: 1, action: "reorder", exerciseIds: ["c", "b", "a"] };
+  const apply = values => changeSchedule({ ...command, ...values }, { days: [{ ...target, revision: 1, exercises: list }] });
+  expect(planWindow(command, today)).toEqual([today, today]);
+  const changes = apply({ exercises: [], drawing: {}, rest: true });
+  expect(changes[0].exercises).toEqual([list[2], list[1], list[0]]);
+  expect(changes[0]).not.toHaveProperty("drawing");
+  expect(playerView({ today, days: changes }, new Map()).days[0].exercises.map(x => x.name)).toEqual(["c", "b", "a"]);
+  for (const exerciseIds of [["a", "a", "c"], ["c", "a", "b"], ["a", "b"], ["x", "b", "a"], null]) {
+    expect(() => apply({ exerciseIds })).toThrow();
+  }
+  expect(() => apply({ revision: 2 })).toThrow(/changed/);
+  expect(() => planWindow({ ...command, until: "2026-12-28" }, today)).toThrow();
+  expect(() => planWindow(command, "2026-12-27")).toThrow();
+});
+
 test("Clean up new images on a known conflict, not an ambiguous timeout", async () => {
   for (const status of [409, 504]) {
     const calls = [];

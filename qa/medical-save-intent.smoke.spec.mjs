@@ -249,10 +249,16 @@ for (const width of [1406, 820, 390]) {
       playerId: player.id, startDate: plan.startDate, comment: plan.comment, participation: 0,
       clearance: plan.clearance, gates: plan.gates, medicalBoard: plan.medicalBoard,
     });
-    await page.reload(); await ready(page);
-    await cases.click();
+    const writesBeforeReload = server.writes.length;
+    await page.reload();
+    await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
+    await expect(page.locator("body")).toHaveAttribute("data-active-workspace", "medical-team");
+    await expect(cases).toHaveAttribute("aria-pressed", "true");
     await expect(list.locator(".medical-case-item:visible").filter({ hasText: player.name })).toContainText("15 Nov 2026");
     await expect(row).toHaveCount(0);
+    await page.locator('[data-medical-ops-tab="availability"]').click();
+    await expect(page.locator(`[data-medical-roster-row="${player.id}"]`)).toContainText(player.name);
+    expect(server.writes).toHaveLength(writesBeforeReload);
   });
 }
 

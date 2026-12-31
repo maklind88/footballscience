@@ -188,6 +188,18 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
   const id = "qa-preview-owner";
   await page.setViewportSize({ width: 1165, height: 764 });
   await installAuthFixture(page, { id, role: "admin", canPreviewWorkspaces: true });
+  // Nutrition requires its own server grant, even for the preview owner.
+  await page.route("**/api/nutrition?*", route => {
+    const request = route.request();
+    expect(request.method()).toBe("GET");
+    expect(request.headers().authorization).toBe(`Bearer qa-preview-token-${id}`);
+    const view = new URL(request.url()).searchParams.get("view");
+    expect(["access", "updates"]).toContain(view);
+    return route.fulfill({ json: {
+      ok: true, actorId: id, teamId: "22222222-3333-4444-8555-666666666666",
+      ...(view === "updates" && { version: 0, rows: [] }),
+    } });
+  });
   await openAsFixture(page, "/?workspace=home", id);
 
   const sidebar = page.locator("#hubSidebar");
@@ -195,6 +207,7 @@ test("platform navigation keeps desktop labels and mobile workspace menus usable
   const moreTrigger = nav.locator('.platform-nav-more-trigger[aria-label="More sections"]');
   const more = nav.getByRole("menu", { name: "More platform sections" });
   const schedule = nav.getByRole("button", { name: "Schedule", exact: true });
+  await expect(nav.getByRole("button", { name: "Nutrition", exact: true })).toBeVisible();
   await sidebar.getByRole("button", { name: "Expand sidebar" }).click();
   const hasReadableLabel = (button) => button.locator(".platform-nav-text").evaluate((text) => {
     const { width, height } = text.getBoundingClientRect();

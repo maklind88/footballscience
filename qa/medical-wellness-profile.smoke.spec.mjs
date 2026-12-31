@@ -608,6 +608,71 @@ test("Inbox opens the matching rehab plan on the reported day in a previous week
   expect(calls.every(call => call.method === "GET")).toBe(true);
 });
 
+test("Rehab participation belongs below programs and retains the week across player visits", async ({ page }, testInfo) => {
+  await page.clock.setFixedTime(new Date(day + "T16:00:00Z"));
+  const planId = "qa-rehab-plan", prior = "2026-12-08";
+  const days = [prior, day].map(date => ({
+    playerId, planId, revision: 1, day: date, exercises: [{
+      id: "exercise", name: "Bridge", dose: "Test", response: { state: date === day ? "done" : "issue" },
+    }],
+  }));
+  const calls = [];
+  await page.route("**/api/medical?view=rehab-schedule*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    calls.push(route.request().method());
+    return route.fulfill({ json: { ok: true, today: day, connected: true,
+      days: days.filter(item => item.day >= query.get("first") && item.day <= query.get("last")),
+    } });
+  });
+  const { writes } = await openProfile(page, reports, true, "medical", [{
+    id: planId, playerId, injuryType: "Test", startDate: "2026-12-01", endDate: "2027-01-31",
+    duration: 2, durationUnit: "months", status: "unavailable", participation: 0,
+    rtpPhase: "medical-restriction", createdAt: "2026-12-01T08:00:00.000Z",
+  }]);
+  await page.locator('[data-medical-ops-tab="season"]').click();
+  await expect(page.locator(".rx-reports")).toHaveCount(0);
+  await page.locator('[data-medical-ops-tab="programs"]').click();
+  const weekly = page.locator("[data-medical-program-list-panel] > .rx-reports");
+  await expect(weekly.getByText("Rehab participation")).toBeVisible();
+  await expect(weekly).toContainText("1 completed");
+  const next = weekly.getByRole("button", { name: "Next rehab week" });
+  await expect(next).toBeDisabled();
+  for (const width of [1470, 820, 390]) {
+    await page.setViewportSize({ width, height: 810 });
+    const list = await page.locator(".medical-program-active-list").boundingBox();
+    const box = await weekly.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(list.y + list.height);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+    expect(await weekly.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("rehab-participation-" + width + ".png"), fullPage: true });
+  }
+  await weekly.getByRole("button", { name: "Previous rehab week" }).click();
+  await next.focus();
+  const beforeRefresh = calls.length;
+  await page.locator("[data-medical-programs-layout]").dispatchEvent("medical:refresh-schedule");
+  await expect.poll(() => calls.length).toBeGreaterThan(beforeRefresh);
+  await expect(next).toBeFocused();
+  for (const date of [prior, day]) {
+    const progress = date === prior ? "1 problems" : "1 completed";
+    await expect(weekly).toContainText(progress);
+    await weekly.getByRole("button", { name: "Open rehab" }).click();
+    await expect(weekly).toBeHidden();
+    const panel = page.locator('[data-medical-rehab-program-panel="qa-rehab-plan"]:visible');
+    await expect(panel.locator('[data-rx="day:' + date + '"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator("[data-medical-programs-back]").click();
+    await expect(weekly).toBeVisible();
+    await expect(weekly).toContainText(progress);
+    if (date === prior) await next.click();
+  }
+  await page.locator('[data-medical-ops-tab="history"]').click();
+  await expect(page.locator(".rx-reports")).toContainText("Last 30 days");
+  await expect(page.getByText("Rehab participation")).toHaveCount(0);
+  await page.locator('[data-medical-ops-tab="season"]').click();
+  await expect(page.locator(".rx-reports")).toHaveCount(0);
+  expect(calls.every(method => method === "GET")).toBe(true);
+  expect(writes).toEqual([]);
+});
+
 test("Inbox list filters authorized reports locally and keeps the selection on return", async ({ page }, testInfo) => {
   const rows = [
     { playerName: "Alex Morganfield", playerId, date: day, state: "new" },

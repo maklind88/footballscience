@@ -227,7 +227,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
     void load(input.value, "", "jump");
   });
   for (const el of [head, dayPanel, notice]) el.addEventListener("click", click);
-  return templates => {
+  return (templates, selectedDate) => {
     state.clipboard = null;
     state.templates = templates;
     if (templates) {
@@ -235,7 +235,7 @@ function mountProgram(panel, state, overlay, request, selected, remember) {
       notice.textContent = "";
       return display();
     }
-    return load(state.date || clamp(state.today, plan));
+    return load(selectedDate || state.date || clamp(state.today, plan));
   };
 }
 
@@ -264,29 +264,38 @@ function participation(items, start, today, name, plans) {
 }
 
 async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
+  const weekly = tab === "programs";
   const section = host.ownerDocument.createElement("section");
   section.className = "rx-reports";
   section.hidden = true;
   host.append(section);
   let start = monday(today);
+  let lastWeekMarkup = "";
   let generation = 0;
-  section.addEventListener("medical:refresh-schedule", refresh);
+  const refreshTarget = weekly ? host.closest("[data-medical-programs-layout]") : section;
+  refreshTarget.addEventListener("medical:refresh-schedule", refresh);
   async function refresh() {
     const seq = ++generation;
     try {
-      const data = await request({ first: tab === "season" ? shift(monday(today), -84) : shift(today, -29), last: today });
+      const data = await request({ first: weekly ? shift(monday(today), -84) : shift(today, -29), last: today });
       if (!current() || seq !== generation) return;
       const items = data.days.flatMap(row => row.exercises.map(x => ({ row, x }))).reverse();
       const title = "<h3>Rehab <small>Last 30 days</small></h3>";
       const name = row => escapeHtml(getPlayer(row.playerId)?.name || "Player");
-      if (tab === "season") {
+      if (weekly) {
         if (!items.length) {
+          lastWeekMarkup = "";
           section.replaceChildren();
           section.hidden = true;
           return;
         }
         section.hidden = false;
-        const render = () => { section.innerHTML = participation(items, start, today, name, plans); };
+        const render = () => {
+          const markup = participation(items, start, today, name, plans);
+          if (markup === lastWeekMarkup) return;
+          section.innerHTML = markup;
+          lastWeekMarkup = markup;
+        };
         section.onclick = event => {
           const dir = event.target.closest("[data-rx]")?.dataset.rx;
           if (dir !== "earlier" && dir !== "later") return;
@@ -305,6 +314,7 @@ async function mountTeam(host, tab, today, request, getPlayer, current, plans) {
       section.onclick = null;
     } catch (e) {
       if (!current() || seq !== generation) return;
+      lastWeekMarkup = "";
       if (e.status === 403 || e.status === 401) {
         section.replaceChildren();
         section.hidden = true;
@@ -330,7 +340,7 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
     const agenda = workspace.querySelector?.("[data-rehab-agenda]");
     if (!sameScope || !agenda || agendaSelection?.planId !== agenda.dataset.rehabAgenda ||
         agendaSelection?.playerId !== agenda.dataset.rehabPlayer) agendaSelection = null;
-    const hasTeamSchedule = ["programs", "history", "signals", "season", "availability"].includes(tab);
+    const hasTeamSchedule = ["programs", "history", "signals", "availability"].includes(tab);
     if (!agenda && !hasTeamSchedule) return;
     const user = getCurrentUser?.();
     const teamId = getWorkspaceTeamId?.();
@@ -410,9 +420,10 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
     if (tab === "signals") return void mountRehabInbox(host, inbox, {
       today: summary.clinicalDate, request, getPlayer, current, plans,
     });
-    if (tab !== "programs") return void mountTeam(host, tab, summary.clinicalDate, request, getPlayer, current, plans);
+    if (tab === "history") return void mountTeam(host, tab, summary.clinicalDate, request, getPlayer, current, plans);
     const layout = host.querySelector("[data-medical-programs-layout]");
     if (!layout) return;
+    const list = layout.querySelector("[data-medical-program-list-panel]");
     const mounted = new WeakMap();
     let previous;
     function select(templatePanel) {
@@ -420,6 +431,9 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
       if (!templatePanel && previous === id) return;
       if (!id) {
         previous = templatePlanId = "";
+        if (list && !list.querySelector(".rx-reports")) {
+          void mountTeam(list, tab, summary.clinicalDate, request, getPlayer, current, plans);
+        }
         return;
       }
       const item = summary.activeCases.find(x => x.plan?.id === id);
@@ -435,7 +449,7 @@ export function createRehabMount({ getCurrentUser, getWorkspaceTeamId, getAccess
             templatePlanId = templates ? id : "";
           }));
       }
-      void mounted.get(panel)(Boolean(templatePanel) || templatePlanId === id);
+      void mounted.get(panel)(Boolean(templatePanel) || templatePlanId === id, dates.get(id));
     }
     layout.addEventListener("medical:open-templates", event => select(event.target), { signal });
     observer = new MutationObserver(() => select());

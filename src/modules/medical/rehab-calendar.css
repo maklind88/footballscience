@@ -365,6 +365,20 @@
   padding: .9rem;
 }
 #medicalTeamWorkspace .rx-reports { padding: 1rem; background: var(--medical-surface); }
+#medicalTeamWorkspace .medical-program-list-panel > .rx-reports {
+  margin-top: 1rem;
+  border: 1px solid var(--medical-line);
+  border-radius: 8px;
+  padding: 0;
+}
+#medicalTeamWorkspace .medical-program-list-panel .rx-reports .rx-bar {
+  margin: 0;
+  padding: .75rem var(--rehab-padding);
+  border-bottom: 1px solid var(--medical-line);
+}
+#medicalTeamWorkspace .medical-program-list-panel .rx-reports h3 { margin: 0; }
+#medicalTeamWorkspace .medical-program-list-panel .rx-reports .rx-line:last-child { border-bottom: 0; }
+#medicalTeamWorkspace .medical-program-list-panel .rx-reports > :is(p, .rx-line) { padding-inline: var(--rehab-padding); }
 #medicalTeamWorkspace .rehab-detail.rx-follow .medical-program-workflow { grid-template-columns: minmax(0,1fr); }
 #medicalTeamWorkspace .rehab-detail.rx-follow .medical-field-preview { display: none; }
 #medicalTeamWorkspace .rx-availability:not([hidden]) {

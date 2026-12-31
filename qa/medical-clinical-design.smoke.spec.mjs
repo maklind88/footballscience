@@ -686,8 +686,9 @@ test("Medical list controls keep focus and pending searches when another tab ref
   await page.locator('[data-medical-subtab="rtp-library"]').click();
   await check("[data-medical-rtp-library-search]", "ACL");
   await page.locator('[data-medical-ops-tab="season"]').click();
-  await check(".medical-report-date");
+  await check('[data-medical-ops-tab="season"]');
   await page.locator('[data-medical-ops-tab="history"]').click();
+  await check(".medical-report-date");
   await check("[data-medical-history-search]", "Design Player");
 });
 

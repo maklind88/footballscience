@@ -124,7 +124,7 @@
   background: var(--medical-surface) url("./icons/search.svg") .8rem center / 1rem no-repeat;
   padding-left: 2.25rem;
 }
-.ci-table { overflow-y: auto; max-height: 18rem; border-block: 1px solid var(--medical-line); }
+.medical-checkins .ci-table { border-block: 1px solid var(--medical-line); }
 #medicalTeamWorkspace .medical-checkins .ci-row {
   display: grid;
   grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) minmax(7rem,.7fr) 1rem;
@@ -201,7 +201,6 @@
     gap: .24rem .45rem;
     padding-block: .8rem;
   }
-  .ci-table { max-height: 19rem; }
   #medicalTeamWorkspace .medical-checkins .ci-bar .ci-today { padding-inline: .25rem; }
   #medicalTeamWorkspace .medical-checkins .ci-bar input { padding-inline: .25rem; }
 }

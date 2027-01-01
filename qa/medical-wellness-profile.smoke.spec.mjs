@@ -161,6 +161,37 @@ for (const [role, width] of [["admin", 1470], ["medical", 820], ["admin", 390], 
   });
 }
 
+for (const width of [1470, 390]) {
+  test("Medical Reports scrolls the whole squad with the page at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 763 });
+    const queue = Array.from({ length: 29 }, (_, i) => ({
+      playerId: "demo-" + i, playerName: "Demo " + (i + 1), since: "2026-11-17",
+      days: [{ date: day, mode: "none", symptoms: [] }],
+    }));
+    await page.route("**/api/medical?view=wellness-body-checkins*", route => route.fulfill({
+      json: { ok: true, teamId, today: day, from: "2026-11-17", queue },
+    }));
+    await openProfile(page, reports, true, "admin");
+    await page.locator('[data-medical-ops-tab="season"]').click();
+    const host = page.locator('[data-medical-wellness-team="checkins"]');
+    const rows = host.locator(".ci-player");
+    for (const mode of ["Day", "Week", "Month"]) {
+      await host.getByRole("button", { name: mode, exact: true }).click();
+      await expect(rows).toHaveCount(queue.length);
+      const table = host.locator(".ci-table");
+      expect(await table.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      await rows.last().scrollIntoViewIfNeeded();
+      await expect(rows.last()).toBeInViewport({ ratio: 0.99 });
+      await expect(rows.first()).not.toBeInViewport();
+    }
+    await rows.last().click();
+    await expect(host.locator(".ci-reader")).toHaveText("No symptoms reported");
+    await host.getByRole("button", { name: "Back to check-ins" }).click();
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toBeInViewport();
+  });
+}
+
 for (const [role, width] of [["admin", 1470], ["medical", 1024], ["medical", 820], ["admin", 390], ["medical", 320]]) {
   test("Availability check-in for the selected player and day " + role + " at " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 810 });

@@ -116,7 +116,6 @@ export function createCheckinList(doc, squad, { from, today }, { open, refresh, 
     const single = state.mode === "Day";
     results.replaceChildren();
     byId.clear();
-    table.scrollTop = 0;
     for (const member of rows) {
       const { playerName, player, days, stats, regions, peak } = member;
       const row = node(stats.submitted ? "button" : "div", "ci-row ci-player");

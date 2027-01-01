@@ -154,8 +154,17 @@ export function createPresentationMarquee(editor) {
       left: (x - drag.origin.left) + "px", top: (y - drag.origin.top) + "px",
       width: w + "px", height: h + "px",
     });
+    // Preserve the order the rectangle reaches the objects, independent of their drawing layers.
+    // A fast pointer can pick up several at once, so break ties by distance from the origin.
+    drag.pass = (drag.pass || 0) + 1;
     for (const item of drag.items) {
       const overlaps = item.left < x + w && item.right > x && item.top < y + h && item.bottom > y;
+      if (!overlaps) item.entered = null;
+      else if (!item.entered) {
+        item.entered = drag.pass;
+        item.distance = Math.hypot(Math.max(0, item.left - startX, startX - item.right),
+          Math.max(0, item.top - startY, startY - item.bottom));
+      }
       item.el.classList.toggle("is-marquee-selected", overlaps);
     }
   }
@@ -188,7 +197,8 @@ export function createPresentationMarquee(editor) {
     move(event);
     if (!drag) return;
     if (drag.group) return dropGroup();
-    const targets = drag.items?.filter(item => item.el.classList.contains("is-marquee-selected")).map(item => item.target);
+    const targets = drag.items?.filter(item => item.entered)
+      .sort((a, b) => a.entered - b.entered || a.distance - b.distance).map(item => item.target);
     const { canvas, deck } = drag;
     finishDrag();
     if (targets?.length) select(canvas, targets, deck);

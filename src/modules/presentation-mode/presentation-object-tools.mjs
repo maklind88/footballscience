@@ -24,11 +24,15 @@ export function renderObjectTools(model, popover) {
 export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, saveStyles, insertPlayer, playback, render, transitionEditor }) {
   let pending = null, drag = null;
   let selectedDuration = 600, scope = "", chosen = null;
+  // A redraw keeps the same target list. A new selection gets the default again.
+  let sequenceTargets = null;
+  const deliveryFor = target => target?.batch?.targets === sequenceTargets ? "sequence" : "together";
   function context() { const model = getModel(); const slide = model.slides[model.slideIndex]; return { model, slide, styles: slide?.textFieldStyles || {} }; }
   function add(target, effect, duration, point = {}, ranges = []) {
     const { styles } = context();
     if (target.batch && target.batch !== getTarget()?.batch) return;
-    const next = appendMotion(styles, target.fields || [target.field], effect, duration, point, ranges);
+    const next = appendMotion(styles, target.fields || [target.field], effect, duration, point,
+      { ranges, delivery: deliveryFor(target) });
     if (next) saveStyles(next, scope === "selection" ? ranges[0] : null);
   }
   function cancel() {
@@ -75,8 +79,12 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
       return String(box?.mediaName || box?.text || ({ 'cover.title': 'Cover title', 'cover.dateLabel': 'Cover date', 'footer.teamName': 'Team name', 'footer.dateLabel': 'Footer date', 'info.title': 'Title', 'info.body': 'Body', 'info.media': elements.get(field)?.classList.contains("is-video") ? "Video" : "Image" })[field] || elements.get(field)?.getAttribute('aria-label') || 'Object').slice(0, 40);
     };
+    const delivery = group ? deliveryFor(target) : null;
     const targets = [...elements.keys()].map(field => ({ field, name: objectName(field) }));
-    if (group) targets.unshift({ field: "@selection", name: `${fields.length} objects selected · Together` });
+    if (group) {
+      targets.unshift({ field: "@selection", name: `${fields.length} objects selected` });
+      fields.forEach((field, i) => elements.get(field)?.setAttribute("data-motion-pick-order", String(i + 1)));
+    }
     const labels = new Map();
     const name = step => {
       if (step.followers) {
@@ -89,7 +97,7 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
     };
     const focusPreview = playback.status().preview && panel.contains(panel.ownerDocument.activeElement);
     panel.innerHTML = tabs + renderMotionPanel({ targets, selected: group ? "@selection" : el ? target.field : '', steps, name, text, scope,
-      duration: selectedDuration, pending, atLimit, playback: playback.status() });
+      duration: selectedDuration, delivery, pending, atLimit, playback: playback.status() });
     if (!playback.status().preview) {
       bindMotionControls(panel, { slide, model, steps, context, saveSteps, sync,
         setDuration(ms) { selectedDuration = ms; return true; } });
@@ -149,6 +157,13 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       const { model, styles } = context();
       if (model.presenting) return false;
       const target = getTarget();
+      if (button.hasAttribute("data-motion-delivery")) {
+        if (pending || !target?.batch || target.batch !== chosen?.batch || playback.status().preview) return true;
+        sequenceTargets = button.dataset.motionDelivery === "sequence" ? target.batch.targets : null;
+        sync();
+        getRoot().querySelector('[data-motion-delivery][aria-pressed="true"]')?.focus({ preventScroll: true });
+        return true;
+      }
       if (button.hasAttribute("data-motion-scope")) {
         scope = button.dataset.motionScope;
         sync();

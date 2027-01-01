@@ -44,6 +44,21 @@ test("reordering and retiming a group preserves independent simultaneous steps a
   expect(timeline.at(-1).range).toEqual({ start: 2, end: 8 });
 });
 
+test("one per click creates independent moves after an existing group, in selection order", () => {
+  const before = appendMotion({}, fields, "fade-in", 500);
+  const order = [fields[2], fields[0], fields[1]];
+  const point = { x: 11, y: -5 };
+  const after = appendMotion(before, order, "move", 800, point, { delivery: "sequence" });
+  const rows = motionBuilds(after);
+  expect(rows.slice(1).map(step => step.field)).toEqual(order);
+  for (const step of rows.slice(1)) {
+    expect(step).toMatchObject({ effect: "move", duration: 800, ...point });
+    expect(step.groupId).toBeUndefined();
+  }
+  expect(motionGroups(motionTimeline(after)).map(group => group.offsets)).toEqual([[0, 0, 0], [0], [0], [0]]);
+  expect(motionBuilds(before)).toHaveLength(1);
+});
+
 test("one full member blocks the entire group without changing any object", () => {
   const styles = { "shape.dot": { motion: Array.from({ length: 23 }, () => ({ effect: "zoom-in" })) } };
   const full = appendMotion(styles, fields, "fade-out", 800);

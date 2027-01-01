@@ -4,6 +4,7 @@ import { canvasObject, deck, drag, open, selectedIds, slide, writes } from "./pr
 const menu = page => page.locator("[data-presentation-motion-menu]");
 const rows = page => menu(page).locator("[data-motion-step]");
 const effect = (page, name) => menu(page).locator(`[data-motion-add="${name}"]`);
+const delivery = (page, mode) => menu(page).locator(`[data-motion-delivery="${mode}"]`);
 const styles = async page => (await deck(page)).textFieldStyles.board;
 const members = ["label", "photo", "square"];
 const field = id => id === "square" ? "shape.square" : `textbox.${id}.text`;
@@ -90,6 +91,94 @@ test("a mixed selection enters and exits on one click each in Preview and Presen
   await expectGroupVisibility(page, "0");
   await page.keyboard.press("ArrowLeft");
   await expectGroupVisibility(page, "1");
+});
+
+test("one at a time follows Cmd-click order, moving a reselected object to the end", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "board", {});
+  for (const id of ["label", "photo", "square", "label", "label"]) {
+    await canvasObject(page, id).click({ modifiers: ["Meta"] });
+  }
+  await animate(page);
+  await expect(delivery(page, "together")).toHaveAttribute("aria-pressed", "true");
+  await delivery(page, "sequence").click();
+  expect(await writes(page)).toBe(0);
+  await effect(page, "fade-in").click();
+  expect(await writes(page)).toBe(1);
+  await animate(page);
+  await expect(delivery(page, "sequence")).toHaveAttribute("aria-pressed", "true");
+  await expect(rows(page)).toHaveCount(3);
+  const order = ["photo", "square", "label"];
+  const saved = await styles(page);
+  expect(saved[field("keep")]).toBeUndefined();
+  expect(order.map(id => saved[field(id)].motion[0].order)).toEqual([1, 2, 3]);
+
+  async function checkStep(count) {
+    for (const [i, id] of order.entries()) {
+      await expect(canvasObject(page, id)).toHaveCSS("visibility", i < count ? "visible" : "hidden");
+    }
+    await expect(canvasObject(page, "keep")).toBeVisible();
+  }
+  for (let step = 1; step <= order.length; step++) {
+    await menu(page).locator(step === 1 ? "[data-motion-preview]" : "[data-motion-next]").click();
+    await checkStep(step);
+  }
+  await menu(page).locator("[data-motion-stop]").click();
+  await page.evaluate(() => {
+    window.controller.close();
+    window.controller.open("2027-01-03", "technical", { slideId: "board" });
+  });
+  await page.locator("[data-presentation-start]").click();
+  await checkStep(0);
+  for (let step = 1; step <= order.length; step++) {
+    await slide(page).click();
+    await checkStep(step);
+  }
+  await page.keyboard.press("ArrowLeft");
+  await checkStep(2);
+});
+
+test("a right-to-left marquee numbers the objects in hit order only while choosing the effect", async ({ page }) => {
+  await open(page, "board", {});
+  await drag(page, { from: [75, 10], to: [4, 43] });
+  await animate(page);
+  const number = id => canvasObject(page, id).evaluate(el =>
+    getComputedStyle(el, el.hasAttribute("data-presentation-shape") ? "::after" : "::before").content);
+  const order = ["square", "photo", "label"];
+  await delivery(page, "sequence").click();
+  for (const [i, id] of order.entries()) expect(await number(id)).toBe(`"${i + 1}"`);
+  await effect(page, "fade-out").click();
+  const saved = await styles(page);
+  expect(order.map(id => saved[field(id)].motion[0].order)).toEqual([1, 2, 3]);
+  await animate(page);
+  await menu(page).locator("[data-motion-preview]").click();
+  expect(await number("label")).not.toBe('"3"');
+  await menu(page).locator("[data-motion-stop]").click();
+  await page.keyboard.press("Escape");
+  expect(await number("label")).not.toBe('"3"');
+  await drag(page);
+  await animate(page);
+  await expect(delivery(page, "together")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("switching back to Together only affects the next effect and each action undoes once", async ({ page }) => {
+  await open(page, "board", {});
+  const before = await deck(page);
+  await drag(page);
+  await animate(page);
+  await delivery(page, "sequence").click();
+  await effect(page, "zoom-in").click();
+  const sequence = await deck(page);
+  await animate(page);
+  await delivery(page, "together").click();
+  await effect(page, "fade-out").click();
+  await animate(page);
+  await expect(rows(page)).toHaveCount(4);
+  expect(groupSteps(await styles(page)).map(s => s.trigger || "click")).toEqual(["click", "with", "with"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(sequence);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(before);
 });
 
 test("a group moves to a shared destination offset without moving the objects in the editor", async ({ page }) => {

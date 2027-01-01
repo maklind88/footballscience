@@ -63,6 +63,30 @@
   border-radius: 10px;
   background: #0b161f;
 }
+.presentation-control-bar .presentation-motion-delivery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Selection numbers are editor-only. Shapes already draw their geometry with ::before. */
+@media screen {
+  .presentation-mode-shell:not(.is-presenting):has([data-presentation-motion-menu][open] [data-motion-delivery="sequence"][aria-pressed="true"])
+  .presentation-stage .is-marquee-selected[data-motion-pick-order]:not([data-presentation-shape])::before,
+  .presentation-mode-shell:not(.is-presenting):has([data-presentation-motion-menu][open] [data-motion-delivery="sequence"][aria-pressed="true"])
+  .presentation-stage .is-marquee-selected[data-motion-pick-order][data-presentation-shape]::after {
+    content: attr(data-motion-pick-order);
+    position: absolute;
+    z-index: 9;
+    top: -10px;
+    left: -10px;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1.5px #fff;
+    background: #1667a5;
+    color: #fff;
+    font: 700 12px/1 system-ui, sans-serif;
+    pointer-events: none;
+  }
+}
 .presentation-control-bar .presentation-motion-scope button {
   padding: 6px 2px;
   min-width: 0;

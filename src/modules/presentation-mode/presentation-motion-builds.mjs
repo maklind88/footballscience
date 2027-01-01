@@ -43,7 +43,7 @@ export function motionLimit(styles, fields, rangeCount = 0) {
   return motionTimeline(styles).length + fields.length * perObject > 999 ? "Maximum 999 steps per slide." : "";
 }
 
-export function appendMotion(styles, fields, effect, duration, point = {}, ranges = []) {
+export function appendMotion(styles, fields, effect, duration, point = {}, { ranges = [], delivery = "together" } = {}) {
   if (motionLimit(styles, fields, ranges.length)) return null;
   const timeline = motionTimeline(styles);
   let order = timeline.at(-1)?.order || 0;
@@ -53,14 +53,16 @@ export function appendMotion(styles, fields, effect, duration, point = {}, range
     order = timeline.length;
   }
   const next = { ...styles };
-  const groupId = fields.length > 1 ? globalThis.crypto?.randomUUID?.() || String(Date.now()) : null;
+  // Independent click steps need no extra playback state. Field order is the user's selection order.
+  const together = fields.length > 1 && delivery === "together";
+  const groupId = together ? globalThis.crypto?.randomUUID?.() || String(Date.now()) : null;
   fields.forEach((field, index) => {
     const motion = normalizeMotion(styles[field]?.motion);
     if (ranges.length) {
       for (const range of ranges) motion.push({ effect, duration, order: ++order, range });
     } else {
       motion.push({ effect, duration, order: ++order, ...point, ...(groupId && { groupId }),
-        ...(index && { trigger: "with" }) });
+        ...(groupId && index && { trigger: "with" }) });
     }
     next[field] = { ...styles[field], motion };
   });

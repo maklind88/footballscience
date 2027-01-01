@@ -72,13 +72,22 @@ function renderTextScope(text, scope, running) {
   </div>`;
 }
 
-export function renderMotionPanel({ targets, selected, steps, name, duration, pending, atLimit, playback, text, scope }) {
+function renderDelivery(delivery) {
+  if (!delivery) return "";
+  return `<div role="group" aria-label="New effect playback" class="presentation-motion-scope presentation-motion-delivery">
+    <button type="button" data-motion-delivery="together" aria-pressed="${delivery === "together"}">Together</button>
+    <button type="button" data-motion-delivery="sequence" aria-pressed="${delivery === "sequence"}" title="In selection order">One per click</button>
+  </div>`;
+}
+
+export function renderMotionPanel({ targets, selected, steps, name, duration, delivery, pending, atLimit, playback, text, scope }) {
   const running = playback.preview;
   const partial = text && scope !== "whole";
   const disabled = !selected || atLimit || pending || running || (scope === "selection" && !text?.range);
   const effects = keys => keys.map(key => `<button type="button" data-motion-add="${key}" ${disabled ? 'disabled' : ''}>${icon(key)}<span>${motionLabels[key]}</span></button>`).join('');
   return `<label class="presentation-motion-object"><span>Object</span><select data-motion-target aria-label="Animation object" ${running ? 'disabled' : ''}><option value="">Choose an object</option>${targets.map(target => `<option value="${esc(target.field)}" ${target.field === selected ? 'selected' : ''}>${esc(target.name)}</option>`).join('')}</select></label>
     ${renderTextScope(text, scope, running)}
+    ${!running && !pending ? renderDelivery(delivery) : ""}
     ${pending ? '<div class="presentation-motion-notice" role="status">Drag to set the destination.<button type="button" data-motion-cancel>Cancel</button></div>' : atLimit ? `<p role="status">${esc(atLimit)}</p>` : ''}
     <section class="presentation-motion-group">
       <label class="presentation-motion-duration"><span>New effect duration</span>${secondsInput("data-motion-duration", "Animation duration", duration, running)}</label>

@@ -12,7 +12,7 @@
 
 .idp-history-tools {
   padding: 10px 0;
-  gap: 12px 24px;
+  gap: 8px 12px;
   flex-wrap: wrap;
 }
 
@@ -24,10 +24,18 @@
 }
 
 .idp-history-filters {
-  gap: 4px;
-  flex-wrap: wrap;
+  position: relative;
+  color: var(--idp-profile-muted);
 }
-
+.idp-history-filters svg {
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: 10px;
+}
+.idp-history-filters svg:last-child {
+  inset-inline: auto 10px;
+}
+.idp-history-filters select,
 .idp-history-tools button,
 .idp-archive-row button,
 .idp-archive-warning button {
@@ -44,7 +52,31 @@
   cursor: pointer;
   justify-content: center;
 }
-.idp-history-tools button svg,
+.idp-history-filters select {
+  appearance: none;
+  field-sizing: content;
+  min-width: 6rem;
+  padding-inline: 32px;
+  min-height: 38px;
+  background: var(--idp-profile-card-solid);
+  border-color: var(--idp-profile-line);
+  color: inherit;
+}
+.idp-history-filters:has(option:checked:not([value="all"])),
+.idp-history-filters:hover {
+  color: var(--idp-teal);
+}
+.idp-history-filters:has(option:checked:not([value="all"])) select {
+  background: color-mix(in srgb, var(--idp-teal) 8%, var(--idp-profile-card-solid));
+}
+.idp-history-filters select:hover {
+  border-color: currentColor;
+}
+.idp-history-filters select:focus-visible {
+  outline: 2px solid var(--idp-teal);
+  outline-offset: 2px;
+}
+.idp-history-tools svg,
 .idp-archive-row svg {
   fill: none;
   width: 16px;
@@ -69,7 +101,6 @@
   background: color-mix(in srgb, var(--idp-teal) 9%, transparent);
   color: var(--idp-teal);
 }
-.idp-history-filters button[aria-pressed=true],
 .idp-history-tools button:hover,
 .idp-archive-row .idp-archive-restore:hover:enabled {
   background: color-mix(in srgb, var(--idp-teal) 9%, transparent);
@@ -176,9 +207,15 @@ body.is-dark-mode .idp-archive-row .idp-archive-delete { color: #fca5a5; }
   .idp-archive-conflict { grid-row: 5; }
 }
 @media (max-width: 520px) {
-  .idp-history-switch { flex: 1; }
-  .idp-history-switch button { flex: 1; }
-  .idp-history-filters { gap: 0; }
-  .idp-history-filters button { padding-inline: 8px; }
+  .idp-history-tools { column-gap: 6px; }
+  .idp-history-switch { flex: 1 0 auto; }
+  .idp-history-switch button { flex: 1 0 auto; padding-inline: 6px; gap: 4px; }
+  .idp-history-filters { flex: 1 0 auto; }
+  .idp-history-filters select { field-sizing: fixed; flex: 1; min-height: 42px; }
   .idp-archive-record > summary { margin-left: 0; }
+}
+@media (max-width: 440px) {
+  .idp-history-switch svg,
+  .idp-history-filters svg:first-child { display: none; }
+  .idp-history-filters select { padding-inline: 10px 28px; }
 }

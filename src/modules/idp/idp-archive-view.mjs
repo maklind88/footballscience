@@ -1,4 +1,4 @@
-import { escapeHtml as esc, timelineActorLabel, isInactiveIdpProfile } from "./idp-view-helpers.mjs";
+import { escapeHtml as esc, timelineActorLabel, isInactiveIdpProfile, optionList } from "./idp-view-helpers.mjs";
 import { availableFocusLevels, focusLevels } from "./domain/idp-focus-selection.mjs";
 import { renderArchiveDetails } from "./idp-archive-details.mjs";
 import { historyDay } from "./idp-history-feedback.mjs";
@@ -27,7 +27,7 @@ export function archiveEvents(archive) {
 
 export function renderHistoryControls(state) {
   if (!state) return "";
-  const inArchive = state.view === "archive";
+  const choices = Object.keys(filters).filter(key => state.view !== "archive" || key === "all" || Object.hasOwn(types, key));
   const tab = (key, label) => `<button type="button" data-idp-history="view" data-value="${key}"
     aria-pressed="${state.view === key}">${label}</button>`;
   const count = state.status === "ready" ? `<span>${state.items.length}</span>` : "";
@@ -36,11 +36,13 @@ export function renderHistoryControls(state) {
       ${tab("timeline", "Timeline")}
       ${tab("archive", icon('<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/>') + "Archived" + count)}
     </div>
-    <div class="idp-history-filters" role="group" aria-label="Filter history">
-      ${Object.entries(filters).filter(([key]) => !inArchive || key === "all" || Object.hasOwn(types, key))
-        .map(([key, label]) => `<button type="button" data-idp-history="filter" data-value="${key}"
-          aria-pressed="${state.filter === key}">${label}</button>`).join("")}
-    </div>
+    <label class="idp-history-filters">
+      ${icon('<path d="M3 6h18M6 12h12m-9 6h6"/>')}
+      <select data-idp-history-filter aria-label="Filter history" ${state.busy ? "disabled" : ""}>
+        ${optionList(choices, state.filter, key => filters[key])}
+      </select>
+      ${icon('<path d="m6 9 6 6 6-6"/>')}
+    </label>
   </div>
   ${state.notice ? `<p class="idp-archive-notice" role="status">${esc(state.notice)}</p>` : ""}
   ${state.error ? `<p class="idp-archive-warning" role="alert">${esc(state.error)}</p>` : ""}

@@ -47,6 +47,7 @@ async function setup(page, { occupied = false, canEdit = true, conflict = false,
     const idp = await import("/src/modules/idp/index.mjs");
     const root = document.querySelector("#idpWorkspace");
     root.addEventListener("click", idp.handleClick);
+    root.addEventListener("change", idp.handleChange);
     idp.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => editable,
       users: [{ id: "c1", name: "Test Coach", role }], currentUser: { id: "c1", role } });
   }, { editable: canEdit, role });
@@ -71,10 +72,13 @@ for (const width of [1470, 390]) {
     const history = page.locator(".idp-river-panel");
     await history.screenshot({ path: testInfo.outputPath("history.png") });
     expect(await history.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await history.getByRole("button", { name: "Goals", exact: true }).click();
+    const filter = history.getByRole("combobox", { name: "Filter history" });
+    await expect(filter.locator("option")).toHaveText(["All", "Focuses", "Goals", "Exercises"]);
+    await filter.selectOption({ label: "Goals" });
     await expect(focus).toHaveCount(0);
+    await expect(row("10 attempts in a week")).toBeVisible();
     await expect(button("Delete focus")).toHaveCount(0);
-    await button("All").click();
+    await filter.selectOption({ label: "All" });
     for (const [kind, id, title] of [["focus", "f1", "Dribble 1v1"], ["goal", "g1", "10 attempts in a week"], ["exercise", "e1", "Draw the defender and drive across"]]) {
       await row(title).getByRole("button", { name: "Reactivate" }).click();
       const dialog = page.getByRole("dialog", { name: "Reactivate " + kind + "?" });
@@ -85,7 +89,7 @@ for (const width of [1470, 390]) {
     }
     await expect(page.getByText("No archived items.")).toBeVisible();
     await button("Timeline").click();
-    await button("Focuses").click();
+    await filter.selectOption({ label: "Focuses" });
     await expect(page.getByText("Focus archived", { exact: true })).toBeVisible();
     await expect(page.getByText("Focus reactivated", { exact: true })).toBeVisible();
     await expect(page.getByText("Goal archived", { exact: true })).toHaveCount(0);

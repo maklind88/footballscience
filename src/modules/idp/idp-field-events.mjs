@@ -6,6 +6,7 @@ import { setClipPreviewSpeed, toggleClipBankSelection } from "./idp-clip-preview
 import { saveIdpDialogForm } from "./idp-form-dialog.mjs";
 import { saveConversation } from "./idp-profile-conversation.mjs";
 import { saveIdpFocusForm } from "./idp-focus-controls.mjs";
+import { setHistoryFilter } from "./idp-archive.mjs";
 
 export function handleInput(event) {
   if (handleIdpPlayerBoardInput(event, runtime)) return;
@@ -23,6 +24,10 @@ export function handleChange(event) {
   if (handleGameModelChange(event, runtime?.context.getGameModelCatalog?.())) return;
   if (handleIdpPlayerBoardChange(event, runtime)) return;
   const target = event?.target;
+  if (target?.matches?.("[data-idp-history-filter]")) {
+    setHistoryFilter(runtime, target.value);
+    return;
+  }
   if (target?.matches?.("[data-idp-note-filter]")) {
     runtime?.store.setState({ ui: { observationType: target.value || "" } });
     getRoot(runtime?.context)?.querySelector("[data-idp-note-filter]")?.focus({ preventScroll: true });

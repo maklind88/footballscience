@@ -12,12 +12,75 @@ async function mountHistory(page, { currentUser, routeIdp, mockClock = false } =
     const module = await import("/src/modules/idp/index.mjs");
     const root = document.getElementById("idpWorkspace");
     root.addEventListener("click", module.handleClick);
+    root.addEventListener("change", module.handleChange);
     module.render({
       ui: { idpWorkspace: root }, win: window, canEdit: () => true,
       currentUser: user, teamName: "North Carolina Courage",
       users: [{ id: "coach-1", name: "Test Coach", role: "coach" }],
     });
   }, currentUser);
+}
+
+for (const width of [1470, 390]) {
+  test(`IDP History filters the timeline immediately and restores all categories at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    const profile = { playerId: "p1", playerName: "History Test" };
+    const day = "2026-12-12";
+    const at = day + "T16:00:00Z";
+    const events = ["goal", "exercise"].map(kind => ({ kind, event: "archived", at, title: "Test " + kind }));
+    const milestones = ["Current Focus Created", "First Evidence Added", "First Review Completed"].map((milestoneType, i) => ({
+      id: "m" + i, milestoneType, occurredOn: day, title: ["Current focus created", "Observation added", "Review completed"][i],
+    }));
+    const writes = [];
+    await mountHistory(page, {
+      currentUser: { id: "coach-1", role: "coach" },
+      routeIdp: route => {
+        const request = route.request();
+        if (request.method() !== "GET") writes.push(request.method());
+        const action = new URL(request.url()).searchParams.get("action");
+        const json = action === "dashboard" ? { players: [{ profile }] }
+          : action === "archive" ? { ok: true, playerId: profile.playerId, items: [], events }
+          : action === "player-feedback" ? { feedback: [{ id: "r1", message: "Test feedback", createdAt: at }] }
+          : { profile, milestones };
+        return route.fulfill({ json });
+      },
+    });
+    await page.locator('[data-idp-player="p1"]').click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    const history = page.locator(".idp-river-panel");
+    const filter = history.getByRole("combobox", { name: "Filter history" });
+    const cases = {
+      Focuses: "Current focus created", Goals: "Goal archived", Exercises: "Exercise archived",
+      Observations: "Observation added", Reviews: "Review completed", Reflections: "Player feedback",
+    };
+    await expect(history.getByText("6 updates")).toBeVisible();
+    await expect(filter).toHaveValue("all");
+    await expect(filter.locator("option")).toHaveText(["All", ...Object.keys(cases)]);
+    const initialY = (await filter.boundingBox()).y;
+    await filter.press("f");
+    await expect(filter).toHaveValue("focus");
+    for (const [label, title] of Object.entries(cases)) {
+      await filter.selectOption({ label });
+      await expect(filter).toBeFocused();
+      await expect(filter.locator("option:checked")).toHaveText(label);
+      await expect(history.locator(".idp-history-entry-head h3")).toHaveText([title]);
+      expect(await history.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true);
+      expect((await filter.boundingBox()).y).toBe(initialY);
+      if (label === "Observations") await history.screenshot({ path: testInfo.outputPath("history-filter.png") });
+    }
+    await filter.selectOption({ label: "All" });
+    await expect(history.getByText("6 updates")).toBeVisible();
+    await history.locator("[data-idp-timeline-more]").click();
+    await expect(history.getByRole("listitem")).toHaveCount(6);
+    await filter.selectOption({ label: "Reviews" });
+    await history.getByRole("button", { name: /^Archived/ }).click();
+    await expect(filter).toHaveValue("all");
+    await expect(history.getByText("No archived items.")).toBeVisible();
+    await history.getByRole("button", { name: "Timeline" }).click();
+    await expect(filter).toHaveValue("all");
+    await expect(history.getByText("6 updates")).toBeVisible();
+    expect(writes).toEqual([]);
+  });
 }
 
 test("IDP History keeps update dates, details and older entries readable", async ({ page }) => {
@@ -141,6 +204,15 @@ test("IDP History mixes saved Player App feedback into the timeline and refreshe
   await expect(items.last()).toContainText(older.message);
   expect(feedbackReads.length).toBeGreaterThanOrEqual(2);
   expect([...new Set(feedbackReads)]).toEqual([profile.playerId]);
+  const filter = history.getByRole("combobox", { name: "Filter history" });
+  await filter.focus();
+  await filter.selectOption({ label: "Reflections" });
+  await expect(items).toHaveCount(3);
+  entries = [recent, older];
+  await page.clock.fastForward(31_000);
+  await expect(items).toHaveCount(2);
+  await expect(filter).toHaveValue("reflection");
+  await expect(filter).toBeFocused();
   expect(writes).toEqual([]);
 });
 

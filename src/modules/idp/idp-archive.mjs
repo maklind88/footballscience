@@ -122,6 +122,14 @@ async function change(runtime, state, item, operation, canEdit, confirm) {
   }
 }
 
+export function setHistoryFilter(runtime, value) {
+  const state = runtime?.archive;
+  if (!state || state.busy || state.scope !== historyScope(runtime)) return;
+  state.notice = state.error = "";
+  state.filter = value;
+  runtime.paint(runtime);
+}
+
 export function handleArchiveClick(event, runtime, canEdit, confirm) {
   const button = event.target?.closest?.("[data-idp-history]");
   const state = runtime?.archive;
@@ -138,11 +146,9 @@ export function handleArchiveClick(event, runtime, canEdit, confirm) {
   if (action === "view") {
     state.view = value;
     state.filter = "all";
-  } else if (action === "filter") state.filter = value;
-  else if (action === "retry") syncArchive(runtime, true);
+  } else if (action === "retry") syncArchive(runtime, true);
   runtime.paint(runtime);
   const root = runtime.context.ui.idpWorkspace;
-  const selected = action === "filter" ? ".idp-history-filters" : ".idp-history-switch";
-  root.querySelector(selected + ' [aria-pressed="true"]')?.focus({ preventScroll: true });
+  root.querySelector('.idp-history-switch [aria-pressed="true"]')?.focus({ preventScroll: true });
   return true;
 }

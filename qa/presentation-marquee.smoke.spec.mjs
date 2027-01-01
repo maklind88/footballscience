@@ -72,7 +72,7 @@ async function open(page, slideId = "board") {
 }
 
 // Real mouse input, including pointer capture and the browser's click after pointerup.
-async function drag(page, { from = [4, 8], to = [84, 43], hold = false } = {}) {
+async function drag(page, { from = [4, 8], to = [74, 43], hold = false } = {}) {
   const bounds = await slide(page).boundingBox();
   const point = ([x, y]) => [bounds.x + bounds.width * x / 100, bounds.y + bounds.height * y / 100];
   await page.mouse.move(...point(from));
@@ -86,10 +86,12 @@ async function drag(page, { from = [4, 8], to = [84, 43], hold = false } = {}) {
 }
 
 for (const action of ["Delete", "Backspace", "button"]) {
-  test(`marquee: ${action} removes only fully enclosed objects in a single undoable edit`, async ({ page }) => {
+  test(`marquee: ${action} removes only intersecting objects in a single undoable edit`, async ({ page }) => {
     await open(page);
     const before = await deck(page);
-    await drag(page, action === "Backspace" ? { from: [84, 43], to: [4, 8] } : {});
+    // Clip just the top of the row, or sweep back through the bottom-right of the label.
+    const gesture = action === "Backspace" ? { from: [74, 43], to: [25, 27] } : { to: [60, 20] };
+    await drag(page, gesture);
     await expect(selected(page)).toHaveCount(3);
     await expect(slide(page).locator('[data-presentation-text-box-shell][data-presentation-text-box-id="keep"]')).not.toHaveClass(/is-marquee-selected/);
     await expect(remove(page)).toBeVisible();
@@ -235,11 +237,15 @@ const frames = page => slide(page).locator("[data-presentation-text-box-shell], 
     return [el.dataset.presentationTextBoxId || el.dataset.presentationShapeId || el.dataset.presentationInfoMediaPanel, { x, y }];
   })));
 
+const canvasObject = (page, id) => slide(page).locator(
+  `[data-presentation-text-box-shell][data-presentation-text-box-id="${id}"], [data-presentation-shape-id="${id}"]`);
+const selectedIds = page => selected(page).evaluateAll(elements =>
+  elements.map(el => el.dataset.presentationTextBoxId || el.dataset.presentationShapeId).sort());
+
 // Start inside any selected item, not on its drag handle. Let the test release
 // the mouse so it can inspect the preview or interrupt the gesture.
 async function moveGroup(page, id, dx, dy) {
-  const element = slide(page).locator(`[data-presentation-text-box-shell][data-presentation-text-box-id="${id}"], [data-presentation-shape-id="${id}"]`);
-  const box = await element.boundingBox();
+  const box = await canvasObject(page, id).boundingBox();
   const x = Math.round(box.x + box.width / 2);
   const y = Math.round(box.y + box.height / 2);
   await page.mouse.move(x, y);
@@ -253,15 +259,99 @@ function translatedFrames(initial, dx, dy) {
   }]));
 }
 
-function translatedDeck(initial, dx, dy) {
+function translatedDeck(initial, dx, dy, stationary = "keep") {
   const expected = structuredClone(initial);
   for (const item of [...expected.textBoxes.board, ...expected.shapes.board]) {
-    if (item.id === "keep") continue;
+    if (item.id === stationary) continue;
     item.x = expect.closeTo(item.x + dx, 2);
     item.y = expect.closeTo(item.y + dy, 2);
   }
   return expected;
 }
+
+test("marquee: Cmd-click refines a partial selection before moving and deleting it", async ({ page }) => {
+  await open(page);
+  const before = await deck(page);
+  const { width, height } = await slide(page).boundingBox();
+  await drag(page, { to: [59, 19], hold: true });
+  expect(await selectedIds(page)).toEqual(["label", "photo", "square"]);
+  await page.mouse.up();
+  await canvasObject(page, "keep").click({ modifiers: ["Meta"] });
+  await expect(remove(page)).toHaveAttribute("data-count", "4");
+  await canvasObject(page, "photo").click({ modifiers: ["Meta"] });
+  expect(await selectedIds(page)).toEqual(["keep", "label", "square"]);
+  await expect(remove(page)).toHaveAttribute("data-count", "3");
+  expect(await writes(page)).toBe(0);
+  await moveGroup(page, "keep", -27, 35);
+  await page.mouse.up();
+  const moved = await deck(page);
+  expect(moved).toEqual(translatedDeck(before, -27 / width * 100, 35 / height * 100, "photo"));
+  expect(await writes(page)).toBe(1);
+  await page.keyboard.press("Delete");
+  const after = await deck(page);
+  expect(after.textBoxes.board).toEqual(before.textBoxes.board.filter(box => box.id === "photo"));
+  expect(after.shapes.board ?? []).toEqual([]);
+  expect(await writes(page)).toBe(2);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(moved);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(before);
+});
+
+// On macOS a physical Control-click is a secondary click, reserved for the context menu.
+for (const key of process.platform === "darwin" ? ["Meta"] : ["Meta", "Control"]) {
+  test(`marquee: ${key}-click extends a normal selection, toggles to empty and never enters text editing`, async ({ page }) => {
+    await open(page);
+    const initial = await deck(page);
+    const text = slide(page).locator(".is-text .presentation-free-text-box");
+    await canvasObject(page, "square").click();
+    await text.hover();
+    await page.keyboard.down(key);
+    await page.mouse.down();
+    // Releasing the modifier first must not turn the click into a text edit.
+    await page.keyboard.up(key);
+    await page.mouse.up();
+    expect(await selectedIds(page)).toEqual(["label", "square"]);
+    await expect(text).not.toBeFocused();
+    await canvasObject(page, "square").click({ modifiers: [key] });
+    expect(await selectedIds(page)).toEqual(["label"]);
+    await expect(remove(page)).toHaveAttribute("data-count", "1");
+    await moveGroup(page, "label", 25, 34);
+    await page.mouse.up();
+    const moved = await deck(page);
+    expect(moved.textBoxes.board[0].x).toBeGreaterThan(initial.textBoxes.board[0].x);
+    expect(moved.shapes).toEqual(initial.shapes);
+    await text.click({ modifiers: [key] });
+    await expect(selected(page)).toHaveCount(0);
+    await expect(remove(page)).not.toBeVisible();
+    await page.keyboard.press("Delete");
+    expect(await writes(page)).toBe(1);
+    expect(await deck(page)).toEqual(moved);
+  });
+}
+
+test("marquee: extending a live text edit commits the latest text before deletion and Undo", async ({ page }) => {
+  await open(page);
+  const text = slide(page).locator(".is-text .presentation-free-text-box");
+  await text.click();
+  await text.fill("New caption");
+  await canvasObject(page, "keep").click({ modifiers: ["ControlOrMeta"] });
+  expect(await selectedIds(page)).toEqual(["keep", "label"]);
+  await page.keyboard.press("Backspace");
+  await expect(text).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveText("New caption");
+});
+
+test("marquee: toggling a distant item does not silently accept remote changes to the selection", async ({ page }) => {
+  await open(page);
+  await drag(page);
+  await page.evaluate(() => window.receiveNewText());
+  await canvasObject(page, "keep").click({ modifiers: ["Meta"] });
+  await page.keyboard.press("Delete");
+  expect(await writes(page)).toBe(0);
+  expect((await deck(page)).textBoxes.board[0].text).toBe("Newer caption");
+});
 
 test("marquee move: dragging text previews and saves the entire group in one undoable edit", async ({ page }) => {
   await open(page);

@@ -30,7 +30,7 @@ export function createPresentationPointerInput(editor) {
       return;
     }
     if (!event.target.closest?.(".presentation-slide-tabs")) editor.drag.clearSelection();
-    if (editor.selection.marquee.beginMove(event)) return;
+    if (editor.selection.marquee.toggle(event) || editor.selection.marquee.beginMove(event)) return;
     if (!event.target.closest?.("[data-presentation-object-actions]")) editor.selection.marquee.clear();
     if (event.target.closest?.("[data-presentation-color-menu] > summary, [data-presentation-style-menu] > summary, [data-presentation-motion-menu] > summary")) {
       editor.selection.syncTextToolbar();

@@ -1,8 +1,14 @@
 import { commitCanvasEdit } from "./presentation-canvas-edit.mjs";
 import { createGroupMove } from "./presentation-group-move.mjs";
+import { selectedDeletionTarget } from "./presentation-object-deletion.mjs";
 
 const objects = "[data-presentation-text-box-shell], [data-presentation-shape], [data-presentation-info-media-panel]";
 const interactive = objects + ", [data-presentation-text-field], [contenteditable=true], button, input, textarea, select, label, a, video, summary, [draggable=true], [data-presentation-object-actions]";
+const controls = "input, select, textarea, a, button:not([data-presentation-shape]), [data-presentation-info-media-pick]";
+
+function sameObject(a, b) {
+  return a.slideId === b.slideId && a.kind === b.kind && a.id === b.id;
+}
 
 function objectTarget(el, slide) {
   const { presentationShapeId, presentationTextBoxId } = el.dataset;
@@ -32,7 +38,7 @@ function candidates(canvas, slide) {
 // the slide navigator, a thumbnail or an audience window.
 export function createPresentationMarquee(editor) {
   const { state, view, documentRef, win } = editor;
-  let drag = null, selection = null;
+  let drag = null, selection = null, toggledCanvas = null;
 
   function finishDrag() {
     if (!drag) return;
@@ -45,6 +51,7 @@ export function createPresentationMarquee(editor) {
   }
 
   function clear() {
+    toggledCanvas = null;
     if (!drag && !selection) return false;
     finishDrag();
     selection?.canvas.classList.remove("has-object-group");
@@ -56,8 +63,70 @@ export function createPresentationMarquee(editor) {
 
   function select(canvas, targets, deck) {
     selection = { targets, canvas, deck };
-    canvas.classList.toggle("has-object-group", targets.length > 1);
+    canvas.classList.add("has-object-group");
     editor.selection.syncTextToolbar();
+  }
+
+  // Match by ID even after a render, when images may still have zero height.
+  function selectMembers(canvas, slide, targets, deck) {
+    const members = [...canvas.querySelectorAll(objects)].filter(el => {
+      const target = objectTarget(el, slide);
+      return target && targets.some(item => sameObject(item, target));
+    });
+    if (!targets.length || members.length !== targets.length) {
+      clear();
+      editor.selection.syncTextToolbar();
+      return;
+    }
+    for (const el of canvas.querySelectorAll(".is-marquee-selected")) el.classList.remove("is-marquee-selected");
+    for (const el of members) el.classList.add("is-marquee-selected");
+    select(canvas, targets, deck);
+  }
+
+  function editableStage(event) {
+    const stage = event.target.closest("[data-presentation-stage]");
+    const model = view.renderedModel;
+    const slide = model?.slides[state.slideIndex];
+    if (!stage || !slide || slide.readOnly || model.viewOnly || state.presenting || state.shapeDrawTool ||
+        event.button !== 0 || event.isPrimary === false || editor.tools.motionPlayback.status().preview ||
+        view.root.querySelector("[data-motion-destination-hint]")) return null;
+    const canvas = stage.querySelector(":scope > .presentation-slide");
+    return canvas?.dataset.presentationSlideId === slide.id ? { stage, canvas, slide } : null;
+  }
+
+  function toggle(event) {
+    toggledCanvas = null;
+    if (drag || !(event.metaKey || event.ctrlKey) || event.target.closest(controls)) return false;
+    const el = event.target.closest(objects);
+    const context = el && editableStage(event);
+    if (!context?.canvas.contains(el)) return false;
+    const { canvas, slide } = context;
+    const target = objectTarget(el, slide);
+    if (!target) return false;
+    event.preventDefault();
+    // A normal click may already have selected one object or started a text edit.
+    const active = !selection && selectedDeletionTarget({ ...view.renderedModel,
+      activeTextTarget: state.activeTextTarget, activeShapeTarget: state.activeShapeTarget });
+    if (view.root.contains(documentRef.activeElement)) documentRef.activeElement.blur?.();
+    if (!canvas.isConnected) return true;
+    const current = selection?.targets || (active ? [active] : []);
+    const matches = item => sameObject(item, target);
+    const targets = current.some(matches) ? current.filter(item => !matches(item)) : [...current, target];
+    state.activeTextTarget = state.activeShapeTarget = null;
+    // Keep the original snapshot so a remote edit still invalidates this group.
+    selectMembers(canvas, slide, targets, selection?.deck || editor.decks.getDeckForDate());
+    toggledCanvas = canvas;
+    return true;
+  }
+
+  // Browsers still dispatch click after a cancelled pointerdown, even if Cmd
+  // was released first. Don't let that click focus text or reselect the object.
+  function consumeClick(event) {
+    const canvas = toggledCanvas;
+    toggledCanvas = null;
+    if (!canvas?.contains(event.target)) return false;
+    event.preventDefault();
+    return true;
   }
 
   function move(event) {
@@ -86,9 +155,8 @@ export function createPresentationMarquee(editor) {
       width: w + "px", height: h + "px",
     });
     for (const item of drag.items) {
-      // Allow a single CSS pixel for the fractional edges of scaled objects.
-      const inside = item.left >= x - 1 && item.top >= y - 1 && item.right <= x + w + 1 && item.bottom <= y + h + 1;
-      item.el.classList.toggle("is-marquee-selected", inside);
+      const overlaps = item.left < x + w && item.right > x && item.top < y + h && item.bottom > y;
+      item.el.classList.toggle("is-marquee-selected", overlaps);
     }
   }
 
@@ -109,14 +177,7 @@ export function createPresentationMarquee(editor) {
     const canvas = view.root.querySelector("[data-presentation-stage] > .presentation-slide");
     if (!canvas || canvas.dataset.presentationSlideId !== slide.id || state.presenting) return;
     // Keep this exact group for further adjustments, even if it now overlaps other objects.
-    // Images can have zero height until they load. Match by ID, not by fresh geometry.
-    const members = [...canvas.querySelectorAll(objects)].filter(el => {
-      const target = objectTarget(el, slide);
-      return target && targets.some(item => item.kind === target.kind && item.id === target.id);
-    });
-    if (members.length !== targets.length) return;
-    for (const el of members) el.classList.add("is-marquee-selected");
-    select(canvas, targets, deck);
+    selectMembers(canvas, slide, targets, deck);
   }
 
   function up(event) {
@@ -131,21 +192,17 @@ export function createPresentationMarquee(editor) {
   }
 
   function beginMove(event) {
-    if (!selection || selection.targets.length < 2 || !event.target.closest(".is-marquee-selected") ||
+    if (!selection || !event.target.closest(".is-marquee-selected") ||
         !selection.canvas.contains(event.target) || event.target.closest("input, select, textarea, a, [data-presentation-info-media-pick]")) return false;
     const group = createGroupMove(selection);
     return group ? begin(event, group) : false;
   }
 
   function begin(event, group = null) {
-    const stage = event.target.closest("[data-presentation-stage]");
-    const model = view.renderedModel;
-    const slide = model?.slides[state.slideIndex];
-    if (!stage || !slide || slide.readOnly || model.viewOnly || state.presenting || state.shapeDrawTool ||
-        event.button !== 0 || event.isPrimary === false || (!group && event.target.closest(interactive)) ||
-        editor.tools.motionPlayback.status().preview || view.root.querySelector("[data-motion-destination-hint]")) return;
-    const canvas = stage.querySelector(":scope > .presentation-slide");
-    if (!canvas || canvas.dataset.presentationSlideId !== slide.id || !canvas.querySelector(objects)) return;
+    if (!group && event.target.closest(interactive)) return;
+    const context = editableStage(event);
+    if (!context || !context.canvas.querySelector(objects)) return;
+    const { stage, canvas, slide } = context;
     event.preventDefault();
     if (view.root.contains(documentRef.activeElement)) documentRef.activeElement.blur?.();
     if (!canvas.isConnected) return;
@@ -166,5 +223,5 @@ export function createPresentationMarquee(editor) {
     return true;
   }
 
-  return { begin, beginMove, clear, get current() { return selection; }, get dragging() { return Boolean(drag); } };
+  return { begin, beginMove, toggle, consumeClick, clear, get current() { return selection; }, get dragging() { return Boolean(drag); } };
 }

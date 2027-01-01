@@ -191,13 +191,14 @@ test("Oversized paste shows an error instead of silently truncating the text", a
 
 test("A full slide rejects another object without replacing any saved boxes", async ({ page }) => {
   await openBlank(page);
-  const saved = await page.evaluate(() => {
-    const kickoff = Array.from({ length: 12 }, (_, i) => ({ id: "note-" + i, text: "Point " + i }));
+  const { limit, saved } = await page.evaluate(async () => {
+    const { maxTextBoxesPerSlide: limit } = await import("/src/modules/presentation-mode/presentation-deck-defaults.mjs");
+    const kickoff = Array.from({ length: limit }, (_, i) => ({ id: "note-" + i, text: "Point " + i }));
     window.controller.writeDeckForDate("2027-01-03", deck => ({ ...deck, textBoxes: { kickoff } }));
     window.controller.render();
-    return window.controller.getDeckForDate().textBoxes;
+    return { limit, saved: window.controller.getDeckForDate().textBoxes };
   });
-  await expect(objects(page)).toHaveCount(12);
+  await expect(objects(page)).toHaveCount(limit);
   await slide(page).click();
   expect(await paste(page, { image: true })).toBe(true);
   await expect(page.locator("dialog[open] [role=alert]")).toBeVisible();

@@ -97,7 +97,7 @@ export function renderTextRuns(text, style, escapeHtml) {
   let html = "", cursor = 0;
   for (const run of normalizeTextRuns(style?.runs, text.length)) {
     const css = [];
-    if (run.fontSize) css.push(`font-size:calc(${Number(run.fontSize) / 16}rem * var(--presentation-run-scale, 1))`);
+    if (run.fontSize) css.push(`font-size:calc(${Number(run.fontSize) / 16} * var(--presentation-run-unit, 1rem) * var(--presentation-run-scale, 1))`);
     if (run.textColor) css.push("color:" + run.textColor);
     if (run.fontWeight) css.push("font-weight:" + run.fontWeight);
     html += escapeHtml(text.slice(cursor, run.start)) +

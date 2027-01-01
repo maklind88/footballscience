@@ -225,6 +225,45 @@ for(const width of [1418,390]) test(`preview and all creation controls are reach
   }
 });
 
+test('opt-in blank canvas scales editable text and runs with the slide and retains them after reopening', async ({page}) => {
+  await open(page);
+  await page.getByLabel('Choose new slide layout',{exact:true}).click();
+  await selectLayout(page,'blank');
+  const option = page.getByLabel('Scale text boxes with the slide');
+  await option.check();
+  await selectLayout(page,'bullets');
+  await expect(option).toBeHidden();
+  await selectLayout(page,'blank');
+  await page.getByRole('button',{name:'Add slide',exact:true}).click();
+  const canvas = page.locator('.presentation-stage > .is-precision-canvas');
+  await expect(canvas).toHaveCount(1);
+  const id = await canvas.getAttribute('data-presentation-slide-id');
+  await page.evaluate(id => {
+    controller.writeDeckForDate('2026-12-03', deck => ({...deck,
+      textBoxes: { [id]: [{ id: 'sample', kind: 'text', x: 5, y: 30, width: 90, height: 16, text: 'First second' }] },
+      textFieldStyles: { [id]: { 'textbox.sample.text': {fontSize:'40', runs:[{start:0,end:5,fontSize:'60'}]} } },
+      shapes: { [id]: [{id:'rule',type:'rect',x:0,y:60,width:100,height:0.2,strokeWidth:0}] }
+    }));
+    controller.close();
+    controller.open('2026-12-03','team',{ slideId:id });
+  }, id);
+  const box = canvas.getByRole('textbox',{name:'Text box',exact:true});
+  await expect(box).toHaveText('First second');
+  await expect(canvas.locator('[data-presentation-shape]')).toHaveCSS('border-top-width','0px');
+  for (const [width,height] of [[1418,756],[900,600]]) {
+    await page.setViewportSize({width,height});
+    await expect.poll(() => box.evaluate(el => {
+      const ratio = el.closest('.presentation-slide').clientWidth / 1280;
+      return [el,el.querySelector('[data-presentation-run]')].map(node=>Math.round(parseFloat(getComputedStyle(node).fontSize)/ratio));
+    })).toEqual([40,60]);
+  }
+  await box.fill('Rewritten');
+  await page.getByRole('button',{name:'Delete selected object'}).click();
+  await expect(box).toHaveCount(0);
+  await page.locator('[data-presentation-undo]').click();
+  await expect(box).toHaveText('Rewritten');
+});
+
 test('new slides append to a custom order when created from its middle',async({page})=>{
   await open(page);
   const order=await page.evaluate(()=>window.controller.buildModel().slides.map(s=>s.id).reverse());

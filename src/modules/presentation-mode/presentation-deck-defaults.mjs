@@ -16,8 +16,8 @@ const presentationMeetingTypes = {
   },
 };
 export const maxTextOverrideLength = 5000;
-export const maxTextBoxesPerSlide = 12;
-export const maxShapesPerSlide = 24;
+export const maxTextBoxesPerSlide = 48;
+export const maxShapesPerSlide = 48;
 export const maxUndoHistory = 80;
 export const textBoxKinds = new Set(["text", "symbol", "image", "video", "lineup"]);
 export const slideTemplateTypes = new Set(slideTemplateOptions.map(option => option.value));
@@ -25,6 +25,7 @@ export const localMediaKinds = new Set(["image", "video"]);
 export const infoSlideMergeFields = [
   "layout",
   "canvasOnly",
+  "precisionCanvas",
   "title",
   "body",
   "fontSize",

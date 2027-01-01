@@ -35,6 +35,7 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
       <section class="presentation-chooser-inspector" aria-label="Selected layout">
         <div class="presentation-chooser-description"><h3 data-layout-title></h3><p data-guidance></p></div>
         <label data-name-label>Slide name<input name="title" aria-label="Slide name" maxlength="90" required autocomplete="off"></label>
+        <label data-precision-option hidden><input type="checkbox" name="precision">Scale text boxes with the slide</label>
         <div class="presentation-chooser-source" data-source hidden><label>Routine<select name="routine" aria-label="Routine"><option value="">Choose a routine…</option>${catalog.map(play => `<option value="${escape(play.id)}">${escape(play.title)}</option>`).join('')}</select></label><label>Variant<select name="variant" aria-label="Variant"></select></label><p data-source-hint></p></div>
         <div class="presentation-chooser-preview" data-preview inert aria-hidden="true"><iframe title="Slide preview" tabindex="-1" sandbox="allow-same-origin" scrolling="no"></iframe><span data-preview-loading hidden>Loading preview…</span><span data-preview-empty hidden>Select a routine to preview it</span></div>
         <span class="presentation-chooser-preview-caption">Slide preview · Current theme</span>
@@ -58,7 +59,9 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
   const values = () => {
     const play = catalog.find(item => item.id === routine.value);
     const chosen = play?.variants.find(item => item.id === variant.value);
-    return { layout: selected, title: selected === 'set-piece' ? `${play?.title || ''} · ${chosen?.title || ''}` : input.value.trim(), playId: play?.id, variantId: chosen?.id };
+    return { layout: selected, title: selected === 'set-piece' ? `${play?.title || ''} · ${chosen?.title || ''}` : input.value.trim(),
+      precisionCanvas: selected === 'blank' && dialog.querySelector('[name=precision]').checked,
+      playId: play?.id, variantId: chosen?.id };
   };
   const updatePreview = () => {
     clearTimeout(previewTimer);
@@ -90,6 +93,7 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
     dialog.querySelector('[data-layout-title]').textContent = templates.find(t => t.value === selected).label;
     dialog.querySelector('[data-guidance]').textContent = guidance[selected];
     dialog.querySelector('[data-name-label]').hidden = linked;
+    dialog.querySelector('[data-precision-option]').hidden = selected !== 'blank';
     dialog.querySelector('[data-source]').hidden = !linked;
     dialog.querySelector('[data-media-note]').hidden = !['media', 'split', 'video'].includes(selected);
     input.disabled = linked;
@@ -123,6 +127,7 @@ export function openPresentationSlideDialog({ documentRef, templates, initialLay
     updateSource();
   });
   variant.addEventListener('change', updateSource);
+  dialog.querySelector('[name=precision]').addEventListener('change', updatePreview);
   dialog.querySelector('form').addEventListener('submit', event => {
     event.preventDefault();
     if (submitting || closed || submit.disabled) return;

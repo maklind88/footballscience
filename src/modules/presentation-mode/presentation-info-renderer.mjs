@@ -188,6 +188,7 @@ export function createPresentationInfoRenderer({
     const frameSlide = {
       id: slide.id,
       type: "info",
+      precisionCanvas: infoSlide.precisionCanvas === true,
       label: slide.label,
       accentColor,
       style: slide.style,

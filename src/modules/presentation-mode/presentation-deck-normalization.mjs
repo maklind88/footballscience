@@ -16,8 +16,8 @@ import {
   normalizePresentationMatchSquadPlayerIds,
 } from "./presentation-lineup-contract.mjs";
 import {
-  normalizeShapeSize, normalizeShapeType, normalizeTextFieldHeight, normalizeTextFieldOffset,
-  normalizeTextFieldWidth,
+  canvasPosition, normalizeShapeSize, normalizeShapeType, normalizeTextFieldHeight, normalizeTextFieldOffset,
+  normalizeTextFieldWidth, textBoxSize,
 } from "./presentation-canvas-geometry.mjs";
 import {
   getDataObject, presentationSchema, maxTextOverrideLength, maxTextBoxesPerSlide, maxShapesPerSlide,
@@ -121,10 +121,10 @@ export function normalizeTextBoxes(textBoxes = {}) {
             const safeBox = getDataObject(box);
             const id = String(safeBox.id || `textbox-${index + 1}`).trim();
             const kind = textBoxKinds.has(String(safeBox.kind || "").trim()) ? String(safeBox.kind).trim() : "text";
-            const width = Math.min(70, Math.max(14, Number(safeBox.width) || 28));
+            const rawWidth = Number(safeBox.width) || 28;
             const fallbackHeight =
-              kind === "symbol" ? Math.max(8, Math.min(28, width)) : kind === "image" || kind === "video" ? 24 : 12;
-            const height = Math.min(84, Math.max(5, Number(safeBox.height) || fallbackHeight));
+              kind === "symbol" ? Math.max(14, Math.min(28, rawWidth)) : kind === "image" || kind === "video" ? 24 : 12;
+            const { width, height } = textBoxSize(kind, rawWidth, Number(safeBox.height) || fallbackHeight);
             const mediaFields =
               localMediaKinds.has(kind)
                 ? {
@@ -139,8 +139,7 @@ export function normalizeTextBoxes(textBoxes = {}) {
               id,
               kind,
               ...(kind === "lineup" ? { formation: getLineupBoardFormation(safeBox.formation).id, lineup: normalizeLineupBoard(safeBox.lineup, safeBox.formation) } : {}),
-              x: Math.min(96 - width, Math.max(2, Number(safeBox.x) || 12)),
-              y: Math.min(96 - height, Math.max(2, Number(safeBox.y) || 22)),
+              ...canvasPosition(safeBox.x, safeBox.y, width, height, 12, 22),
               width,
               height,
               ...(kind === "image" ? imageBounds(safeBox) : {}),
@@ -169,12 +168,14 @@ export function normalizeShapes(shapes = {}) {
             const safeShape = getDataObject(shape);
             const type = normalizeShapeType(safeShape.type);
             const size = normalizeShapeSize(type, safeShape.width, safeShape.height);
+            const strokeWidth = String(safeShape.strokeWidth ?? "").trim() ? Number(safeShape.strokeWidth) : NaN;
             return {
               id: String(safeShape.id || `shape-${index + 1}`).trim(),
               type,
-              x: Math.min(98 - size.width, Math.max(1, Number(safeShape.x) || 18)),
-              y: Math.min(96 - size.height, Math.max(2, Number(safeShape.y) || 24)),
+              ...canvasPosition(safeShape.x, safeShape.y, size.width, size.height, 18, 24),
               ...size,
+              ...(type === "rect" && Number.isFinite(strokeWidth)
+                ? { strokeWidth: Math.max(0, Math.min(12, strokeWidth)) } : {}),
               fillColor: normalizeHexColor(safeShape.fillColor, "#38bdf8"),
               opacity: normalizeOpacity(safeShape.opacity, 90),
               strokeColor: normalizeHexColor(safeShape.strokeColor, "#f8fafc"),
@@ -200,6 +201,7 @@ export function normalizeInfoSlide(slide = {}, index = 0, dateValue = "", meetin
     id: String(slide.id || (index ? `info-${dateValue}-${index + 1}` : fallback.id)).trim(),
     layout,
     canvasOnly: layout === "blank" && slide.canvasOnly === true,
+    ...(layout === "blank" && slide.canvasOnly === true && slide.precisionCanvas === true ? { precisionCanvas: true } : {}),
     title: String(slide.title ?? fallback.title).trim().slice(0, 90),
     body: String(slide.body ?? fallback.body).slice(0, 5000),
     fontSize: normalizeFontSize(slide.fontSize ?? fallback.fontSize),

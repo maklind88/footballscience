@@ -37,10 +37,10 @@ export function createPresentationSlideEditing(editor) {
       initialLayout,
       getDefaultTitle: layout => getNewSlideDefaultTitle(layout, getSlideTemplateDefaults(layout)),
       catalog: getSetPiecePresentationCatalog(getSetPiecesState(), getPlayerProfilesState()),
-      renderPreview: ({ layout, title, playId, variantId }) => {
+      renderPreview: ({ layout, title, playId, variantId, precisionCanvas }) => {
         if (layout === 'set-piece' && (!playId || !variantId)) return '';
         const id = 'layout-preview';
-        const infoSlide = normalizeInfoSlide({ ...getSlideTemplateDefaults(layout), id, title,
+        const infoSlide = normalizeInfoSlide({ ...getSlideTemplateDefaults(layout), id, title, precisionCanvas,
           setPiecePlayId: playId, setPieceVariantId: variantId }, 0, dateValue, meetingType);
         const previewDeck = { ...editor.decks.getDeckForDate(), infoSlides: [infoSlide], slideOrder: [],
           slideStyles: { [id]: inheritedStyle }, shapes: {}, textFieldStyles: {}, textOverrides: {},
@@ -49,11 +49,11 @@ export function createPresentationSlideEditing(editor) {
         return renderer.renderActiveSlide({ ...model, presenting: true, activeTextTarget: null,
           slides: [slide], slideIndex: 0 });
       },
-      onSubmit: ({ layout, title, playId, variantId }) => {
+      onSubmit: ({ layout, title, playId, variantId, precisionCanvas }) => {
         if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {
           throw new Error("The presentation changed. Reopen New Slide to continue.");
         }
-        addInfoSlide(null, layout, title, { playId, variantId, style: inheritedStyle });
+        addInfoSlide(null, layout, title, { playId, variantId, precisionCanvas, style: inheritedStyle });
       },
       onDone: editor.selection.focusActiveTextElement,
     });
@@ -94,6 +94,7 @@ export function createPresentationSlideEditing(editor) {
             }
           : {
               ...templateDefaults,
+              precisionCanvas: options.precisionCanvas,
               id: nextId,
               title: defaultSetPiecePlay && defaultSetPieceVariant
                 ? `${defaultSetPiecePlay.title} · ${defaultSetPieceVariant.title}`

@@ -152,6 +152,8 @@ export function createPresentationObjectsRenderer({
           .map((shape) => {
             const type = String(shape.type || "rect").trim();
             const opacity = Number((normalizeOpacity(shape.opacity, 90) / 100).toFixed(2));
+            const border = type === "rect" && Number.isFinite(shape.strokeWidth)
+              ? `border-width: calc(100cqw * ${Math.max(0, Math.min(12, shape.strokeWidth))} / 1280);` : "";
             const isActive =
               model.activeShapeTarget?.slideId === slide.id && model.activeShapeTarget?.shapeId === shape.id;
             return `
@@ -162,7 +164,7 @@ export function createPresentationObjectsRenderer({
                 data-presentation-motion-field="shape.${escapeHtml(shape.id)}"
                 data-presentation-shape-id="${escapeHtml(shape.id)}"
                 data-presentation-slide-id="${escapeHtml(slide.id)}"
-                style="left: ${escapeHtml(shape.x)}%; top: ${escapeHtml(shape.y)}%; width: ${escapeHtml(shape.width)}%; height: ${escapeHtml(shape.height)}%; --presentation-shape-fill: ${escapeHtml(normalizeHexColor(shape.fillColor, "#38bdf8"))}; --presentation-shape-stroke: ${escapeHtml(normalizeHexColor(shape.strokeColor, "#f8fafc"))}; --presentation-shape-opacity: ${escapeHtml(opacity)};"
+                style="left: ${escapeHtml(shape.x)}%; top: ${escapeHtml(shape.y)}%; width: ${escapeHtml(shape.width)}%; height: ${escapeHtml(shape.height)}%; --presentation-shape-fill: ${escapeHtml(normalizeHexColor(shape.fillColor, "#38bdf8"))}; --presentation-shape-stroke: ${escapeHtml(normalizeHexColor(shape.strokeColor, "#f8fafc"))}; --presentation-shape-opacity: ${escapeHtml(opacity)}; ${border}"
                 aria-label="${escapeHtml(`Move and resize ${hasVectorShape(type) ? assetByType.get(type)?.label : type} shape`)}"
                 title="Move or resize shape"
               >

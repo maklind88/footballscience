@@ -166,8 +166,10 @@ export function createPresentationModeRenderer(options = {}) {
     if (textWeights.includes(style.fontWeight)) declarations.push("font-weight: " + style.fontWeight);
     if (["left", "center", "right"].includes(style.textAlign)) declarations.push("text-align: " + style.textAlign);
     if (style.fontSize) {
-      const remSize = `${Number((Number(normalizeFontSize(style.fontSize)) / 16).toFixed(3))}rem`;
-      declarations.push(`--presentation-editable-font-size: ${remSize}`);
+      const size = Number(normalizeFontSize(style.fontSize));
+      const unitSize = slide.precisionCanvas && field.startsWith("textbox.")
+        ? `calc(100cqw * ${size} / 1280)` : `${Number((size / 16).toFixed(3))}rem`;
+      declarations.push(`--presentation-editable-font-size: ${unitSize}`);
       declarations.push(
         field === "info.title" || field === "info.body"
           ? "font-size: var(--presentation-editable-font-size)"
@@ -258,7 +260,7 @@ export function createPresentationModeRenderer(options = {}) {
     const dateLabel = slide.dateLabel || model.dateLabel;
     return `
       <section
-        class="presentation-slide presentation-slide-${escapeHtml(slide.type || "blank")} is-theme-${escapeHtml(style.theme)}${slide.systemKind ? ` is-system-${escapeHtml(slide.systemKind)}` : ""}"
+        class="presentation-slide presentation-slide-${escapeHtml(slide.type || "blank")} is-theme-${escapeHtml(style.theme)}${slide.precisionCanvas ? " is-precision-canvas" : ""}${slide.systemKind ? ` is-system-${escapeHtml(slide.systemKind)}` : ""}"
         data-presentation-slide-id="${escapeHtml(slide.id)}"
         style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-tint: ${getPresentationThemeTint(style)}; --presentation-slide-text: ${escapeHtml(style.textColor)};"
         aria-label="${escapeHtml(slide.label || "Presentation slide")}"

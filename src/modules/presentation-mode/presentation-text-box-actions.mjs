@@ -252,8 +252,8 @@ export function createPresentationTextBoxActions(editor) {
     const bounds = slide.getBoundingClientRect();
     if (!box || !bounds.width || !bounds.height) return;
     const rect = shell.getBoundingClientRect();
-    const maxWidth = Math.min(70, 96 - box.x);
-    const maxHeight = Math.min(84, 96 - box.y);
+    const maxWidth = 100 - box.x;
+    const maxHeight = 100 - box.y;
     let width = Math.min(maxWidth, Math.max(rect.width, element.scrollWidth + 2) / bounds.width * 100);
     let height = Math.max(rect.height, element.scrollHeight + 2) / bounds.height * 100;
     // If growing downward is insufficient, use the remaining horizontal space

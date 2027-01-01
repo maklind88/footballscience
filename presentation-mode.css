@@ -2,6 +2,7 @@
 @import url("./src/modules/presentation-mode/presentation-access.css");
 @import url("./src/modules/presentation-mode/presentation-meeting-notes.css");
 @import url("./src/modules/presentation-mode/presentation-canvas-selection.css");
+@import url("./src/modules/presentation-mode/presentation-precision-canvas.css");
 @import url("./src/modules/presentation-mode/presentation-info-layouts.css");
 @import url("./src/modules/presentation-mode/presentation-theme-panel.css");
 @import url("./src/modules/presentation-mode/presentation-insert.css");

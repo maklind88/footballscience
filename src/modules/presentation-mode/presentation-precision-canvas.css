@@ -1,0 +1,64 @@
+.presentation-slide-chooser [data-precision-option]:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.presentation-slide-chooser [data-precision-option] input {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  accent-color: #91edb6;
+}
+
+/* Use the slide as the size container for both whole boxes and inline runs.
+   1280 design units span the 16:9 canvas, including audience and preview views. */
+.presentation-slide.is-precision-canvas {
+  background: var(--presentation-slide-bg);
+}
+.presentation-slide.is-precision-canvas .presentation-free-text-box-shell.is-text {
+  container-type: normal;
+  min-width: 0;
+  min-height: 0;
+  --presentation-run-unit: 1.25cqw;
+}
+.presentation-slide.is-precision-canvas .is-text .presentation-free-text-box {
+  align-content: safe center;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 1.16;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.presentation-slide.is-precision-canvas .is-text .presentation-text-box-edge-handle:is(.is-top, .is-bottom) {
+  height: min(.72rem, 20%);
+}
+.presentation-slide.is-precision-canvas .is-text .presentation-text-box-edge-handle.is-top {
+  top: 0;
+}
+.presentation-slide.is-precision-canvas .is-text .presentation-text-box-edge-handle.is-bottom {
+  bottom: 0;
+}
+.presentation-slide.is-precision-canvas .presentation-slide-shape.is-rect {
+  min-height: 0;
+  min-width: 0;
+  border-radius: .48cqw;
+  box-shadow: none;
+}
+.presentation-slide.is-precision-canvas .presentation-slide-footer {
+  right: 3.9cqw;
+  bottom: 1.1cqw;
+  font-size: 1.2cqw;
+  gap: .7cqw;
+}
+.presentation-slide.is-precision-canvas .presentation-corner-logo {
+  top: 1.5cqw;
+  right: 3.5cqw;
+}
+.presentation-slide.is-precision-canvas .presentation-logo-corner {
+  width: 5cqw;
+  height: 5cqw;
+  padding: .2cqw;
+  box-shadow: none;
+}

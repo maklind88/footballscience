@@ -193,8 +193,10 @@ export function createBoxGestures({
     const startPosition = isImage ? imageBounds({ ...box, width: startWidth, height: startHeight }) : clampTextBoxPosition(box.x, box.y, startWidth, startHeight);
     const startFontSize = Number(normalizeFontSize(getDeckForDate().textFieldStyles?.[slideId]?.[getTextBoxField(boxId)]?.fontSize || box.fontSize || "36"));
     state.resizeTextBox = {
+      kind: box.kind,
       isImage,
       isLineup: box.kind === "lineup",
+      isPrecisionText: box.kind === "text" && slideElement.classList.contains("is-precision-canvas"),
       boxId,
       shell,
       slideId,
@@ -244,7 +246,9 @@ export function createBoxGestures({
     const textElement = resize.shell.querySelector(".presentation-free-text-box");
     if (textElement) {
       textElement.style.height = "100%";
-      textElement.style.fontSize = `${Number((bounds.fontSize / 16).toFixed(3))}rem`;
+      textElement.style.fontSize = resize.isPrecisionText
+        ? `calc(100cqw * ${bounds.fontSize} / 1280)`
+        : `${Number((bounds.fontSize / 16).toFixed(3))}rem`;
     }
   }
 

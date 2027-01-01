@@ -54,6 +54,14 @@ export function createPresentationKeyboard(editor) {
       event.target.blur?.();
       return;
     }
+    if (event.key === "Escape" && editor.tools.objectTools.escape()) { event.preventDefault(); return; }
+    if (event.key === "Escape" && editor.selection.marquee.current && view.root.querySelector("[data-presentation-motion-menu][open]")) {
+      event.preventDefault();
+      const menu = view.root.querySelector("[data-presentation-motion-menu]");
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+      return;
+    }
     if (event.key === "Escape" && (editor.selection.marquee.clear() || editor.drag.clearSelection())) {
       event.preventDefault();
       return;
@@ -78,7 +86,6 @@ export function createPresentationKeyboard(editor) {
         return;
       }
     }
-    if (event.key === "Escape" && editor.tools.objectTools.escape()) { event.preventDefault(); return; }
     if (isEditableTarget(event.target) && (!state.presenting || !event.target.closest("[readonly][data-presentation-text-field]"))) {
       return;
     }

@@ -26,6 +26,18 @@ export function selectedDeletionTarget(model = {}) {
 function remainingStyles(styles, removed) {
   const result = Object.fromEntries(Object.entries(styles).filter(([field]) => !removed.has(field)));
   const steps = motionTimeline(styles);
+  // A synchronized build stores its start and delay on the first member only.
+  // If it disappears, transfer both to the first surviving member.
+  let leader;
+  for (const step of steps) {
+    if (!step.groupId || step.groupId !== leader?.groupId) leader = step;
+    if (!step.groupId || !removed.has(leader.field) || removed.has(step.field)) continue;
+    const style = result[step.field];
+    const motion = style.motion.map((item, i) => i === step.index
+      ? { ...item, trigger: leader.trigger || "click", delay: leader.delay || 0 } : item);
+    result[step.field] = { ...style, motion };
+    leader = step;
+  }
   for (const group of motionGroups(steps)) {
     if (group.automatic || !removed.has(steps[group.start].field)) continue;
     const first = steps.slice(group.start, group.end).find(step => !removed.has(step.field));
@@ -70,7 +82,7 @@ function removeObjects(deck, slideId, targets) {
 
 export function deleteCanvasSelection(editor) {
   const { state, selection, text: { textEditing } } = editor;
-  if (!state.isOpen || state.presenting || editor.access?.viewing() || selection.marquee.dragging) return false;
+  if (!state.isOpen || state.presenting || editor.access?.viewing() || selection.marquee.dragging || editor.tools.objectTools.moving) return false;
   const batch = selection.marquee.current;
   if (!batch && !state.activeShapeTarget && !state.activeTextTarget) return false;
   const model = editor.model.buildModel();

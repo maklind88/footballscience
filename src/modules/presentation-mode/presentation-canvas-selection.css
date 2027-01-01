@@ -12,7 +12,7 @@
   border: 1px solid #278bd2;
   background: rgba(51, 151, 230, .10);
 }
-.presentation-mode-shell:not(.is-presenting) .presentation-stage .presentation-slide .is-marquee-selected {
+.presentation-mode-shell:not(.is-presenting, :has([data-presentation-motion-menu] .is-motion-preview)) .presentation-stage .presentation-slide .is-marquee-selected {
   outline: 1px solid #328acf;
   outline-offset: 1px;
   box-shadow: 0 0 0 1px #ffffff9c;

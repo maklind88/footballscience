@@ -30,9 +30,15 @@ export function createPresentationPointerInput(editor) {
       return;
     }
     if (!event.target.closest?.(".presentation-slide-tabs")) editor.drag.clearSelection();
+    if (event.target.closest("[data-presentation-motion-menu]")) {
+      if (event.target.closest("summary")) editor.selection.syncTextToolbar();
+      return;
+    }
+    // A pending animation destination takes precedence over a layout drag.
+    if (editor.tools.objectTools.down(event)) return;
     if (editor.selection.marquee.toggle(event) || editor.selection.marquee.beginMove(event)) return;
     if (!event.target.closest?.("[data-presentation-object-actions]")) editor.selection.marquee.clear();
-    if (event.target.closest?.("[data-presentation-color-menu] > summary, [data-presentation-style-menu] > summary, [data-presentation-motion-menu] > summary")) {
+    if (event.target.closest?.("[data-presentation-color-menu] > summary, [data-presentation-style-menu] > summary")) {
       editor.selection.syncTextToolbar();
     }
     if (editor.tools.inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;
@@ -44,7 +50,6 @@ export function createPresentationPointerInput(editor) {
       return;
     }
     if (editor.tools.lineupEditor.down(event)) return;
-    if (editor.tools.objectTools.down(event)) return;
     const infoMediaResizeHandle = event.target.closest("[data-presentation-resize-info-media]");
     if (infoMediaResizeHandle) {
       boxGestures.beginInfoMediaResize(event, infoMediaResizeHandle);

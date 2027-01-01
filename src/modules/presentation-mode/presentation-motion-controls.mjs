@@ -1,6 +1,6 @@
 import { bindMotionSort } from "./presentation-motion-sort.mjs";
 import { maxMotionTime, minMotionTime } from "./presentation-motion-timing.mjs";
-import { motionTimeline } from "./presentation-motion.mjs";
+import { motionBuilds } from "./presentation-motion-builds.mjs";
 
 export function bindSeconds(input, minimum, commit, maximum = maxMotionTime) {
   let previous = input.value;
@@ -34,13 +34,13 @@ export function bindMotionControls(panel, { slide, model, steps, context, saveSt
   let snapshot = JSON.stringify(steps);
   function edit(change) {
     const current = context();
-    const items = motionTimeline(current.styles);
+    const items = motionBuilds(current.styles);
     // A remote update can arrive while this panel still shows the old order.
     if (current.slide?.id === slide.id && current.model.dateValue === model.dateValue &&
         current.model.meetingType === model.meetingType && JSON.stringify(items) === snapshot) {
       change(items);
       if (saveSteps(items, current.styles, true)) {
-        snapshot = JSON.stringify(motionTimeline(context().styles));
+        snapshot = JSON.stringify(motionBuilds(context().styles));
         return true;
       }
     }

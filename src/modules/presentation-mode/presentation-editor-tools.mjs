@@ -11,6 +11,8 @@ import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs"
 import { maxTextBoxesPerSlide } from "./presentation-deck-defaults.mjs";
 import { normalizeTextBoxes } from "./presentation-deck-normalization.mjs";
 import { createTransitionEditor } from "./presentation-transition-editor.mjs";
+import { commitCanvasEdit } from "./presentation-canvas-edit.mjs";
+import { selectionMotionTarget } from "./presentation-motion-builds.mjs";
 
 export function createPresentationEditorTools(editor) {
   const { documentRef, win, getPlayerProfilesState, state, view } = editor;
@@ -72,17 +74,35 @@ export function createPresentationEditorTools(editor) {
   const objectTools = createObjectTools({
     transitionEditor: createTransitionEditor(editor),
     getRoot: () => view.root, getModel: editor.model.buildModel,
-    getTarget: () => state.activeShapeTarget
-      ? { ...state.activeShapeTarget, field: `shape.${state.activeShapeTarget.shapeId}` }
-      : state.activeTextTarget,
+    getTarget: () => {
+      const batch = editor.selection.marquee.current;
+      if (batch) return selectionMotionTarget(batch);
+      return state.activeShapeTarget
+        ? { ...state.activeShapeTarget, field: `shape.${state.activeShapeTarget.shapeId}` }
+        : state.activeTextTarget;
+    },
     playback: motionPlayback, render: editor.stage.render,
     selectTarget: field => {
+      editor.selection.marquee.clear();
       const element = [...(view.root?.querySelectorAll('[data-presentation-motion-field]') || [])].find(el => el.dataset.presentationMotionField === field);
       if (!element) { state.activeShapeTarget = null; state.activeTextTarget = null; editor.selection.syncTextToolbar(); return; }
       if (element.matches('[data-presentation-shape]')) editor.selection.setActiveShapeTargetFromElement(element);
       else editor.selection.setActiveTextTargetFromElement(element);
     },
     saveStyles: (styles, range, timingOnly = false) => {
+      const batch = editor.selection.marquee.current;
+      if (batch) {
+        const model = editor.model.buildModel();
+        const deck = commitCanvasEdit(editor, model, batch.targets, (current, id) => ({
+          ...current, textFieldStyles: { ...current.textFieldStyles, [id]: styles },
+        }));
+        if (!deck) return false;
+        if (timingOnly) {
+          batch.deck = deck;
+          editor.selection.syncHistoryControls();
+        } else editor.selection.marquee.renderSelection(model.slides[model.slideIndex], batch.targets, deck);
+        return true;
+      }
       motionPlayback.stop();
       editor.text.textEditing.leave();
       const slide = editor.model.buildModel().slides[state.slideIndex];

@@ -3,7 +3,7 @@
 .presentation-keynote-icon.is-players::before { content: ""; position: absolute; top: 0; width: .45rem; height: .45rem; border: 1.5px solid currentColor; border-radius: 50%; }
 .presentation-keynote-icon.is-players::after { content: ""; position: absolute; bottom: 0; width: 1rem; height: .6rem; border: 1.5px solid currentColor; border-radius: .6rem .6rem .15rem .15rem; }
 .presentation-keynote-icon.is-animate::before { content: ""; width: .85rem; height: .9rem; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.presentation-info-media-panel.is-image.is-selected { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.presentation-info-media-panel.is-selected { outline: 2px solid #38bdf8; outline-offset: 2px; }
 
 .presentation-object-actions {
   position: relative; margin-right: 5px; padding-right: 8px;

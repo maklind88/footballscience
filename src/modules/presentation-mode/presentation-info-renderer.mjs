@@ -75,7 +75,7 @@ export function createPresentationInfoRenderer({
       <figure
         class="presentation-info-media-panel is-${escapeHtml(mediaKind)}${hasMedia ? " has-media" : " is-empty"}${isLoading ? " is-loading" : ""}${isMissing ? " is-missing" : ""}"
         data-presentation-info-media-panel="${escapeHtml(infoSlide.id)}"
-        ${mediaKind === "image" ? 'data-presentation-motion-field="info.media"' : ""}
+        data-presentation-motion-field="info.media"
         style="--presentation-info-media-width: ${mediaWidth}%; --presentation-info-media-height: ${mediaHeight}%; transform: translate3d(calc(var(--presentation-slide-width, 1px) * ${mediaOffsetX / 100}), calc(var(--presentation-slide-height, 1px) * ${mediaOffsetY / 100}), 0);"
       >
         <div class="presentation-info-media-stage">

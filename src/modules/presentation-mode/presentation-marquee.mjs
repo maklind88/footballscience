@@ -172,7 +172,10 @@ export function createPresentationMarquee(editor) {
     }
     if (!group.changed) return;
     const deck = commitCanvasEdit(editor, editor.model.buildModel(), targets, group.apply);
-    if (!deck) return;
+    if (deck) renderSelection(slide, targets, deck);
+  }
+
+  function renderSelection(slide, targets, deck) {
     editor.stage.render();
     const canvas = view.root.querySelector("[data-presentation-stage] > .presentation-slide");
     if (!canvas || canvas.dataset.presentationSlideId !== slide.id || state.presenting) return;
@@ -223,5 +226,5 @@ export function createPresentationMarquee(editor) {
     return true;
   }
 
-  return { begin, beginMove, toggle, consumeClick, clear, get current() { return selection; }, get dragging() { return Boolean(drag); } };
+  return { begin, beginMove, toggle, consumeClick, clear, renderSelection, get current() { return selection; }, get dragging() { return Boolean(drag); } };
 }

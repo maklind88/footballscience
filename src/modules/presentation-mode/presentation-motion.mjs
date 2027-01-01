@@ -13,6 +13,7 @@ function validStep(step) {
 }
 export function normalizeMotion(value) {
   return (Array.isArray(value) ? value : []).slice(0, 24).filter(validStep).map((s, i) => ({
+    ...(!s.range && typeof s.groupId === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(s.groupId) && { groupId: s.groupId }),
     ...(s.range && { range: { start: s.range.start, end: s.range.end } }),
     effect: s.effect, order: Math.max(1, Math.min(999, Number(s.order) || i + 1)),
     ...normalizedTiming(s),
@@ -52,7 +53,10 @@ export function createMotionPlayback(win = {}, { follower = false, onTick = () =
       if (!el) continue;
       const matching = steps.filter(s => s.field === field);
       const whole = matching.filter(s => !s.range);
-      if (whole.length) targets.push({ el, steps: whole });
+      if (whole.length) {
+        const visibleOpacity = Number(el.style.getPropertyValue?.("--presentation-shape-opacity") || 1);
+        targets.push({ el, steps: whole, visibleOpacity });
+      }
       targets.push(...mountTextFragments(el, matching.filter(s => s.range)));
     }
     // A removed field must not consume an invisible click.
@@ -62,10 +66,11 @@ export function createMotionPlayback(win = {}, { follower = false, onTick = () =
   }
   function stateAt(target, count) {
     const first = target.steps[0];
-    const state = { opacity: first?.effect.endsWith('-in') ? 0 : 1, x: 0, y: 0 };
+    const visible = target.visibleOpacity ?? 1;
+    const state = { opacity: first?.effect.endsWith('-in') ? 0 : visible, x: 0, y: 0 };
     target.steps.forEach(s => {
       if (s.position >= count) return;
-      if (s.effect.endsWith('-in')) state.opacity = 1;
+      if (s.effect.endsWith('-in')) state.opacity = visible;
       if (s.effect === 'fade-out') state.opacity = 0;
       if (s.effect === 'move') { state.x = s.x; state.y = s.y; }
     });

@@ -199,7 +199,7 @@ export function createPresentationObjectSelection(editor) {
         textBoxShell.dataset.presentationTextBoxId === state.activeTextTarget.textBoxId;
       textBoxShell.classList.toggle("is-selected", isActive);
     });
-    view.root.querySelectorAll(".presentation-info-media-panel.is-image").forEach(element => {
+    view.root.querySelectorAll(".presentation-info-media-panel").forEach(element => {
       element.classList.toggle("is-selected", !state.presenting && state.activeTextTarget?.field === "info.media" && element.dataset.presentationInfoMediaPanel === state.activeTextTarget.slideId);
     });
     if (!state.presenting && activeTextElement) {
@@ -292,7 +292,7 @@ export function createPresentationObjectSelection(editor) {
   function setActiveTextTargetFromElement(element) {
     const textElement = element?.closest?.("[data-presentation-text-field]");
     const textBoxShell = textElement ? null : element?.closest?.("[data-presentation-text-box-shell]");
-    const infoMedia = element?.closest?.(".presentation-info-media-panel.is-image");
+    const infoMedia = element?.matches?.(".presentation-info-media-panel") ? element : element?.closest?.(".presentation-info-media-panel.is-image");
     if (infoMedia && !state.presenting && isEditableTarget(documentRef.activeElement)) documentRef.activeElement?.blur?.();
     const textBoxId = String(textBoxShell?.dataset.presentationTextBoxId || "").trim();
     const slideId = String(textElement?.dataset.presentationSlideId || textBoxShell?.dataset.presentationSlideId || infoMedia?.dataset.presentationInfoMediaPanel || "").trim();

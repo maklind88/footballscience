@@ -43,7 +43,16 @@ function renderStep(step, i, count, name, running) {
   </li>`;
 }
 
-function progress(state) {
+function progress(state, steps) {
+  if (steps.some(step => step.followers)) {
+    let cursor = 0, remaining = state.cursor;
+    for (const step of steps) {
+      remaining -= 1 + (step.followers?.length || 0);
+      if (remaining < 0) break;
+      cursor++;
+    }
+    state = { ...state, cursor, total: steps.length };
+  }
   if (state.pending) return `Waiting for step ${state.cursor + 1}`;
   if (state.cursor >= state.total) return 'Preview complete';
   return `${state.groups === state.total ? 'Click' : 'Step'} ${state.cursor} of ${state.total}`;
@@ -70,7 +79,7 @@ export function renderMotionPanel({ targets, selected, steps, name, duration, pe
   const effects = keys => keys.map(key => `<button type="button" data-motion-add="${key}" ${disabled ? 'disabled' : ''}>${icon(key)}<span>${motionLabels[key]}</span></button>`).join('');
   return `<label class="presentation-motion-object"><span>Object</span><select data-motion-target aria-label="Animation object" ${running ? 'disabled' : ''}><option value="">Choose an object</option>${targets.map(target => `<option value="${esc(target.field)}" ${target.field === selected ? 'selected' : ''}>${esc(target.name)}</option>`).join('')}</select></label>
     ${renderTextScope(text, scope, running)}
-    ${pending ? '<div class="presentation-motion-notice" role="status">Drag to set the destination.<button type="button" data-motion-cancel>Cancel</button></div>' : atLimit ? '<p role="status">Maximum 24 steps per object.</p>' : ''}
+    ${pending ? '<div class="presentation-motion-notice" role="status">Drag to set the destination.<button type="button" data-motion-cancel>Cancel</button></div>' : atLimit ? `<p role="status">${esc(atLimit)}</p>` : ''}
     <section class="presentation-motion-group">
       <label class="presentation-motion-duration"><span>New effect duration</span>${secondsInput("data-motion-duration", "Animation duration", duration, running)}</label>
       <div class="presentation-motion-effect-grid ${partial ? 'is-pair' : ''}">
@@ -80,5 +89,5 @@ export function renderMotionPanel({ targets, selected, steps, name, duration, pe
     <section class="presentation-motion-sequence"><header><h3>Build order</h3><span>${steps.length} ${steps.length === 1 ? 'step' : 'steps'}</span></header>
       ${steps.length ? `<ol>${steps.map((step,i) => renderStep(step,i,steps.length,name(step),running)).join('')}</ol>` : '<div class="presentation-motion-empty">No animations yet</div>'}
     </section>
-    <footer class="presentation-motion-preview-controls">${running ? `<div role="status" class="presentation-motion-progress">${progress(playback)}</div><button type="button" data-motion-stop>Stop preview</button><button type="button" data-motion-next ${playback.cursor >= playback.total ? 'disabled' : ''}>${playback.pending ? "Finish group" : "Next click →"}</button>` : `<button type="button" data-motion-preview ${steps.length && !pending ? '' : 'disabled'}>${icon('play')} Preview</button>`}</footer>`;
+    <footer class="presentation-motion-preview-controls">${running ? `<div role="status" class="presentation-motion-progress">${progress(playback, steps)}</div><button type="button" data-motion-stop>Stop preview</button><button type="button" data-motion-next ${playback.cursor >= playback.total ? 'disabled' : ''}>${playback.pending ? "Finish group" : "Next click →"}</button>` : `<button type="button" data-motion-preview ${steps.length && !pending ? '' : 'disabled'}>${icon('play')} Preview</button>`}</footer>`;
 }

@@ -5,6 +5,25 @@
 .presentation-keynote-icon.is-animate::before { content: ""; width: .85rem; height: .9rem; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .presentation-info-media-panel.is-image.is-selected { outline: 2px solid #38bdf8; outline-offset: 2px; }
 
-.presentation-object-actions { position: absolute; right: 1rem; bottom: .65rem; z-index: 10; }
-.presentation-object-actions button { border: 1px solid #fca5a5; border-radius: .5rem; background: #321d25; color: #fff1f2; padding: .55rem .85rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px #0003; }
-.presentation-object-actions button:hover, .presentation-object-actions button:focus-visible { background: #7f1d1d; outline: 2px solid #fca5a5; outline-offset: 2px; }
+.presentation-object-actions {
+  position: relative; margin-right: 5px; padding-right: 8px;
+  border-right: 1px solid #b4d5e433;
+}
+.presentation-object-actions [role=alert]:not(:empty) {
+  position: absolute; z-index: 20; bottom: calc(100% + 10px); right: 0; width: max-content;
+  background: #321d25; color: #fff1f2; font-size: .85rem; padding: .6rem .8rem;
+  max-width: min(20rem, 80vw); border-radius: .5rem;
+}
+.presentation-footer-nav .presentation-object-actions [data-presentation-delete-object] {
+  border-color: #fda4af50; background: #361f28; color: #ffe4e8;
+  padding-inline: .75rem; font: 650 13px/1 system-ui; white-space: nowrap;
+}
+.presentation-footer-nav .presentation-object-actions button svg { color: #fda4af; width: 17px; }
+.presentation-footer-nav .presentation-object-actions button:enabled:hover { background: #692737; }
+@media (max-width: 740px) {
+  .presentation-footer-nav .presentation-object-actions { padding-right: 3px; margin-right: 0; }
+  .presentation-object-actions button span { display: none; }
+  .presentation-footer-nav .presentation-object-actions [data-presentation-delete-object] { padding-inline: 6px; gap: 4px; }
+  .presentation-object-actions [data-count]::after { content: attr(data-count); }
+  .presentation-object-actions [role=alert]:not(:empty) { right: -100px; }
+}

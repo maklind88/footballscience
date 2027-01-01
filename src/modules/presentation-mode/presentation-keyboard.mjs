@@ -54,7 +54,13 @@ export function createPresentationKeyboard(editor) {
       event.target.blur?.();
       return;
     }
-    if ((event.key === "Delete" || event.key === "Backspace") && !isEditableTarget(event.target) && editor.selection.deleteSelectedObject()) {
+    if (event.key === "Escape" && editor.selection.marquee.clear()) {
+      event.preventDefault();
+      return;
+    }
+    if ((event.key === "Delete" || event.key === "Backspace") && !event.isComposing && !event.repeat
+      && !event.defaultPrevented && !isEditableTarget(event.target) && !event.target.closest?.("input, textarea, select, [contenteditable=true], dialog")
+      && (event.target === documentRef.body || view.root?.contains(event.target)) && editor.selection.deleteSelectedObject()) {
       event.preventDefault();
       return;
     }

@@ -11,6 +11,8 @@ export function createPresentationClicks(editor) {
     if (!state.isOpen || !view.root?.contains(event.target)) {
       return;
     }
+    // A captured drag ends with a browser click on the stage.
+    if (editor.selection.marquee.current && event.target.matches("[data-presentation-stage]")) return;
     const accessButton = event.target.closest("[data-presentation-access]");
     if (accessButton) {
       accessButton.closest("details")?.removeAttribute("open");

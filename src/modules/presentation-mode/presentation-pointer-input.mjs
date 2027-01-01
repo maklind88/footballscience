@@ -11,6 +11,7 @@ export function createPresentationPointerInput(editor) {
     if (!state.isOpen || !view.root?.contains(event.target)) {
       return;
     }
+    if (!event.target.closest?.("[data-presentation-object-actions]")) editor.selection.marquee.clear();
     if (event.target.closest?.("[data-presentation-color-menu] > summary, [data-presentation-style-menu] > summary, [data-presentation-motion-menu] > summary")) {
       editor.selection.syncTextToolbar();
     }
@@ -87,6 +88,7 @@ export function createPresentationPointerInput(editor) {
       )
     ) {
       editor.selection.hideTextToolbar();
+      editor.selection.marquee.begin(event);
     }
   }
 

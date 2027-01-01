@@ -94,27 +94,6 @@ export function createPresentationShapeActions(editor) {
     editor.selection.syncTextToolbar();
   }
 
-  function deleteShape(slideId = "", shapeId = "") {
-    const safeSlideId = String(slideId || "").trim();
-    const safeShapeId = String(shapeId || "").trim();
-    if (!safeSlideId || !safeShapeId) {
-      return;
-    }
-    editor.decks.writeDeckForDate(state.dateValue, (deck) => ({
-      ...deck,
-      textFieldStyles: {
-        ...deck.textFieldStyles,
-        [safeSlideId]: Object.fromEntries(Object.entries(deck.textFieldStyles?.[safeSlideId] || {}).filter(([field]) => field !== `shape.${safeShapeId}`)),
-      },
-      shapes: normalizeShapes({
-        ...deck.shapes,
-        [safeSlideId]: (deck.shapes?.[safeSlideId] || []).filter((shape) => shape.id !== safeShapeId),
-      }),
-    }));
-    state.activeShapeTarget = null;
-    editor.stage.render();
-  }
-
   function duplicateShape(slideId = "", shapeId = "") {
     const safeSlideId = String(slideId || "").trim();
     const safeShapeId = String(shapeId || "").trim();
@@ -209,7 +188,7 @@ export function createPresentationShapeActions(editor) {
   }
 
   return {
-    addShape, updateActiveShapeStyle, deleteShape, duplicateShape, updateShapePosition,
+    addShape, updateActiveShapeStyle, duplicateShape, updateShapePosition,
     updateShapeBounds, selectShapeTool,
   };
 }

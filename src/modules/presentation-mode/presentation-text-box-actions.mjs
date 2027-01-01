@@ -5,7 +5,7 @@ import {
 } from "./presentation-canvas-geometry.mjs";
 import { maxTextOverrideLength, textBoxKinds } from "./presentation-deck-defaults.mjs";
 import {
-  normalizeTextOverrides, normalizeTextOverrideUpdatedAt, markTextOverrideUpdatedAt,
+  normalizeTextOverrides, markTextOverrideUpdatedAt,
   normalizeTextFieldStyles, normalizeTextBoxes,
 } from "./presentation-deck-normalization.mjs";
 
@@ -119,45 +119,6 @@ export function createPresentationTextBoxActions(editor) {
       x: 45,
       y: 26,
     });
-  }
-
-  function deleteTextBox(slideId = "", boxId = "") {
-    const safeSlideId = String(slideId || "").trim();
-    const safeBoxId = String(boxId || "").trim();
-    const field = editor.selection.getTextBoxField(safeBoxId);
-    if (!safeSlideId || !safeBoxId) {
-      return;
-    }
-    editor.decks.writeDeckForDate(state.dateValue, (deck) => ({
-      ...deck,
-      textBoxes: normalizeTextBoxes({
-        ...deck.textBoxes,
-        [safeSlideId]: (deck.textBoxes?.[safeSlideId] || []).filter((box) => box.id !== safeBoxId),
-      }),
-      textFieldStyles: {
-        ...deck.textFieldStyles,
-        [safeSlideId]: Object.fromEntries(
-          Object.entries(deck.textFieldStyles?.[safeSlideId] || {}).filter(([styleField]) => styleField !== field)
-        ),
-      },
-      textOverrides: {
-        ...deck.textOverrides,
-        [safeSlideId]: Object.fromEntries(
-          Object.entries(deck.textOverrides?.[safeSlideId] || {}).filter(([textField]) => textField !== field)
-        ),
-      },
-      textOverrideUpdatedAt: normalizeTextOverrideUpdatedAt({
-        ...deck.textOverrideUpdatedAt,
-        [safeSlideId]: Object.fromEntries(
-          Object.entries(deck.textOverrideUpdatedAt?.[safeSlideId] || {}).filter(([textField]) => textField !== field)
-        ),
-      }),
-    }));
-    if (!editor.decks.getDeckForDate().textBoxes?.[safeSlideId]?.some((box) => box.id === safeBoxId)) {
-      editor.text.textEditing.discardDeletedRecord(`${state.dateValue}:${state.meetingType}:${safeSlideId}`, field);
-    }
-    state.activeTextTarget = null;
-    editor.stage.render();
   }
 
   function duplicateTextBox(slideId = "", boxId = "") {
@@ -318,7 +279,7 @@ export function createPresentationTextBoxActions(editor) {
   }
 
   return {
-    addTextBox, addSymbolTextBox, deleteTextBox, duplicateTextBox, updateTextBoxPosition,
+    addTextBox, addSymbolTextBox, duplicateTextBox, updateTextBoxPosition,
     fitActiveTextBox, updateTextBoxBounds,
   };
 }

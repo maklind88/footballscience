@@ -3,6 +3,25 @@
   --presentation-selection: #648ba5;
   --presentation-selection-hover: #91a8b880;
 }
+.presentation-mode-shell:not(.is-presenting) .presentation-stage { position: relative; }
+.presentation-marquee {
+  position: absolute;
+  z-index: 25;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1px solid #278bd2;
+  background: rgba(51, 151, 230, .10);
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-stage .presentation-slide .is-marquee-selected {
+  outline: 1px solid #328acf;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px #ffffff9c;
+}
+.presentation-stage:has(.presentation-marquee) { cursor: crosshair; }
+@media print {
+  .presentation-object-actions, .presentation-marquee { display: none !important; }
+  .presentation-stage .is-marquee-selected { outline: none !important; box-shadow: none !important; }
+}
 .presentation-mode-shell:not(.is-presenting) .presentation-slide [data-presentation-text-field]:is(:hover, :focus, [data-presentation-active-text="true"]) {
   background: transparent;
   box-shadow: none;

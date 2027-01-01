@@ -1,7 +1,8 @@
 import {
   normalizeFontSize, normalizeHexColor, normalizeOpacity,
 } from "./presentation-style-values.mjs";
-import { selectedDeletionTarget, syncObjectDeleteControl } from "./presentation-object-deletion.mjs";
+import { createPresentationMarquee } from "./presentation-marquee.mjs";
+import { deleteCanvasSelection, syncObjectDeleteControl } from "./presentation-object-deletion.mjs";
 import {
   clampTextFieldHeight, clampTextFieldWidth, normalizeTextFieldOffset,
 } from "./presentation-canvas-geometry.mjs";
@@ -171,23 +172,10 @@ export function createPresentationObjectSelection(editor) {
     (getActiveTextElement() || shell)?.focus?.({ preventScroll: true });
   }
 
+  const marquee = createPresentationMarquee(editor);
+
   function deleteSelectedObject() {
-    const target = selectedDeletionTarget(editor.model.buildModel());
-    if (!target) return false;
-    editor.tools.objectTools.cancel(); editor.tools.motionPlayback.stop();
-    editor.text.textEditing.leave();
-    if (target.kind === "textBox") editor.boxes.deleteTextBox(target.slideId, target.id);
-    else if (target.kind === "shape") editor.shapes.deleteShape(target.slideId, target.id);
-    else {
-      // Keep the local attachment available for Undo and for other slides using it.
-      editor.decks.writeDeckForDate(state.dateValue, deck => ({ ...deck,
-        infoSlides: deck.infoSlides.map(slide => slide.id === target.slideId ? { ...slide, mediaId: "", mediaName: "", mediaMimeType: "", mediaSize: 0 } : slide),
-        textFieldStyles: { ...deck.textFieldStyles, [target.slideId]: Object.fromEntries(Object.entries(deck.textFieldStyles?.[target.slideId] || {}).filter(([field]) => field !== "info.media")) },
-      }));
-      state.activeTextTarget = null;
-      editor.stage.render();
-    }
-    return true;
+    return deleteCanvasSelection(editor);
   }
 
   function syncActiveCanvasSelection() {
@@ -235,7 +223,7 @@ export function createPresentationObjectSelection(editor) {
     editor.tools.objectTools.sync();
     editor.tools.lineupEditor.sync();
     syncActiveCanvasSelection();
-    syncObjectDeleteControl(view.root, editor.model.buildModel());
+    syncObjectDeleteControl(view.root, editor.model.buildModel(), marquee.current);
     const shell = view.root.querySelector("[data-presentation-mode-shell]");
     const toolbar = view.root.querySelector("[data-presentation-text-toolbar]");
     if (!shell || !toolbar || state.presenting) {
@@ -295,6 +283,7 @@ export function createPresentationObjectSelection(editor) {
     if (!slideId || !shapeId || state.presenting) {
       return;
     }
+    marquee.clear();
     state.activeTextTarget = null;
     state.activeShapeTarget = { shapeId, slideId };
     syncTextToolbar();
@@ -311,6 +300,7 @@ export function createPresentationObjectSelection(editor) {
     if (!slideId || !field || state.presenting) {
       return;
     }
+    marquee.clear();
     state.activeShapeTarget = null;
     state.activeTextTarget = {
       field,
@@ -323,6 +313,7 @@ export function createPresentationObjectSelection(editor) {
   }
 
   function hideTextToolbar() {
+    marquee.clear();
     state.activeShapeTarget = null;
     state.activeTextTarget = null;
     state.contextMenu = null;
@@ -335,7 +326,7 @@ export function createPresentationObjectSelection(editor) {
   return {
     getTextBoxField, ensureTextFieldControls, applyTextFieldLayoutStyle, getActiveTextStyle,
     updateActiveTextStyle, getActiveTextElement, getFocusedTextElement, focusActiveTextElement,
-    deleteSelectedObject, syncHistoryControls, syncTextToolbar, getActiveShape,
+    marquee, deleteSelectedObject, syncHistoryControls, syncTextToolbar, getActiveShape,
     setActiveShapeTargetFromElement, setActiveTextTargetFromElement, hideTextToolbar,
   };
 }

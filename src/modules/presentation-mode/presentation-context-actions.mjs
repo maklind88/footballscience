@@ -99,15 +99,9 @@ export function createPresentationContextActions(editor) {
       editor.boxes.addSymbolTextBox(safeAction.slice("symbol:".length));
       return;
     }
-    if (safeAction === "delete-object") {
-      if (menu.targetType === "shape" && menu.slideId && menu.shapeId) {
-        editor.shapes.deleteShape(menu.slideId, menu.shapeId);
-        return;
-      }
-      if (menu.targetType === "textBox" && menu.slideId && menu.textBoxId) {
-        editor.boxes.deleteTextBox(menu.slideId, menu.textBoxId);
-        return;
-      }
+    if (safeAction === "delete-object" && (menu.targetType === "textBox" || menu.targetType === "shape")) {
+      editor.selection.deleteSelectedObject();
+      return;
     }
     if (safeAction === "duplicate-object") {
       if (menu.targetType === "shape" && menu.slideId && menu.shapeId) {

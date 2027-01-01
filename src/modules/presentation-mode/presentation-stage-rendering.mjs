@@ -90,6 +90,7 @@ export function createPresentationStageRendering(editor) {
       return;
     }
     view.pendingDragRender = false;
+    editor.selection.marquee.clear();
     const currentRoot = ensureRoot();
     const model = editor.model.buildModel();
     const copyKey = editor.navigation.slideActionKey(model.slides[model.slideIndex]?.id);

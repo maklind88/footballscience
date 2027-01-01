@@ -203,6 +203,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function close() {
+    editor.selection.marquee.clear();
     cancelOpening?.();
     view.automaticMedia?.abort();
     view.cancelMediaTransfer?.();

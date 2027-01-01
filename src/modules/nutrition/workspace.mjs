@@ -1,13 +1,13 @@
 import { addDays, validDate, weekDays } from "./nutrition-dates.mjs";
-import { getContext, level, conversationSubject, record, sections } from "./nutrition-state.mjs";
+import { getContext, conversationSubject, record, sections } from "./nutrition-state.mjs";
 import { calendarAction, NutritionInputError, prepareChange } from "./nutrition-actions.mjs";
 import { workspaceShell } from "./nutrition-renderer.mjs";
 import { bindPlannerControls, calendarPage } from "./nutrition-calendar.mjs";
-import { educationPage, templatesPage } from "./nutrition-library.mjs";
+import { openNutritionSettings } from "./nutrition-settings.mjs";
 import { bindReplies, inboxAction, inboxPage } from "./nutrition-inbox.mjs";
 import { inboxPlayers, inInbox, isConversation } from "./nutrition-inbox-model.mjs";
 import { bindPlanInteractions, plansPage } from "./nutrition-plans.mjs";
-import { bindNutritionUpdates } from "./nutrition-updates.mjs";
+import { bindNutritionUpdates, preservePosition } from "./nutrition-updates.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
 
 import { bulkAction, renderBulk } from "./nutrition-bulk.mjs";
@@ -15,7 +15,7 @@ import { cateringAction, renderCatering } from "./nutrition-catering.mjs";
 import { overviewAction } from "./nutrition-overview.mjs";
 import { personalAction } from "./nutrition-personal.mjs";
 
-const pages = { calendar: calendarPage, plans: plansPage, templates: templatesPage, education: educationPage };
+const pages = { calendar: calendarPage, plans: plansPage };
 
 function createPersistence({ props, root, ui, query, render, signal, replies }) {
   let saving = false, conflict = false;
@@ -48,19 +48,25 @@ function createPersistence({ props, root, ui, query, render, signal, replies }) 
     else problem(error?.code === "unavailable" ? error.message : "Could not reach Nutrition. Check your connection and try again.");
   }
 
-  async function exchange(change) {
+  async function exchange(change, dialog) {
     if (saving || signal.aborted || (change && conflict)) return;
     saving = true;
     const suite = query("#fs-nutrition-suite");
-    suite.inert = true;
     suite.setAttribute("aria-busy", "true");
-    const status = query(".nflash");
-    status.classList.remove("problem");
-    status.textContent = change ? "Saving…" : "Refreshing…";
-    status.hidden = false;
+    if (!dialog) {
+      suite.inert = true;
+      const status = query(".nflash");
+      status.classList.remove("problem");
+      status.textContent = change ? "Saving…" : "Refreshing…";
+      status.hidden = false;
+    }
     try {
       const updated = change ? await props.save(change.next, change.op) : await props.reload();
       if (signal.aborted) return;
+      if (dialog) {
+        ui.data = updated;
+        return;
+      }
       if (change?.op === "send") replies.sent();
       const next = change?.ui || { view: isConversation(ui) ? ui.view : "", message: "Nutrition refreshed" };
       if (change?.op === "confirmShare" && ui.reviewInbox) {
@@ -75,6 +81,7 @@ function createPersistence({ props, root, ui, query, render, signal, replies }) 
         view: selected || ui.tab !== "plans" ? next.view || "" : inInbox(ui) ? "inbox" : "",
       });
     } catch (error) {
+      if (dialog) throw error;
       if (!signal.aborted) showError(error);
     } finally {
       saving = false;
@@ -98,7 +105,7 @@ export function mountNutritionWorkspace(root, props) {
   const ui = {
     data, today, roster, schedule, date: today, player, tab: "calendar",
     format: "month",
-    edu: 0, library: "plans", view: "", temp: {}, message: "", wide: false,
+    view: "", temp: {}, message: "", wide: false,
   };
   const replies = bindReplies({ on, ui, query, signal });
   const io = createPersistence({ props, root, ui, query, render, signal, replies });
@@ -177,8 +184,26 @@ export function mountNutritionWorkspace(root, props) {
     query(focus)?.focus({ preventScroll: true });
   }
 
+  function settingsClosed({ next, saved, conflict }) {
+    if (conflict) return io.showError({ code: "conflict" });
+    if (next) return render(next);
+    if (saved && !editor.hasEdits() && !isConversation(ui)) {
+      const trigger = document.activeElement?.dataset.act;
+      preservePosition(root, query, () => render({ ...ui, message: "Settings saved" }));
+      if (["settings", "defaults", "mealTemplates"].includes(trigger)) {
+        query('[data-act="' + trigger + '"]')?.focus({ preventScroll: true });
+      }
+    } else afterRender?.();
+  }
+
   function dispatch(action, key = "", submit = false) {
     if (signal.aborted || (io.blocked() && action !== "reload")) return;
+    if (["settings", "defaults", "mealTemplates"].includes(action)) {
+      return openNutritionSettings({
+        suite: query("#fs-nutrition-suite"), ui, action, save: io.exchange, navigate: navigation,
+        canLeave: editor.confirmLeave, onClose: settingsClosed,
+      });
+    }
     if (["toggleRoster", "planMeals", "mealPreview"].includes(action)) return;
     const values = fields(query("form"));
     if (editor.localControl(action, key, values)) return;
@@ -205,7 +230,7 @@ export function mountNutritionWorkspace(root, props) {
         query('[name="title"]')?.focus({ preventScroll: true });
       }
       if (action === "editDay") query('.day-entry input[type=text]')?.focus({ preventScroll: true });
-      if (["checks", "inbox", "catering", "importMenu", "copyMenu", "focus", "defaults", "clubTemplates", "tab"].includes(action)) {
+      if (["checks", "inbox", "catering", "importMenu", "copyMenu", "focus", "clubTemplates", "tab"].includes(action)) {
         query(".nbar")?.scrollIntoView({ block: "nearest" });
       }
       const width = root.clientWidth;
@@ -266,7 +291,6 @@ function navigation(ctx, action, key, values) {
     if (key === "plans" && !record(ctx.data, ctx.player?.id, ctx.date)) {
       ui.player = ctx.alerts[0] || ctx.roster.find(p => record(ctx.data, p.id, ctx.date)?.live) || ctx.player;
     }
-    if (key === "education") ui.edu = Math.max(0, level(ctx.day));
     return ui;
   }
   if (action === "close") return {};

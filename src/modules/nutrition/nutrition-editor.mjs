@@ -1,5 +1,5 @@
 import { level, times } from "./nutrition-state.mjs";
-import { suggestedText } from "./nutrition-library.mjs";
+import { mealPrefill } from "./nutrition-bulk-model.mjs";
 import { weekStart } from "./nutrition-dates.mjs";
 
 export const fields = form => form ? Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, k === "menuTable" ? v : v.trim()])) : {};
@@ -91,9 +91,6 @@ export function createEditor({ query, on, ui, render, blocked }) {
     if (action === "standard") {
       ["time", "place", "title", "details"].forEach((name, i) => { editor.namedItem(name).value = ui.data.b[i]; });
       dirty = true;
-    } else if (action === "suggest") {
-      [editor.namedItem("shortText").value, editor.namedItem("longText").value] = suggestedText[ui.edu];
-      dirty = true;
     } else if (action === "tone" || action === "resetNote") updateNote(action, key, values);
     else if (action === "learn") {
       const box = query(".learn");
@@ -125,7 +122,9 @@ export function createEditor({ query, on, ui, render, blocked }) {
       }
       const keep = dirty && !replacing;
       const timeField = personal ? "ptime" : "time";
-      if (existing[timeField] === times[ui.temp.slot]) delete existing[timeField];
+      const [time, place] = mealPrefill(ui.data, ui.temp.slot);
+      if (existing[timeField] === (personal ? times[ui.temp.slot] : time)) delete existing[timeField];
+      if (!personal && existing.place === place) delete existing.place;
       render({ view: "meal", temp: { slot } });
       if (keep) {
         const form = query("form");
@@ -134,10 +133,6 @@ export function createEditor({ query, on, ui, render, blocked }) {
         }
         dirty = true;
       }
-    }
-    if (name === "foodKind") {
-      const input = target.form.elements.namedItem("foodTime");
-      if (input.value === input.defaultValue) input.value = input.defaultValue = times[Number(value)];
     }
   }
 
@@ -165,7 +160,7 @@ export function createEditor({ query, on, ui, render, blocked }) {
     if (box) { box.dataset.pinned = ""; showDetails(box, false); }
   });
   return {
-    localControl, confirmLeave,
+    localControl, confirmLeave, hasEdits: () => dirty,
     reset() {
       dirty = false;
       roster.restore();

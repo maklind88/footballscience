@@ -1,7 +1,7 @@
 import { questionIndexes } from "./nutrition-conversation-state.mjs";
 import { indexInWeek, weekStart } from "./nutrition-dates.mjs";
 
-export const sections = { calendar: "Meal Planner", plans: "Player Plans", education: "Education", templates: "Templates" };
+export const sections = { calendar: "Meal Planner", plans: "Player Plans" };
 export const names = ["Breakfast", "Lunch", "Snack", "Dinner"];
 export const labels = [...names, "Morning snack", "Evening snack", "Extra meal", "Travel snack"];
 export const times = ["07:30", "12:15", "15:30", "18:30", "09:30", "20:30", "11:15", "20:00"];

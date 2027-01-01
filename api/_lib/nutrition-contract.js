@@ -15,8 +15,9 @@ const during = (day, week) => validDate(day) && day >= week && day <= shift(week
 const pair = value => Array.isArray(value) && value.length === 2 && text(value[0], 160) && text(value[1], 400);
 const validPlayer = id => text(id, 193, true) && !/[\x00-\x1f]/.test(id);
 
+const validTime = value => text(value, 5) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 function validMeal(row, type) {
-  if (!Array.isArray(row) || !text(row[0], 5) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row[0]) ||
+  if (!Array.isArray(row) || !validTime(row[0]) ||
       !text(row[1], 100, true) || !text(row[2], 100, true) || !text(row[3], 400)) return false;
   if (type === "private") return row.length === 6 && text(row[4], 80) && text(row[5], 150);
   if (type === "draft") return row.length === 5 && [0, 1, 2].includes(row[4]);
@@ -89,10 +90,12 @@ const validFocus = obj => map(obj, (date, row) => monday(date) && pair(row) && t
 
 function validDocument(data) {
   return only(data, ["d", "p", "plans", "b", "t", "foods", "saved", "profiles", "defaults",
-    "serviceDefaults", "catering", "focus", "focusLive", "clubWeeks"]) &&
+    "serviceDefaults", "servingDefaults", "catering", "focus", "focusLive", "clubWeeks"]) &&
     optional(data.profiles, obj => map(obj, validProfile)) &&
     optional(data.focus, validFocus) && optional(data.focusLive, validFocus) &&
     optional(data.defaults, v => four(v, freshMeal)) &&
+    optional(data.servingDefaults, v => four(v, row => Array.isArray(row) && row.length === 2 &&
+      validTime(row[0]) && text(row[1], 100))) &&
     optional(data.serviceDefaults, v => four(v, row => validService(row))) &&
     optional(data.catering, obj => map(obj, (date, values) => validDate(date) &&
       map(values, (k, row) => /^[0-7]$/.test(k) && validService(row, date)))) &&

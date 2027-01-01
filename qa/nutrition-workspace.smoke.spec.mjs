@@ -75,6 +75,95 @@ async function setup(page, { populated = false, personal = false } = {}) {
   return { state, pane, click, b, field };
 }
 
+test("Nutrition settings retain the planner and save only defaults for new meals", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const { pane, state, field, b, click } = await setup(page, { populated: true });
+  const before = structuredClone(state.data);
+  await click("Next period");
+  const selected = pane.locator("button.date[aria-pressed=true]");
+  const date = await selected.getAttribute("data-key");
+  const dialog = pane.getByRole("dialog", { name: "Nutrition settings" });
+  await click("Settings");
+  await expect(dialog).toBeVisible();
+  await expect(b("Meal defaults")).toHaveAttribute("aria-pressed", "true");
+  await expect(b("Save changes")).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath("settings.png") });
+  await field("defaultTime0").fill("08:30");
+  await field("defaultPlace0").selectOption("Hotel");
+  await field("defaultPlace1").selectOption("custom");
+  await field("customPlace1").fill("Team café");
+  await click("Save changes");
+  await expect(dialog).toHaveCount(0);
+  await expect(b("Settings")).toBeFocused();
+  await expect(b("Month")).toHaveAttribute("aria-pressed", "true");
+  await expect(selected).toHaveAttribute("data-key", date);
+  expect(state.data.d).toEqual(before.d);
+  expect(state.data.p).toEqual(before.p);
+  expect(state.data.b).toBeNull();
+  await click("Settings");
+  await expect(field("customPlace1")).toHaveValue("Team café");
+  await page.setViewportSize({ width: 375, height: 650 });
+  await expect(dialog.locator(".ns-scroll")).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("settings-phone.png") });
+  for (const tab of ["Templates", "Education", "Meal defaults"]) {
+    await click(tab);
+    expect(await dialog.evaluate(el => Math.max(...[el, ...el.querySelectorAll(".ns-scroll, .ns-content")]
+      .map(node => node.scrollWidth - node.clientWidth)))).toBeLessThanOrEqual(1);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await click(/Add meal/);
+  await expect(field("time")).toHaveValue("08:30");
+  await expect(field("place")).toHaveValue("Hotel");
+  await expect(field("title")).toHaveValue("");
+  await field("title").fill("Unsent meal");
+  await click("Settings");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(field("title")).toHaveValue("Unsent meal");
+  expect(state.writes).toBe(1);
+});
+
+test("Changing one serving time preserves the standard meal, catering and the underlying draft", async ({ page }) => {
+  const { click, state, field } = await setup(page);
+  await click("Settings");
+  await click("Breakfast");
+  await field("defaultMeal0").fill("Oats");
+  await field("defaultDetails0").fill("With fruit");
+  await field("defaultPlace0").selectOption("Club");
+  await field("defaultCount0").fill("30");
+  await field("defaultSupplier0").fill("Kitchen");
+  await field("defaultDeadline0").fill("14:00");
+  await click("Save changes");
+  await click(/Add meal/);
+  await expect(field("title")).toHaveValue("Oats");
+  await field("title").fill("Unsent meal");
+  await click("Settings");
+  await field("defaultTime0").fill("09:00");
+  await click("Save changes");
+  await expect(field("title")).toHaveValue("Unsent meal");
+  expect(state.data.b).toEqual(["09:00", "Club", "Oats", "With fruit", 0]);
+  expect(state.data.serviceDefaults[0]).toEqual({ count: 30, supplier: "Kitchen", deadline: "14:00" });
+  expect(state.data.d).toEqual({});
+  expect(state.writes).toBe(2);
+});
+
+test("Nutrition settings keep edits on conflicts and protect the underlying menu", async ({ page }) => {
+  const { pane, state, click, field } = await setup(page);
+  await click("Settings");
+  await click("Breakfast");
+  await field("defaultMeal0").fill("Oats");
+  await field("defaultPlace0").selectOption("Club");
+  state.conflict = true;
+  await click("Save changes");
+  await expect(pane.locator("dialog [role=alert]")).toContainText("Another version");
+  await expect(field("defaultMeal0")).toHaveValue("Oats");
+  page.once("dialog", prompt => prompt.accept());
+  await click("Close settings");
+  await expect(pane.locator(".nflash")).toContainText("newer version");
+  expect(state.data.b).toBeNull();
+  expect(state.writes).toBe(1);
+});
+
 test("Private profiles and repeated meals require deliberate review, sharing and expiry", async ({ page }) => {
   const { pane, state, click, field } = await setup(page);
   await click("Player Plans");
@@ -151,6 +240,7 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
   await click("Breakfast · To order");
   expect(state.data.p).toEqual({});
   await click("Settings");
+  await click("Education");
   await field("shortText").fill("Team education");
   await click("Save message");
   await click("Review day in calendar");
@@ -452,7 +542,7 @@ test("A staff member can create and reuse a private day before sharing any playe
   await click("Save template");
   await click("Settings");
   await click("Templates");
-  await click(/Use template/);
+  await pane.getByRole("dialog").getByRole("button", { name: "Use template" }).click();
   await field("recipient").selectOption("player-2");
   await click("Review in Player Plans");
   await field("sourceDay").selectOption("2");

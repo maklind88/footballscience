@@ -218,7 +218,6 @@ export function calendarAction(ctx, action, key) {
   if (action === "format") return { format: key };
   if (action === "date" && validDate(key)) return { date: key };
   if (action === "period") return { date: shiftPeriod(date, format, k) };
-  if (action === "mealTemplates") return { tab: "templates", library: "food" };
   if (action === "orderDay" && validDate(key)) return { date: key };
   if (action === "previewMode") return { view: "teamPreview", temp: { live: key === "live" } };
   if (action === "undoOrder" && ctx.undo) return { write: action };

@@ -10,6 +10,11 @@ const withinCalendar = iso => validDate(iso) && iso.startsWith("20");
 const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const draftMeal = meal => [...meal.slice(0, 4), 0];
 export const defaultMeal = (data, slot) => (slot === 0 && data.b) || data.defaults?.[slot] || null;
+// A serving time alone can prefill a form, but is never a meal to repeat or publish.
+export function mealPrefill(data, slot) {
+  const serving = data.servingDefaults?.[slot] || [times[slot], ""];
+  return defaultMeal(data, slot) || [...serving, "", ""];
+}
 export const mealCount = week => week.reduce((n, meals) => n + Object.keys(meals).length, 0);
 
 export function clubWeek({ data, date }) {
@@ -75,7 +80,7 @@ function importedRows({ data }, fields) {
     cells.forEach((title, i) => {
       if (!title) return;
       const slot = columns[i];
-      const defaults = defaultMeal(data, slot);
+      const defaults = mealPrefill(data, slot);
       const place = (slot === 1 && fields.lunchPlace) || defaults?.[1] || fields.menuPlace;
       const time = (slot === 1 && fields.lunchTime) || defaults?.[0] || times[slot];
       requireInput(validTime(time), "Enter a valid serving time for " + labels[slot] + ".");
@@ -209,7 +214,7 @@ function applyMenu(ctx, next) {
 }
 
 function saveDefaults(fields, next) {
-  const meals = [], service = [];
+  const meals = [], service = [], serving = [];
   for (const [k, name] of names.entries()) {
     const title = fields["defaultMeal" + k];
     const place = fields["defaultPlace" + k];
@@ -218,11 +223,15 @@ function saveDefaults(fields, next) {
     const count = Number(fields["defaultCount" + k]);
     const supplier = fields["defaultSupplier" + k];
     const deadline = fields["defaultDeadline" + k];
-    if (title || place || details) {
+    if (title || details) {
       requireInput(title && place && validTime(time) && title.length <= 100 && place.length <= 100 && details.length <= 400,
         name + " needs a title, location and time.");
       meals.push([time, place, title, details, 0]);
     } else meals.push(null);
+    if (!title && (place || (time != null && time !== times[k]))) {
+      requireInput(validTime(time) && (place || "").length <= 100, name + " needs a valid time and location.");
+      serving.push([time, place || ""]);
+    } else serving.push(null);
     if (fields["defaultCount" + k] || supplier || deadline) {
       requireInput(Number.isInteger(count) && count > 0 && count <= 9999 && supplier && supplier.length <= 100 && validTime(deadline),
         name + " needs 1–9,999 portions, a supplier and an order deadline.");
@@ -230,6 +239,8 @@ function saveDefaults(fields, next) {
     } else service.push(null);
   }
   next.defaults = meals;
+  if (serving.some(Boolean)) next.servingDefaults = serving;
+  else delete next.servingDefaults;
   next.b = meals[0];
   next.serviceDefaults = service;
   return { message: "Defaults saved for new meals" };

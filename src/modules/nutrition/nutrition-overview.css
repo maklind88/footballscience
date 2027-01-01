@@ -2,10 +2,6 @@
 #fs-nutrition-suite .nbar .n-refresh { margin-left: 0; }
 #fs-nutrition-suite .nbar .ntabs { margin-right: auto; }
 #fs-nutrition-suite .nbar .n-tools { padding-bottom: 6px; }
-#fs-nutrition-suite .n-config { margin-bottom: 12px; }
-#fs-nutrition-suite :is(.n-config,.nbar) button[aria-pressed=true]:is(.ghost,.n-settings) {
-  color: var(--action); background: var(--ice); padding-inline: 12px;
-}
 #fs-nutrition-suite .n-metrics {
   display: grid; grid-template-columns: minmax(220px,1fr) repeat(3,minmax(160px,auto)); margin-bottom: 10px;
   gap: 8px; align-items: center;

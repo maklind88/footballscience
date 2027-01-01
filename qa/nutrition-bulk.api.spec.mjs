@@ -128,7 +128,7 @@ test("Club weeks and match-day templates copy only team content to drafts", () =
 });
 
 test("Defaults can be configured by slot, weekly focus is a Monday-keyed draft", () => {
-  const ctx = navigate(setup(), "defaults");
+  const ctx = setup();
   const fields = {
     defaultMeal0: "Porridge", defaultTime0: "08:15", defaultPlace0: "Kitchen",
     defaultCount1: "30", defaultSupplier1: "Catering", defaultDeadline1: "15:00",
@@ -146,6 +146,24 @@ test("Defaults can be configured by slot, weekly focus is a Monday-keyed draft",
   expect(updated.data.focus[monday]).toEqual(["Travel", "Check departure times."]);
   expect(save(updated, "saveFocus", { focusTitle: "", focusInfo: "" }).data.focus[monday]).toBeUndefined();
   expect(() => save(focus, "saveFocus", { focusInfo: "No title" })).toThrow("title");
+});
+
+test("Serving defaults prefill imports without creating repeatable meals or changing menus", () => {
+  const ctx = setup();
+  const saved = save(ctx, "saveDefaults", {
+    defaultTime0: "08:10", defaultPlace0: "Hotel", defaultTime1: "13:00", defaultTime2: "15:30",
+  });
+  expect(saved.data.servingDefaults).toEqual([["08:10", "Hotel"], ["13:00", ""], null, null]);
+  expect(saved.data.b).toBeNull();
+  expect(saved.data.d).toEqual(ctx.data.d);
+  const menuTable = "Date|Breakfast|Lunch\n2027-01-01|Oats|Pasta";
+  const menu = save(navigate(navigate(saved, "importMenu"), "previewMenu", "", { menuTable, menuPlace: "Club" }));
+  expect(menu.data.d["2027-01-01"].m).toEqual({
+    0: ["08:10", "Hotel", "Oats", "", 0], 1: ["13:00", "Club", "Pasta", "", 0],
+  });
+  for (const row of [["24:00", ""], ["09:00", "X".repeat(101)], ["09:00", "Club", "Title"], ["09:00"]]) {
+    expect(contract.validDocument({ ...saved.data, servingDefaults: [row, null, null, null] })).toBe(false);
+  }
 });
 
 test("Mixed-width imports require headings and give a reason for every skipped row", () => {

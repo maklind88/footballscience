@@ -21,6 +21,8 @@ export const select = (label, name, items, value) => `<label>${label}<select nam
   `<option value="${clean(id)}" ${id === value ? "selected" : ""}>${clean(text)}</option>`).join("")}</select></label>`;
 export const options = items => items.map((value, i) => [i, value]);
 const paths = {
+  close: "M6 6l12 12M6 18L18 6",
+  calendarPlus: "M14 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 10h18M8 3v4m8-4v4m3 9v6m-3-3h6",
   calendar: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4m8-4v4M8 14h.1M12 14h.1M16 14h.1",
   swap: "M4 8h16l-4-4m4 12H4l4 4",
   reply: "M9 5 3 11l6 6v-4q8 0 12 6-1-10-12-10Z",
@@ -117,8 +119,7 @@ export function workspaceShell(ctx, body) {
     const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;
     return button(name, "tab", key, "", pressed(key === tab && !inbox) + ` aria-label="${label}"`);
   }).join("");
-  const settings = tab === "education" || tab === "templates";
-  const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "defaults", "focus", "catering"].includes(view);
+  const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "focus", "catering"].includes(view);
   const actions = tab === "calendar" && !view ?
     button(icon("upload") + "Import menu", "importMenu", "", "inline") + plannerAction(ctx)
     : "";
@@ -127,15 +128,11 @@ export function workspaceShell(ctx, body) {
     <div class="nbar">
       <nav class="ntabs" aria-label="Nutrition sections">${nav}${tool}</nav>
       ${isCalendar ? "" : tools}
-      ${button(icon("settings"), "tab", "education", "n-refresh n-settings", pressed(settings) + ' aria-label="Settings" title="Nutrition settings"')}
+      ${button(icon("settings"), "settings", "", "n-refresh n-settings", 'aria-haspopup="dialog" aria-label="Settings" title="Nutrition settings"')}
       ${button(icon("reload"), "reload", "", "n-refresh", 'aria-label="Refresh" title="Refresh Nutrition"')}
     </div>
     ${isCalendar ? tools : ""}
     <div role="status" class="nflash" ${message ? "" : "hidden"}>${clean(message)}</div>
-    ${settings && !["inbox", "checks"].includes(view) ? `<div class="pack n-config">
-      ${button("Education", "tab", "education", "ghost", pressed(tab === "education"))}
-      ${button("Meal defaults", "defaults", "", "ghost")}
-      ${button("Templates", "tab", "templates", "ghost", pressed(tab === "templates"))}</div>` : ""}
     ${overview(ctx)}
     ${body ? `<div class="${isCalendar ? "plan" : "nx"}">${body}</div>` : ""}
   </section>`;

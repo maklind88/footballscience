@@ -1,7 +1,7 @@
 import { shortDate, showDate, weekDays, weekName, weekStart } from "./nutrition-dates.mjs";
-import { affectedPlans, changed, equal, hasMeals, labels, level, levelTitle, names, publicDay, scheduleChanged, scheduleChanges, times } from "./nutrition-state.mjs";
+import { affectedPlans, changed, equal, hasMeals, labels, level, levelTitle, names, publicDay, scheduleChanged, scheduleChanges } from "./nutrition-state.mjs";
 import { area, button, checkbox, clean, form, hint, input, notice, tag } from "./nutrition-renderer.mjs";
-import { defaultMeal } from "./nutrition-bulk-model.mjs";
+import { mealPrefill } from "./nutrition-bulk-model.mjs";
 
 export function descriptionReview(old, slot = null) {
   if (!old?.[3]) return "";
@@ -17,11 +17,11 @@ export function editDay({ day, date, data, schedule }) {
   const travel = day.away || day.extra === 7 || /travel/i.test(day.activity);
   const fields = labels.map((name, slot) => {
     const meal = day.m[slot];
-    const defaults = defaultMeal(data, slot);
+    const defaults = mealPrefill(data, slot);
     return `<div class="day-entry">
       ${input(name, "dish" + slot, meal?.[2] || "", 100)}
-      ${input("Time", "at" + slot, meal?.[0] || defaults?.[0] || times[slot], 5, "time")}
-      ${input("Location", "venue" + slot, meal?.[1] || defaults?.[1] || "", 100)}
+      ${input("Time", "at" + slot, meal?.[0] || defaults[0], 5, "time")}
+      ${input("Location", "venue" + slot, meal?.[1] || defaults[1], 100)}
       <details class="dish-description"><summary>${meal?.[3] ? "Edit description" : "Add description"}</summary>
         ${area(name + " description", "description" + slot, meal?.[3], 400, 2)}
       </details>${descriptionReview(meal, slot)}

@@ -13,7 +13,7 @@ function findThread(ui, { id, playerId, date, week }) {
   return { tab: "plans", player, date, replyTarget: plan.chat.length - 1 };
 }
 
-function preservePosition(root, query, redraw) {
+export function preservePosition(root, query, redraw) {
   const focus = root.ownerDocument.activeElement;
   const searching = focus === query(".player-search");
   const selection = searching && [focus.selectionStart, focus.selectionEnd];
@@ -43,6 +43,10 @@ export function bindNutritionUpdates({ props, root, ui, query, render, signal, i
   const active = () => !signal.aborted && props.isCurrent();
   function canApply() {
     if (!active() || io.blocked()) return false;
+    if (query(".n-settings-dialog[open]")) {
+      target = null;
+      return false;
+    }
     // Never replace an editor or a confirmation, including one opened while
     // the GET was in flight. Filters are outside forms and restored by render.
     const form = query("form");

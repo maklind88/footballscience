@@ -1,10 +1,10 @@
 import { descriptionReview, editDay, focusInfo, orderList, orderSummary, planImpact, scheduleWarning, shareWeek } from "./nutrition-review.mjs";
 import {
-  changed, dayDraft, dayOrder, hasMeals, labels, level, levels, mealRows, names, orderNames, publicDay, times,
+  changed, dayDraft, dayOrder, hasMeals, labels, level, levels, mealRows, names, orderNames, publicDay,
 } from "./nutrition-state.mjs";
 import { dateNumber, indexInWeek, monthDays, monthName, shortDate, showDate, weekDays, weekday, weekName } from "./nutrition-dates.mjs";
 import { area, button, checkbox, clean, context, form, hint, icon, input, pen, pressed, previewMeals, select, tag, why } from "./nutrition-renderer.mjs";
-import { defaultMeal } from "./nutrition-bulk-model.mjs";
+import { defaultMeal, mealPrefill } from "./nutrition-bulk-model.mjs";
 import { mealArt } from "./nutrition-meal-art.mjs";
 import { suggestedText } from "./nutrition-library.mjs";
 export { bindPlannerControls } from "./nutrition-calendar-controls.mjs";
@@ -216,7 +216,7 @@ function preview({ date, data, schedule, edited, temp }) {
 function editMeal({ date, data, day, temp }) {
   const k = temp.slot;
   const old = day.m[k];
-  const value = old || defaultMeal(data, k) || [times[k], "", "", ""];
+  const value = old || mealPrefill(data, k);
   const options = labels.flatMap((title, i) => day.m[i] ? [] : [[i, title]]);
   const fields = (old ? "" : select("Meal", "kind", options, k)) +
     input("Meal title", "title", value[2], 100) + area("What’s served · optional", "details", value[3], 400, 2) + descriptionReview(value) +

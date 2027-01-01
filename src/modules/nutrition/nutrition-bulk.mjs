@@ -1,10 +1,10 @@
 import { addDays, showDate, weekDays, weekday, weekName, weekStart } from "./nutrition-dates.mjs";
 import { labels, names, times } from "./nutrition-state.mjs";
 import { area, button, checkbox, clean, form, hint, icon, input, pressed, select, tag } from "./nutrition-renderer.mjs";
-import { clubWeek, defaultMeal, gameSource, mealCount, reviewMenu } from "./nutrition-bulk-model.mjs";
+import { clubWeek, defaultMeal, gameSource, mealCount, mealPrefill, reviewMenu } from "./nutrition-bulk-model.mjs";
 export { saveBulk } from "./nutrition-bulk-model.mjs";
 
-const views = ["importMenu", "copyMenu", "clubTemplates", "defaults", "focus"];
+const views = ["importMenu", "copyMenu", "clubTemplates", "focus"];
 const countLabel = count => count + (count === 1 ? " meal" : " meals");
 const dateField = (label, name, date) => input(label, name, date, 10, "date");
 
@@ -34,7 +34,7 @@ export function bulkAction(ctx, action, key, fields) {
 function importPage({ data, temp }) {
   const fields = temp.fields || {};
   const breakfast = defaultMeal(data, 0);
-  const lunch = defaultMeal(data, 1);
+  const lunch = mealPrefill(data, 1);
   const placeholder = `<div class="nb-note"><b>Date | Breakfast | Lunch | Snack</b>
     <small>Date and meal headings can be in any order. Paste Excel cells or use | between columns.</small>
     <details><summary>Supported dates and meals</summary>
@@ -127,7 +127,7 @@ function gameTemplate(ctx) {
   const { source, meals } = gameSource(ctx, away);
   const fields = temp.fields || {};
   const items = labels.map((label, k) => {
-    const [time, place, title] = meals[k] || [times[k], "", ""];
+    const [time, place, title] = meals[k] || (source ? [times[k], "", ""] : mealPrefill(ctx.data, k));
     return `<fieldset class="nb-card"><legend>${icon(names[k] || "Snack")}${label}</legend>
         ${input("Meal", "gameTitle" + k, fields["gameTitle" + k] ?? title, 100)}
         <div class="nb-pair">${input("Time", "gameTime" + k, fields["gameTime" + k] ?? time, 5, "time")}
@@ -140,27 +140,6 @@ function gameTemplate(ctx) {
     `<div class="nb-grid">${items.slice(0, names.length).join("")}</div>
       <details${open ? " open" : ""}><summary>Extra meals and travel snacks</summary>
         <div class="nb-grid">${items.slice(names.length).join("")}</div></details>`, "Preview menu", "previewMenu", "", "clubTemplates");
-}
-
-function defaultsPage({ data }) {
-  const items = names.map((name, k) => {
-    const [time, place, title, details] = defaultMeal(data, k) || [times[k], "", "", ""];
-    const service = data.serviceDefaults?.[k] || {};
-    return `<fieldset class="nb-card">
-      <legend>${icon(name)}${name}</legend>
-      ${input("Standard meal", "defaultMeal" + k, title, 100)}
-      <div class="nb-pair">${input("Time", "defaultTime" + k, time, 5, "time")}
-        ${input("Location", "defaultPlace" + k, place, 100)}</div>
-      ${area("Details · optional", "defaultDetails" + k, details, 400, 2)}
-      <div class="nb-pair">
-        <label>Portions<input type="number" min="1" max="9999" name="defaultCount${k}" value="${clean(service.count)}"></label>
-        ${input("Supplier", "defaultSupplier" + k, service.supplier, 100)}</div>
-      ${input("Order by · previous day", "defaultDeadline" + k, service.deadline, 5, "time")}
-    </fieldset>`;
-  }).join("");
-  return form("Meal defaults", "For new meals and imports only. Existing menus stay unchanged.",
-    hint("Set a standard meal with time and location, catering details, or both. Leave unused sections blank.") +
-    `<div class="nb-grid">${items}</div>`, "Save defaults", "saveDefaults", button("Education", "tab", "education", "ghost"));
 }
 
 function focusPage({ date, data }) {
@@ -209,7 +188,7 @@ const noticeMapping = inferred => `<div class="nb-note amber">No headings · Che
 
 export function renderBulk(ctx) {
   if (!views.includes(ctx.view)) return "";
-  const pages = { importMenu: importPage, copyMenu: copyPage, clubTemplates, defaults: defaultsPage, focus: focusPage };
+  const pages = { importMenu: importPage, copyMenu: copyPage, clubTemplates, focus: focusPage };
   const html = ctx.temp.review ? preview(ctx) : pages[ctx.view](ctx);
   return `<div class="n-bulk">${html}</div>`;
 }

@@ -83,6 +83,7 @@ test("Planner carries the selected date across week, day, month and the shared t
   await expect(field("copySlot")).toHaveValue("0");
   await click("Cancel");
   await click("Settings");
+  await click("Education");
   await click("Recovery");
   await expect(pane.locator(".n-lesson")).toContainText("Default team message for recovery days");
   await click("Use suggested text");

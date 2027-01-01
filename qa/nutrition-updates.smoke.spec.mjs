@@ -48,6 +48,28 @@ async function setup(page) {
   return { state, requests, push, requestChange };
 }
 
+test("A background update waits for Nutrition settings to close without losing focus or a draft", async ({ page }) => {
+  const { requests, push, requestChange } = await setup(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const place = dialog.getByLabel("Breakfast location");
+  await place.selectOption("Hotel");
+  await place.focus();
+  requestChange();
+  await push();
+  await expect(place).toBeFocused();
+  await expect(place).toHaveValue("Hotel");
+  expect(requests).toEqual({ reads: 1, writes: 0 });
+  page.once("dialog", prompt => prompt.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(place).toHaveValue("Hotel");
+  page.once("dialog", prompt => prompt.accept());
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".ni-count")).toHaveText("1");
+  expect(requests).toEqual({ reads: 2, writes: 0 });
+});
+
 test("A new receipt and request update the selected week without replacing search or opening messages", async ({ page }) => {
   const { state, requests, push, requestChange } = await setup(page);
   const button = name => page.getByRole("button", { name, exact: true });

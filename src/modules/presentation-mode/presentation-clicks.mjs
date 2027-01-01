@@ -3,12 +3,19 @@ import { openSlideFinder } from "./presentation-slide-navigator.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { normalizeDateValue } from "./presentation-deck-defaults.mjs";
 import { openMediaSharing } from "./presentation-media-transfer.mjs";
+import { openPreparedAddition } from "./presentation-prepared-addition.mjs";
 
 export function createPresentationClicks(editor) {
   const { documentRef, getTodayValue, state, view } = editor;
 
   function handleClick(event) {
     if (!state.isOpen || !view.root?.contains(event.target)) {
+      return;
+    }
+    const prepare = event.target.closest("[data-presentation-prepare-meeting]");
+    if (prepare) {
+      prepare.closest("details")?.removeAttribute("open");
+      openPreparedAddition(editor);
       return;
     }
     const accessButton = event.target.closest("[data-presentation-access]");

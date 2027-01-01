@@ -29,7 +29,7 @@ async function open(page, slideId = "board") {
     const board = {
       infoSlides: [{ id: "board", layout: "blank", canvasOnly: true, precisionCanvas: true, title: "Board" }],
       slideOrder: ["cover", "board"],
-      textBoxes: { board: boxes, cover: [boxes[0]] },
+      textBoxes: { board: boxes, cover: [{ ...boxes[0] }] },
       shapes: { board: [{ id: "square", type: "rect", x: 57, y: 16, width: 13, height: 16 }] },
       textFieldStyles: { board: {
         "textbox.label.text": { fontWeight: "700", motion: [{ effect: "fade-in", order: 1 }] },
@@ -38,12 +38,21 @@ async function open(page, slideId = "board") {
         "textbox.keep.text": { textColor: "#127ead" },
       } },
     };
+    if (slideId === "clip") {
+      board.infoSlides.push({ id: "clip", layout: "video", title: "Replay", mediaKind: "video", mediaId: "clip-file" });
+      board.slideOrder.push("clip");
+      board.textBoxes.clip = [boxes[0]];
+    }
     let store = { meetingDecks: { technical: { [date]: board } } };
     window.receiveNewText = () => { store.meetingDecks.technical[date].textBoxes.board[0].text = "Newer caption"; };
     window.writes = 0;
     window.controller = createPresentationModeController({
       documentRef: document, win: window, renderer: createPresentationModeRenderer(),
-      localMediaStore: { resolve: async id => id === "photo" ? { status: "ready", kind: "image", file } : { status: "missing" } },
+      localMediaStore: { resolve: async id => {
+        if (id === "photo") return { status: "ready", kind: "image", file };
+        if (id === "clip-file") return { status: "ready", kind: "video", file: new File(["clip"], "clip.webm", { type: "video/webm" }) };
+        return { status: "missing" };
+      } },
       getTodayValue: () => date, getDraftScope: () => "marquee",
       readJson: (key, fallback) => key === dashboardPresentationStorageKey ? structuredClone(store) : fallback,
       writeJson: (key, data) => {
@@ -141,6 +150,7 @@ test("marquee: typing owns Backspace, then bulk undo restores the latest text", 
   await drag(page);
   const text = slide(page).locator(".is-text .presentation-free-text-box");
   await text.click();
+  await expect(text).toBeFocused();
   await text.fill("Updated!");
   await text.press("Backspace");
   await expect(text).toHaveText("Updated");
@@ -218,3 +228,178 @@ test("marquee: removing only the first build keeps its surviving shape on a sepa
   await page.keyboard.press("ControlOrMeta+z");
   expect(await deck(page)).toEqual(before);
 });
+
+const frames = page => slide(page).locator("[data-presentation-text-box-shell], [data-presentation-shape], [data-presentation-info-media-panel]").evaluateAll(elements =>
+  Object.fromEntries(elements.map(el => {
+    const { x, y } = el.getBoundingClientRect();
+    return [el.dataset.presentationTextBoxId || el.dataset.presentationShapeId || el.dataset.presentationInfoMediaPanel, { x, y }];
+  })));
+
+// Start inside any selected item, not on its drag handle. Let the test release
+// the mouse so it can inspect the preview or interrupt the gesture.
+async function moveGroup(page, id, dx, dy) {
+  const element = slide(page).locator(`[data-presentation-text-box-shell][data-presentation-text-box-id="${id}"], [data-presentation-shape-id="${id}"]`);
+  const box = await element.boundingBox();
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 8 });
+}
+
+function translatedFrames(initial, dx, dy) {
+  return Object.fromEntries(Object.entries(initial).map(([id, position]) => [id, id === "keep" ? position : {
+    x: expect.closeTo(position.x + dx, 0), y: expect.closeTo(position.y + dy, 0),
+  }]));
+}
+
+function translatedDeck(initial, dx, dy) {
+  const expected = structuredClone(initial);
+  for (const item of [...expected.textBoxes.board, ...expected.shapes.board]) {
+    if (item.id === "keep") continue;
+    item.x = expect.closeTo(item.x + dx, 2);
+    item.y = expect.closeTo(item.y + dy, 2);
+  }
+  return expected;
+}
+
+test("marquee move: dragging text previews and saves the entire group in one undoable edit", async ({ page }) => {
+  await open(page);
+  const before = await deck(page);
+  const initial = await frames(page);
+  const { width, height } = await slide(page).boundingBox();
+  await drag(page);
+  await moveGroup(page, "label", 39, 83);
+  const expected = translatedFrames(initial, 39, 83);
+  await expect.poll(() => frames(page)).toEqual(expected);
+  expect(await writes(page)).toBe(0);
+  await page.mouse.up();
+  expect(await writes(page)).toBe(1);
+  const after = await deck(page);
+  expect(after).toEqual(translatedDeck(before, 39 / width * 100, 83 / height * 100));
+  await expect(selected(page)).toHaveCount(3);
+  await page.evaluate(() => window.controller.render());
+  await expect.poll(() => frames(page)).toEqual(expected);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(before);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  expect(await deck(page)).toEqual(after);
+});
+
+test("marquee move: a shape and then a photo can move the same selection up to shared edges", async ({ page }) => {
+  await open(page);
+  const before = await deck(page);
+  const { width, height } = await slide(page).boundingBox();
+  await drag(page);
+  await moveGroup(page, "square", -Math.round(width * .35), -Math.round(height * .21));
+  await page.mouse.up();
+  const corner = await deck(page);
+  expect(corner).toEqual(translatedDeck(before, -10, -16));
+  await expect(selected(page)).toHaveCount(3);
+  // A second drag against the same edge must not create a phantom undo step.
+  await moveGroup(page, "square", -32, -16);
+  await page.mouse.up();
+  expect(await writes(page)).toBe(1);
+  expect(await deck(page)).toEqual(corner);
+  await moveGroup(page, "photo", 55, 57);
+  await page.mouse.up();
+  const moved = await deck(page);
+  expect(moved).toEqual(translatedDeck(corner, 55 / width * 100, 57 / height * 100));
+  expect(await writes(page)).toBe(2);
+  await expect(selected(page)).toHaveCount(3);
+  await page.keyboard.press("Delete");
+  expect((await deck(page)).textBoxes.board.map(box => box.id)).toEqual(["keep"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(moved);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(corner);
+});
+
+test("marquee move: a layout video panel keeps its offset relative to a text box across renders", async ({ page }) => {
+  await open(page, "clip");
+  const video = slide(page).locator("video.presentation-info-media-object");
+  await expect(video).toHaveAttribute("src", /^blob:/);
+  const before = await deck(page);
+  const initial = await frames(page);
+  const { width, height } = await slide(page).boundingBox();
+  await drag(page, { from: [2, 2], to: [98, 98] });
+  await expect(selected(page)).toHaveCount(2);
+  await moveGroup(page, "label", -17, -8);
+  await page.mouse.up();
+  expect(await writes(page)).toBe(1);
+  const clip = (await deck(page)).infoSlides.find(slide => slide.id === "clip");
+  expect(clip.mediaOffsetX).toBeCloseTo(-17 / width * 100, 2);
+  expect(clip.mediaOffsetY).toBeCloseTo(-8 / height * 100, 2);
+  await page.evaluate(() => window.controller.render());
+  await expect(video).toHaveAttribute("src", /^blob:/);
+  await expect.poll(() => frames(page)).toEqual(translatedFrames(initial, -17, -8));
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(before);
+});
+
+test("marquee move: Escape rolls back the preview and Delete cannot remove a group mid-drag", async ({ page }) => {
+  await open(page);
+  const before = await deck(page);
+  const initial = await frames(page);
+  await drag(page);
+  await moveGroup(page, "photo", 40, 75);
+  await expect.poll(() => frames(page)).toEqual(translatedFrames(initial, 40, 75));
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  expect(await writes(page)).toBe(0);
+  expect(await deck(page)).toEqual(before);
+  await expect.poll(() => frames(page)).toEqual(initial);
+  await expect(page.locator("[data-presentation-undo]")).toBeDisabled();
+});
+
+test("object and slide groups never share selection and their moves undo independently", async ({ page }) => {
+  await open(page);
+  const strip = page.locator(".presentation-slide-tabs");
+  const tab = key => strip.locator(`[data-slide-key="${key}"]`);
+  const selectedTabs = strip.locator('[aria-pressed="true"]');
+  const original = await deck(page);
+  await drag(page);
+  await moveGroup(page, "label", 45, 28);
+  await page.mouse.up();
+  await expect(selected(page)).toHaveCount(3);
+  const movedObjects = await deck(page);
+
+  await tab("board").click({ modifiers: ["Meta"] });
+  await expect(selected(page)).toHaveCount(0);
+  await tab("overview").click({ modifiers: ["Meta"] });
+  await expect(selectedTabs).toHaveCount(2);
+  await tab("overview").dragTo(tab("cover"), { targetPosition: { x: 5, y: 18 } });
+  expect((await deck(page)).slideOrder).toEqual(["board", "overview", "cover"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(movedObjects);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await deck(page)).toEqual(original);
+  await drag(page);
+  await expect(selectedTabs).toHaveCount(0);
+  await expect(selected(page)).toHaveCount(3);
+});
+
+for (const failure of ["remote update", "storage failure"]) {
+  test(`marquee move: ${failure} restores geometry and preserves text without recording a move`, async ({ page }) => {
+    await open(page);
+    const before = await deck(page);
+    const initial = await frames(page);
+    await drag(page);
+    await moveGroup(page, "square", 40, 75);
+    if (failure === "remote update") {
+      await page.evaluate(() => window.receiveNewText());
+      before.textBoxes.board[0].text = "Newer caption";
+    } else {
+      await page.evaluate(() => { window.failMarqueeSave = true; });
+    }
+    await page.mouse.up();
+    const message = page.locator("[data-presentation-object-actions] [role=alert]");
+    await expect(message).toBeVisible();
+    await expect(message).toContainText(failure === "remote update" ? "Selection changed" : "Could not save");
+    expect(await writes(page)).toBe(0);
+    expect(await deck(page)).toEqual(before);
+    await expect.poll(() => frames(page)).toEqual(initial);
+    await expect(page.locator("[data-presentation-undo]")).toBeDisabled();
+  });
+}

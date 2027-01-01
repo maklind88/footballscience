@@ -1,3 +1,4 @@
+import { commitCanvasEdit } from "./presentation-canvas-edit.mjs";
 import { motionTimeline } from "./presentation-motion.mjs";
 import { motionGroups } from "./presentation-motion-timing.mjs";
 
@@ -67,54 +68,16 @@ function removeObjects(deck, slideId, targets) {
   };
 }
 
-function onSlide(slide, target) {
-  if (target.slideId !== slide.id) return false;
-  if (target.kind === "media") return !slide.infoSlide?.systemGenerated && slide.infoSlide?.mediaId === target.id;
-  const items = target.kind === "shape" ? slide.shapes : slide.textBoxes;
-  return items?.some(item => item.id === target.id && !item.hiddenByArchive);
-}
-
 export function deleteCanvasSelection(editor) {
-  const { state, view, decks, selection, text: { textEditing } } = editor;
-  const { dateValue, meetingType } = state;
+  const { state, selection, text: { textEditing } } = editor;
   if (!state.isOpen || state.presenting || editor.access?.viewing() || selection.marquee.dragging) return false;
   const batch = selection.marquee.current;
   if (!batch && !state.activeShapeTarget && !state.activeTextTarget) return false;
   const model = editor.model.buildModel();
-  const slide = model.slides[model.slideIndex];
-  if (!slide || slide.readOnly || model.viewOnly || view.renderedModel?.slides[state.slideIndex]?.id !== slide.id) return false;
   const targets = batch?.targets || [selectedDeletionTarget(model)].filter(Boolean);
   if (!targets.length) return false;
-  const error = message => {
-    const alert = view.root?.querySelector("[data-presentation-object-actions] [role=alert]");
-    if (alert) alert.textContent = message;
-    return true;
-  };
-  const changed = "Selection changed. Select the objects again.";
-  if ((batch && !batch.canvas.isConnected) || !targets.every(target => onSlide(slide, target))) return error(changed);
-  const record = `${dateValue}:${meetingType}:${slide.id}`;
-  editor.tools.objectTools.cancel();
-  editor.tools.motionPlayback.stop();
-  textEditing.leave();
-  if (textEditing.hasPendingChanges() || textEditing.hasUnresolvedDrafts(new Set([record]))) {
-    return error("Resolve unsaved text before deleting.");
-  }
-  const previous = batch?.deck || decks.getDeckForDate();
-  let next;
-  try {
-    decks.writeDeckForDate(dateValue, deck => {
-      if (!decks.decksMatch(previous, deck, dateValue, meetingType)) return deck;
-      next = removeObjects(deck, slide.id, targets);
-      return next;
-    }, { recordHistory: false });
-    if (!next) return error(changed);
-    if (!decks.decksMatch(next, decks.getDeckForDate(), dateValue, meetingType)) {
-      return error("Could not save. Try again.");
-    }
-  } catch {
-    return error("Could not save. Try again.");
-  }
-  decks.pushUndoSnapshot(dateValue, previous, meetingType);
+  if (!commitCanvasEdit(editor, model, targets, removeObjects)) return true;
+  const record = `${state.dateValue}:${state.meetingType}:${targets[0].slideId}`;
   for (const target of targets) {
     if (target.kind === "textBox") textEditing.discardDeletedRecord(record, selection.getTextBoxField(target.id));
   }

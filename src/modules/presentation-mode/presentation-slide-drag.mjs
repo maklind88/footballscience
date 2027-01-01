@@ -1,6 +1,38 @@
+import { createSlideSelection } from "./presentation-slide-selection.mjs";
+import { slideDropResolver } from "./presentation-slide-reorder.mjs";
+
 export function createPresentationSlideDrag(editor) {
   const { state, view, win, documentRef } = editor;
   let scrolling = null;
+  let moving = null;
+  let resolveDrop = null;
+  const strip = () => view.root?.querySelector(".presentation-slide-tabs");
+  const selection = createSlideSelection(strip, (active, keys) => {
+    const progress = view.root.querySelector("[data-slide-jump]");
+    const count = progress?.querySelector("[data-slide-selection-count]");
+    if (!count) return;
+    count.hidden = !active;
+    count.textContent = active ? `${keys.size} selected` : "";
+    progress.querySelector("#presentationPosition").hidden = active;
+  });
+
+  function clearSelection() {
+    view.root?.querySelector(".presentation-reorder-notice")?.remove();
+    return selection.clear();
+  }
+
+  function selectSlide(tab, event) {
+    if (!tab.matches("[data-presentation-slide-tab]") || state.presenting || editor.access?.viewing()) return false;
+    view.root?.querySelector(".presentation-reorder-notice")?.remove();
+    return selection.click(tab, event);
+  }
+
+  function refreshSelection() {
+    if (!selection.active) return;
+    // Undo can restore an object selection along with the previous canvas.
+    if (state.activeShapeTarget || state.activeTextTarget) selection.clear();
+    else selection.refresh();
+  }
 
   function getSlideDropTarget(nav, x) {
     // A stationary pointer can still target the original tab after the strip
@@ -16,17 +48,7 @@ export function createPresentationSlideDrag(editor) {
     const tab = tabs[left];
     if (!tab) return null;
     const rect = tab.getBoundingClientRect();
-    const side = x < rect.left + rect.width / 2 ? "before" : "after";
-    const index = Number(tab.dataset.presentationSlideIndex);
-    const slide = state.dragSlideModel?.slides[index];
-    if (!Number.isInteger(index) || !slide || slide.readOnly) {
-      return null;
-    }
-    return {
-      insertIndex: side === "after" ? index + 1 : index,
-      side,
-      tab,
-    };
+    return resolveDrop?.(tab, x >= rect.left + rect.width / 2);
   }
 
   function clearSlideDropIndicators() {
@@ -40,11 +62,13 @@ export function createPresentationSlideDrag(editor) {
 
   function clearSlideDragState() {
     stopScrolling();
+    moving = resolveDrop = null;
     state.dragSlideIndex = null;
     state.dragSlideModel = null;
     clearSlideDropIndicators();
     view.root?.querySelectorAll?.("[data-presentation-slide-tab].is-dragging").forEach((tab) => {
       tab.classList.remove("is-dragging");
+      delete tab.dataset.dragCount;
     });
     view.root?.querySelector?.(".presentation-slide-tabs")?.classList.remove("is-reordering");
     if (view.pendingDragRender) editor.stage.render();
@@ -56,17 +80,13 @@ export function createPresentationSlideDrag(editor) {
       clearSlideDropIndicators();
       return null;
     }
-    const targetKey = `${target.insertIndex}:${target.side}`;
+    const targetKey = `${target.card.dataset.presentationSlideIndex}:${target.after}`;
     if (state.slideDropTarget === targetKey) {
       return target;
     }
     clearSlideDropIndicators();
     state.slideDropTarget = targetKey;
-    const isCurrentPosition =
-      target.insertIndex === state.dragSlideIndex || target.insertIndex === state.dragSlideIndex + 1;
-    if (!isCurrentPosition) {
-      target.tab.classList.add(target.side === "after" ? "is-drop-after" : "is-drop-before");
-    }
+    target.card.classList.add(target.after ? "is-drop-after" : "is-drop-before");
     return target;
   }
 
@@ -114,17 +134,19 @@ export function createPresentationSlideDrag(editor) {
     if (!tab) {
       return;
     }
-    const index = Number(tab.dataset.presentationSlideIndex);
-    if (!Number.isInteger(index) || tab.dataset.presentationSlideReadOnly === "true") {
-      return;
-    }
-    state.dragSlideModel = view.renderedModel;
-    if (!state.dragSlideModel?.slides[index]) return;
+    if (!tab.draggable || !editor.order.drag.begin(tab.dataset.slideKey)) return event.preventDefault();
+    const nav = tab.closest(".presentation-slide-tabs");
+    view.root.querySelector(".presentation-reorder-notice")?.remove();
+    if (tab.getAttribute("aria-pressed") !== "true") selection.clear();
+    moving = selection.dragKeys(tab);
+    resolveDrop = slideDropResolver(nav, moving);
     state.slideDropTarget = null;
-    state.dragSlideIndex = index;
-    tab.classList.add("is-dragging");
-    tab.closest(".presentation-slide-tabs")?.classList.add("is-reordering");
-    event.dataTransfer?.setData?.("text/plain", String(index));
+    for (const card of nav.children) {
+      if (moving.has(card.dataset.slideKey)) card.classList.add("is-dragging");
+    }
+    if (moving.size > 1) tab.dataset.dragCount = String(moving.size);
+    nav.classList.add("is-reordering");
+    event.dataTransfer?.setData?.("application/x-presentation-slide", tab.dataset.slideKey);
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = "move";
     }
@@ -171,9 +193,13 @@ export function createPresentationSlideDrag(editor) {
       clearSlideDragState();
       return;
     }
-    const didReorder = editor.order.reorderSlides(state.dragSlideIndex, target.insertIndex);
-    if (!didReorder) {
-      clearSlideDragState();
+    const message = editor.order.drag.finish(target.card.dataset.slideKey, target.after, moving);
+    if (message) {
+      const notice = documentRef.createElement("div");
+      notice.className = "presentation-reorder-notice";
+      notice.setAttribute("role", "alert");
+      notice.textContent = message;
+      view.root.querySelector(".presentation-footer-nav")?.append(notice);
     }
   }
 
@@ -185,6 +211,7 @@ export function createPresentationSlideDrag(editor) {
   }
 
   return {
+    selectSlide, clearSelection, refreshSelection,
     clearSlideDragState, handleSlideDragStart, handleSlideDragOver, handleSlideDragLeave, handleSlideDrop,
     handleSlideDragEnd,
   };

@@ -1,4 +1,5 @@
 .presentation-mode-shell:not(.is-presenting) .presentation-footer-nav {
+  position: relative;
   width: min(100%, 68rem);
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -96,6 +97,44 @@
 }
 .presentation-slide-tabs .is-active span, .presentation-slide-results button[aria-current] span { color: #91edb6; }
 .presentation-slide-tabs button[draggable="true"] { cursor: grab; }
+.presentation-slide-tabs.is-selecting button.is-active:not([aria-pressed="true"]) {
+  background: #91edb60b;
+  border-color: #91edb63b;
+}
+.presentation-slide-tabs button[aria-pressed="true"] {
+  color: #effff7;
+  background: #1c3c34;
+  border-color: #91edb6;
+}
+.presentation-slide-tabs button[aria-pressed="true"] span { color: #91edb6; }
+.presentation-slide-tabs button[aria-pressed="true"]:not(.is-dragging)::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0b1720;
+  pointer-events: none;
+}
+.presentation-slide-tabs + .presentation-footer-pager [data-slide-selection-count] {
+  max-width: 46px;
+  white-space: normal;
+  font: 650 11px/1.1 system-ui;
+  color: #91edb6;
+}
+.presentation-reorder-notice {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  max-width: 100%;
+  padding: 9px 13px;
+  border-radius: 8px;
+  background: #321d25;
+  color: #fff1f2;
+  font: 550 13px/1.4 system-ui;
+}
 .presentation-slide-tabs.is-reordering button { user-select: none; cursor: grabbing; }
 .presentation-slide-tabs button.is-dragging { opacity: .5; border-style: dashed; }
 .presentation-slide-tabs button.is-drop-before::before,
@@ -161,6 +200,7 @@
   .presentation-slide-tabs strong { font-size: 11px; }
   .presentation-slide-tabs + .presentation-footer-pager { gap: 1px; padding-left: 3px; }
   .presentation-slide-tabs + .presentation-footer-pager .presentation-progress { flex-direction: column; min-width: 48px; gap: 3px; padding-inline: 3px; font-size: 11px; }
+  .presentation-slide-tabs.is-selecting + .presentation-footer-pager .presentation-progress svg { display: none; }
 }
 @media (max-width: 480px) {
   .presentation-slide-tabs:not(.is-reordering) { scroll-snap-type: x mandatory; }
@@ -323,11 +363,13 @@
   background: #1c3c34;
   color: #effff7;
 }
+.presentation-slide-tabs button[aria-pressed="true"]:not(.is-dragging)::after,
 .presentation-slide-results button[aria-pressed="true"]::before {
   border-color: #91edb6;
   background: #91edb6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8 3 3 5-6' fill='none' stroke='%230f2c22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/cover;
 }
 .presentation-slide-results button.is-dragging { opacity: .42; }
+.presentation-slide-tabs button[data-drag-count]::after,
 .presentation-slide-results button[data-drag-count]::after {
   content: attr(data-drag-count);
   position: absolute;
@@ -340,6 +382,7 @@
   font: 700 13px/1 system-ui;
   pointer-events: none;
 }
+.presentation-slide-tabs button[data-drag-count]::after { left: 9px; right: auto; }
 .presentation-slide-results button:is(.is-drop-before,.is-drop-after)::after {
   content: "";
   position: absolute;

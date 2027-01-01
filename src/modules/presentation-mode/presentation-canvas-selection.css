@@ -18,6 +18,17 @@
   box-shadow: 0 0 0 1px #ffffff9c;
 }
 .presentation-stage:has(.presentation-marquee) { cursor: crosshair; }
+.presentation-stage .presentation-slide.has-object-group .is-marquee-selected,
+.presentation-stage .presentation-slide.has-object-group .is-marquee-selected .presentation-free-text-box {
+  cursor: grab;
+  touch-action: none;
+}
+.presentation-stage .presentation-slide.is-moving-selection,
+.presentation-stage .presentation-slide.is-moving-selection * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
 @media print {
   .presentation-object-actions, .presentation-marquee { display: none !important; }
   .presentation-stage .is-marquee-selected { outline: none !important; box-shadow: none !important; }

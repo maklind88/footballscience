@@ -55,13 +55,12 @@ export function createPresentationSlideModel(editor) {
     return null;
   }
 
-  function getResolvedPasses(dateValue = state.dateValue) {
+  function getResolvedPasses(dateValue, session) {
     const rawPasses = getPasses(dateValue);
     const passes = Array.isArray(rawPasses) ? rawPasses : [];
     if (passes.some((pass) => pass.dateValue === dateValue)) {
       return passes;
     }
-    const session = getSessionForDate(dateValue);
     return [
       {
         dateValue,
@@ -410,7 +409,7 @@ export function createPresentationSlideModel(editor) {
       meetingType: meetingConfig.id,
       overviewHidden: !training && Boolean(deck.overviewHidden),
       passTypeLabel,
-      passes: getResolvedPasses(dateValue),
+      passes: getResolvedPasses(dateValue, session),
       periodization,
       pitchLabel: periodization.pitchSize || getSessionPitchLabel(blocks),
       presenting: state.presenting,

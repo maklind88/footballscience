@@ -54,7 +54,7 @@ export function createPresentationKeyboard(editor) {
       event.target.blur?.();
       return;
     }
-    if (event.key === "Escape" && editor.selection.marquee.clear()) {
+    if (event.key === "Escape" && (editor.selection.marquee.clear() || editor.drag.clearSelection())) {
       event.preventDefault();
       return;
     }

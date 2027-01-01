@@ -10,7 +10,7 @@ const transition = icon('<rect x="2" y="4" width="13" height="11" rx="2"/><path 
 
 function renderTab(slide, index, active, escape) {
   const title = slide.systemKind ? slide.label : slide.infoSlide?.title?.trim() || slide.label;
-  const hint = slide.readOnly ? `${title} is generated from player profiles` : `Drag to reorder ${title}`;
+  const hint = slide.readOnly ? `${title} is generated from player profiles` : dragHint(title);
   return `<button type="button" class="${active ? "is-active" : ""}" ${active ? 'aria-current="page"' : 'tabindex="-1"'}
     data-presentation-goto="${index}" data-presentation-slide-tab data-presentation-slide-index="${index}"
     data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}"
@@ -31,7 +31,7 @@ export function renderSlideNavigator({ slides, slideIndex }, escape) {
     <div class="presentation-footer-pager">
       <button type="button" class="presentation-nav-button" data-presentation-prev ${slideIndex <= 0 ? "disabled" : ""} aria-label="Previous slide" title="Previous slide">${icon('<path d="m15 5-7 7 7 7"/>')}</button>
       <button type="button" class="presentation-progress" data-slide-jump aria-haspopup="dialog" aria-label="All slides" aria-describedby="presentationPosition" title="Find a slide">
-        ${grid}<span id="presentationPosition"><strong>${slideIndex + 1}</strong> / ${slides.length}</span>
+        ${grid}<span id="presentationPosition"><strong>${slideIndex + 1}</strong> / ${slides.length}</span><span data-slide-selection-count aria-live="polite" hidden></span>
       </button>
       <button type="button" class="presentation-nav-button" data-presentation-next ${slideIndex >= slides.length - 1 ? "disabled" : ""} aria-label="Next slide" title="Next slide">${icon('<path d="m9 5 7 7-7 7"/>')}</button>
     </div>
@@ -40,6 +40,7 @@ export function renderSlideNavigator({ slides, slideIndex }, escape) {
 
 const strip = root => root?.querySelector(".presentation-slide-tabs");
 const activeTab = nav => nav?.querySelector('[aria-current="page"]');
+const dragHint = title => `Drag to reorder ${title}. Command or Ctrl-click to select multiple slides. Shift-click for a range.`;
 
 // Reflect the input without re-rendering the canvas or committing a draft.
 export function updateSlideTabTitle(root, input, label) {
@@ -49,7 +50,7 @@ export function updateSlideTabTitle(root, input, label) {
   tab.dataset.slideTitle = title;
   tab.querySelector("strong").textContent = label;
   tab.setAttribute("aria-label", `Go to ${label}`);
-  tab.setAttribute("aria-description", `Drag to reorder ${title}`);
+  tab.setAttribute("aria-description", dragHint(title));
 }
 
 export function revealActiveSlide(root) {
@@ -122,10 +123,10 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   });
   const transitions = dialog.querySelector("[data-batch-transition]");
   const notice = dialog.querySelector("[data-transition-notice]");
-  const selection = createSlideSelection(list, dialog.querySelector(".presentation-slide-select"), count, (active, keys) => {
+  const selection = createSlideSelection(() => list, (active, keys) => {
     notice.hidden = true;
     batch.update(active, keys);
-  });
+  }, { toggle: dialog.querySelector(".presentation-slide-select"), count });
   let closeTransition;
   transitions.onclick = () => {
     if (list.classList.contains("is-reordering")) return;

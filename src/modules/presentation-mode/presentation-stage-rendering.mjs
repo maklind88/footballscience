@@ -126,6 +126,7 @@ export function createPresentationStageRendering(editor) {
     editor.tools.motionPlayback.mount(currentRoot, model, editor.player.playbackSession.readyAt());
     editor.player.playbackSession.mount(currentRoot, model);
     restoreSlideNavigation(currentRoot, retainedNavigation);
+    editor.drag.refreshSelection();
     editor.player.thumbnails.mount(currentRoot, model);
     view.slideFinder?.refresh();
   }

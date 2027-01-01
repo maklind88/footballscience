@@ -224,8 +224,8 @@ export function normalizeInfoSlide(slide = {}, index = 0, dateValue = "", meetin
     mediaSize: mediaKind ? Math.max(0, Number(slide.mediaSize) || 0) : 0,
     mediaWidth: mediaKind === "image" ? normalizeInfoMediaSize(slide.mediaWidth, 100) : 100,
     mediaHeight: mediaKind === "image" ? normalizeInfoMediaSize(slide.mediaHeight, 100) : 100,
-    mediaOffsetX: mediaKind === "image" ? normalizeInfoMediaOffset(slide.mediaOffsetX, 0) : 0,
-    mediaOffsetY: mediaKind === "image" ? normalizeInfoMediaOffset(slide.mediaOffsetY, 0) : 0,
+    mediaOffsetX: mediaKind ? normalizeInfoMediaOffset(slide.mediaOffsetX, 0) : 0,
+    mediaOffsetY: mediaKind ? normalizeInfoMediaOffset(slide.mediaOffsetY, 0) : 0,
     fieldUpdatedAt: normalizeInfoSlideFieldUpdatedAt(slide.fieldUpdatedAt),
   };
 }

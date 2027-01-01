@@ -73,6 +73,7 @@ export function createPresentationClicks(editor) {
     }
     const gotoButton = event.target.closest("[data-presentation-goto]");
     if (gotoButton) {
+      if (editor.drag.selectSlide(gotoButton, event)) return;
       editor.navigation.goToSlide(gotoButton.dataset.presentationGoto);
       return;
     }

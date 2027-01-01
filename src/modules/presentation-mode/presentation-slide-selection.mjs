@@ -1,28 +1,36 @@
-// Selection is local to the open finder. Keep keys, never DOM references,
-// so an editor refresh, undo or reorder cannot transfer a check to another slide.
-export function createSlideSelection(list, toggle, count, onChange) {
+// The finder and strip have separate selections but share the same key, range
+// and drag rules. The strip can be remounted while a selection is active.
+export function createSlideSelection(getList, onChange, { toggle, count } = {}) {
   let active = false;
   let anchor = null;
   const selected = new Set();
-  const visible = () => [...list.querySelectorAll('button[draggable="true"]:not([hidden])')];
+  const visible = () => [...getList().querySelectorAll('button[draggable="true"]:not([hidden])')];
   const key = card => card.dataset.slideKey;
 
   function refresh() {
+    const list = getList();
+    if (!list) return;
     const cards = [...list.children];
     // A search may hide cards. Only visible, movable cards can join a drag.
     const available = new Set(visible().map(key));
     for (const id of selected) if (!available.has(id)) selected.delete(id);
     if (!available.has(anchor)) anchor = null;
+    if (!toggle && !selected.size) {
+      active = false;
+      anchor = null;
+    }
     list.classList.toggle("is-selecting", active);
-    toggle.setAttribute("aria-pressed", String(active));
-    toggle.textContent = active ? "Done" : "Select";
-    const shown = cards.filter(card => !card.hidden).length;
-    count.textContent = active ? `${selected.size} selected`
-      : shown === cards.length ? String(shown) : `${shown} / ${cards.length}`;
+    if (toggle) {
+      toggle.setAttribute("aria-pressed", String(active));
+      toggle.textContent = active ? "Done" : "Select";
+      const shown = cards.filter(card => !card.hidden).length;
+      count.textContent = active ? `${selected.size} selected`
+        : shown === cards.length ? String(shown) : `${shown} / ${cards.length}`;
+    }
     for (const card of cards) {
       if (active && card.draggable) card.setAttribute("aria-pressed", String(selected.has(key(card))));
       else card.removeAttribute("aria-pressed");
-      if (active && !card.draggable) card.setAttribute("aria-disabled", "true");
+      if (toggle && active && !card.draggable) card.setAttribute("aria-disabled", "true");
       else card.removeAttribute("aria-disabled");
     }
     onChange(active, selected);
@@ -46,7 +54,7 @@ export function createSlideSelection(list, toggle, count, onChange) {
 
   function click(card, event) {
     const additive = event.metaKey || event.ctrlKey;
-    if (!active && !additive && !event.shiftKey) return false;
+    if (!(active && toggle) && !additive && !event.shiftKey) return false;
     if (!card?.draggable || card.hidden) return true;
     active = true;
     const id = key(card);
@@ -78,12 +86,12 @@ export function createSlideSelection(list, toggle, count, onChange) {
     return new Set(selected);
   }
 
-  toggle.addEventListener("click", () => {
+  toggle?.addEventListener("click", () => {
     if (clear()) return;
     active = true;
     refresh();
   });
-  list.addEventListener("keydown", event => {
+  if (toggle) getList().addEventListener("keydown", event => {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "a") return;
     event.preventDefault();
     active = true;
@@ -91,5 +99,5 @@ export function createSlideSelection(list, toggle, count, onChange) {
     refresh();
   });
 
-  return { refresh, replace, clear, click, dragKeys, keys: () => new Set(selected) };
+  return { refresh, replace, clear, click, dragKeys, keys: () => new Set(selected), get active() { return active; } };
 }

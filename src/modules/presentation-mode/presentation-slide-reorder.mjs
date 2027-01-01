@@ -49,6 +49,28 @@ function gridTarget(list, cards, x, y) {
   return { card, after: x >= rect.left + rect.width / 2 };
 }
 
+// Resolve a drop once against the original layout. Both the footer and grid
+// keep generated birthdays next to Cover and ignore drops onto the moving cards.
+export function slideDropResolver(list, moving) {
+  const movable = [...list.children].filter(card => card.draggable);
+  const first = movable.findIndex(card => moving.has(card.dataset.slideKey));
+  const inGroup = card => moving.has(card?.dataset.slideKey);
+  const contiguous = movable.slice(first, first + moving.size).every(inGroup);
+  return (card, after) => {
+    if (!card) return null;
+    if (!card.draggable) after = true;
+    if (after && card.nextElementSibling?.draggable === false && !card.nextElementSibling.hidden) {
+      card = card.nextElementSibling;
+    }
+    const beforeGap = after ? card : card.previousElementSibling;
+    const afterGap = after ? card.nextElementSibling : card;
+    const previous = beforeGap?.draggable === false ? beforeGap.previousElementSibling : beforeGap;
+    if (inGroup(card) || (!card.draggable && inGroup(previous))) return null;
+    if (contiguous && (inGroup(previous) || inGroup(afterGap))) return null;
+    return { card, after };
+  };
+}
+
 // Native drag keeps clicks on the thumbnail available for opening a slide.
 // Only an internal drag may change the order. Never interpret dropped text or files.
 export function bindFinderReorder(list, order, notice, selection) {
@@ -56,7 +78,7 @@ export function bindFinderReorder(list, order, notice, selection) {
   const win = doc.defaultView;
   let source = null;
   let moving = null;
-  let contiguous = false;
+  let resolveDrop = null;
   let cards = [];
   let marker = null;
   let frame = 0;
@@ -90,9 +112,7 @@ export function bindFinderReorder(list, order, notice, selection) {
     // a key to restore so Undo targets the move as soon as it is dropped.
     source.focus({ preventScroll: true });
     moving = selection.dragKeys(row);
-    const movable = [...list.children].filter(card => card.draggable);
-    const first = movable.findIndex(card => moving.has(card.dataset.slideKey));
-    contiguous = movable.slice(first, first + moving.size).every(card => moving.has(card.dataset.slideKey));
+    resolveDrop = slideDropResolver(list, moving);
     for (const card of cards) {
       if (moving.has(card.dataset.slideKey)) card.classList.add("is-dragging");
     }
@@ -108,6 +128,7 @@ export function bindFinderReorder(list, order, notice, selection) {
     delete source.dataset.dragCount;
     const keys = moving;
     moving = null;
+    resolveDrop = null;
     source = null;
     cards = [];
     list.classList.remove("is-reordering");
@@ -133,19 +154,9 @@ export function bindFinderReorder(list, order, notice, selection) {
   function indicate(x, y, time = edgeScroll?.time ?? win.performance.now()) {
     const bounds = list.getBoundingClientRect();
     if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return clearMarker();
-    let { card, after } = gridTarget(list, cards, x, y);
-    // Generated birthdays stay attached to Cover. Never offer a gap between them.
-    if (!card.draggable) after = true;
-    if (after && card.nextElementSibling?.draggable === false && !card.nextElementSibling.hidden) {
-      card = card.nextElementSibling;
-    }
-    const beforeGap = after ? card : card.previousElementSibling;
-    const afterGap = after ? card.nextElementSibling : card;
-    const previous = beforeGap?.draggable === false ? beforeGap.previousElementSibling : beforeGap;
-    const inGroup = item => moving.has(item?.dataset.slideKey);
-    const onSource = inGroup(card) || (!card.draggable && inGroup(previous));
-    const sameGap = contiguous && (inGroup(previous) || inGroup(afterGap));
-    mark(onSource || sameGap ? null : card, after);
+    const { card, after } = gridTarget(list, cards, x, y);
+    const target = resolveDrop(card, after);
+    mark(target?.card ?? null, target?.after);
     const edge = Math.min(36, bounds.height / 4);
     const speed = Math.max(0, y - bounds.bottom + edge) - Math.max(0, bounds.top + edge - y);
     if (!speed) return stopScrolling();

@@ -78,28 +78,23 @@ export function createPresentationSlideOrder(editor) {
     } };
   }
 
-  // The finder lives in a modal outside the editor root. Resolve its rows against
-  // the entire deck, even when a search shows only a few of the slides.
-  const finderOrder = {
-    prepareBatch: prepareSlideBatch,
-    canTransition: () => state.isOpen && !state.presenting && !editor.access?.viewing(),
-    transition: (keys, onApplied) => openTransitionBatch(editor, keys, onApplied),
+  // The strip and the filtered finder resolve keys against the entire deck.
+  const drag = {
     begin(key) {
-      if (!state.isOpen || state.presenting || state.dragSlideIndex !== null) return false;
+      if (!state.isOpen || state.presenting || editor.access?.viewing() || state.dragSlideIndex !== null) return false;
       const index = view.renderedModel?.slides.findIndex(slide => slide.id === key && !slide.readOnly) ?? -1;
       if (index < 0) return false;
       state.dragSlideModel = view.renderedModel;
       state.dragSlideIndex = index;
+      editor.pointer.watchPressAfterSlideDrag();
       return true;
     },
     finish(targetKey, after, keys) {
       const model = state.dragSlideModel;
       try {
-        if ((!targetKey && !view.pendingDragRender) || !model || !state.isOpen || state.presenting) return;
+        if ((!targetKey && !view.pendingDragRender) || !model || !state.isOpen || state.presenting || editor.access?.viewing()) return;
         if (model.dateValue !== state.dateValue || model.meetingType !== state.meetingType) return;
-        const expected = model.slides.filter(slide => !slide.readOnly).map(slide => slide.id);
-        const current = editor.navigation.getResolvedSlideOrderForDate(editor.decks.getDeckForDate(), state.dateValue);
-        if (current.length !== expected.length || current.some((id, index) => id !== expected[index])) {
+        if (!orderIsCurrent(model)) {
           const activeId = model.slides[model.slideIndex]?.id;
           const nextIndex = editor.model.buildModel().slides.findIndex(slide => slide.id === activeId);
           if (nextIndex >= 0) state.slideIndex = nextIndex;
@@ -110,16 +105,28 @@ export function createPresentationSlideOrder(editor) {
         }
         const target = model.slides.findIndex(slide => slide.id === targetKey);
         if (target < 0) return;
-        if (reorderSlides(state.dragSlideIndex, target + Number(after), keys)) revealActiveSlide(view.root);
+        if (reorderSlides(state.dragSlideIndex, target + Number(after), keys) && view.slideFinder) revealActiveSlide(view.root);
       } catch {
         return "Could not update the slide order. Please try again.";
       } finally {
         if (state.dragSlideIndex !== null) editor.drag.clearSlideDragState();
       }
     },
+  };
+  const finderOrder = {
+    ...drag,
+    prepareBatch: prepareSlideBatch,
+    canTransition: () => state.isOpen && !state.presenting && !editor.access?.viewing(),
+    transition: (keys, onApplied) => openTransitionBatch(editor, keys, onApplied),
     undo: editor.decks.undoDeckChange,
     redo: editor.decks.redoDeckChange,
   };
+
+  function orderIsCurrent(model) {
+    const expected = model.slides.filter(slide => !slide.readOnly);
+    const current = editor.navigation.getResolvedSlideOrderForDate(editor.decks.getDeckForDate(), state.dateValue);
+    return current.length === expected.length && current.every((id, index) => id === expected[index].id);
+  }
 
   function reorderSlides(fromIndex, insertIndex, selectedKeys) {
     if (state.presenting) {
@@ -145,8 +152,7 @@ export function createPresentationSlideOrder(editor) {
     const saved = nextModel.slides.filter(slide => !slide.readOnly);
     if (saved.length !== slideOrder.length || saved.some((slide, i) => slide.id !== slideOrder[i])) {
       view.pendingDragRender = true;
-      if (view.slideFinder) throw new Error("Slide order did not persist");
-      return false;
+      throw new Error("Slide order did not persist");
     }
     editor.decks.pushUndoSnapshot(state.dateValue, previousDeck);
     const nextActiveIndex = nextModel.slides.findIndex((slide) => slide.id === activeSlideId);
@@ -160,6 +166,7 @@ export function createPresentationSlideOrder(editor) {
       // Keep the active canvas (including video/playback) mounted during an order-only edit.
       footer.outerHTML = renderer.renderFooter(nextModel);
       view.renderedModel = nextModel;
+      editor.drag.refreshSelection();
       editor.player.playbackSession.syncOrder(nextModel);
       editor.player.thumbnails.mount(view.root, nextModel);
       editor.selection.syncHistoryControls();
@@ -177,5 +184,5 @@ export function createPresentationSlideOrder(editor) {
     return true;
   }
 
-  return { finderOrder, prepareSlideBatch, reorderSlides };
+  return { drag, finderOrder, prepareSlideBatch };
 }

@@ -157,6 +157,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function openVerified({ dateValue, meetingType }, options) {
+    editor.drag.clearSelection();
     view.automaticMedia?.abort();
     view.automaticMedia = null;
     view.root?.querySelector("[data-presentation-media-status]")?.remove();
@@ -203,6 +204,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function close() {
+    editor.drag.clearSelection();
     editor.selection.marquee.clear();
     cancelOpening?.();
     view.automaticMedia?.abort();
@@ -247,6 +249,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function goToSlide(index) {
+    editor.drag.clearSelection();
     if (state.presenting && (Number(index) < 0 || Number(index) >= editor.model.buildModel().slides.length)) return;
     editor.tools.objectTools.cancel(); editor.tools.motionPlayback.stop();
     editor.text.textEditing.leave();
@@ -262,6 +265,7 @@ export function createPresentationNavigation(editor) {
   }
 
   function startFullscreen(dualDisplay = false) {
+    editor.drag.clearSelection();
     editor.tools.objectTools.cancel(); editor.tools.motionPlayback.stop();
     editor.text.textEditing.leave();
     const currentRoot = editor.stage.ensureRoot();

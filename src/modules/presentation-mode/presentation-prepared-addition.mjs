@@ -2,7 +2,7 @@ import { normalizeDeck } from "./presentation-deck-normalization.mjs";
 import { createPresentationAccessClient } from "./presentation-access-client.mjs";
 
 // Only the approved local file can supply presentation content.
-const fingerprint = "a6f54f753c9306d770a576e848a4ecf1fc00673f46c562e28bb2787d76eba694";
+const fingerprint = "1f5f88419bcea5b5abf0e913a17d6c6b4ec06cf889feee5db83a3531c930c3dc";
 const date = "2027-01-03", type = "technical";
 const target = { dateValue: date, meetingType: type };
 const changed = "Meeting or access changed. Reopen and verify again.";
@@ -45,13 +45,13 @@ async function approved(bytes) {
   }
   const before = normalized(raw.before), after = normalized(raw.after);
   const old = before.slideOrder, ids = after.slideOrder;
-  requireCheck(old.length === 25 && ids.length === 30 && ids[0] === "cover" && old[0] === "cover"
-    && before.overviewHidden && after.overviewHidden && equal(ids.filter(id => old.includes(id)), old), invalid);
+  requireCheck(old.length === 30 && ids[0] === "cover" && equal(ids, old)
+    && before.overviewHidden && after.overviewHidden, invalid);
   for (const d of [before, after]) {
     const slides = d.infoSlides.map(s => s.id);
     requireCheck(slides.length === d.slideOrder.length - 1 && d.slideOrder.slice(1).every(id => slides.includes(id)), invalid);
   }
-  const image = old[7];
+  const image = old[8];
   requireCheck(equal(before.infoSlides.find(s => s.id === image), after.infoSlides.find(s => s.id === image)), invalid);
   for (const id of ["cover", image]) requireCheck(fields.every(k => equal(before[k][id], after[k][id])), invalid);
   return { revision, before, after, ids };
@@ -208,7 +208,7 @@ export function openPreparedAddition(editor) {
       payload = await approved(await bytes);
       preview = await api.inspect(payload);
       if (preview.complete) return verified(preview.revision, preview.count);
-      status.textContent = `${preview.count} existing → ${payload.ids.length} slides. Revision ${preview.revision}. SHA-256 ${fingerprint}`;
+      status.textContent = `Staff workshop · ${preview.count} slides, same order. Revision ${preview.revision}. SHA-256 ${fingerprint}`;
       backup.hidden = false;
     } catch (e) { error.textContent = e.message; status.textContent = ""; }
     finally { busy(false); }

@@ -4,9 +4,8 @@ import { readFile } from "node:fs/promises";
 
 const date = "2027-01-03";
 const key = "football-dashboard-presentation-mode-v1";
-const revision = 3533;
-const old = Array.from({ length: 24 }, (_, index) => "synthetic-" + index);
-const ids = Array.from({ length: 5 }, (_, index) => "new-" + index);
+const revision = 3534;
+const old = Array.from({ length: 29 }, (_, index) => "synthetic-" + index);
 const before = {
   infoSlides: old.map(id => ({ id, title: id, body: "Editable", layout: "blank", canvasOnly: true })),
   slideOrder: ["cover", ...old], overviewHidden: true,
@@ -16,8 +15,7 @@ const before = {
   updatedAt: "2027-01-01T10:00:00.000Z",
 };
 const after = {
-  ...before, infoSlides: [...before.infoSlides, ...ids.map(id => ({ id, title: id, body: "New" }))],
-  slideOrder: ["cover", old[0], ids[0], ...old.slice(1), ...ids.slice(1)],
+  ...before, infoSlides: before.infoSlides.map((s, i) => i ? s : { ...s, title: "Updated" }),
   textBoxes: { [old[0]]: [{ id: "sample", kind: "text", text: "Sample B" }] },
   textOverrides: { ...before.textOverrides, [old[0]]: { "textbox.sample.text": "Sample B" } },
   textFieldStyles: { [old[0]]: { "textbox.sample.text": { motion: [{ effect: "fade-in", order: 1, duration: 300 }] } } },
@@ -115,7 +113,7 @@ test("save once, verify preserved scoped content and verify again without writin
   await choose(page, "{}");
   await expect(dialog(page).getByRole("alert")).toContainText("approved file");
   await choose(page);
-  await expect(dialog(page).getByRole("status")).toContainText("25 existing → 30");
+  await expect(dialog(page).getByRole("status")).toContainText("30 slides, same order");
   const save = dialog(page).getByText("Save kickoff");
   await expect(save).toBeHidden();
   expect(await backup(page)).toEqual({ date, meetingType: "technical", revision, deck: server.original });
@@ -124,8 +122,9 @@ test("save once, verify preserved scoped content and verify again without writin
   await expect(dialog(page).getByRole("status")).toContainText("Verified 30");
   const next = server.store.meetingDecks.technical[date];
   expect(next.slideOrder).toEqual(after.slideOrder);
-  expect(next.infoSlides[6]).toEqual(server.original.infoSlides[6]);
-  expect(next.infoSlides.map(s => s.id)).toEqual([...old, ...ids]);
+  expect(next.infoSlides[7]).toEqual(server.original.infoSlides[7]);
+  expect(next.infoSlides.map(s => s.id)).toEqual(old);
+  expect(next.infoSlides[0].title).toEqual("Updated");
   expect(next.textBoxes[old[0]][0].text).toBe("Sample B");
   expect(next.textOverrides.cover).toEqual(before.textOverrides.cover);
   expect(next.textOverrideUpdatedAt.cover).toEqual(before.textOverrideUpdatedAt.cover);
@@ -185,7 +184,7 @@ test("a new central revision blocks the prepared file even when the deck still m
 
 for (const [label, mutate] of [
   ["cover", d => { d.textOverrides.cover["cover.title"] = "Modified"; }],
-  ["image", d => { d.infoSlides[6].title = "Modified"; }],
+  ["image", d => { d.infoSlides[7].title = "Modified"; }],
   ["order", d => { [d.slideOrder[3], d.slideOrder[4]] = [d.slideOrder[4], d.slideOrder[3]]; }],
   ["access", d => { d.access = grant; }],
 ]) {

@@ -25,9 +25,13 @@ export function createCheckinList(doc, squad, { from, today }, { open, refresh, 
   const title = node("div", "ci-title");
   const interval = node("small");
   title.append(node("h3", "", "Player check-ins"), interval);
-  const modes = node("div", "ci-modes");
-  modes.setAttribute("role", "group");
+  const modes = node("select", "ci-modes");
   modes.setAttribute("aria-label", "Check-in period");
+  for (const mode of ["Day", "Week", "Month"]) modes.append(node("option", "", mode));
+  modes.addEventListener("change", () => {
+    state.mode = modes.value;
+    choose(state.date);
+  });
   const pager = node("div", "ci-pager");
   const previous = icon("previous", "Previous period", () => choose(period.previous));
   const next = icon("next", "Next period", () => choose(period.next));
@@ -40,11 +44,6 @@ export function createCheckinList(doc, squad, { from, today }, { open, refresh, 
   const reset = node("button", "ci-today", "Today");
   reset.addEventListener("click", () => choose(today));
   pager.append(previous, date, next, reset);
-  for (const mode of ["Day", "Week", "Month"]) {
-    const button = node("button", "", mode);
-    button.addEventListener("click", () => { state.mode = mode; choose(state.date); });
-    modes.append(button);
-  }
   const collapse = icon("toggle", "Collapse check-ins", () => {
     state.collapsed = !state.collapsed;
     expand();
@@ -89,7 +88,7 @@ export function createCheckinList(doc, squad, { from, today }, { open, refresh, 
     state.date = value && value >= from && value <= today ? value : state.date || today;
     date.value = state.date;
     state.mode ||= "Day";
-    for (const button of modes.children) button.setAttribute("aria-pressed", String(state.mode === button.textContent));
+    modes.value = state.mode;
     period = checkinPeriod(state.date, state.mode, from, today);
     previous.disabled = !period.previous;
     next.disabled = !period.next;

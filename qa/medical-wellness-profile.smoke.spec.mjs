@@ -79,7 +79,7 @@ async function openProfile(page, entries = reports, startInRoster = false, role 
   return { host, writes };
 }
 
-for (const [role, width] of [["admin", 1470], ["medical", 820], ["admin", 390], ["medical", 320]]) {
+for (const [role, width] of [["admin", 1470], ["medical", 820], ["medical", 560], ["admin", 390], ["medical", 320]]) {
   test("Medical squad check-ins in Reports " + role + " at " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 810 });
     const host = page.locator('[data-medical-wellness-team="checkins"]');
@@ -114,9 +114,13 @@ for (const [role, width] of [["admin", 1470], ["medical", 820], ["admin", 390], 
     await expect(host.locator(".ci-player")).toHaveCount(3);
     await page.screenshot({ path: info.outputPath("checkins.png") });
     const button = name => host.getByRole("button", { name, exact: true });
-    await button("Week").click();
+    const period = host.getByRole("combobox", { name: "Check-in period" });
+    await expect(period).toHaveValue("Day");
+    await expect(period.locator("option")).toHaveText(["Day", "Week", "Month"]);
+    await period.selectOption("Week");
     await expect(host.locator(".ci-filters strong")).toHaveText(["3/9", "1", "2", "6"]);
-    await button("Month").click();
+    await period.selectOption("Month");
+    await expect(host.getByLabel("Check-in date", { exact: true })).toHaveValue(day);
     await expect(host.locator(".ci-filters strong")).toHaveText(["5/48", "3", "2", "43"]);
     await button("Previous period").click();
     await expect(host.locator(".ci-title")).toContainText("Nov");
@@ -143,13 +147,14 @@ for (const [role, width] of [["admin", 1470], ["medical", 820], ["admin", 390], 
       await expect(side).toHaveAttribute("aria-pressed", "true");
       await expect(side).toBeFocused();
     }
-    await host.locator("select").selectOption("2026-12-15");
+    const reportDate = host.getByRole("combobox", { name: "Player check-in date" });
+    await reportDate.selectOption("2026-12-15");
     await expect(host.locator(".ci-reader")).toHaveText("No symptoms reported");
-    await host.locator("select").selectOption("2026-12-14");
+    await reportDate.selectOption("2026-12-14");
     await expect(host.locator(".ci-reader")).toHaveText("No medical report for this date.");
     await button("Back to check-ins").click();
     await expect(host.getByRole("searchbox")).toHaveValue("Alex");
-    await expect(button("Month")).toHaveAttribute("aria-pressed", "true");
+    await expect(period).toHaveValue("Month");
     await button("Clear filters").click();
     expect(await host.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     allowed = false;
@@ -176,7 +181,7 @@ for (const width of [1470, 390]) {
     const host = page.locator('[data-medical-wellness-team="checkins"]');
     const rows = host.locator(".ci-player");
     for (const mode of ["Day", "Week", "Month"]) {
-      await host.getByRole("button", { name: mode, exact: true }).click();
+      await host.getByRole("combobox", { name: "Check-in period" }).selectOption(mode);
       await expect(rows).toHaveCount(queue.length);
       const table = host.locator(".ci-table");
       expect(await table.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);

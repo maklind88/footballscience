@@ -163,7 +163,7 @@
   .presentation-slide-tabs + .presentation-footer-pager .presentation-progress { flex-direction: column; min-width: 48px; gap: 3px; padding-inline: 3px; font-size: 11px; }
 }
 @media (max-width: 480px) {
-  .presentation-slide-tabs { scroll-snap-type: x mandatory; }
+  .presentation-slide-tabs:not(.is-reordering) { scroll-snap-type: x mandatory; }
   .presentation-slide-tabs button { width: 100%; max-width: 100%; scroll-snap-align: start; }
 }
 

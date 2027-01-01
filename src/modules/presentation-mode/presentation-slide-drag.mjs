@@ -1,33 +1,22 @@
 export function createPresentationSlideDrag(editor) {
-  const { state, view } = editor;
+  const { state, view, win, documentRef } = editor;
+  let scrolling = null;
 
-  function getSlideDropTarget(event) {
-    const directTab = event.target.closest?.("[data-presentation-slide-tab]");
-    const nav = directTab?.closest?.(".presentation-slide-tabs") || event.target.closest?.(".presentation-slide-tabs");
-    if (!nav) {
-      return null;
+  function getSlideDropTarget(nav, x) {
+    // A stationary pointer can still target the original tab after the strip
+    // scrolls. Find the current tab by position for both the marker and drop.
+    const tabs = nav.children;
+    let left = 0;
+    let right = tabs.length - 1;
+    while (left < right) {
+      const mid = Math.floor((left + right) / 2);
+      if (x < tabs[mid].getBoundingClientRect().right) right = mid;
+      else left = mid + 1;
     }
-    const tabs = Array.from(nav.querySelectorAll("[data-presentation-slide-tab]"));
-    let tab = directTab;
-    let side = "before";
-    if (tab) {
-      const rect = tab.getBoundingClientRect();
-      side = event.clientX < rect.left + rect.width / 2 ? "before" : "after";
-    } else {
-      tab =
-        tabs.find((candidate) => {
-          const rect = candidate.getBoundingClientRect();
-          return event.clientX < rect.left + rect.width / 2;
-        }) || tabs[tabs.length - 1];
-      if (tab) {
-        const rect = tab.getBoundingClientRect();
-        const isAfterLastTab = tab === tabs[tabs.length - 1] && event.clientX >= rect.left + rect.width / 2;
-        side = isAfterLastTab ? "after" : "before";
-      }
-    }
-    if (!tab) {
-      return null;
-    }
+    const tab = tabs[left];
+    if (!tab) return null;
+    const rect = tab.getBoundingClientRect();
+    const side = x < rect.left + rect.width / 2 ? "before" : "after";
     const index = Number(tab.dataset.presentationSlideIndex);
     const slide = state.dragSlideModel?.slides[index];
     if (!Number.isInteger(index) || !slide || slide.readOnly) {
@@ -41,6 +30,7 @@ export function createPresentationSlideDrag(editor) {
   }
 
   function clearSlideDropIndicators() {
+    state.slideDropTarget = null;
     view.root
       ?.querySelectorAll?.("[data-presentation-slide-tab].is-drop-before, [data-presentation-slide-tab].is-drop-after")
       .forEach((tab) => {
@@ -49,9 +39,9 @@ export function createPresentationSlideDrag(editor) {
   }
 
   function clearSlideDragState() {
+    stopScrolling();
     state.dragSlideIndex = null;
     state.dragSlideModel = null;
-    state.slideDropTarget = null;
     clearSlideDropIndicators();
     view.root?.querySelectorAll?.("[data-presentation-slide-tab].is-dragging").forEach((tab) => {
       tab.classList.remove("is-dragging");
@@ -60,11 +50,10 @@ export function createPresentationSlideDrag(editor) {
     if (view.pendingDragRender) editor.stage.render();
   }
 
-  function updateSlideDropIndicator(event) {
-    const target = getSlideDropTarget(event);
+  function updateSlideDropIndicator(nav, x) {
+    const target = getSlideDropTarget(nav, x);
     if (!target || state.dragSlideIndex === null) {
       clearSlideDropIndicators();
-      state.slideDropTarget = null;
       return null;
     }
     const targetKey = `${target.insertIndex}:${target.side}`;
@@ -79,6 +68,42 @@ export function createPresentationSlideDrag(editor) {
       target.tab.classList.add(target.side === "after" ? "is-drop-after" : "is-drop-before");
     }
     return target;
+  }
+
+  function stopScrolling() {
+    if (scrolling) win.cancelAnimationFrame(scrolling.frame);
+    scrolling = null;
+  }
+
+  function scrollFrame(now) {
+    const { nav, x, speed, time } = scrolling;
+    if (!nav.isConnected || !state.isOpen || state.presenting || state.dragSlideIndex === null) {
+      stopScrolling();
+      return;
+    }
+    const before = nav.scrollLeft;
+    const elapsed = Math.max(1, Math.min(50, now - time));
+    nav.scrollLeft += Math.sign(speed) * Math.ceil(Math.abs(speed) * elapsed);
+    updateSlideDropIndicator(nav, x);
+    if (nav.scrollLeft === before) return stopScrolling();
+    scrolling.time = now;
+    scrolling.frame = win.requestAnimationFrame(scrollFrame);
+  }
+
+  function updateScrolling(nav, x, y) {
+    const { left, right, top, bottom, width } = nav.getBoundingClientRect();
+    if (x < left || x > right || y < top || y > bottom || nav.scrollWidth <= nav.clientWidth) {
+      return stopScrolling();
+    }
+    // Ramp up towards either edge, with a large central zone for precise drops.
+    const edge = Math.min(64, width / 4);
+    const speed = (Math.max(0, x - right + edge) - Math.max(0, left + edge - x)) * 0.019;
+    if (!speed) return stopScrolling();
+    scrolling = {
+      nav, x, speed,
+      time: scrolling?.time ?? win.performance.now(),
+      frame: scrolling?.frame ?? win.requestAnimationFrame(scrollFrame),
+    };
   }
 
   function handleSlideDragStart(event) {
@@ -106,30 +131,47 @@ export function createPresentationSlideDrag(editor) {
   }
 
   function handleSlideDragOver(event) {
-    if (state.dragSlideIndex === null || state.presenting || !view.root?.contains(event.target)) {
+    if (state.dragSlideIndex === null || state.presenting) return;
+    const nav = event.target.closest?.(".presentation-slide-tabs.is-reordering");
+    if (!nav || !view.root?.contains(nav)) {
+      stopScrolling();
+      if (state.slideDropTarget) clearSlideDropIndicators();
       return;
     }
-    const target = updateSlideDropIndicator(event);
-    if (!target) {
-      return;
-    }
+    updateScrolling(nav, event.clientX, event.clientY);
+    updateSlideDropIndicator(nav, event.clientX);
+    // A pinned tab may scroll away before the next dragover. Accept the
+    // strip as a destination and validate the actual tab on release.
     event.preventDefault();
     if (event.dataTransfer) {
       event.dataTransfer.dropEffect = "move";
     }
   }
 
+  function handleSlideDragLeave(event) {
+    if (state.dragSlideIndex === null) return;
+    const nav = event.target.closest?.(".presentation-slide-tabs.is-reordering");
+    if (!nav || !view.root?.contains(nav)) return;
+    const next = event.relatedTarget || documentRef.elementFromPoint(event.clientX, event.clientY);
+    if (nav.contains(next)) return;
+    stopScrolling();
+    clearSlideDropIndicators();
+  }
+
   function handleSlideDrop(event) {
+    stopScrolling();
     if (state.dragSlideIndex === null || state.presenting || !view.root?.contains(event.target)) {
       return;
     }
-    const target = getSlideDropTarget(event);
+    const nav = event.target.closest?.(".presentation-slide-tabs.is-reordering");
+    if (!nav) return;
+    event.preventDefault();
+    const target = getSlideDropTarget(nav, event.clientX);
     if (!target) {
+      clearSlideDragState();
       return;
     }
-    event.preventDefault();
-    const from = Number(event.dataTransfer?.getData?.("text/plain") || state.dragSlideIndex);
-    const didReorder = editor.order.reorderSlides(from, target.insertIndex);
+    const didReorder = editor.order.reorderSlides(state.dragSlideIndex, target.insertIndex);
     if (!didReorder) {
       clearSlideDragState();
     }
@@ -143,7 +185,7 @@ export function createPresentationSlideDrag(editor) {
   }
 
   return {
-    clearSlideDragState, handleSlideDragStart, handleSlideDragOver, handleSlideDrop,
+    clearSlideDragState, handleSlideDragStart, handleSlideDragOver, handleSlideDragLeave, handleSlideDrop,
     handleSlideDragEnd,
   };
 }

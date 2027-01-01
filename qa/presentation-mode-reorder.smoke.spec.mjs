@@ -406,6 +406,84 @@ test("slide finder supports cancel, numbers and a reordered deck without writing
   expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(writes);
 });
 
+async function holdAtStripEdge(page, nav, direction) {
+  const source = await nav.locator('[data-slide-key="note-0"]').boundingBox();
+  const strip = await nav.boundingBox();
+  const x = source.x + source.width / 2;
+  const y = source.y + source.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + direction * 12, y, { steps: 3 });
+  await page.mouse.move(strip.x + (direction > 0 ? strip.width - 8 : 8), y, { steps: 6 });
+  await expect(nav).toHaveClass(/is-reordering/);
+  return strip;
+}
+
+test("footer: holding at either edge moves a thumbnail across the entire deck and saves each drop once", async ({ page }) => {
+  await openHarness(page, "technical");
+  const nav = page.locator(".presentation-slide-tabs");
+  expect(await nav.evaluate(el => el.scrollWidth / el.clientWidth)).toBeGreaterThan(4);
+  await holdAtStripEdge(page, nav, 1);
+  const initial = await page.evaluate(() => ({ ...window.dragHarness.stats }));
+  expect(initial.writes).toBe(0);
+  await expect(nav.locator("button:last-child")).toHaveClass(/is-drop-after/, { timeout: 15000 });
+  expect(await page.evaluate(() => window.dragHarness.stats)).toEqual(initial);
+  await page.mouse.up();
+  await expect(nav.locator("button:last-child")).toHaveAttribute("data-slide-key", "note-0");
+  await holdAtStripEdge(page, nav, -1);
+  await expect(nav.locator("button:first-child")).toHaveClass(/is-drop-before/, { timeout: 15000 });
+  await page.mouse.up();
+  await expect(nav.locator("button:first-child")).toHaveAttribute("data-slide-key", "note-0");
+  expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(initial.writes + 2);
+  await page.evaluate(() => {
+    const { controller, date, type } = window.dragHarness;
+    controller.close();
+    controller.open(date, type);
+  });
+  await expect(nav.locator("button:first-child")).toHaveAttribute("data-slide-key", "note-0");
+});
+
+test("footer: leaving the strip halts edge scrolling and cancelling preserves order", async ({ page }) => {
+  await openHarness(page, "technical");
+  const nav = page.locator(".presentation-slide-tabs");
+  const strip = await holdAtStripEdge(page, nav, 1);
+  await expect.poll(() => nav.evaluate(el => el.scrollLeft)).toBeGreaterThan(350);
+  await page.mouse.move(strip.x + strip.width - 8, strip.y - 45);
+  await expect(nav.locator(".is-drop-before, .is-drop-after")).toHaveCount(0);
+  const stopped = await nav.evaluate(async el => {
+    const left = el.scrollLeft;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return el.scrollLeft === left;
+  });
+  expect(stopped).toBe(true);
+  await page.mouse.up();
+  await expect(nav).not.toHaveClass(/is-reordering/);
+  expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(0);
+});
+
+test("footer: closing mid-scroll discards the drag, including on a narrow snapping strip", async ({ page }) => {
+  await page.setViewportSize({ width: 460, height: 740 });
+  await openHarness(page, "technical");
+  const nav = page.locator(".presentation-slide-tabs");
+  await nav.evaluate(el => {
+    const dataTransfer = new DataTransfer();
+    const rect = el.getBoundingClientRect();
+    const args = { bubbles: true, cancelable: true, dataTransfer, clientX: rect.right - 8, clientY: rect.top + 16 };
+    el.firstElementChild.dispatchEvent(new DragEvent("dragstart", args));
+    el.firstElementChild.dispatchEvent(new DragEvent("dragenter", args));
+  });
+  await expect.poll(() => nav.evaluate(el => el.scrollLeft)).toBeGreaterThan(350);
+  await page.evaluate(() => {
+    const { controller, date, type } = window.dragHarness;
+    controller.close();
+    controller.open(date, type);
+  });
+  await expect(nav).not.toHaveClass(/is-reordering/);
+  await expect(nav.locator("button:first-child")).toHaveAttribute("data-slide-key", "cover");
+  expect(await nav.evaluate(el => el.scrollLeft)).toBe(0);
+  expect(await page.evaluate(() => window.dragHarness.stats.writes)).toBe(0);
+});
+
 test("native mouse drag keeps the insertion marker, scroll position and pinned birthday slide", async ({ page }, testInfo) => {
   await openHarness(page, "team");
   const nav = page.locator(".presentation-slide-tabs");

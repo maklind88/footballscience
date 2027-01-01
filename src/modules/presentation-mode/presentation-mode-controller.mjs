@@ -189,6 +189,8 @@ export function createPresentationModeController(dependencies = {}) {
     documentRef.addEventListener("keydown", editor.keyboard.handleKeydown);
     documentRef.addEventListener("paste", createPresentationPaste(editor));
     documentRef.addEventListener("dragstart", editor.drag.handleSlideDragStart);
+    documentRef.addEventListener("dragenter", editor.drag.handleSlideDragOver);
+    documentRef.addEventListener("dragleave", editor.drag.handleSlideDragLeave);
     documentRef.addEventListener("dragover", editor.drag.handleSlideDragOver);
     documentRef.addEventListener("drop", editor.drag.handleSlideDrop);
     documentRef.addEventListener("dragend", editor.drag.handleSlideDragEnd);

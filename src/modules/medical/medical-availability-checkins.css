@@ -15,7 +15,6 @@
 
 #medicalTeamWorkspace .has-checkins .medical-roster-list-head {
   background: var(--medical-surface-muted);
-  border-left: 3px solid transparent;
 }
 
 #medicalTeamWorkspace .medical-availability-checkin {

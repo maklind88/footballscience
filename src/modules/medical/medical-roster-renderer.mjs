@@ -183,6 +183,13 @@ ${latestComment ? `<p class="medical-row-comment">${escapeHtml(latestComment)}</
 `;
   };
 
+  const rosterListHead = `
+<div class="medical-roster-list-head" aria-hidden="true">
+<span>Player</span>
+<div class="medical-quick-rec-heading"><span>Quick Recommendation</span></div>
+</div>
+`;
+
   const renderPositionGroup = (group) => {
     const stats = getMedicalRosterPositionStats(group.players);
     const summary = [[stats.full, "full"], [stats.modified, "modified"], [stats.unavailable, "unavailable"], [stats.missing, "not set"]]
@@ -199,10 +206,7 @@ ${latestComment ? `<p class="medical-row-comment">${escapeHtml(latestComment)}</
 <p>${summary}</p>
 </header>
 <div class="medical-roster-list">
-<div class="medical-roster-list-head" aria-hidden="true">
-<span>Player</span>
-<span>Quick Recommendation</span>
-</div>
+${rosterListHead}
 ${group.players.map(renderRosterRow).join("")}
 </div>
 </section>
@@ -224,10 +228,7 @@ ${
   activeCount
     ? `
 <div class="medical-roster-list medical-temporary-roster-list">
-<div class="medical-roster-list-head" aria-hidden="true">
-<span>Player</span>
-<span>Quick Recommendation</span>
-</div>
+${rosterListHead}
 ${players.map(renderRosterRow).join("")}
 </div>
 `

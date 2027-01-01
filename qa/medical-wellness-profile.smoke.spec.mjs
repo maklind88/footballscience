@@ -193,8 +193,17 @@ for (const [role, width] of [["admin", 1470], ["medical", 1024], ["medical", 820
       els.map(el => [el.disabled, el.getAttribute("aria-pressed")]));
     await date.fill(day);
     const firstButton = row.locator("[data-medical-quick-recommend]").first();
+    const checkHeadingAlignment = async () => {
+      if (width <= 820) return;
+      const list = page.locator(".medical-roster-list").filter({ has: row });
+      const heading = list.getByText("Quick Recommendation", { exact: true });
+      const zero = row.locator('[data-medical-quick-participation="0"]');
+      await expect(heading).toBeVisible();
+      expect((await heading.boundingBox()).x).toBeCloseTo((await zero.boundingBox()).x, 0);
+    };
     const originalX = (await firstButton.boundingBox()).x;
     await expect(cell).toContainText("Left knee · 5/10");
+    await checkHeadingAlignment();
     expect((await firstButton.boundingBox()).x).toBeCloseTo(originalX, 0);
     await expect(cell).toContainText("+1 symptom");
     const before = await pressed();
@@ -248,6 +257,7 @@ for (const [role, width] of [["admin", 1470], ["medical", 1024], ["medical", 820
     await denied;
     await expect(panel).toHaveCount(0);
     await expect(cell).toHaveCount(0);
+    await checkHeadingAlignment();
     expect(new Set(methods)).toEqual(new Set(["GET"]));
     expect(writes).toEqual([]);
   });

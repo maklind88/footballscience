@@ -2,7 +2,7 @@
 #fs-nutrition-suite .plan .left { overflow: visible; }
 #fs-nutrition-suite .plan .calendar { --columns: minmax(123px,1fr) minmax(0,1fr) minmax(0,1.32fr) minmax(0,1fr) minmax(98px,.8fr); }
 #fs-nutrition-suite .plan .headbar { padding-block: 13px; }
-#fs-nutrition-suite .plan .headbar .segment button[aria-pressed=true] { color: var(--action); }
+#fs-nutrition-suite .nbar .n-calendar-view button[aria-pressed=true] { color: var(--action); }
 #fs-nutrition-suite .calendar .columns span:last-child { justify-content: center; }
 #fs-nutrition-suite .plan .weekline { row-gap: 0; }
 #fs-nutrition-suite .plan :is(.week,.day) .date { display: flex; align-items: center; gap: 9px; }
@@ -225,9 +225,18 @@
 #fs-nutrition-suite.n-planner > * { grid-column: 1 / -1; }
 #fs-nutrition-suite.n-planner:has(> .n-tools) .nbar { grid-column: 1; }
 #fs-nutrition-suite.n-planner > .n-tools {
-  grid-column: 2; margin: 4px 0 14px; padding: 0 0 6px 10px; border-bottom: 1px solid var(--line);
+  grid-column: 2; margin: 4px 0 14px; padding: 0 0 0 10px; border-bottom: 1px solid var(--line);
 }
-#fs-nutrition-suite .plan .headbar .segment { margin-left: auto; }
+#fs-nutrition-suite .nbar .n-calendar-view {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 196px; margin-right: 6px;
+}
+#fs-nutrition-suite .nbar .n-calendar-view button { padding-inline: 4px; }
+@container (min-width: 661px) and (max-width: 900px) {
+  #fs-nutrition-suite.n-planner:has(> .n-tools) .nbar { grid-column: 1 / -1; margin-bottom: 0; }
+  #fs-nutrition-suite.n-planner > .n-tools {
+    grid-column: 1 / -1; justify-content: end; margin: 10px 0; padding: 0; border: none;
+  }
+}
 @container (max-width: 660px) {
   #fs-nutrition-suite.n-planner:has(> .n-tools) .nbar { grid-column: 1 / -1; margin: 0 0 6px; }
   #fs-nutrition-suite.n-planner > .n-tools {
@@ -235,7 +244,9 @@
   }
   #fs-nutrition-suite.n-planner > .n-tools button { flex: 1; min-height: 44px; }
   #fs-nutrition-suite.n-planner .nbar .n-refresh { width: 44px; min-height: 44px; }
-  #fs-nutrition-suite.n-planner .nbar .ntabs { flex: 0 1 auto; gap: 16px; }
+  #fs-nutrition-suite.n-planner .nbar .ntabs { flex: 0 0 100%; gap: 16px; }
+  #fs-nutrition-suite.n-planner .nbar .n-calendar-view { flex: 1; width: auto; max-width: 280px; margin-left: auto; }
+  #fs-nutrition-suite.n-planner .nbar .n-calendar-view button { min-height: 38px; }
   #fs-nutrition-suite.n-planner .nbar .ntabs button { font-size: 14px; }
   #fs-nutrition-suite.n-planner .n-metrics { order: 2; margin-bottom: 10px; }
 }
@@ -245,7 +256,7 @@
     grid-column: 1 / -1; background: var(--paper); border: 1px solid var(--line);
   }
   #fs-nutrition-suite .plan .left .headbar {
-    display: grid; grid-template-columns: minmax(0,1fr) auto auto; padding: 7px 9px; gap: 7px;
+    display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 7px 9px; gap: 7px;
     border-radius: 10px 10px 0 0; border-bottom: 0;
   }
   #fs-nutrition-suite .plan .headbar .period { font-size: 14px; text-wrap: balance; }
@@ -270,16 +281,12 @@
   #fs-nutrition-suite .plan .left .week-focus .topic { min-height: 44px; }
 }
 @container (max-width: 430px) {
-  #fs-nutrition-suite .plan .left .headbar { grid-template-columns: 1fr auto; }
-  #fs-nutrition-suite .plan .headbar .period { grid-column: 1 / -1; }
   #fs-nutrition-suite .plan .day-actions button svg { display: none; }
-  #fs-nutrition-suite .plan .left .headbar .segment button { padding-inline: 4px; }
   #fs-nutrition-suite .plan .left .headbar .stepper .arrow { min-width: 32px; }
   #fs-nutrition-suite .plan .day-strip + aside .food { grid-template-columns: minmax(0,1fr); }
   #fs-nutrition-suite .plan .day-strip + aside .n-meal-art { display: none; }
 }
 @container (max-width: 305px) {
   #fs-nutrition-suite .plan .left .headbar { grid-template-columns: minmax(0,1fr); }
-  #fs-nutrition-suite .plan .left .headbar .segment { margin-left: 0; }
   #fs-nutrition-suite .plan .left .headbar button { flex: 1; }
 }

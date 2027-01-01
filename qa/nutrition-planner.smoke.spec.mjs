@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import contract from "../api/_lib/nutrition-contract.js";
 import { installSdpAppFixture, waitForStorageHealthApp } from "./helpers/sdp-app-fixture.mjs";
 
-test("Planner carries the selected date across week, day, month and the shared team comparison", async ({ page }) => {
+test("Planner carries the selected date across week, day, month and the shared team comparison", async ({ page }, testInfo) => {
   const { server } = await installSdpAppFixture(page, { role: "admin" });
   const scope = { ok: true, actorId: server.actor.id, teamId: "22222222-3333-4444-8555-666666666666" };
   const state = {
@@ -72,8 +72,30 @@ test("Planner carries the selected date across week, day, month and the shared t
   await expect(inApp).not.toContainText("Team bus");
   await click("Next period");
   await expect(pane.locator(".daytitle")).toContainText("Jan 1");
-  for (const width of [1280, 1024, 768, 390, 320]) {
+  const view = pane.getByRole("group", { name: "Calendar view" });
+  const buttonPositions = () => view.getByRole("button").evaluateAll(buttons => buttons.map(button => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return [x, y, width, height].map(Math.round);
+  }));
+  for (const width of [1470, 1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 880 });
+    await expect(pane.locator(".nbar .n-calendar-view + .n-settings")).toBeVisible();
+    await expect(view.getByRole("button")).toHaveCount(3);
+    const positions = await buttonPositions();
+    const settings = await pane.locator(".n-settings").boundingBox();
+    const [x, y, w, h] = positions[2];
+    expect(settings.x - x - w).toBeGreaterThanOrEqual(0);
+    expect(settings.x - x - w).toBeLessThan(24);
+    expect(Math.abs(settings.y + settings.height / 2 - y - h / 2)).toBeLessThan(2);
+    for (const mode of ["Week", "Month", "Day"]) {
+      await click(mode);
+      await expect(view.getByRole("button", { name: mode })).toHaveAttribute("aria-pressed", "true");
+      await expect(pane.locator(".days." + mode.toLowerCase() + " [aria-pressed=true]")).toHaveAttribute("data-key", friday);
+      expect(await buttonPositions()).toEqual(positions);
+    }
+    if ([1470, 1024, 390, 320].includes(width)) {
+      await page.screenshot({ path: testInfo.outputPath("toolbar-" + width + ".png"), clip: { x: 0, y: 0, width, height: 440 } });
+    }
     await expect.poll(() => pane.evaluate(el => Math.max(el.scrollWidth - el.clientWidth,
       el.getBoundingClientRect().right - document.documentElement.clientWidth))).toBeLessThanOrEqual(1);
   }

@@ -449,7 +449,6 @@
   #fs-nutrition-suite .plan { gap: 12px; grid-template-columns: minmax(0,1fr) minmax(315px,35%); }
   #fs-nutrition-suite .calendar { --columns: 76px repeat(4,minmax(0,1fr)) 16px; }
   #fs-nutrition-suite .headbar .period { margin-right: 0; font-size: 16px; }
-  #fs-nutrition-suite .headbar .segment button { padding-inline: 8px; }
   #fs-nutrition-suite .month .date { padding-inline: 6px; }
 }
 @container (max-width: 930px) {

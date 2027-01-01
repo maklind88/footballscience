@@ -107,6 +107,14 @@ export function previewMeals(rows, data, day) {
   return (meals || '<div class="emptymsg">No menu posted for this day.</div>') + why(data, day);
 }
 
+function calendarView(format) {
+  return `<div class="segment n-calendar-view" role="group" aria-label="Calendar view">
+    ${button("Day", "format", "day", "", pressed(format === "day"))}
+    ${button("Week", "format", "week", "", pressed(format === "week"))}
+    ${button("Month", "format", "month", "", pressed(format === "month"))}
+  </div>`;
+}
+
 export function workspaceShell(ctx, body) {
   const { tab, message, view } = ctx;
   const inbox = inInbox(ctx);
@@ -127,7 +135,7 @@ export function workspaceShell(ctx, body) {
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition"${isCalendar ? ' class="n-planner"' : ""}>
     <div class="nbar">
       <nav class="ntabs" aria-label="Nutrition sections">${nav}${tool}</nav>
-      ${isCalendar ? "" : tools}
+      ${isCalendar ? calendarView(ctx.format) : tools}
       ${button(icon("settings"), "settings", "", "n-refresh n-settings", 'aria-haspopup="dialog" aria-label="Settings" title="Nutrition settings"')}
       ${button(icon("reload"), "reload", "", "n-refresh", 'aria-label="Refresh" title="Refresh Nutrition"')}
     </div>

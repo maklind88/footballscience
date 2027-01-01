@@ -121,17 +121,12 @@ function calendarGrid(ctx) {
   </div>`;
   const monthHeading = '<div class="weekdays"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>';
   return `<div class="left${format === "day" ? " day-strip" : ""}">
-    <div class="headbar between">
+    <div class="headbar pack">
       <h3 class="period">${header}</h3>
       <div class="stepper">
         ${button(icon("left"), "period", -1, "arrow", 'aria-label="Previous period"')}
         ${button("Today", "date", today)}
         ${button(icon("right"), "period", 1, "arrow", 'aria-label="Next period"')}
-      </div>
-      <div class="segment" role="group" aria-label="Calendar view">
-        ${button("Day", "format", "day", "", pressed(format === "day"))}
-        ${button("Week", "format", "week", "", pressed(week))}
-        ${button("Month", "format", "month", "", pressed(month))}
       </div>
     </div>
     <div class="calendar${dinner ? " with-dinner" : ""}">

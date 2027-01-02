@@ -1,0 +1,152 @@
+/* Keep the day in the same modal and focus order as the date and time.
+   On smaller screens the very same list sits just below those fields. */
+.sdp .sd-booking-day { display: none; }
+.sdp dialog:not(.sd-in-session, .sd-closing) [data-booking-settings][open] + .sd-booking-day:not(:empty) {
+  display: flex;
+  flex-direction: column;
+}
+.sdp .sd-booking-day {
+  --day-pad: 1rem;
+  --day-warning: color-mix(in srgb, #ac510b 75%, var(--sd-ink));
+  --day-tint: color-mix(in srgb, #ebab3c 15%, var(--sd-paper));
+  background: var(--sd-paper);
+  color: var(--sd-ink);
+  border: 1px solid var(--sd-border);
+  border-radius: .95rem;
+  overflow: hidden;
+}
+.sdp .sd-day-title {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .85rem var(--day-pad);
+  border-bottom: 1px solid var(--sd-border);
+}
+.sdp .sd-day-title > span {
+  display: grid; place-items: center; flex: none;
+  width: 2.6rem; height: 2.6rem; border-radius: .8rem;
+  background: var(--sd-mint); color: var(--sd-accent);
+}
+.sdp .sd-day-title .sd-icon { width: 1.35rem; height: 1.35rem; }
+.sdp .sd-day-title small { font-weight: 530; margin-bottom: .12rem; }
+.sdp .sd-day-title h3 { font-size: 1.1rem; letter-spacing: -.025em; }
+.sdp .sd-booking-day ol {
+  margin: 0;
+  list-style: none;
+  position: relative;
+  overflow-y: auto;
+  max-height: min(17rem, 33dvh);
+  padding: .65rem;
+}
+.sdp .sd-booking-day ol:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: -3px; }
+.sdp .sd-booking-day li {
+  display: grid;
+  position: relative;
+  align-items: baseline;
+  grid-template-columns: 5.9rem minmax(0, 1fr);
+  gap: 1.6rem;
+  margin: 0;
+  padding: .9rem .65rem;
+  border-radius: .75rem;
+  line-height: 1.4;
+  font-size: .9rem;
+}
+.sdp .sd-slot-time {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  color: var(--sd-muted);
+  font-size: .84rem;
+  font-weight: 550;
+}
+.sdp .sd-booking-day li::before, .sdp .sd-booking-day li::after {
+  content: "";
+  position: absolute;
+  left: 7.3rem;
+  transform: translateX(-50%);
+}
+.sdp .sd-booking-day li::before { width: 1px; inset-block: 0; background: var(--sd-border); }
+.sdp .sd-booking-day li:first-child::before { top: 1.55rem; }
+.sdp .sd-booking-day li:last-child::before { bottom: calc(100% - 1.55rem); }
+.sdp .sd-booking-day li::after {
+  top: 1.25rem; width: .55rem; height: .55rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--sd-muted) 67%, var(--sd-paper));
+  box-shadow: 0 0 0 3px var(--sd-paper);
+}
+.sdp .sd-booking-day li strong { font-weight: 600; }
+.sdp .sd-booking-day li small { margin-top: .15rem; }
+.sdp .sd-booking-day [data-slot=selected] { background: var(--sd-mint); }
+.sdp [data-slot=selected] :is(strong, .sd-slot-time) { color: var(--sd-accent); font-weight: 670; }
+.sdp .sd-booking-day [data-slot=selected]::after {
+  background: var(--sd-accent); box-shadow: 0 0 0 3px var(--sd-mint);
+}
+.sdp .sd-booking-day [data-slot=overlap]::after { background: var(--day-warning); }
+.sdp .sd-booking-day [data-slot=overlap] .sd-slot-time { color: var(--day-warning); }
+.sdp .sd-booking-day :is(.sd-day-conflict, .sd-day-warning) {
+  padding: .65rem var(--day-pad); color: var(--day-warning); background: var(--day-tint);
+  font-weight: 550; font-size: .85rem;
+}
+.sdp .sd-day-conflict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.sdp .sd-day-conflict span { flex: 1 1 8rem; }
+.sdp .sd-day-conflict button {
+  display: inline-flex; align-items: center; gap: .35rem; background: var(--sd-paper);
+  padding-inline: .65rem; color: var(--sd-ink);
+}
+.sdp .sd-day-conflict button:hover { color: var(--sd-accent); }
+.sdp .sd-booking-day :is(.sd-day-empty, .sd-empty) {
+  font-size: .85rem; color: var(--sd-muted); padding: .35rem var(--day-pad) 1.2rem;
+}
+.sdp .sd-booking-day .sd-empty { padding-block: 1.15rem; }
+body:is(.is-dark-mode, [data-theme-mode=dark]) .sdp .sd-booking-day { --day-warning: #ffd28c; }
+
+@media (min-width: 61rem) {
+  .sdp dialog[open]:not(.sd-in-session, .sd-closing):has([data-booking-settings][open]) {
+    --day-width: clamp(21rem, 28vw, 24rem);
+    --day-gap: clamp(.85rem, 1.45vw, 1.4rem);
+    width: min(96vw, calc(46rem + var(--day-gap) + var(--day-width)));
+    padding-inline-end: calc(var(--day-gap) + var(--day-width));
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .sdp dialog[open]:not(.sd-in-session, .sd-closing):has([data-booking-settings][open]) > form {
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-height: 93dvh;
+    background: var(--sd-paper);
+    border: 1px solid var(--sd-border);
+    border-radius: 1.2rem;
+    box-shadow: var(--fs-shadow);
+    scroll-padding-block: 5rem;
+  }
+  .sdp dialog .sd-booking-day {
+    --day-pad: 1.3rem;
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    max-height: 93dvh;
+    width: var(--day-width);
+    border-radius: 1.2rem;
+    box-shadow: var(--fs-shadow);
+  }
+  .sdp .sd-booking-day ol { max-height: none; overscroll-behavior: contain; }
+  .sdp .sd-day-title { min-height: 4.55rem; }
+}
+@media (max-width: 60.99rem) {
+  .sdp .sd-booking-day { scroll-margin-block: 5rem; }
+}
+@media (min-width: 23rem) and (max-width: 40rem) {
+  .sdp [data-booking-settings] .sd-grid:has([name=date]) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: .65rem;
+  }
+  .sdp [data-booking-settings] :is([name=date], [name=time]) { padding-inline: .45rem; }
+}
+@media (max-width: 25rem) {
+  .sdp .sd-booking-day { --day-pad: .75rem; }
+  .sdp .sd-day-title h3 { font-size: 1rem; }
+  .sdp .sd-booking-day ol { padding: .4rem; }
+  .sdp .sd-booking-day li { gap: 1rem; padding-inline: .35rem; }
+  .sdp .sd-booking-day li::before, .sdp .sd-booking-day li::after { left: 6.7rem; }
+}

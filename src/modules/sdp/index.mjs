@@ -1,3 +1,4 @@
+import { bindBookingDay } from "./booking-schedule.mjs";
 import { bindProfileOptions } from "./profile.mjs";
 import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { matchingGuide } from "./priorities.mjs";
@@ -102,7 +103,8 @@ export function mount(host, context) {
   function open(type, ref, id) {
     const period = type === "leadershipFocus" && editor?.el.querySelector("[name=leadershipSeason]")?.value;
     close();
-    editor = showEditor(root, model, type, ref, id, getSchedule, type === "passport" ? state.filters.focus : "");
+    editor = showEditor(root, model, type, ref, id, type === "passport" ? state.filters.focus : "");
+    if (["meeting", "prepare"].includes(editor.type)) bindBookingDay(editor, model, context);
     if (period) editor.returnPeriod = period;
     editor.el.addEventListener("cancel", event => {
       event.preventDefault();

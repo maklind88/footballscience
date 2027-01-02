@@ -7,7 +7,7 @@ import { bindDictation } from "./dictation.mjs";
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { displayDate, e, select, button, lines } from "./ui.mjs";
 import { commitmentFields, competencyGuide, formContents } from "./forms.mjs";
-import { guide, meetingContents, scheduleContext, suggestFollowUp, updateFields } from "./meeting.mjs";
+import { guide, meetingContents, suggestFollowUp, updateFields } from "./meeting.mjs";
 
 export async function discard(editor) {
   if (!editor.dirty) return true;
@@ -19,7 +19,7 @@ export async function discard(editor) {
   });
 }
 
-export function showEditor(root, model, type, ref, person, getSchedule, reportFocus = "") {
+export function showEditor(root, model, type, ref, person, reportFocus = "") {
   const launch = type === "conversation";
   if (launch) type = "meeting";
   const isMeeting = type === "meeting" || type === "prepare";
@@ -45,7 +45,7 @@ export function showEditor(root, model, type, ref, person, getSchedule, reportFo
       return;
     }
     const [title, body, save = "Save", extra = ""] = isMeeting ?
-      meetingContents(model, editor.row, ref, getSchedule) : formContents(model, editor.row, type, ref, reportFocus);
+      meetingContents(model, editor.row, ref) : formContents(model, editor.row, type, ref, reportFocus);
     const calendar = isMeeting && ref && ref !== "new" && save ? button("calendar", "Add to calendar") : "";
     el.innerHTML = `<form autocomplete="off">
       <header class="sd-line"><div><h2 id="sd-editor-title">${e(title)}</h2>
@@ -153,12 +153,11 @@ export function showEditor(root, model, type, ref, person, getSchedule, reportFo
     if (isMeeting && ["date", "time", "templateId", "areaId"].includes(name)) {
       const input = Object.fromEntries(new FormData(form));
       if (name === "areaId") el.querySelector("[data-update]").innerHTML = updateFields(editor.row, value);
-      if (!input.date) return checkSlot(editor);
       if (name === "templateId") form.elements.duration.value = model.library.templates.find(t => t.id === value).duration;
       if (name === "date") {
-        el.querySelector("[data-schedule]").textContent = scheduleContext(getSchedule(), value);
-        el.querySelector("[data-booking-settings] summary").textContent = "Meeting settings · " + displayDate(value);
+        el.querySelector("[data-booking-settings] summary").textContent = "Meeting settings" + (value ? " · " + displayDate(value) : "");
       }
+      if (!input.date) return checkSlot(editor);
       const meeting = { ...input, id: ref, preparation: "" };
       const updated = document.createElement("template");
       updated.innerHTML = guide(model, editor.row, meeting);

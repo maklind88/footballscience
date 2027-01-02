@@ -44,7 +44,7 @@ export function createStaffDevelopmentRuntime({
       if (active !== current) return;
       if (!canView()) return clear();
       current.unmount = module.mount(root, {
-        win, getAuthToken, getSchedule, teamId: current.teamId, actorId: current.actorId,
+        win, getAuthToken, getSchedule, getCurrentUser, teamId: current.teamId, actorId: current.actorId,
         isCurrent: () => active === current && canView() && scope().key === current.key,
       });
     } catch {

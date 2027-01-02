@@ -5,7 +5,6 @@ import { voiceFields, voiceForm, voiceQuotes } from "./staff-voice.mjs";
 import { defaultArea, matchingGuide, priorityEditor } from "./priorities.mjs";
 import { prepareConversation } from "./guidance.mjs";
 import { nextMeeting, sameFocus } from "./process.mjs";
-import { selectScheduleEventsForDate } from "../schedule/events.mjs";
 
 function draftText(draft) {
   return [
@@ -15,12 +14,6 @@ function draftText(draft) {
     "", "Questions", ...draft.questions, "", "Possible follow-up questions", ...draft.probes,
     "", "What to observe next", draft.observe, "", "Leadership reminder", draft.reminder,
   ].join("\n");
-}
-
-export function scheduleContext(source, date) {
-  const events = selectScheduleEventsForDate(source, date);
-  return events.length ? "Team schedule · " + events.map(i => [i.time, i.title].filter(Boolean).join(" ")).join(" · ") :
-    "No team events shown for this day. This meeting stays in Staff Development.";
 }
 
 export function guide(model, row, meeting) {
@@ -104,7 +97,7 @@ export function updateFields(row, id) {
   </fieldset>`;
 }
 
-export function meetingContents(model, row, ref, getSchedule) {
+export function meetingContents(model, row, ref) {
   const previous = row.plan.meetings.find(m => m.id === ref);
   if (previous && previous.status !== "scheduled") return completed(model, row, previous);
   const meeting = previous || {
@@ -120,7 +113,8 @@ export function meetingContents(model, row, ref, getSchedule) {
     ${grid(field("date", "Meeting date", meeting.date, "date", "required") +
       field("time", "Start time", meeting.time, "time", "required"))}
     <div class="sd-line" role="status" data-slot-warning hidden></div>
-    <small data-schedule>${e(scheduleContext(getSchedule(), meeting.date))}</small></details>
+    </details>
+    <aside class="sd-booking-day" aria-label="Day schedule"></aside>
     ${focusSelect(row.plan, meeting.areaId)}
     <section data-live-view hidden></section>
     <section data-brief>${guide(model, row, meeting)}</section>

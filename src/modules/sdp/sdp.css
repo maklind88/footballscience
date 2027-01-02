@@ -2,6 +2,7 @@
 @import "./welcome.css";
 @import "./directory.css";
 @import "./meetings.css";
+@import "./booking-day.css";
 @import "./conversation.css";
 
 .platform-content > .platform-sdp-view {

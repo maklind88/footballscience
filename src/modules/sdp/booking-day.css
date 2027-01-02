@@ -85,13 +85,66 @@
   padding: .65rem var(--day-pad); color: var(--day-warning); background: var(--day-tint);
   font-weight: 550; font-size: .85rem;
 }
-.sdp .sd-day-conflict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
-.sdp .sd-day-conflict span { flex: 1 1 8rem; }
-.sdp .sd-day-conflict button {
-  display: inline-flex; align-items: center; gap: .35rem; background: var(--sd-paper);
-  padding-inline: .65rem; color: var(--sd-ink);
+.sdp .sd-day-conflict { overflow-wrap: anywhere; }
+.sdp .sd-no-times, .sdp .sd-time-picker {
+  padding: .65rem var(--day-pad) .9rem;
+  border-bottom: 1px solid var(--sd-border);
+  font-size: .88rem;
+  flex: none;
 }
-.sdp .sd-day-conflict button:hover { color: var(--sd-accent); }
+.sdp .sd-no-times { color: var(--sd-muted); padding-block: .9rem; }
+.sdp .sd-times-title {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2rem;
+  margin-bottom: .4rem;
+}
+.sdp .sd-times-title small { margin-right: auto; }
+.sdp .sd-times-title button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border-color: transparent;
+  border-radius: .5rem;
+  color: var(--sd-ink);
+}
+.sdp .sd-times-title [data-page-times="-1"] .sd-icon { transform: rotate(180deg); }
+.sdp .sd-times-title [aria-disabled="true"] { opacity: .32; cursor: default; background: none; }
+.sdp .sd-times {
+  --row: 2.4rem;
+  --gap: .4rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: var(--row);
+  position: relative;
+  overflow-y: auto;
+  max-height: calc(3 * var(--row) + 2 * var(--gap));
+  gap: var(--gap);
+  scroll-snap-type: y proximity;
+  scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
+}
+.sdp .sd-times button {
+  min-height: 0;
+  border-radius: .6rem;
+  padding: 0;
+  color: var(--sd-accent);
+  border-color: color-mix(in srgb, var(--sd-accent) 22%, var(--sd-paper));
+  scroll-snap-align: start;
+}
+.sdp .sd-times button:hover { background: var(--sd-mint); border-color: var(--sd-accent); }
+.sdp .sd-times button[aria-pressed="true"] {
+  --fs-button-selected-border: var(--sd-accent);
+  --fs-button-selected-bg: color-mix(in srgb, var(--sd-accent) 28%, var(--sd-paper));
+  color: var(--sd-paper);
+  background: var(--sd-accent);
+  border-color: var(--sd-accent);
+}
+.sdp .sd-times button:focus-visible { outline-offset: -4px; outline-width: 2px; }
+.sdp .sd-times button[aria-pressed="true"]:focus-visible { outline-color: var(--sd-paper); }
 .sdp .sd-booking-day :is(.sd-day-empty, .sd-empty) {
   font-size: .85rem; color: var(--sd-muted); padding: .35rem var(--day-pad) 1.2rem;
 }
@@ -132,6 +185,9 @@ body:is(.is-dark-mode, [data-theme-mode=dark]) .sdp .sd-booking-day { --day-warn
   }
   .sdp .sd-booking-day ol { max-height: none; overscroll-behavior: contain; }
   .sdp .sd-day-title { min-height: 4.55rem; }
+}
+@media (min-width: 61rem) and (max-height: 39rem) {
+  .sdp .sd-times:has(:nth-child(13)) { max-height: calc(2 * var(--row) + var(--gap)); }
 }
 @media (max-width: 60.99rem) {
   .sdp .sd-booking-day { scroll-margin-block: 5rem; }

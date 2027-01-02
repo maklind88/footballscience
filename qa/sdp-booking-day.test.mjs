@@ -50,7 +50,8 @@ test("Show only the selected date, escape calendar fields, handle missing time a
   const input = details([{ ...slot("10:00", "11:00", "<Team>"), location: "Pitch & gym" }]);
   assert.match(dayMarkup(input), /&lt;Team&gt;[\s\S]*Pitch &amp; gym/);
   assert.doesNotMatch(dayMarkup({ ...input, date:"2027-01-04" }), /&lt;Team/);
-  assert.doesNotMatch(dayMarkup({ ...input, time:"" }), /This meeting|Use /);
+  assert.doesNotMatch(dayMarkup({ ...input, time:"" }), /This meeting/);
+  assert.match(dayMarkup({ ...input, time:"" }), /data-use-time="11:00"/);
   assert.doesNotMatch(dayMarkup({ ...input, date:"" }), /This meeting|Training/);
   const late = bookingDay({ ...details([slot("23:20", "24:00")]), time:"23:30" });
   assert.equal(late.suggestion, "");
@@ -67,4 +68,55 @@ test("Team and device clock differences are explicit and disable suggested local
   assert.match(result.warning, /America\/New_York/);
   assert.match(result.rows.find(r => r.shifted).detail, /16:15/);
   assert.equal(result.suggestion, "");
+});
+
+test("Offer every fitting quarter hour and both exact edges, without duplicates or overlap", () => {
+  const input = {
+    ...details([
+      slot("12:31", "24:00", "Travel"), slot("00:00", "10:10"), slot("09:50", "10:05"),
+      slot("10:40", "11:00", "Lunch"), slot("10:55", "11:08", "Debrief"),
+    ]),
+    time: "", duration: 30,
+  };
+  const times = ["10:10", "11:08", "11:15", "11:30", "11:45", "12:00", "12:01"];
+  assert.deepEqual(bookingDay(input).starts, times);
+  assert.deepEqual(bookingDay({ ...input, duration: 31 }).starts, times.slice(1, -1));
+  assert.deepEqual(bookingDay({ ...input, earliest: 670 }).starts, times.slice(2));
+  assert.deepEqual(bookingDay({ ...input, time: "11:28" }).starts, [...times.slice(0, 3), "11:28", ...times.slice(3)]);
+  assert.deepEqual(bookingDay({ ...input, canUseTime: t => t !== "10:10" }).starts, times.slice(1));
+  assert.match(dayMarkup({ ...input, duration: 84 }), /No available times for 84 min/);
+});
+
+test("Availability spans the chosen day only, including existing meetings and a midnight end", () => {
+  const input = details();
+  const starts = bookingDay(input).starts;
+  assert.equal(starts.length, 94);
+  assert.equal(starts[0], "00:00");
+  assert.equal(starts.at(-1), "23:15");
+  const booked = bookingDay({ ...input, meetings: [sdp, { ...sdp, time: "11:30", status: "cancelled" }] });
+  assert.deepEqual(booked.starts.filter(t => t >= "10:00" && t <= "11:30"), ["10:00", "10:15", "11:30"]);
+  assert.deepEqual(bookingDay({ ...input, earliest: 1395 }).starts, ["23:15"]);
+  assert.deepEqual(bookingDay({ ...input, earliest: 1396 }).starts, []);
+  for (const duration of [0, 4, 481, 7.5, NaN]) {
+    assert.doesNotMatch(dayMarkup({ ...input, duration }), /data-use-time/);
+  }
+});
+
+test("Unavailable, partial, stale, mismatched or all-day calendars do not advertise availability", () => {
+  const input = details();
+  for (const agenda of [
+    undefined, null, { date, unavailable: true }, { date }, { ...input.agenda, date: "2027-01-03" },
+    { ...input.agenda, syncWarning: "Delayed" }, details([slot(null, null)]).agenda,
+  ]) assert.deepEqual(bookingDay({ ...input, agenda }).starts, []);
+  assert.deepEqual(bookingDay({ ...input, deviceZone: "Europe/Stockholm" }).starts, []);
+  assert.deepEqual(bookingDay({ ...input, schedule: { events: [{ date, title: "Training", time: "10:30" }] } }).starts, []);
+  assert.equal(bookingDay({ ...input, agenda: { date, enabled: false } }).starts.length, 94);
+});
+
+test("Clock changes never shorten, lengthen or duplicate a suggested meeting", () => {
+  const startsOn = date => bookingDay({ ...details(), date, agenda: { ...details().agenda, date } }).starts;
+  const spring = startsOn("2027-03-14");
+  assert.deepEqual(spring.filter(t => t >= "01:00" && t <= "03:00"), ["01:00", "03:00"]);
+  const autumn = startsOn("2027-11-07");
+  assert.deepEqual(autumn.filter(t => t >= "00:00" && t <= "02:00"), ["00:00", "02:00"]);
 });

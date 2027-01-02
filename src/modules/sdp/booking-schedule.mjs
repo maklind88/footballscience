@@ -3,6 +3,48 @@ import { formatScheduleDateValue } from "../schedule/events.mjs";
 import { meetingConflict } from "./process.mjs";
 import { dayMarkup } from "./booking-day.mjs";
 
+// Keep one tab stop in the time picker. Browsing slots never edits the form.
+function visiblePage(grid) {
+  const row = grid.children[4].offsetTop - grid.firstElementChild.offsetTop;
+  return Math.max(1, Math.round(grid.clientHeight / row)) * row;
+}
+
+function updateArrows(grid) {
+  const [up, down] = grid.parentElement.querySelectorAll("[data-page-times]");
+  if (!up) return;
+  up.setAttribute("aria-disabled", grid.scrollTop < 1);
+  down.setAttribute("aria-disabled", grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1);
+}
+
+function browseTimes(event) {
+  const button = event.target.closest("[data-use-time]");
+  if (!button) return;
+  const grid = button.parentElement;
+  const choices = [...grid.children];
+  const index = choices.indexOf(button);
+  const target = {
+    ArrowLeft: index - 1, ArrowRight: index + 1, ArrowUp: index - 4, ArrowDown: index + 4,
+    Home: 0, End: choices.length - 1,
+  }[event.key];
+  if (!Number.isInteger(target)) return;
+  event.preventDefault();
+  const next = choices[Math.max(0, Math.min(choices.length - 1, target))];
+  grid.querySelector('[tabindex="0"]').tabIndex = -1;
+  next.tabIndex = 0;
+  next.focus();
+}
+
+function positionTimes(grid, previous) {
+  if (!grid) return;
+  const anchor = grid.querySelector('[tabindex="0"]');
+  grid.scrollTop = previous ?? anchor.offsetTop - (grid.clientHeight - anchor.offsetHeight) / 2;
+  // The platform restores dialog scroll on each redraw. Capture the new
+  // position even at zero, which does not cause a native scroll event.
+  grid.ownerDocument.defaultView.footballScienceOverlayStability?.capture?.(grid);
+  updateArrows(grid);
+  grid.addEventListener("scroll", () => updateArrows(grid), { passive: true });
+}
+
 // One read-only calendar per open editor. No names, notes or proposed times
 // are sent to Schedule. Its existing client owns refresh, expiry and withdrawal.
 export function bindBookingDay(editor, model, context) {
@@ -10,7 +52,7 @@ export function bindBookingDay(editor, model, context) {
   const { win, getCurrentUser, getAuthToken, getSchedule, isCurrent } = context;
   const doc = el.ownerDocument;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  let panel, date, agenda, previousMarkup;
+  let panel, date, agenda, previousMarkup, tick;
   const active = () => el.open && el.isConnected && !el.matches(".sd-in-session, .sd-closing") &&
     el.querySelector("[data-booking-settings]")?.open && editor.row?.staff.canManage && isCurrent();
   // The agenda API always resolves the actor's primary team. Never show it for
@@ -31,8 +73,9 @@ export function bindBookingDay(editor, model, context) {
     const overflow = list.scrollHeight > list.clientHeight;
     list.tabIndex = overflow ? 0 : -1;
     const chosen = list.querySelector("[data-slot=selected]");
-    if (overflow && chosen && !panel.contains(doc.activeElement)) {
+    if (overflow && chosen && !list.contains(doc.activeElement)) {
       list.scrollTop = chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2;
+      win.footballScienceOverlayStability?.capture?.(list);
     }
   });
 
@@ -44,6 +87,9 @@ export function bindBookingDay(editor, model, context) {
     const now = new Date();
     const today = formatScheduleDateValue(now);
     const earliest = date === today ? now.getHours() * 60 + now.getMinutes() + 1 : date < today ? 1440 : 0;
+    // A booking can stay open past the next start time or midnight.
+    win.clearTimeout(tick);
+    if (date >= today) tick = win.setTimeout(sync, 60000 - now.getSeconds() * 1000 - now.getMilliseconds());
     const markup = dayMarkup({
       date, time: fields.time.value, duration, deviceZone, agenda, meetings, earliest,
       schedule: agenda == null ? {} : getSchedule?.(),
@@ -54,21 +100,32 @@ export function bindBookingDay(editor, model, context) {
       }),
     });
     if (previousMarkup === markup) return;
-    const focused = panel.contains(doc.activeElement);
+    const focused = panel.contains(doc.activeElement) ? doc.activeElement : null;
     const scroll = panel.querySelector("ol")?.scrollTop || 0;
+    const pickerTop = focused?.closest(".sd-time-picker") && panel.querySelector(".sd-times").scrollTop;
     resize.disconnect();
     previousMarkup = markup;
     panel.innerHTML = markup;
     const list = panel.querySelector("ol");
     if (list) resize.observe(list);
+    const grid = panel.querySelector(".sd-times");
+    positionTimes(grid, pickerTop);
     if (focused) {
-      if (list) list.scrollTop = scroll;
-      (list?.scrollHeight > list?.clientHeight ? list : fields.time).focus({ preventScroll: true });
+      let next;
+      if (focused.dataset.useTime) next = grid?.querySelector(`[data-use-time="${focused.dataset.useTime}"]`);
+      if (focused.dataset.pageTimes) next = panel.querySelector(`[data-page-times="${focused.dataset.pageTimes}"]`);
+      if (focused.matches("ol") && list) {
+        list.tabIndex = 0;
+        list.scrollTop = scroll;
+        next = list;
+      }
+      (next || fields.time).focus({ preventScroll: true });
     }
   }
 
   function reset() {
     resize.disconnect();
+    win.clearTimeout(tick);
     feed.clear();
     panel?.replaceChildren();
     panel = date = agenda = previousMarkup = undefined;
@@ -105,12 +162,25 @@ export function bindBookingDay(editor, model, context) {
   }
   el.addEventListener("input", changed);
   el.addEventListener("change", changed);
+  el.addEventListener("keydown", browseTimes);
   el.addEventListener("click", event => {
-    const button = event.target.closest("[data-use-time]");
+    let button = event.target.closest("[data-use-time], [data-page-times]");
     if (!button || !active() || !panel?.contains(button) || button.form.inert) return;
+    if (button.dataset.pageTimes) {
+      const grid = panel.querySelector(".sd-times");
+      grid.scrollTop += Number(button.dataset.pageTimes) * visiblePage(grid);
+      return;
+    }
+    // Recheck the clock before applying a choice, even if a timer was throttled.
+    sync();
+    if (!panel?.contains(button)) {
+      button = panel?.querySelector(`[data-use-time="${button.dataset.useTime}"]`);
+      if (!button) return;
+    }
     const time = button.form.elements.time;
+    button.focus({ preventScroll: true });
+    if (time.value === button.dataset.useTime) return;
     time.value = button.dataset.useTime;
-    time.focus({ preventScroll: true });
     time.dispatchEvent(new win.Event("input", { bubbles: true }));
     time.dispatchEvent(new win.Event("change", { bubbles: true }));
   });

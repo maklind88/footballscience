@@ -47,10 +47,13 @@ test("The day stays alongside the booking and using a gap changes only the propo
   }
   await field("templateId").selectOption("monthly");
   await expect(selection).toContainText("10:00–10:15");
-  await expect(day.getByRole("button")).toHaveText("Use 10:45");
+  await expect(day.getByRole("button", { name: "Use 10:45" })).toHaveText("10:45");
+  await expect(day.getByRole("button", { name: "Use 11:00" })).toHaveCount(0);
   await field("duration").fill("45");
+  await expect(day.getByRole("button", { name: "Use 10:45" })).toHaveCount(0);
   await day.getByRole("button", { name: "Use 11:30" }).click();
   await expect(field("time")).toHaveValue("11:30");
+  await expect(day.getByRole("button", { name: "Use 11:30" })).toHaveAttribute("aria-pressed", "true");
   await expect(selection).toContainText("11:30–12:15");
   await expect(day).not.toContainText("Overlaps");
   expect(data.plans[staffId].version).toBe(0);
@@ -121,9 +124,11 @@ test("Editing a booking excludes itself, masks others and discards late results 
   await expect(day.locator("li")).toHaveCount(2);
   await expect(day).toContainText("SDP meeting");
   await expect(day).not.toContainText(/QA Manager|Personal reminder|Overlaps/);
+  await expect(day.getByRole("button", { name: "Use 10:00" })).toHaveAttribute("aria-pressed", "true");
   await field("time").fill("10:45");
   await expect(day).toContainText("Overlaps SDP meeting");
-  await expect(day.getByRole("button")).toHaveText("Use 11:45");
+  await expect(day.getByRole("button", { name: "Use 11:45" })).toHaveText("11:45");
+  await expect(day.getByRole("button", { name: "Use 11:30" })).toHaveCount(0);
   const pending = page.waitForRequest("**/api/schedule-agenda?date=2027-01-03");
   await field("date").fill("2027-01-03");
   await pending;
@@ -132,5 +137,63 @@ test("Editing a booking excludes itself, masks others and discards late results 
   release();
   await expect(day).toContainText("Monday 4 January");
   await expect(day.locator("li")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("The picker works without a conflict, follows duration and opens at the relevant time after a day change", async ({ page }) => {
+  const { day, dialog, field, data, errors } = await openBooking(page, (route, d) =>
+    route.fulfill(agenda(d, d === date ? entries : [])));
+  const grid = day.getByRole("toolbar");
+  const choice = time => grid.getByRole("button", { name: "Use " + time, exact: true });
+  await field("date").fill("2027-01-03");
+  await expect(grid.getByRole("button")).toHaveCount(94);
+  await expect(choice("10:00")).toHaveAttribute("aria-pressed", "true");
+  await expect(grid.locator('[tabindex="0"]')).toHaveCount(1);
+  const initial = await grid.evaluate(node => node.scrollTop);
+  await day.getByRole("button", { name: "Later times" }).click();
+  await expect.poll(() => grid.evaluate(node => node.scrollTop)).toBeGreaterThan(initial);
+  await day.getByRole("button", { name: "Earlier times" }).click();
+  await expect.poll(async () => Math.abs(await grid.evaluate(node => node.scrollTop) - initial)).toBeLessThan(2);
+  await choice("10:00").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(choice("11:00")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(choice("23:15")).toBeFocused();
+  await expect(field("time")).toHaveValue("10:00");
+  await page.keyboard.press("Enter");
+  await expect(field("time")).toHaveValue("23:15");
+  await expect(day.locator("[data-slot=selected]")).toContainText("23:15–24:00");
+  await expect(choice("23:15")).toHaveAttribute("aria-pressed", "true");
+  await field("time").fill("10:00");
+  await field("date").fill(date);
+  await expect(day).toContainText("Overlaps Team training");
+  await expect(choice("11:30")).toBeInViewport({ ratio: 0.95 });
+  await expect(choice("09:00")).toHaveCount(0);
+  await field("duration").fill("15");
+  await expect(choice("09:15")).toHaveCount(1);
+  await field("duration").fill("");
+  await expect(grid).toHaveCount(0);
+  await field("duration").fill("30");
+  await page.setViewportSize({ width: 375, height: 730 });
+  await choice("11:45").click();
+  await expect(field("time")).toHaveValue("11:45");
+  await expect(dialog).toBeVisible();
+  await expect(day.locator("[data-slot=selected]")).toContainText("11:45–12:15");
+  await expect(choice("11:45")).toBeFocused();
+  expect(data.plans[staffId].version).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("An expired start cannot be picked from a dialog left open", async ({ page }) => {
+  const { day, field, data, errors } = await openBooking(page, (route, d) => route.fulfill(agenda(d, [])));
+  const expired = day.getByRole("button", { name: "Use 09:15" });
+  await expect(expired).toHaveCount(1);
+  await page.clock.setFixedTime(new Date(date + "T09:17:00-05:00"));
+  await expired.click();
+  await expect(expired).toHaveCount(0);
+  await expect(field("time")).toHaveValue("10:00");
+  await day.getByRole("button", { name: "Use 09:30" }).click();
+  await expect(field("time")).toHaveValue("09:30");
+  expect(data.plans[staffId].version).toBe(0);
   expect(errors).toEqual([]);
 });

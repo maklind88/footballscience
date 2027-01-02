@@ -2,7 +2,7 @@ import { normalizeDeck } from "./presentation-deck-normalization.mjs";
 import { createPresentationAccessClient } from "./presentation-access-client.mjs";
 
 // Only the approved local file can supply presentation content.
-const fingerprint = "3e4b163a0cb559269c331875bfa7b6fb861f1f6bf0c73205444b84951fd12a35";
+const fingerprint = "f3578dc2625abc140afac7ec60b1232e4ba0b901f1cbd5e58e434a5da41dd389";
 const date = "2027-01-03", type = "technical";
 const target = { dateValue: date, meetingType: type };
 const changed = "Meeting or access changed. Reopen and verify again.";
@@ -45,7 +45,7 @@ async function approved(bytes) {
   }
   const before = normalized(raw.before), after = normalized(raw.after);
   const old = before.slideOrder, ids = after.slideOrder;
-  requireCheck(old.length === 28 && ids[0] === "cover" && equal(ids, old)
+  requireCheck(old.length === 29 && ids[0] === "cover" && equal(ids, old)
     && before.overviewHidden && after.overviewHidden, invalid);
   for (const d of [before, after]) {
     const slides = d.infoSlides.map(s => s.id);
@@ -57,7 +57,7 @@ async function approved(bytes) {
     requireCheck(equal(boxes.map(b => b.id), next.map(b => b.id)), invalid);
     requireCheck(boxes.every((b, i) => b.kind === "text" && next[i].kind === "text" || equal(b, next[i])), invalid);
   }
-  for (const id of ["cover", old[11]]) {
+  for (const id of ["cover", old[12]]) {
     requireCheck(fields.every(k => k === "slideStyles" || equal(before[k][id], after[k][id])), invalid);
   }
   return { revision, before, after, ids };

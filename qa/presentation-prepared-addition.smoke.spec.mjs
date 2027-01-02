@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const date = "2027-01-03";
 const key = "football-dashboard-presentation-mode-v1";
 const revision = 3534;
-const old = Array.from({ length: 27 }, (_, index) => "synthetic-" + index);
+const old = Array.from({ length: 28 }, (_, index) => "synthetic-" + index);
 const before = {
   infoSlides: old.map(id => ({ id, title: id, body: "Editable", layout: "blank", canvasOnly: true })),
   slideOrder: ["cover", ...old], overviewHidden: true,
@@ -113,13 +113,13 @@ test("save once, verify preserved scoped content and verify again without writin
   await choose(page, "{}");
   await expect(dialog(page).getByRole("alert")).toContainText("approved file");
   await choose(page);
-  await expect(dialog(page).getByRole("status")).toContainText("28 slides, same order");
+  await expect(dialog(page).getByRole("status")).toContainText("29 slides, same order");
   const save = dialog(page).getByText("Save kickoff");
   await expect(save).toBeHidden();
   expect(await backup(page)).toEqual({ date, meetingType: "technical", revision, deck: server.original });
   expect(server.writes).toBe(0);
   await save.click();
-  await expect(dialog(page).getByRole("status")).toContainText("Verified 28");
+  await expect(dialog(page).getByRole("status")).toContainText("Verified 29");
   const next = server.store.meetingDecks.technical[date];
   expect(next.slideOrder).toEqual(after.slideOrder);
   expect(next.infoSlides[7]).toEqual(server.original.infoSlides[7]);
@@ -138,7 +138,7 @@ test("save once, verify preserved scoped content and verify again without writin
   await page.locator("[data-presentation-slide-actions-menu] > summary").click();
   await action(page).click();
   await choose(page);
-  await expect(dialog(page).getByRole("status")).toContainText("Verified 28");
+  await expect(dialog(page).getByRole("status")).toContainText("Verified 29");
   await expect(save).toBeHidden();
   expect(server.writes).toBe(1);
 });

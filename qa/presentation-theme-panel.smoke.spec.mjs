@@ -83,7 +83,7 @@ test('Custom colors validate HEX, apply as one undo step and explain adjusted te
   await open(page);expect((await saved(page)).slideStyles.cover).toEqual(style);
 });
 
-test('Pending text and deliberately colored objects survive theme changes; a failed save is visible and retryable',async({page})=>{
+test('Pending text and red emphasis survive theme changes with readable ink, including after retry and reload',async({page})=>{
   await open(page);const title=page.getByRole('textbox',{name:'Cover title',exact:true});await title.fill('Keep our coaching message');
   await page.getByLabel('Color',{exact:true}).click();await page.getByRole('group',{name:'Color tools',exact:true}).getByLabel('HEX color',{exact:true}).fill('#ef4444');
   await page.getByLabel('Apply HEX color',{exact:true}).click();await page.keyboard.press('Escape');
@@ -91,9 +91,14 @@ test('Pending text and deliberately colored objects survive theme changes; a fai
   await page.evaluate(()=>window.failWrite=true);await select(page,dark);await expect(panel(page).getByRole('status')).toContainText('could not be saved');
   await expect(title).toHaveText('Keep our coaching message');
   await page.evaluate(()=>window.failWrite=false);await select(page,dark);
-  await expect(title).toHaveCSS('color','rgb(239, 68, 68)');await expect(title).toHaveText('Keep our coaching message');
+  const ink=await title.evaluate(el=>getComputedStyle(el).color);
+  const rgb=ink.match(/\d+/g).map(Number);
+  expect(rgb[0]).toBeGreaterThan(rgb[1]+50);
+  expect(contrast(dark.backgroundColor,'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join(''))).toBeGreaterThanOrEqual(4.5);
+  expect((await saved(page)).textFieldStyles.cover['cover.title'].textColor).toBe('#ef4444');
+  await expect(title).toHaveText('Keep our coaching message');
   await expect(menu(page)).toHaveAttribute('open','');
-  await open(page);await expect(title).toHaveText('Keep our coaching message');await expect(title).toHaveCSS('color','rgb(239, 68, 68)');
+  await open(page);await expect(title).toHaveText('Keep our coaching message');await expect(title).toHaveCSS('color',ink);
 });
 
 for(const width of [1418,390]) test(`Theme is usable at ${width}px with light/dark cards and custom colors`,async({page})=>{

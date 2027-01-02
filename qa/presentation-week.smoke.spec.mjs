@@ -468,3 +468,24 @@ test("a full seven-day agenda fits the slide and every omitted event is reachabl
   await focusView(page).getByRole("button", { name: "Later events" }).click();
   await expect(focusView(page)).toContainText("Day 6 activity 12");
 });
+
+test("Linked weeks and focused days follow the selected slide theme and undo", async ({ page }) => {
+  await openWeek(page, { entries: {
+    [first]: [event("Staff meeting"), event("Training", "10:00", "11:30")],
+  } });
+  await page.getByLabel("Open slide theme picker", { exact: true }).click();
+  await page.locator('[data-theme-family="dark"]').click();
+  await page.locator('[data-presentation-theme-preset="blueprint"]').click();
+  await page.keyboard.press("Escape");
+  const week = stage(page);
+  await expect(week).toHaveCSS("background-color", "rgb(16, 45, 85)");
+  await expect(week.locator("h1")).toHaveCSS("color", "rgb(244, 248, 255)");
+  await expect(week.locator(".is-week-training")).toHaveCSS("color", "rgb(144, 202, 255)");
+  await expect(week.locator(".is-week-off")).toHaveCSS("color", "rgb(192, 201, 216)");
+  await week.locator('[data-week-open="0"]').click();
+  await expect(week.locator(".presentation-week-focus h2")).toHaveCSS("color", "rgb(244, 248, 255)");
+  await expect(week.locator(".presentation-week-focus .is-week-training")).toHaveCSS("color", "rgb(144, 202, 255)");
+  await week.locator("[data-week-back]").click();
+  await page.getByLabel("Undo", { exact: true }).click();
+  await expect(week).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});

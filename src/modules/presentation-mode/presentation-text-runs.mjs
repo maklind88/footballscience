@@ -2,14 +2,19 @@ import { normalizeHexColor, normalizeFontSize } from "./presentation-style-value
 
 // UTF-16 offsets match native selectionStart and DOM Range. Never store markup,
 // file data, or a second copy of the coaching text in the style record.
-const properties = ["fontSize", "textColor", "fontWeight"];
+const properties = ["fontSize", "textColor", "textPalette", "fontWeight"];
 export const textWeights = ["300", "400", "500", "600", "700", "800", "900"];
+export function normalizeTextPalette(value) {
+  return typeof value === "string" && /^(#[a-f0-9]{6}){3}$/.test(value) ? value : "";
+}
+
 function append(out, start, end, style) {
   if (end <= start) return;
   const next = { start, end };
   if (style.fontSize) next.fontSize = normalizeFontSize(style.fontSize);
   const color = normalizeHexColor(style.textColor, "");
   if (color) next.textColor = color;
+  if (color && normalizeTextPalette(style.textPalette)) next.textPalette = style.textPalette;
   if (textWeights.includes(style.fontWeight)) next.fontWeight = style.fontWeight;
   if (!properties.some(key => next[key])) return;
   const previous = out.at(-1);
@@ -34,13 +39,15 @@ export function styleAtRange(base, selection) {
   return run ? { ...base, ...run, ...(run.textColor && { textColorExplicit: true }) } : base;
 }
 
-export function changeTextStyle(base, selection, key, value, length) {
+export function changeTextStyle(base, selection, key, value, length, palette = "") {
   if (key === "textAlign") return { ...base, textAlign: value };
   const partial = selection && selection.start < selection.end && (selection.start > 0 || selection.end < length);
   const runs = normalizeTextRuns(base.runs, length);
+  const change = { [key]: value };
+  if (key === "textColor") change.textPalette = palette;
   if (!partial) {
     // Applying one property to the box must leave other local formatting intact.
-    return { ...base, [key]: value, ...(key === "textColor" && { textColorExplicit: true }),
+    return { ...base, ...change, ...(key === "textColor" && { textColorExplicit: true }),
       runs: normalizeTextRuns(runs.map(run => ({ ...run, [key]: "" })), length) };
   }
   const { start, end } = selection;
@@ -51,7 +58,7 @@ export function changeTextStyle(base, selection, key, value, length) {
     const from = points[i], to = points[i + 1];
     while (runs[index]?.end <= from) index++;
     const style = runs[index]?.start <= from ? runs[index] : {};
-    append(out, from, to, from >= start && to <= end ? { ...style, [key]: value } : style);
+    append(out, from, to, from >= start && to <= end ? { ...style, ...change } : style);
   }
   return { ...base, runs: out };
 }

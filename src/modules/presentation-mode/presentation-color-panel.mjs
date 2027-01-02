@@ -58,9 +58,11 @@ export function createColorPanel({ getRoot, getContext, applyColor }) {
     catch { panel().querySelector('[data-color-status]').textContent = 'Color could not be saved. Try again.'; return; }
     const menu = getRoot().querySelector('[data-presentation-color-menu]'); menu.open = true;
     sync();
-    const next = panel(), saved = inputFor(next,channel)?.value === hex;
+    const next = panel(), current = inputFor(next,channel);
+    const saved = (channel === 'text' ? current?.dataset.savedColor : current?.value) === hex;
     next.querySelector('[data-color-hex]').removeAttribute('aria-invalid');
-    next.querySelector('[data-color-status]').textContent = saved ? '' : 'Color could not be saved. Try again.';
+    next.querySelector('[data-color-status]').textContent = !saved ? 'Color could not be saved. Try again.'
+      : current.value !== hex ? 'Text color adjusted for contrast.' : '';
     next.querySelector(focus)?.focus({preventScroll:true});
   }
   return {

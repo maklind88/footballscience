@@ -1,5 +1,6 @@
 import { defaultEscapeHtml } from "../../core/default-escape-html.mjs";
 import { renderTextRuns, textWeights } from "./presentation-text-runs.mjs";
+import { slideForDisplay, themeInk } from "./presentation-theme-contrast.mjs";
 import { usesInlineText } from "./presentation-motion-text.mjs";
 import { createPresentationBlockRenderer } from "./presentation-block-renderer.mjs";
 import { createPresentationObjectsRenderer } from "./presentation-objects-renderer.mjs";
@@ -176,7 +177,7 @@ export function createPresentationModeRenderer(options = {}) {
           : "font-size: min(var(--presentation-editable-font-size), var(--presentation-editable-fit-size, var(--presentation-editable-font-size)))"
       );
     }
-    // Keep legacy/theme contrast defaults; a deliberate editor color choice is exact.
+    // Theme-adapted colors already account for any panel behind the text.
     if (style.textColor || slideStyle.textColor) {
       declarations.push(
         `color: ${style.textColorExplicit ? normalizeHexColor(style.textColor, slideStyle.textColor) : getReadablePresentationTextColor(slideStyle.backgroundColor, style.textColor || slideStyle.textColor)}`
@@ -257,13 +258,15 @@ export function createPresentationModeRenderer(options = {}) {
 
   function renderSlideFrame(model = {}, slide = {}, body = "") {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor || model.accentColor });
+    const ink = themeInk(style);
     const dateLabel = slide.dateLabel || model.dateLabel;
     return `
       <section
         class="presentation-slide presentation-slide-${escapeHtml(slide.type || "blank")} is-theme-${escapeHtml(style.theme)}${slide.precisionCanvas ? " is-precision-canvas" : ""}${slide.systemKind ? ` is-system-${escapeHtml(slide.systemKind)}` : ""}"
         data-presentation-slide-id="${escapeHtml(slide.id)}"
         ${style.treatment ? `data-theme-treatment="${style.treatment}"` : ""}
-        style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-tint: ${getPresentationThemeTint(style)}; --presentation-slide-text: ${escapeHtml(style.textColor)};"
+        ${ink.tone ? `data-theme-tone="${ink.tone}"` : ""}
+        style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-tint: ${getPresentationThemeTint(style)}; --presentation-slide-text: ${escapeHtml(style.textColor)}; ${ink.variables}"
         aria-label="${escapeHtml(slide.label || "Presentation slide")}"
       >
         ${slide.type === "cover" ? "" : `<div class="presentation-corner-logo">${renderLogo(model.brand)}</div>`}
@@ -374,20 +377,30 @@ export function createPresentationModeRenderer(options = {}) {
     normalizePhaseLabel, renderEditableElement, renderEditableTextArea, renderExerciseVisual, renderSlideFrame,
   });
 
+  // Direct layout previews and active slides must treat manual colors alike.
+  function themed(draw, defaultType) {
+    return (model = {}, slide = {}) => {
+      const source = defaultType && !slide.id ? model.slides?.find(item => item.type === defaultType) || slide : slide;
+      return draw(model, slideForDisplay(source));
+    };
+  }
+  const layouts = new Map([
+    ["cover", themed(renderCoverSlide, "cover")],
+    ["info", themed(renderInfoSlide)],
+    ["leaderboard", themed(renderLeaderboardSlide)],
+    ["match-squad", themed(renderMatchSquadSlide)],
+    ["lineup", themed(renderLineupSlide)],
+    ["set-piece", themed(renderSetPieceSlide)],
+    ["overview", themed(renderOverviewSlide, "overview")],
+    ["block", themed(renderBlockSlide)],
+  ]);
+  const emptyFrame = themed(renderSlideFrame);
+
   function renderActiveSlide(model = {}) {
     const slide = model.slides[model.slideIndex] || model.slides[0];
-    if (!slide) {
-      return "";
-    }
-    if (slide.type === "cover") return renderCoverSlide(model, slide);
-    if (slide.type === "info") return renderInfoSlide(model, slide);
-    if (slide.type === "leaderboard") return renderLeaderboardSlide(model, slide);
-    if (slide.type === "match-squad") return renderMatchSquadSlide(model, slide);
-    if (slide.type === "lineup") return renderLineupSlide(model, slide);
-    if (slide.type === "set-piece") return renderSetPieceSlide(model, slide);
-    if (slide.type === "overview") return renderOverviewSlide(model, slide);
-    if (slide.type === "block") return renderBlockSlide(model, slide);
-    return renderSlideFrame(model, slide, "");
+    if (!slide) return "";
+    const draw = layouts.get(slide.type) || emptyFrame;
+    return draw(model, slide);
   }
 
   function render(model = {}) {
@@ -407,17 +420,17 @@ export function createPresentationModeRenderer(options = {}) {
   return {
     render,
     renderActiveSlide,
-    renderBlockSlide,
+    renderBlockSlide: layouts.get("block"),
     renderExerciseVisual,
     renderFooter,
     renderControlBar,
-    renderCoverSlide,
-    renderInfoSlide,
-    renderLeaderboardSlide,
-    renderLineupSlide,
-    renderMatchSquadSlide,
-    renderOverviewSlide,
-    renderSetPieceSlide,
+    renderCoverSlide: layouts.get("cover"),
+    renderInfoSlide: layouts.get("info"),
+    renderLeaderboardSlide: layouts.get("leaderboard"),
+    renderLineupSlide: layouts.get("lineup"),
+    renderMatchSquadSlide: layouts.get("match-squad"),
+    renderOverviewSlide: layouts.get("overview"),
+    renderSetPieceSlide: layouts.get("set-piece"),
     renderTextToolbar,
   };
 }

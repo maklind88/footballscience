@@ -136,7 +136,7 @@ function getColorLuminance(value = "") {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
-function getContrastRatio(firstColor = "", secondColor = "") {
+export function getContrastRatio(firstColor = "", secondColor = "") {
   const first = getColorLuminance(firstColor);
   const second = getColorLuminance(secondColor);
   const lighter = Math.max(first, second);
@@ -172,6 +172,12 @@ export function getPresentationThemeTint(style = {}) {
 
 export function getPresentationThemeFamily(style) {
   return getColorLuminance(style.backgroundColor) > .4 ? 'light' : 'dark';
+}
+
+// An intentional color edit belongs to the palette it was made in. A new
+// preset can still adapt that color without overwriting the user's choice.
+export function textPaletteKey(style) {
+  return style?.treatment ? (style.backgroundColor + style.textColor + style.accentColor).toLowerCase() : "";
 }
 
 export function getMatchingPresentationTheme(style) {

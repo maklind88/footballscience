@@ -10,7 +10,7 @@
   background: transparent; color: #b7c9cf; font-size: 12px;
 }
 
-/* The schedule is light even in the dark meeting shell, including the projector. */
+/* Original schedule defaults for slides without a selected theme. */
 .presentation-slide:has(.presentation-week) > .presentation-corner-logo {
   top: 1.55cqw;
   right: 3.1cqw;
@@ -210,3 +210,44 @@
 .presentation-week .week-free small { font-size: 1.8cqw; color: var(--week-muted); font-weight: 500; }
 .presentation-week-status { height: 100%; }
 .presentation-week-warning { position: absolute; left: 3.4cqw; bottom: 1.2cqw; font-size: 1.15cqw; color: #814b05; }
+
+/* A linked week and its day view use the slide's palette, including in previews. */
+.presentation-slide[data-theme-tone] .presentation-week {
+  color-scheme: inherit;
+  --week-blue: var(--presentation-ink-accent);
+  --week-ink: var(--presentation-slide-text);
+  --week-muted: var(--presentation-ink-muted);
+  --week-rule: var(--presentation-panel-border);
+  --week-pale: color-mix(in srgb, var(--week-blue) 8%, var(--presentation-slide-bg));
+  background: var(--presentation-slide-bg);
+}
+.presentation-slide[data-theme-tone] .presentation-week :is(.presentation-week-heading p span, .presentation-week-warning) {
+  color: var(--week-blue);
+}
+.presentation-slide[data-theme-tone] .presentation-week :is(h2, header, button) {
+  border-color: var(--week-rule);
+  outline-color: var(--week-blue);
+}
+.presentation-slide[data-theme-tone] .presentation-week .presentation-week-group {
+  --week-rule: var(--presentation-panel-border-strong);
+}
+.presentation-slide[data-theme-tone] .presentation-week .is-week-off {
+  background: var(--presentation-panel-bg);
+  color: var(--week-muted);
+}
+.presentation-slide[data-theme-tone] .presentation-week button:enabled:hover {
+  background: var(--presentation-panel-bg);
+  color: var(--week-ink);
+}
+.presentation-slide[data-theme-tone] .presentation-week :is(nav button[aria-pressed="true"], .presentation-week-focus li.is-week-training) {
+  background: var(--presentation-slide-bg);
+  box-shadow: inset .28cqw 0 var(--week-blue);
+}
+.presentation-slide[data-theme-tone] .presentation-week .presentation-week-focus li.is-week-training {
+  background: var(--week-pale);
+}
+.presentation-slide[data-theme-tone="dark"] .presentation-week .week-extras {
+  background: #3b3020;
+  --week-rule: #705939;
+}
+.presentation-slide[data-theme-tone="dark"] .week-extras :is(li, time, b) { color: #ffe0a3; }

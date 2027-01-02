@@ -8,7 +8,7 @@ import { normalizeLineupBoard } from "./presentation-lineup-board.mjs";
 import { normalizeBuildUp } from "./presentation-build-up.mjs";
 import { normalizeMotion } from "./presentation-motion.mjs";
 import { transitionFields } from "./presentation-transition-settings.mjs";
-import { normalizeTextRuns, textWeights } from "./presentation-text-runs.mjs";
+import { normalizeTextPalette, normalizeTextRuns, textWeights } from "./presentation-text-runs.mjs";
 import { imageBounds } from "./presentation-image-bounds.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import {
@@ -98,6 +98,7 @@ export function normalizeTextFieldStyles(textFieldStyles = {}) {
         textAlign: ["left", "center", "right"].includes(textStyle.textAlign) ? textStyle.textAlign : "",
         textColor: textStyle.textColor ? normalizeHexColor(textStyle.textColor, "") : "",
         textColorExplicit: textStyle.textColorExplicit === true ? true : "",
+        textPalette: textStyle.textColor ? normalizeTextPalette(textStyle.textPalette) : "",
         offsetX: normalizeTextFieldOffset(textStyle.offsetX),
         offsetY: normalizeTextFieldOffset(textStyle.offsetY),
         width: normalizeTextFieldWidth(textStyle.width),

@@ -8,7 +8,8 @@ import {
 } from "./presentation-canvas-geometry.mjs";
 import { normalizeTextFieldStyles } from "./presentation-deck-normalization.mjs";
 import { changeTextStyle, styleAtRange } from "./presentation-text-runs.mjs";
-import { currentTextSelection, restoreTextSelection } from "./presentation-text-range.mjs";
+import { textPaletteKey } from "./presentation-mode-themes.mjs";
+import { currentTextSelection, readEditableContent, restoreTextSelection } from "./presentation-text-range.mjs";
 import { textValue } from "./presentation-text-editing.mjs";
 
 export function createPresentationObjectSelection(editor) {
@@ -140,7 +141,7 @@ export function createPresentationObjectSelection(editor) {
         [target.slideId]: {
           ...(deck.textFieldStyles?.[target.slideId] || {}),
           [target.field]: changeTextStyle(deck.textFieldStyles?.[target.slideId]?.[target.field] || {},
-            selection, field, normalized, length),
+            selection, field, normalized, length, textPaletteKey(deck.slideStyles?.[target.slideId])),
         },
       }),
     }));
@@ -215,6 +216,20 @@ export function createPresentationObjectSelection(editor) {
     if (redo) redo.disabled = pending || state.redoStack.length === 0;
   }
 
+  // Toolbar focus may have removed the native range. Use the remembered
+  // start offset to show the same ink as the first letter of the selection.
+  function displayedTextColor(element, activeStyle) {
+    let source = element;
+    if (activeStyle.selected && element?.querySelector("[data-presentation-run]")) {
+      const selection = currentTextSelection(element);
+      readEditableContent(element, null, (node, start) => {
+        if (selection?.start >= start && selection.start < start + node.length) source = node.parentElement;
+      });
+    }
+    const rgb = source && win.getComputedStyle?.(source).color.match(/\d+/g);
+    return rgb?.length >= 3 ? "#" + rgb.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("") : "#f8fafc";
+  }
+
   function syncTextToolbar() {
     if (!view.root) return;
     if (state.presenting) editor.tools.inlineText.clear();
@@ -238,9 +253,9 @@ export function createPresentationObjectSelection(editor) {
     });
     toolbar.querySelectorAll("[data-presentation-active-text-color]").forEach((textColor) => {
       const element = getActiveTextElement();
-      const rgb = element && win.getComputedStyle?.(element).color.match(/\d+/g);
-      const displayed = rgb?.length >= 3 ? '#' + rgb.slice(0,3).map(n => Number(n).toString(16).padStart(2,'0')).join('') : '#f8fafc';
-      textColor.value = normalizeHexColor(activeStyle.textColor, displayed);
+      const displayed = displayedTextColor(element, activeStyle);
+      textColor.dataset.savedColor = normalizeHexColor(activeStyle.textColor, "").toLowerCase();
+      textColor.value = element?.closest(".presentation-slide[data-theme-tone]") ? displayed : textColor.dataset.savedColor || displayed;
       textColor.disabled = !element;
     });
     const activeShape = getActiveShape();

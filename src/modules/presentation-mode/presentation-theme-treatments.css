@@ -114,3 +114,27 @@
 .presentation-slide[data-theme-treatment="minimal"] .presentation-info-sheet .presentation-info-title {
   font-weight: 500;
 }
+
+/* Ink is chosen against the slide, independently of the app chrome. */
+.presentation-slide[data-theme-tone] {
+  --presentation-panel-muted: var(--presentation-ink-muted);
+  --presentation-panel-muted-strong: var(--presentation-ink-muted);
+}
+.presentation-slide[data-theme-tone="dark"] { color-scheme: dark; }
+.presentation-slide[data-theme-tone="light"] { color-scheme: light; }
+
+.presentation-slide[data-theme-tone] .presentation-lineup-board {
+  background: var(--presentation-slide-bg);
+  color: var(--presentation-slide-text);
+  box-shadow: inset 0 0 0 1px var(--presentation-panel-border-strong);
+}
+.presentation-slide[data-theme-tone] .presentation-lineup-board > header {
+  color-scheme: inherit;
+}
+.presentation-slide[data-theme-tone] .presentation-lineup-board > header > select:is([data-lineup-formation], :hover, :focus-visible) {
+  background: var(--presentation-panel-bg-strong);
+  border-color: var(--presentation-panel-border-strong);
+}
+.presentation-slide[data-theme-tone] .presentation-lineup-count {
+  color: var(--presentation-ink-muted);
+}

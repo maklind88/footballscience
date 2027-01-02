@@ -52,6 +52,15 @@ test("a draft updates grouped labels without saving, and clearing text never rev
   await expect(page.locator("[data-motion-target]")).toBeVisible();
   await expect(option(page, key)).toHaveText("Game based training");
   await expect(captions(page)).toHaveText("2 objects · Rectangle, Game based training");
+  const originalSize = page.viewportSize();
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 763 });
+    await expect(captions(page)).toBeVisible();
+    const clipped = await captions(page).evaluate(el =>
+      el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    expect(clipped, `The whole grouped label should fit at ${width}px`).toBe(false);
+  }
+  await page.setViewportSize(originalSize);
   expect(await writes(page)).toBe(0);
   await box(page).fill("");
   await box(page).blur();

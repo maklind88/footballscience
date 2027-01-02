@@ -91,6 +91,15 @@ test("Medical operations selectors build read-only operations summaries without 
         updatedAt: "2026-05-30T08:00:00.000Z",
       },
       {
+        id: "plan-closed-full",
+        playerId: "p2",
+        startDate: "2026-05-08",
+        endDate: "2026-06-12",
+        participation: 100,
+        injuryType: "Ankle",
+        archivedAt: "2026-05-29T08:00:00.000Z",
+      },
+      {
         id: "plan-archived",
         playerId: "p3",
         startDate: "2026-05-10",
@@ -155,6 +164,9 @@ test("Medical operations selectors build read-only operations summaries without 
   expect(history.find((event) => event.id === "r1")?.title).toContain("75%");
   expect(history.find((event) => event.id === "r2")).toBeUndefined();
   expect(history.find((event) => event.id === "plan-1")).toBeUndefined();
+  expect(history.find((event) => event.id === "plan-closed-full")).toMatchObject({
+    type: "Case archived", title: "Ankle", player: { id: "p2" },
+  });
   expect(history.find((event) => event.id === "r-duplicate-old")).toBeUndefined();
   expect(history.find((event) => event.id === "r-duplicate-mid")).toBeUndefined();
   expect(history.find((event) => event.id === "r-duplicate-latest")?.title).toContain("25%");

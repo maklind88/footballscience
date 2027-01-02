@@ -148,7 +148,8 @@ export function createMedicalOperationsSelectors({
         };
       });
     const caseEvents = state.injuryPlans
-      .filter((plan) => isRestrictedParticipation(plan.participation))
+      // A closed case is still part of the clinical history after full participation.
+      .filter((plan) => isMedicalItemArchived(plan) || isRestrictedParticipation(plan.participation))
       .map((plan) => {
         const player = playerById.get(plan.playerId) ?? null;
         const archived = isMedicalItemArchived(plan);

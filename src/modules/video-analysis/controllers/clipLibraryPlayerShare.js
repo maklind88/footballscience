@@ -30,13 +30,13 @@ export function openClipLibraryPlayerShare({ clip, trigger, repository, getState
   const unitRecipients = playerUnitClipRecipients(clip, state.players);
   if (!recipients.length && !unitRecipients.length) return false;
 
-  openPlayerClipShare({ clip, trigger, repository, recipients, unitRecipients,
+  openPlayerClipShare({ clip, trigger, repository, recipients, unitRecipients, getState, getContext,
     ...createClipShareSource({ clip, trigger, repository, getState, getContext }) });
   return true;
 }
 
 export function createClipShareSource({ clip, trigger, repository, getState, getContext }) {
-  const sources = createClipReviewSources(trigger.ownerDocument.defaultView, getState, getContext);
+  const sources = createClipReviewSources(trigger.ownerDocument.defaultView, getState, getContext, { requireFile: true });
   let angles = [];
   function readSource() {
     const current = getState();

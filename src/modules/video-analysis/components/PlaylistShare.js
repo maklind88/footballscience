@@ -64,7 +64,6 @@ export function renderPlaylistShare(entry, link, nativeShare) {
           <div data-sources class="fs-clip-options"></div>
           <input type="file" hidden accept="video/*,.mkv,.mov,.m4v">
         </div>
-        <section data-clip-confirmation hidden></section>
         <p role="status" hidden></p>
         <footer>
           <button type="button" data-back>Cancel</button>

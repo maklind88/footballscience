@@ -1,4 +1,4 @@
-import { localVideoIdentifierForFile } from "../services/localVideoBridgeService.js";
+import { getLocalVideoFile, localVideoIdentifierForFile } from "../services/localVideoBridgeService.js";
 import { getVideoHandle, saveVideoHandle, verifyPermission } from "../services/localVideoHandleStore.js";
 import { buildLocalVideoHandleIdentity, pickLocalVideoFile } from "../services/localVideoSessionService.js";
 import { activeMediaAngle } from "../services/mediaProductionService.js";
@@ -13,7 +13,7 @@ export function clipSourceDuration(state, clip) {
     ? state.videoRef?.durationMs || state.video?.durationMs || state.video?.duration_ms : 0) || 0);
 }
 
-export function createClipReviewSources(win, getState, getContext) {
+export function createClipReviewSources(win, getState, getContext, { requireFile = false } = {}) {
   const references = new Map();
   let preferInput = false;
   const expectedIdentifier = (state, clip) => clip.videoSourceIdentifier || (matchesVideo(state, clip)
@@ -28,7 +28,7 @@ export function createClipReviewSources(win, getState, getContext) {
     const expected = expectedIdentifier(state, clip);
     const reference = state.videoRef;
     const mainSourceMatches = match && (!expected || reference?.localVideoIdentifier === expected);
-    if (mainSourceMatches && reference?.objectUrl && state.status !== "saving-source") {
+    if (mainSourceMatches && reference?.objectUrl && state.status !== "saving-source" && (!requireFile || getLocalVideoFile(reference))) {
       const angle = activeMediaAngle(state);
       if (!originalOnly && !state.mediaProduction?.portable?.playback?.active
         && angle?.matchId === clip.matchId && angle?.videoId === clip.videoId) return state;
@@ -96,6 +96,8 @@ export function createClipReviewSources(win, getState, getContext) {
         return;
       }
     } catch { /* A missing local handle can still be available through Companion. */ }
+    // Companion playback URLs can play the match, but cannot supply a File for export.
+    if (requireFile) return;
     const result = await companionPlayback(getContext(), {
       matchId: clip.matchId, videoId: clip.videoId, identifier: expected,
       durationMs: clip.videoDurationMs, displayName: clip.videoTitle,

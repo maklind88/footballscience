@@ -7,7 +7,7 @@ import {
 } from "./timeline.playlist.controller.js";
 import { renderClipReview, createClipReview } from "./timeline.clip-review.js";
 import {
-  playerClipRecipients, playerUnitClipRecipients, playerClipSourceId,
+  canRenderPlayerClip, playerClipRecipients, playerUnitClipRecipients, playerClipSourceId,
 } from "../services/playerClipDeliveryService.js";
 import { renderClipEditor, clipEditorSubPhaseOptions } from "./timeline.clip-editor.renderer.js";
 import { bindClipPrincipleSearch } from "./timeline.clip-principles.js";
@@ -16,6 +16,7 @@ import { createClipPreview } from "./timeline.clip-preview.controller.js";
 import { createClipDrawing } from "./timeline.clip-drawing.controller.js";
 import { normalizePlaylistEdits, playlistClipVersion } from "./timeline.playlist-clips.js";
 import { openPlayerClipShare } from "../controllers/playerClipShareController.js";
+import { createClipShareSource } from "../controllers/clipLibraryPlayerShare.js";
 import { preserveTimelineViewport } from "./timeline.viewport.js";
 import { createBenchQueue } from "./matchBench.js";
 import { createClipPresentationFullscreen } from "./timeline.clip-presentation-fullscreen.js";
@@ -303,13 +304,11 @@ export function createTimelineClipEditor({ getState: readState, getRoot, getCont
       ? Math.floor(video.duration * 1000) : clipSourceDuration(state, activeClip);
     preview?.pause();
     const entry = review.entries.find(item => item.clip.id === activeClip.id);
-    openPlayerClipShare({
-      clip: entry?.clip || activeClip, recipients, unitRecipients, videoRef, sourceId, sourceDurationMs, trigger, repository: playerClipRepository,
-      onShared: (name) => {
-        const notice = dialog?.querySelector("[data-clip-review-notice]");
-        if (notice) notice.textContent = `Shared with ${name}.`;
-      },
-    });
+    const clip = entry?.clip || activeClip;
+    const context = { clip, trigger, repository: playerClipRepository, getState: readState, getContext };
+    const source = canRenderPlayerClip(videoRef) && sourceId ? { videoRef, sourceId, sourceDurationMs }
+      : createClipShareSource(context);
+    openPlayerClipShare({ ...context, ...source, recipients, unitRecipients });
   }
 
   function open(clip, trigger, rowClips = null, savedPlaylist = null) {

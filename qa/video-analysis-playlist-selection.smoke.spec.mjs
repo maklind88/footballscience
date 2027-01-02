@@ -1215,7 +1215,7 @@ test("Clip Library shares from the row with the tagged player and the matching o
   const trigger = entry.getByRole("button", { name: "Share with player", exact: true });
   await expect(entry.getByRole("button", { name: "Open source", exact: true })).toHaveCount(0);
   await trigger.click();
-  const share = page.getByRole("dialog", { name: "Share with a player" });
+  const share = page.getByRole("dialog", { name: "Share with players" });
   await expect(share.getByRole("combobox", { name: "Player", exact: true })).toHaveValue("p1");
   await share.getByText("Player app preview").click();
   await share.locator("textarea").fill("Good positioning");
@@ -1226,7 +1226,7 @@ test("Clip Library shares from the row with the tagged player and the matching o
   });
   await share.getByRole("button", { name: "Reconnect original video" }).click();
   await expect(share.getByRole("button", { name: "Reconnect original video" })).toBeEnabled();
-  await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeDisabled();
+  await expect(share.getByRole("button", { name: "Review", exact: true })).toBeDisabled();
   const choose = async (file) => {
     const chooser = page.waitForEvent("filechooser");
     await share.getByRole("button", { name: "Reconnect original video" }).click();
@@ -1234,9 +1234,9 @@ test("Clip Library shares from the row with the tagged player and the matching o
   };
   await choose(mediaPath);
   await expect(share.getByText("This file is not the source for this clip.")).toBeVisible();
-  await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeDisabled();
+  await expect(share.getByRole("button", { name: "Review", exact: true })).toBeDisabled();
   await choose(original);
-  await expect(share.getByRole("button", { name: "Review & share", exact: true })).toBeEnabled();
+  await expect(share.getByRole("button", { name: "Review", exact: true })).toBeEnabled();
   await expect(share.getByRole("button", { name: "Reconnect original video" })).toBeHidden();
   await expect(share.locator("[data-player-clip-delivery-range]")).toHaveText("0:00:05 – 0:00:30 · 25 seconds");
   await share.getByRole("button", { name: "Cancel", exact: true }).click();

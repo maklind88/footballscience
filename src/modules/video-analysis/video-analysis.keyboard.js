@@ -74,6 +74,7 @@ function handlePlaybackSpace(event, context) {
 export function handleKeydown(event, context = {}) {
   if (!isAnalysisRoomWorkspaceActive(context)) return false;
   if (isSpace(event)) return handlePlaybackSpace(event, context);
+  if (eventElement(event)?.closest?.(".fs-share-activity, .video-analysis-player-clip-share")) return false;
   const run = ensureRuntime(context);
   if (run.motionDialog?.open) return false;
   if (run.timelineClipEditor?.isOpen()) {

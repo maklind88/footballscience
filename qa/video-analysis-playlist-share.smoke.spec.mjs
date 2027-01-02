@@ -228,7 +228,8 @@ test("confirmed sharing renders both clips in saved order for only the chosen pl
   await dialog.getByText("Review", { exact: true }).click();
   expect(deliveries).toHaveLength(0);
   await dialog.getByText("Send clips").click();
-  await expect(dialog.getByRole("status")).toHaveText("Shared 2 of 2 clips.");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Shared 2 of 2 clips.");
   expect(deliveries.map(item => item.clipId)).toEqual([key(4), key(1)]);
   expect(deliveries.map(item => item.title)).toEqual(["1/2 · Selected clips", "2/2 · Selected clips"]);
   for (const item of deliveries) {

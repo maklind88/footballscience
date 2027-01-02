@@ -3,8 +3,10 @@ import { renderClipConfirmation, renderClipRecipients } from "../components/Play
 import { playlistLibraryEntries, playlistUrl } from "../services/playlistLibraryService.js";
 import { bindPlaylistStaff } from "./playlistStaffController.js";
 import { readSavedPlaylist } from "../services/savedPlaylistSource.js";
-import { buildLocalVideoHandleIdentity } from "../services/localVideoSessionService.js";
-import { playlistDeliveryBatch, playlistDeliverySources, preparePlaylistDelivery } from "../services/playlistDeliveryService.js";
+import { bindClipRecipientSearch } from "./clipRecipientSearch.js";
+import { playlistDeliverySources, preparePlaylistDelivery } from "../services/playlistDeliveryService.js";
+import { createPlayerShareJob, playerShareScope } from "../services/playerShareJob.js";
+import { offerPlayerShare } from "./playerShareActivity.js";
 import { canRenderPlayerClip, maximumUnitClipPlayers, playerUnitClipRecipients } from "../services/playerClipDeliveryService.js";
 import { shouldLoadMetadata } from "../video-analysis.media-access.js";
 import { createClipShareSource } from "./clipLibraryPlayerShare.js";
@@ -52,16 +54,12 @@ export function openPlaylistShare(run, trigger, canEdit) {
   const status = find("players").querySelector('[role="status"]');
   const modes = dialog.querySelectorAll("[data-mode]");
   const file = dialog.querySelector('[type="file"]');
-  const teamScope = () => {
-    const { userId, organizationId, teamId } = buildLocalVideoHandleIdentity({}, run.context);
-    return JSON.stringify([userId, organizationId, teamId]);
-  };
-  const openingScope = teamScope();
-  const current = () => dialog.open && canEdit() && openingScope === teamScope();
+  const inScope = playerShareScope(() => run.context, getState);
+  const current = () => dialog.open && canEdit() && inScope();
   const sessions = new Map();
   const sources = new Map();
-  let playlist, roster, batch, pendingFile;
-  let loading = false, sending = false, reviewing = false;
+  let playlist, roster, pendingFile;
+  let loading = false;
   const selection = () => {
     const ids = new Set([...dialog.querySelectorAll('[name="unitPlayer"]:checked')].map(input => input.value));
     return roster.filter(player => ids.has(player.id));
@@ -69,9 +67,14 @@ export function openPlaylistShare(run, trigger, canEdit) {
   bindStaffLink(find("staff"), win, entry.title, url);
   dialog.querySelector("form").onsubmit = event => event.preventDefault();
   find("dismiss").onclick = () => dialog.close();
-  dialog.oncancel = event => { if (sending) event.preventDefault(); };
-  dialog.onclose = () => {
+  const dispose = () => {
     for (const { session } of sessions.values()) session.dispose();
+    sessions.clear();
+    sources.clear();
+  };
+  dialog.onclose = () => {
+    if (dialog.open || !dialog.isConnected) return;
+    dispose();
     dialog.remove();
     const button = [...doc.querySelectorAll("[data-playlist-share]")].find(item => item.dataset.playlistShare === entry.key);
     button?.focus({ preventScroll: true });
@@ -150,6 +153,7 @@ export function openPlaylistShare(run, trigger, canEdit) {
       await checkSources();
       roster = players;
       find("recipients").innerHTML = renderClipRecipients(players, [], [], true);
+      bindClipRecipientSearch(find("recipients"));
       find("recipients").onchange = updateSelection;
       find("recipients").onclick = event => {
         const action = event.target.closest("[data-select-players]")?.dataset.selectPlayers;
@@ -175,75 +179,31 @@ export function openPlaylistShare(run, trigger, canEdit) {
     };
   });
 
-  function review(active) {
-    reviewing = active;
-    find("clip-confirmation").hidden = !active;
-    find("options").hidden = active;
-    dialog.querySelector(".fs-share-mode").hidden = active;
-    next.textContent = active ? "Send clips" : "Review";
-    back.textContent = active ? "Back" : "Cancel";
-    notice(status, "");
-    back.focus();
-  }
-
-  back.onclick = () => {
-    if (sending) {
-      batch.pause();
-      back.disabled = true;
-      back.textContent = "Pausing…";
-    } else if (reviewing && !batch) review(false);
-    else dialog.close();
-  };
-
-  let plan;
-  next.onclick = async () => {
-    if (sending) return;
+  back.onclick = () => dialog.close();
+  next.onclick = () => {
+    if (next.disabled) return;
     if (!current()) {
       notice(status, "Team access changed. Reopen sharing.");
       next.disabled = true;
       return;
     }
-    if (!reviewing) {
-      const players = selection();
-      const message = dialog.querySelector("textarea").value.trim();
-      try {
-        plan = preparePlaylistDelivery(playlist, sources, players, message);
-        const time = `${plan.length} ${plan.length === 1 ? "clip" : "clips"} per player`;
-        find("clip-confirmation").innerHTML = renderClipConfirmation({ selection: players, title: "Player App", message, time })
-          + renderPlaylistOrder(plan);
-        review(true);
-      } catch (error) { notice(status, error.message); }
-      return;
-    }
-    sending = true;
-    next.disabled = find("dismiss").disabled = true;
-    back.textContent = "Pause after clip";
-    batch ||= playlistDeliveryBatch(plan, {
-      win, repository: run.mediaProduction,
-      canSend: ids => current() && ids.every(id => getState().players.some(player => player.id === id && player.eligibleForUnit === true)),
-      onProgress: (index, total, stage) => {
-        if (index === total) back.disabled = true;
-        notice(status, `${index}/${total} · ${stage}`);
-      },
-    });
+    const players = selection();
+    const message = dialog.querySelector("textarea").value.trim();
     try {
-      await batch.send();
-      const done = batch.confirmed === plan.length;
-      notice(status, `${done ? "Shared" : "Paused after"} ${batch.confirmed} of ${plan.length} clips.`);
-      next.hidden = done;
-      next.disabled = done;
-      next.textContent = "Resume";
-      back.textContent = done ? "Done" : "Close";
-    } catch (error) {
-      notice(status, `${batch.confirmed} of ${plan.length} confirmed. ${error.message || "Could not share the next clip."}`);
-      back.textContent = "Close";
-      next.textContent = "Retry";
-      next.disabled = false;
-    } finally {
-      sending = false;
-      back.disabled = find("dismiss").disabled = false;
-      back.focus();
-    }
+      const plan = preparePlaylistDelivery(playlist, sources, players, message);
+      const time = `${plan.length} ${plan.length === 1 ? "clip" : "clips"} per player`;
+      const job = createPlayerShareJob({
+        plan, win, repository: run.mediaProduction, selection: players, getState,
+        current: () => canEdit() && inScope(), playlist: true,
+      });
+      const problem = offerPlayerShare({
+        dialog, job, dispose, title: playlist.title, heading: "Review playlist", confirmLabel: "Send clips",
+        summary: renderClipConfirmation({ selection: players, title: playlist.title, message, time })
+          + renderPlaylistOrder(plan),
+        onBack: () => next.focus({ preventScroll: true }),
+      });
+      notice(status, problem);
+    } catch (error) { notice(status, error.message); }
   };
   doc.body.append(dialog);
   dialog.showModal();

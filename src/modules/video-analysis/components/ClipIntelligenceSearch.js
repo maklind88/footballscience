@@ -25,10 +25,7 @@ export function renderClipIntelligenceSearchContext(intelligence, loading, { qui
       ${quickSearches.map((label) => `<button type="button" data-video-analysis-intelligence-quick-search="${escapeHtml(label)}">${escapeHtml(label)}</button>`).join("")}
     </div>`;
   }
-  const request = intelligence.interpretation || {};
-  const chips = request.mode === "comparison"
-    ? [...(request.cohortA?.chips || []), ...(request.cohortB?.chips || [])]
-    : request.chips || [];
+  const chips = intelligence.interpretation?.chips || [];
   if (!chips.length || loading) return "";
   return `<div class="video-analysis-intelligence-chips" aria-label="Applied search">
     ${[...new Set(chips.map(({ label }) => label))].slice(0, 12).map((label) => `<span>${escapeHtml(label)}</span>`).join("")}

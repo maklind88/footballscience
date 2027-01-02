@@ -357,8 +357,6 @@ export function handleSearchClick({ target, context, run }) {
         intelligence: {
           queryText,
           querySpec: state.intelligence?.querySpec || {},
-          cohortA: state.intelligence?.cohortA || null,
-          cohortB: state.intelligence?.cohortB || null,
         },
       } : { ...filters },
     };
@@ -385,8 +383,6 @@ export function handleSearchClick({ target, context, run }) {
           ...(state.intelligence || {}),
           queryText: searchJson.intelligence.queryText,
           querySpec: searchJson.intelligence.querySpec || state.intelligence?.querySpec,
-          cohortA: searchJson.intelligence.cohortA || null,
-          cohortB: searchJson.intelligence.cohortB || null,
         },
       }));
       intelligenceControls(context).runQuery();

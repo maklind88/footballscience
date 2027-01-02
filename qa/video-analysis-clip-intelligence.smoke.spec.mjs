@@ -183,12 +183,14 @@ test("Clip Intelligence distinguishes a team load failure from an empty team res
   await expect(panel.getByText(/Team clips are unavailable/)).toHaveCount(0);
 });
 
-test("analysis opens matching situations directly and compares two searches without matrix setup", async ({ page }, testInfo) => {
+test("analysis opens matching situations directly with only three views", async ({ page }, testInfo) => {
   await openIntelligence(page);
   const analysis = page.getByRole("button", { name: "Analysis", exact: true });
   await analysis.click();
   const panel = page.getByRole("region", { name: "Analysis views", exact: true });
   const overview = panel.getByRole("button", { name: "Overview", exact: true });
+  const views = panel.getByRole("group", { name: "Analysis view", exact: true }).getByRole("button");
+  await expect(views).toHaveText(["Overview", "Clips", "Custom table"]);
   await expect(overview).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Advanced analysis" })).toHaveCount(0);
   await expect(panel.getByRole("region", { name: "Clip results" })).toHaveCount(0);
@@ -222,25 +224,19 @@ test("analysis opens matching situations directly and compares two searches with
   await expect(panel.getByRole("button", { name: "KS, 2 situations, view clips" })).toBeVisible();
   await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath("analysis-mobile.png"), fullPage: true });
-  await panel.getByRole("button", { name: "Compare searches" }).click();
-  await panel.getByRole("searchbox", { name: "First search" }).fill("High Press");
-  await panel.getByRole("searchbox", { name: "Second search" }).fill("Build Up");
-  await panel.getByRole("button", { name: "Compare", exact: true }).click();
-  const comparison = panel.getByRole("region", { name: "Cohort comparison" });
-  await expect(comparison).toContainText("High Press");
-  await expect(comparison).toContainText("Build Up");
-  await panel.getByRole("button", { name: "Clear searches" }).click();
-  await expect(comparison).toHaveCount(0);
-  await expect(panel.getByRole("searchbox", { name: "First search" })).toHaveValue("");
+  await expect(views).toHaveText(["Overview", "Clips", "Custom table"]);
+  await expect(panel.getByRole("searchbox")).toHaveCount(1);
   await page.getByRole("button", { name: "Back to clips" }).click();
   await analysis.click();
   await expect(overview).toHaveAttribute("aria-pressed", "true");
   await expect(subPhase).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Advanced analysis preserves saved searches, matrix selection and comparison without report actions", async ({ page }, testInfo) => {
+test("Advanced analysis keeps saved filters and matrix selection without restoring comparisons", async ({ page }, testInfo) => {
   await openIntelligence(page, analysisClips(), [{ id: "saved-analysis", title: "Saved analysis", search_json: {
-    intelligence: { queryText: "Positive High Press" },
+    intelligence: { queryText: "Positive High Press", cohortA: null, cohortB: null },
+  } }, { id: "old-compare", title: "Old comparison", search_json: {
+    intelligence: { queryText: "Compare High Press versus Build Up", cohortA: { label: "High Press" }, cohortB: { label: "Build Up" } },
   } }]);
   const nav = page.getByRole("navigation", { name: "Analysis Room sections" });
   const libraryTab = nav.getByRole("button", { name: "Clip Library", exact: true });
@@ -260,6 +256,7 @@ test("Advanced analysis preserves saved searches, matrix selection and compariso
   await expect(overview).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Custom table" }).click();
   await expect(panel).toContainText("Phase x Outcome");
+  await expect(panel.getByRole("button", { name: "Old comparison" })).toHaveCount(0);
 
   const query = panel.getByRole("searchbox", { name: "Search analysis clips", exact: true });
   await panel.getByRole("button", { name: "Saved analysis" }).click();
@@ -271,8 +268,8 @@ test("Advanced analysis preserves saved searches, matrix selection and compariso
   await expect(panel.locator(".video-analysis-intelligence-chips")).toContainText("Positive");
   await expect(library.locator(".video-analysis-clip-library-groups")).toHaveCount(0);
   await panel.getByRole("button", { name: "Save search", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.__videoAnalysisRequests.find(request => request.action === "save-search")?.body.search.search.intelligence?.queryText))
-    .toBe("Visa positiv hög press med KS");
+  await expect.poll(() => page.evaluate(() => window.__videoAnalysisRequests.find(request => request.action === "save-search")?.body.search.search.intelligence))
+    .toEqual({ queryText: "Visa positiv hög press med KS", querySpec: expect.any(Object) });
   await clips.click();
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCount(0);
   await expect(simplePanel.getByRole("searchbox", { name: "Search clips" })).toHaveValue("Visa positiv hög press med KS");
@@ -302,10 +299,13 @@ test("Advanced analysis preserves saved searches, matrix selection and compariso
   await expect(query).toHaveValue("Visa positiv hög press med KS");
   await query.fill("Jämför hög press med build up");
   await panel.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(panel.locator(".video-analysis-intelligence-comparison")).toBeVisible();
-  await expect(panel.getByRole("searchbox", { name: "First search" })).toHaveValue("hög press");
-  await expect(panel.locator(".video-analysis-intelligence-comparison")).toContainText("High Press");
-  await expect(panel.locator(".video-analysis-intelligence-comparison")).toContainText("Build Up");
+  await expect(panel.getByText("No matching clips")).toBeVisible();
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("searchbox")).toHaveCount(1);
+  await expect(panel.getByRole("button", { name: "Compare searches" })).toHaveCount(0);
+  await query.fill("Build Up");
+  await query.press("Enter");
+  await expect(panel.getByRole("button", { name: "Build Up, 2 situations, view clips" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("clip-intelligence-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 320, height: 740 });
   await expect(panel.getByRole("button", { name: /build .*report/i })).toHaveCount(0);
@@ -314,15 +314,14 @@ test("Advanced analysis preserves saved searches, matrix selection and compariso
   await panel.getByRole("button", { name: "Custom table" }).click();
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCSS("overflow-x", "auto");
   await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  await panel.getByRole("button", { name: "Compare searches" }).click();
   await clips.click();
-  await expect(simplePanel.getByRole("region", { name: "Cohort comparison" })).toHaveCount(0);
+  await expect(simplePanel.getByRole("status")).toHaveText("2 clips");
   await simplePanel.getByRole("button", { name: "Select results", exact: true }).click();
   await expect(page.locator('[data-clip-library-open-clip="clip-build-positive"]')).toBeVisible();
   await library.getByRole("button", { name: "Analysis", exact: true }).click();
   await expect(overview).toHaveAttribute("aria-pressed", "true");
-  await panel.getByRole("button", { name: "Compare searches" }).click();
-  await expect(panel.getByRole("region", { name: "Cohort comparison" })).toBeVisible();
+  await expect(query).toHaveValue("Build Up");
+  await expect(panel.getByRole("button", { name: "Compare searches" })).toHaveCount(0);
 
   await expect(panel.locator('[data-video-analysis-intelligence-action="report"]')).toHaveCount(0);
 
@@ -332,5 +331,5 @@ test("Advanced analysis preserves saved searches, matrix selection and compariso
     scrollWidth: node.scrollWidth,
   }));
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
-  await panel.screenshot({ path: testInfo.outputPath("analysis-compare-mobile.png") });
+  await panel.screenshot({ path: testInfo.outputPath("analysis-filter-mobile.png") });
 });

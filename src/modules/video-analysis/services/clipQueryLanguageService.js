@@ -225,22 +225,3 @@ export function parseClipQuery(text = "", context = {}) {
     recognized: chips.length > 0,
   };
 }
-
-export function parseClipQueryRequest(text = "", context = {}) {
-  const source = String(text || "").trim();
-  const comparisonPrefix = /^(?:j[a\u00e4]mf[o\u00f6]r|compare)\s+/i.exec(source);
-  if (!comparisonPrefix) return parseClipQuery(source, context);
-  const body = source.slice(comparisonPrefix[0].length);
-  // The two-field comparison uses "versus"; "with" can be part of a sub-phase like Build With GK.
-  const delimiter = /\s+versus\s+/i.exec(body) || /\s+(?:mot|med|with)\s+/i.exec(body);
-  if (!delimiter) return parseClipQuery(source, context);
-  const left = body.slice(0, delimiter.index).trim();
-  const right = body.slice(delimiter.index + delimiter[0].length).trim();
-  if (!left || !right) return parseClipQuery(source, context);
-  return {
-    mode: "comparison",
-    text: source,
-    cohortA: parseClipQuery(left, context),
-    cohortB: parseClipQuery(right, context),
-  };
-}

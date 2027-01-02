@@ -154,7 +154,7 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await expect(views).toHaveAttribute("aria-busy", "false");
           await expectContrast(room.locator(".video-analysis-intelligence-header h2"));
           await expectContrast(views.getByRole("button", { name: "Overview", exact: true }));
-          await expectContrast(views.getByRole("button", { name: "Compare searches", exact: true }));
+          await expectContrast(views.getByRole("button", { name: "Custom table", exact: true }));
           await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
           await views.getByRole("button", { name: "Clips", exact: true }).click();
           await expect(room.getByRole("region", { name: "Clip results" })).toHaveAttribute("aria-busy", "false");

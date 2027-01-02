@@ -60,15 +60,12 @@ test("football query language interprets Swedish entities and bounded phrases", 
   expect(parsed.chips.map((chip) => chip.label)).toEqual(expect.arrayContaining(["Positive", "High Press", "KS"]));
 });
 
-test("football query language creates two deterministic cohorts", async () => {
+test("comparison phrases remain plain search terms in one clip filter", async () => {
   const language = await import(moduleUrl("src/modules/video-analysis/services/clipQueryLanguageService.js"));
-  const parsed = language.parseClipQueryRequest("Jämför hög press positiv med build up development", { clips: corpus });
-  expect(parsed.mode).toBe("comparison");
-  expect(parsed.cohortA.query.filters).toMatchObject({ subPhases: ["High Press"], outcomes: ["Positive"] });
-  expect(parsed.cohortB.query.filters).toMatchObject({ subPhases: ["Build Up"], outcomes: ["Development"] });
-  const comparison = language.parseClipQueryRequest("Compare Build With GK versus High Press", { clips: corpus });
-  expect(comparison.cohortA.text).toBe("Build With GK");
-  expect(comparison.cohortB.text).toBe("High Press");
+  const parsed = language.parseClipQuery("Compare Build With GK versus High Press", { clips: corpus });
+  expect(parsed.mode).toBe("filter");
+  expect(parsed.query.filters.subPhases).toEqual(expect.arrayContaining(["Build With GK", "High Press"]));
+  expect(parsed.query.filters.searchTerms).toEqual(["compare", "versus"]);
 });
 
 test("the player breakdown covers a full squad without splitting a multi-tag situation", async () => {
@@ -87,7 +84,7 @@ test("the player breakdown covers a full squad without splitting a multi-tag sit
   }
 });
 
-test("comparisons and overview include the same situations, not inherited player defaults", async () => {
+test("search and overview include the same situations, not inherited player defaults", async () => {
   const analytics = await import(moduleUrl("src/modules/video-analysis/services/clipAnalyticsService.js"));
   const action = { ...clip(), metadata: { momentKey: "press", clipKind: "subPhase" } };
   const player = { ...clip({ subPhase: "Build Up", outcome: "Neutral" }), metadata: { momentKey: "press", clipKind: "player" } };
@@ -95,10 +92,11 @@ test("comparisons and overview include the same situations, not inherited player
   const clips = [action, player, other];
   const press = { filters: { subPhases: ["High Press"] } };
   const build = { filters: { subPhases: ["Build Up"] } };
-  const comparison = analytics.buildCohortComparison(clips, press, build);
-  expect(comparison.a).toMatchObject({ situationCount: 1, tagCount: 2, clipIds: [action.id, player.id] });
-  expect(comparison.b.situationCount).toBe(0);
-  expect(comparison.a.clipIds).toEqual(analytics.filterClipsForBreakdown(clips, "subPhase", "High Press").map(c => c.id));
+  const matches = analytics.filterClipsByAnalysisQuery(clips, press);
+  expect(analytics.buildCohortMetrics(matches)).toMatchObject({ situationCount: 1, tagCount: 2 });
+  expect(matches.map(c => c.id)).toEqual([action.id, player.id]);
+  expect(analytics.filterClipsByAnalysisQuery(clips, build)).toHaveLength(0);
+  expect(matches.map(c => c.id)).toEqual(analytics.filterClipsForBreakdown(clips, "subPhase", "High Press").map(c => c.id));
   expect(analytics.filterClipsByAnalysisQuery(clips, { filters: { outcomes: ["Positive"] } }).map(c => c.id))
     .toEqual([action.id, player.id, other.id]);
 });
@@ -123,18 +121,6 @@ test("advanced matrix supports metrics, drilldown and latest-match filters", asy
   });
   expect(drilldown).toMatchObject({ clipCount: 2, situationCount: 1, positiveRate: 0, matchCount: 1 });
   expect(drilldown.clipIds).toEqual(["clip-3", "clip-4"]);
-});
-
-test("cohort comparison preserves the selected labels and clip counts", async () => {
-  const analytics = await import(moduleUrl("src/modules/video-analysis/services/clipAnalyticsService.js"));
-  const cohortA = { label: "High Press", query: { filters: { subPhases: ["High Press"] } } };
-  const cohortB = { label: "Build Up", query: { filters: { subPhases: ["Build Up"] } } };
-  const comparison = analytics.buildCohortComparison(corpus, cohortA, cohortB);
-  expect(comparison).toMatchObject({
-    a: { clipCount: 4, label: "High Press" },
-    b: { clipCount: 2, label: "Build Up" },
-    deltas: { clipCount: -2 },
-  });
 });
 
 test("analysis facts endpoint is tenant-scoped and paginated fail-closed", async () => {

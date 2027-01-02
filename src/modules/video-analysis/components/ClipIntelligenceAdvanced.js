@@ -1,6 +1,5 @@
 import {
   buildClipMatrix,
-  buildCohortComparison,
   buildMatrixDrilldown,
   buildSituationBreakdown,
   clipAnalysisAxes,
@@ -109,36 +108,7 @@ function renderDrilldown(drilldown = {}) {
   `;
 }
 
-function comparisonMetric(label = "", aValue = "", bValue = "", delta = "") {
-  return `
-    <div class="video-analysis-intelligence-compare-row">
-      <span>${escapeHtml(label)}</span><strong>${escapeHtml(aValue)}</strong><strong>${escapeHtml(bValue)}</strong><em>${escapeHtml(delta)}</em>
-    </div>
-  `;
-}
-
-function signed(value = 0, suffix = "") {
-  const number = Number(value || 0);
-  return `${number > 0 ? "+" : ""}${Math.round(number)}${suffix}`;
-}
-
-function renderComparison(comparison = null) {
-  if (!comparison) return "";
-  return `
-    <section class="video-analysis-intelligence-comparison" aria-label="Cohort comparison">
-      <div class="video-analysis-intelligence-compare-table">
-        <div class="video-analysis-intelligence-compare-row is-head"><span></span><strong>${escapeHtml(comparison.a.label)}</strong><strong>${escapeHtml(comparison.b.label)}</strong><em>Change</em></div>
-        ${comparisonMetric("Situations", String(comparison.a.situationCount), String(comparison.b.situationCount), signed(comparison.deltas.situationCount))}
-        ${comparisonMetric("Tags", String(comparison.a.tagCount), String(comparison.b.tagCount), signed(comparison.deltas.clipCount))}
-        ${comparisonMetric("Sources", String(comparison.a.matchCount), String(comparison.b.matchCount), signed(comparison.deltas.matchCount))}
-        ${comparisonMetric("Video time", formatVideoTime(comparison.a.durationMs), formatVideoTime(comparison.b.durationMs), signed(comparison.deltas.durationMs / 1000, "s"))}
-        ${comparisonMetric("Positive", `${Math.round(comparison.a.positiveRate * 100)}%`, `${Math.round(comparison.b.positiveRate * 100)}%`, signed(comparison.deltas.positiveRate * 100, " pp"))}
-      </div>
-    </section>
-  `;
-}
-
-const views = [["overview", "Overview"], ["clips", "Clips"], ["table", "Custom table"], ["compare", "Compare searches"]];
+const views = [["overview", "Overview"], ["clips", "Clips"], ["table", "Custom table"]];
 const breakdownAxes = ["phase", "subPhase", "player", "miniGamePrinciple", "outcome"]
   .map(id => [id, clipAnalysisAxes.find(axis => axis.id === id).label]);
 
@@ -205,41 +175,24 @@ function renderCustomTable(results, matrix, loading) {
     </div>`;
 }
 
-function renderComparisonForm(intelligence, loading) {
-  const request = intelligence.interpretation;
-  const first = request?.cohortA?.text || intelligence.queryText || "";
-  const second = request?.cohortB?.text || "";
-  return `<form class="video-analysis-intelligence-query fs-analysis-compare" role="search" aria-label="Compare searches" data-video-analysis-intelligence-search>
-    <label>First search<input type="search" required name="first" placeholder="High Press" value="${escapeHtml(first)}"></label>
-    <label>Second search<input type="search" required name="second" placeholder="Build Up" value="${escapeHtml(second)}"></label>
-    <button type="submit" class="is-primary" ${loading ? "disabled" : ""}>Compare</button>
-    <button type="button" data-video-analysis-intelligence-action="clear" title="Clear searches" aria-label="Clear searches">${playerHeaderIcon("x")}</button>
-  </form>`;
-}
-
 export function renderClipIntelligenceAdvanced(state) {
   const intelligence = state.intelligence || {};
   const loading = intelligence.status === "loading";
   const view = intelligence.analysisView || "overview";
-  const comparing = view === "compare";
   if (loading && view === "overview") {
     return `${renderClipIntelligenceSearch(intelligence, true, { advanced: true })}
       <p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>`;
   }
   const results = clipIntelligenceResultsInBrowseOrder(state);
-  const corpus = intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
-    ? intelligence.corpus : (state.allClips?.length ? state.allClips : state.clips || []);
-  const comparison = comparing && buildCohortComparison(corpus, intelligence.cohortA, intelligence.cohortB);
-  const canSave = !loading && intelligence.active && intelligence.queryText?.trim() === intelligence.interpretation?.text
-    && (!comparing || comparison);
+  const canSave = !loading && intelligence.active && intelligence.queryText?.trim() === intelligence.interpretation?.text;
   const searches = renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave });
   return `
-      ${comparing ? renderComparisonForm(intelligence, loading) : renderClipIntelligenceSearch(intelligence, loading, { advanced: true })}
-      ${comparing ? "" : renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
+      ${renderClipIntelligenceSearch(intelligence, loading, { advanced: true })}
+      ${renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
       ${loading ? '<p class="video-analysis-intelligence-status" role="status">Loading analysis...</p>' : ""}
       ${intelligence.corpusTruncated ? '<p class="video-analysis-intelligence-status" role="status">Partial results: loaded tags only.</p>' : ""}
       <div class="video-analysis-intelligence-advanced">
-        ${comparing ? renderComparison(comparison) : view === "table" ? renderCustomTable(results, state.matrix || {}, loading)
+        ${view === "table" ? renderCustomTable(results, state.matrix || {}, loading)
           : renderOverview(results, intelligence.breakdownAxis || defaultBreakdownAxis)}
         ${searches ? `<div class="video-analysis-intelligence-actions">${searches}</div>` : ""}
       </div>

@@ -45,8 +45,6 @@ export function createInitialClipIntelligenceState() {
     corpusCount: 0,
     corpusTruncated: false,
     sourceScope: "workspace",
-    cohortA: null,
-    cohortB: null,
     error: "",
   };
 }
@@ -324,27 +322,6 @@ export function buildCohortMetrics(clips = []) {
       principles: distribution(situations, "miniGamePrinciple"),
       players: distribution(situations, "player"),
       matches: distribution(situations, "match"),
-    },
-  };
-}
-
-export function buildCohortComparison(clips = [], cohortA = null, cohortB = null) {
-  if (!cohortA || !cohortB) return null;
-  const aClips = filterClipsByAnalysisQuery(clips, cohortA.query || cohortA);
-  const bClips = filterClipsByAnalysisQuery(clips, cohortB.query || cohortB);
-  const a = buildCohortMetrics(aClips);
-  const b = buildCohortMetrics(bClips);
-  return {
-    a: { ...a, label: cohortA.label || "Cohort A", clipIds: aClips.map((clip) => clip.id) },
-    b: { ...b, label: cohortB.label || "Cohort B", clipIds: bClips.map((clip) => clip.id) },
-    deltas: {
-      situationCount: b.situationCount - a.situationCount,
-      clipCount: b.clipCount - a.clipCount,
-      durationMs: b.durationMs - a.durationMs,
-      averageDurationMs: b.averageDurationMs - a.averageDurationMs,
-      matchCount: b.matchCount - a.matchCount,
-      positiveRate: b.positiveRate - a.positiveRate,
-      developmentRate: b.developmentRate - a.developmentRate,
     },
   };
 }

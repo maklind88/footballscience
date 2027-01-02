@@ -26,7 +26,6 @@
 #analysisRoomWorkspace .video-analysis-intelligence-modebar,
 #analysisRoomWorkspace .video-analysis-intelligence-actions,
 #analysisRoomWorkspace .video-analysis-intelligence-drilldown > header,
-#analysisRoomWorkspace .video-analysis-intelligence-comparison > header,
 #analysisRoomWorkspace .video-analysis-report-summary > header,
 #analysisRoomWorkspace .video-analysis-report-summary > footer {
   display: flex;
@@ -38,7 +37,6 @@
 #analysisRoomWorkspace .video-analysis-intelligence-header h2,
 #analysisRoomWorkspace .video-analysis-intelligence-header p,
 #analysisRoomWorkspace .video-analysis-intelligence-drilldown p,
-#analysisRoomWorkspace .video-analysis-intelligence-comparison p,
 #analysisRoomWorkspace .video-analysis-report-summary h2,
 #analysisRoomWorkspace .video-analysis-report-summary p {
   margin: 0;

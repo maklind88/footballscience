@@ -9,7 +9,7 @@ import {
   filterClipsForMatrix,
   maxClipIntelligenceHandoff,
 } from "../services/clipAnalyticsService.js";
-import { parseClipQueryRequest } from "../services/clipQueryLanguageService.js";
+import { parseClipQuery } from "../services/clipQueryLanguageService.js";
 
 const CORPUS_PAGE_SIZE = 500;
 const CORPUS_MAX_CLIPS = 20000;
@@ -18,19 +18,8 @@ function queryContext(state = {}, clips = []) {
   return { players: state.players || [], clips };
 }
 
-function queryLabel(request = "", fallback = "Cohort") {
-  const chips = request && typeof request === "object" ? request.chips || [] : [];
-  const canonical = [...new Set(chips.map((chip) => String(chip.label || "").trim()).filter(Boolean))].join(" / ");
-  const label = canonical || String(request?.text || request || "").trim();
-  return label ? label.slice(0, 120) : fallback;
-}
-
 function resultIds(clips = [], query = {}) {
   return filterClipsByAnalysisQuery(clips, query).map((clip) => clip.id);
-}
-
-function unionIds(values = []) {
-  return [...new Set(values.flat().map(String).filter(Boolean))];
 }
 
 export function createClipIntelligenceController(options = {}) {
@@ -103,39 +92,13 @@ export function createClipIntelligenceController(options = {}) {
     const corpus = await loadCorpus({ force });
     if (requestId !== queryRequest || run !== getRuntime()) return;
     const state = run.store.getState();
-    const request = parseClipQueryRequest(search, queryContext(state, corpus));
-    if (request.mode === "comparison") {
-      const cohortA = { label: queryLabel(request.cohortA, "Cohort A"), query: request.cohortA.query };
-      const cohortB = { label: queryLabel(request.cohortB, "Cohort B"), query: request.cohortB.query };
-      const ids = unionIds([resultIds(corpus, cohortA.query), resultIds(corpus, cohortB.query)]);
-      run.store.update((current) => ({
-        ...current,
-        intelligence: {
-          ...(current.intelligence || {}),
-          active: true,
-          analysisView: force ? current.intelligence.analysisView : "compare",
-          queryText: search,
-          querySpec: { version: 1, operator: "and", filters: {}, sort: "newest" },
-          interpretation: request,
-          resultClipIds: ids,
-          resultsResolved: true,
-          cohortA,
-          cohortB,
-        },
-        matrix: { ...(current.matrix || {}), selectedRow: "", selectedColumn: "" },
-        message: "",
-      }));
-      return;
-    }
+    const request = parseClipQuery(search, queryContext(state, corpus));
     const ids = request.recognized ? resultIds(corpus, request.query) : [];
     run.store.update((current) => ({
       ...current,
       intelligence: {
         ...(current.intelligence || {}),
         active: true,
-        analysisView: current.intelligence?.analysisView === "compare" && !force ? "overview" : current.intelligence?.analysisView,
-        cohortA: null,
-        cohortB: null,
         querySpec: request.query,
         interpretation: request,
         resultClipIds: ids,
@@ -250,12 +213,7 @@ export function createClipIntelligenceController(options = {}) {
     if (!form) return false;
     event.preventDefault();
     if (getRuntime()?.store.getState().intelligence?.status === "loading") return true;
-    const first = form.elements.namedItem("first");
-    if (first) {
-      const second = form.elements.namedItem("second");
-      if (!first.value.trim() || !second.value.trim()) return true;
-      void runQuery({ text: `Compare ${first.value.trim()} versus ${second.value.trim()}` });
-    } else void runQuery({ text: form.querySelector("[data-video-analysis-intelligence-query]")?.value });
+    void runQuery({ text: form.querySelector("[data-video-analysis-intelligence-query]")?.value });
     return true;
   }
 

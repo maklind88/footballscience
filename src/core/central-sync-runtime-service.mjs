@@ -1,7 +1,7 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
 import { pendingReadback } from "./staff-save-recovery.mjs";
 import { acceptMedicalQuotaReceipt, canSendMedicalQuotaSave, linkMedicalStatusCopy } from "../modules/medical/medical-quota-save.mjs";
-import { dashboardNotificationSeenStorageKey, transferRoomStorageKey } from "./app-runtime-constants.mjs";
+import { dashboardNotificationSeenStorageKey, medicalTeamStorageKey, transferRoomStorageKey } from "./app-runtime-constants.mjs";
 
 // All five shared Home documents use revisioned writes. Only the read marker
 // has a monotone merge that is safe even without the original team snapshot.
@@ -120,9 +120,29 @@ export function createCentralSyncRuntimeService(deps = {}) {
     return currentRevision;
   }
 
+  // The Medical event log can finish while the matching document is in flight.
+  // Its status may follow our exact receipt. Any clinical change still goes
+  // through the server's stale-document merge against the original revision.
+  function isMedicalStatusSuccessor(previous, next) {
+    if (previous.medicalQuota || next.medicalQuota || previous.automatic || next.automatic ||
+        previous.retainedGeneration || !previous.pendingEntry || !next.pendingEntry ||
+        next.pendingEntry.writes !== previous.pendingEntry.writes + 1) return false;
+    try {
+      const before = JSON.parse(previous.value), after = JSON.parse(next.value);
+      if (before.dataSafety?.lastDatabaseSyncStatus !== "pending" || !after.dataSafety?.lastDatabaseSyncAt ||
+          !["stored", "duplicate", "legacy", "failed"].includes(after.dataSafety.lastDatabaseSyncStatus)) return false;
+      for (const field of ["lastDatabaseSyncAt", "lastDatabaseSyncStatus", "lastPayloadHash"]) {
+        delete before.dataSafety[field];
+        delete after.dataSafety[field];
+      }
+      return JSON.stringify(before) === JSON.stringify(after);
+    } catch { return false; }
+  }
+
   function advanceQueuedWriteBaseRevision(key, result = {}, queuedWrite = centralStateWriteQueue.get(String(key || "")), predecessor) {
     const normalizedKey = String(key || "");
-    if (!normalizedKey || !(homeDocument(key) || [scheduleStorageKey, gameplanStorageKey, scoutingStorageKey, periodizationStorageKey].includes(normalizedKey))) {
+    const medical = normalizedKey === medicalTeamStorageKey;
+    if (!normalizedKey || !(medical || homeDocument(key) || [scheduleStorageKey, gameplanStorageKey, scoutingStorageKey, periodizationStorageKey].includes(normalizedKey))) {
       return false;
     }
     if (!queuedWrite?.followsActiveWrite) {
@@ -132,12 +152,17 @@ export function createCentralSyncRuntimeService(deps = {}) {
     if (!acknowledgedRevision) {
       return false;
     }
-    if ((key === periodizationStorageKey || homeDocument(key)) && !queuedWrite.predecessorAckRevision) {
+    if (medical && (getCentralStateBridge()?.canAutoSyncKey?.(key) !== true ||
+        getCentralStateRevisionForKey(key) !== acknowledgedRevision ||
+        rawGetItem(key, { nativeOnly: true }) !== queuedWrite.value)) return false;
+    if ((medical || key === periodizationStorageKey || homeDocument(key)) && !queuedWrite.predecessorAckRevision) {
       // Only our exact first edit can advance a second edit typed in flight.
       // A merge, a different owner or a skipped revision may contain team work.
       if (!predecessor?.principalScope || predecessor.principalScope !== queuedWrite.principalScope ||
           predecessor.removed || queuedWrite.removed || queuedWrite.retainedGeneration ||
           !Number.isSafeInteger(predecessor.baseRevision) || queuedWrite.baseRevision !== predecessor.baseRevision ||
+          (medical && (result.revision !== acknowledgedRevision || result.metadata?.revision !== acknowledgedRevision ||
+            result.metadata.removed || result.removed || !isMedicalStatusSuccessor(predecessor, queuedWrite))) ||
           (homeDocument(key) && (!queuedWrite.continuesDraft || result.metadata?.revision !== acknowledgedRevision)) ||
           result.key !== key || result.merged !== false || result.value !== predecessor.value ||
           acknowledgedRevision !== predecessor.baseRevision + 1 ||
@@ -149,12 +174,15 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const fields = ["hash", "writes", "updatedAt", "deletedAt", "principalScope", "pendingBaseRevision"];
     mutateManifest((manifest) => {
       const entry = manifest.entries[normalizedKey];
+      if (medical && (entry?.localWritePrepared || entry?.deletedAt || entry?.serverRevision > acknowledgedRevision ||
+          entry?.principalScope !== queuedWrite.principalScope || entry?.principalScope !== getCentralStateBridge()?.getReadScope?.())) return;
       if (!entry?.pendingCentralSync || !expected || fields.some((field) => field !== "pendingBaseRevision" && entry[field] !== expected[field]) ||
           ![expected.pendingBaseRevision, nextBaseRevision].includes(entry.pendingBaseRevision) ||
           !matchesQueuedWriteValue(rawGetItem(normalizedKey), queuedWrite)) return;
       entry.pendingBaseRevision = nextBaseRevision;
       advanced = true;
-    });
+      return true;
+    }, medical ? { compareBeforeWrite: true } : undefined);
     if (!advanced) return null;
     queuedWrite.predecessorAckRevision = acknowledgedRevision;
     const persisted = readManifest()?.entries?.[normalizedKey];

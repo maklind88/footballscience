@@ -59,8 +59,10 @@ async function install(page, server, { denied = false, quota = false } = {}) {
         json: { ok: false, currentRevision: server.revision } });
       server.entries[key] = body.value;
       server.revision++;
+      if (server.writes.length === 1) await server.beforeFirstReceipt?.();
     }
     return route.fulfill({ json: { ok: true, key: body.key, value: body.value, medicalRetry: body.medicalRetry,
+      ...(body.key === key ? { revision: server.revision, merged: false } : {}),
       metadata: { revision: server.revision } } });
   });
 }
@@ -178,7 +180,15 @@ test("opening Medical with denied cache and recovery storage does not fabricate 
 });
 
 for (const width of [1406, 820, 390]) {
-  test(`A still-injured player can extend the same ended plan on a rest day at ${width}px`, async ({ page }, testInfo) => {
+  test(`A still-injured player can extend the same ended plan on a rest day at ${width}px`, async ({ page, baseURL }, testInfo) => {
+    // The browser may use public application assets. Only the fixture may
+    // handle API, authentication or mutation requests, including on reload.
+    const origin = new URL(baseURL).origin;
+    await page.route("**/*", route => {
+      const request = route.request(), url = new URL(request.url());
+      return request.method() === "GET" && url.origin === origin && !url.pathname.startsWith("/api/")
+        ? route.continue() : route.abort();
+    });
     await page.setViewportSize({ width, height: 753 });
     const server = createServer();
     const players = [{ ...player, status: "injured" }, { ...player, id: "second", name: "Other player" },
@@ -241,6 +251,21 @@ for (const width of [1406, 820, 390]) {
     await form.locator("[data-plan-next]").click();
     await expect(form.locator("#medicalPlanReview")).toContainText("15 Nov 2026");
     expect(server.writes).toEqual([]);
+    if (width === 820) {
+      // Complete the event log while the first document receipt is in flight.
+      // The follow-up changes only sync metadata. Keep the strict revision check.
+      let committed;
+      const firstWrite = new Promise(resolve => { committed = resolve; });
+      await page.route("**/api/medical**", async route => {
+        if (route.request().method() === "POST") await firstWrite;
+        return route.fallback();
+      });
+      server.beforeFirstReceipt = async () => {
+        committed();
+        await page.waitForFunction(key => JSON.parse(window.__setPiecesNativeGet.call(localStorage, key))
+          .dataSafety?.lastDatabaseSyncStatus === "legacy", key);
+      };
+    }
     await form.getByRole("button", { name: "Update plan" }).click();
     const read = () => JSON.parse(server.entries[key]);
     await expect.poll(() => read().injuryPlans.find(p => p.id === "ended")?.endDate).toBe("2026-11-15");
@@ -254,6 +279,7 @@ for (const width of [1406, 820, 390]) {
     // here. The interrupted-response case below reloads with a pending marker.
     await expect.poll(() => read().dataSafety?.lastDatabaseSyncStatus).toBe("legacy");
     await expectMedicalReceipt(page, server);
+    if (width === 820) expect(server.writes.map(write => write.baseRevision)).toEqual([10, 11]);
     const writesBeforeReload = server.writes.length;
     await page.reload();
     await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);

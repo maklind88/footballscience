@@ -1852,6 +1852,54 @@ for (const key of ["football-dashboard-tasks-v1", "football-dashboard-presentati
   });
 }
 
+for (const scenario of ["exact", "clinical change", "merged", "skipped revision", "incomplete", "different value",
+  "changed scope", "permission lost", "new generation", "disk replaced", "manifest full"]) {
+  test(`Medical event status needs its own exact scoped document receipt · ${scenario}`, async () => {
+    const key = "football-medical-team-v1";
+    const pending = JSON.stringify({ records: [{ id: "a" }], dataSafety: { lastDatabaseSyncStatus: "pending" } });
+    const finished = JSON.stringify({ records: [{ id: scenario === "clinical change" ? "b" : "a" }],
+      dataSafety: { lastDatabaseSyncStatus: "stored", lastDatabaseSyncAt: "2027-01-02T13:00:00Z" } });
+    const revision = scenario === "skipped revision" ? 9 : 8;
+    let scope = "staff-A";
+    let full = scenario === "manifest full";
+    const h = createServiceHarness({
+      getReadScope: () => scope, canAutoSyncKey: () => scenario !== "permission lost",
+      failManifestWrite: manifest => full && manifest.entries[key]?.pendingBaseRevision === 8,
+      syncResults: [
+        { ok: true, key, value: scenario === "different value" ? "other" : pending, revision,
+          merged: scenario === "merged", metadata: scenario === "incomplete" ? {} : { revision } },
+        { ok: true, key, value: finished, revision: 9, merged: false, metadata: { revision: 9 } },
+      ],
+    });
+    h.rawValues.set(key, pending);
+    h.manifest.entries[key] = { writes: 1, updatedAt: "a", hash: "first" };
+    h.service.queueCentralStateWrite(key, pending);
+    const first = h.service.flushCentralStateWrites();
+    h.rawValues.set(key, finished);
+    Object.assign(h.manifest.entries[key], { writes: 2, hash: "second", updatedAt: "b" });
+    h.service.queueCentralStateWrite(key, finished);
+    if (scenario === "changed scope") scope = "staff-B";
+    if (scenario === "new generation") h.manifest.entries[key].writes++;
+    if (scenario === "disk replaced") h.rawValues.set(key, "newer");
+    h.setRevision(revision);
+    await first;
+    expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: true, principalScope: "staff-A",
+      pendingBaseRevision: scenario === "exact" ? 8 : 7 });
+    expect(h.rawValues.get(key)).toBe(scenario === "disk replaced" ? "newer" : finished);
+    expect(h.syncStatuses.some(([, status]) => status === "saved")).toBe(false);
+    if (full) {
+      await h.service.flushCentralStateWrites();
+      expect(h.syncCalls).toHaveLength(1);
+      expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+      full = false;
+    }
+    if (scenario !== "exact" && scenario !== "manifest full") return;
+    await h.service.flushCentralStateWrites();
+    expect(h.syncCalls.map(call => call.options.baseRevision)).toEqual([7, 8]);
+    expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: false, serverRevision: 9 });
+  });
+}
+
 test("central sync runtime retries presentation mode conflicts so quick deletes do not restore old objects", async () => {
   const key = "football-dashboard-presentation-mode-v1";
   const deletedShapeValue = JSON.stringify({

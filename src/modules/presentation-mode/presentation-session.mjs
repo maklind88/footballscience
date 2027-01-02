@@ -7,7 +7,7 @@ import { openSessionCheck, sessionCheck, skipVideo } from "./presentation-sessio
 const last = buildUpLabels.length - 1;
 const defaults = { pitch: "#174940", paths: true, names: true };
 
-export function createPresentationSession({ win, documentRef, getScope, read, render, renderSlide, motion, go, start, saveBuildUp, onEditStep }) {
+export function createPresentationSession({ win, documentRef, getScope, read, render, renderSlide, motion, go, start, saveBuildUp, onEditStep, weekSchedule }) {
   const notes = createCoachNotes({ win, getScope });
   let display;
   let model, root, review, detach;
@@ -83,7 +83,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     const build = tactical();
     const more = build && step < last;
     const next = model.slides[findSlide(1)];
-    transitions.sync(slide(), Boolean(next) && !more && cursor === total, endsAt,
+    transitions.sync(slide(), Boolean(next) && !more && !model.scheduleWeek?.focus && cursor === total, endsAt,
       build && !more ? root.querySelector("[data-presentation-stage] .presentation-build-up") : null);
     const nextTitle = next?.infoSlide?.layout === "build-up" ? "Build-up · " + buildUpLabels[0] : next?.infoSlide?.title || next?.label;
     const nextLabel = more ? buildUpLabels[step + 1] : pending ? "Automatic · Step " + (cursor + 1)
@@ -98,6 +98,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     if (forward) forward.disabled = !more && cursor === total && !next;
     if (build && forward) forward.title = more ? "Next click · " + nextLabel : "Next slide";
     if (build && prev) prev.title = step > 0 ? "Previous step" : "Previous slide";
+    if (model.scheduleWeek) weekSchedule?.syncButtons(prev, forward);
     // A timed step belongs to the current click. Keep the coach's note
     // and its focus intact when the next member starts.
     if (timed) {
@@ -158,6 +159,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
   }
 
   function advance(direction, keyboard = false) {
+    if ((keyboard || model.presenting) && weekSchedule?.advance(direction)) return;
     if (model.presenting && direction < 0 && motion.step(-1)) return sync();
     if (model.presenting && direction > 0 && motion.status().pending && motion.step()) return sync();
     if ((model.presenting || keyboard) && setStep(step + direction)) return;
@@ -216,6 +218,7 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
 
   function refreshWeek() {
     display?.refreshWeek(root, model, settings, findSlide(1));
+    if (model?.presenting && root?.querySelector("[data-presentation-stage] .presentation-week")) sync(true);
   }
 
   return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary, refreshWeek, syncTiming: () => sync(true), readyAt: transitions.readyAt };

@@ -13,10 +13,11 @@ async function enableDaily(page) {
   await page.getByRole("button", { name: "One day per click" }).click();
 }
 
-async function openWeek(page, { linked = true, viewer = false, type = "technical" } = {}) {
+async function openWeek(page, { linked = true, viewer = false, type = "technical", entries = {} } = {}) {
   const agenda = { calls: [], entries: {
     [first]: [event("Room A & B <briefing>")],
     "2027-01-06": [event("Day off", null, null)],
+    ...entries,
   }, status: {} };
   const access = { mode: viewer ? "viewer" : "owner", userId: "coach", version: "ver-1" };
   const deck = { access, overviewHidden: true, slideOrder: ["cover", "blank"],
@@ -312,6 +313,122 @@ test("two screens follow the same live schedule and reached day without sending 
   await expect(visibleDays(audience)).toHaveText(["4 Jan", "5 Jan"]);
   await page.keyboard.press("ArrowLeft");
   await expect(visibleDays(audience)).toHaveText(["4 Jan"]);
+  await stage(page).locator("[data-week-open='0']").click();
+  await expect(stage(audience).locator(".presentation-week-focus")).toContainText("New event");
+  await expect(stage(page).locator(".presentation-week-focus [data-week-open='1']")).toBeDisabled();
+  await stage(page).getByRole("button", { name: "Week overview" }).click();
+  await expect(visibleDays(audience)).toHaveText(["4 Jan"]);
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(audience)).toHaveText(["4 Jan", "5 Jan"]);
   await page.evaluate(() => controller.close());
   await expect(page.locator(".presentation-week")).toHaveCount(0);
+});
+
+const routine = [
+  event("Preparation", "08:00", "08:15"), event("Briefing", "08:30", "08:45"),
+  event("Unit Meeting", "09:00", "09:15"), event("Warm-up", "09:15", "09:30"),
+  event("Team Training", "09:30", "11:30"), event("Lunch", "12:00", "13:00"),
+];
+const staffWeek = {
+  [first]: [event("Welcome"), event("Facility tour", "09:30", "10:15")],
+  "2027-01-05": [event("Staff meeting"), event("Training", "10:00", "11:30")],
+  "2027-01-06": [event("OFF DAY", null, null)],
+  "2027-01-07": [...routine, event("Team Lift", "13:15", "14:00")],
+  "2027-01-08": [...routine, event("Afternoon video review", "14:15", "15:00")],
+  "2027-01-09": routine,
+  "2027-01-10": [event("OFF DAY", null, null)],
+};
+const focusView = page => stage(page).locator(".presentation-week-focus");
+const openDay = (page, index) => stage(page).locator(`[data-week-open="${index}"]:visible`).click();
+
+test("a light grouped overview keeps each exception on its day and opens a readable schedule without saving", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  const agenda = await openWeek(page, { entries: staffWeek });
+  const group = stage(page).locator(".presentation-week-group");
+  await expect(group).toContainText("Thursday");
+  await expect(group.locator("h2 button")).toHaveCount(3);
+  await expect(group.getByText("Team Training", { exact: true })).toHaveCount(1);
+  await expect(group.locator(".week-extras b")).toHaveText(["Thu", "Fri"]);
+  await expect(stage(page).locator(".week-rest strong")).toHaveText(["OFF DAY", "OFF DAY"]);
+  await expect(stage(page)).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await openDay(page, 4);
+  await expect(focusView(page)).toContainText("Afternoon video review");
+  await expect(focusView(page)).not.toContainText("Team Lift");
+  await page.keyboard.press("ArrowLeft");
+  await expect(focusView(page)).toContainText("Team Lift");
+  await page.keyboard.press("Escape");
+  await expect(group).toBeVisible();
+  await expect(group.locator('[data-week-open="3"]')).toBeFocused();
+  await page.locator("[data-presentation-start]").click();
+  await expect(group).toContainText("Thursday");
+  const reads = agenda.calls.length;
+  await openDay(page, 5);
+  await expect(focusView(page).locator("li")).toHaveCount(6);
+  await expect(focusView(page)).not.toContainText("Team Lift");
+  await page.getByRole("button", { name: "Next day", exact: true }).click();
+  await expect(focusView(page).locator(".week-free")).toContainText("OFF DAY");
+  await focusView(page).getByRole("button", { name: "Week overview" }).click();
+  await expect(group).toBeVisible();
+  await expect(stage(page).locator("[data-week-open]")).toHaveCount(7);
+  await expect(page.locator("[data-presentation-next]")).toBeDisabled();
+  expect(agenda.calls).toHaveLength(reads);
+  expect(await page.evaluate(() => window.writes)).toBe(0);
+});
+
+test("a focused restricted view refreshes and clears immediately on loss of access", async ({ page }) => {
+  await page.clock.install();
+  const agenda = await openWeek(page, { viewer: true, entries: staffWeek });
+  await expect(stage(page)).toContainText("Team Lift");
+  await openDay(page, 3);
+  agenda.entries["2027-01-07"] = [event("Revised briefing")];
+  await page.clock.fastForward(301000);
+  await expect(focusView(page)).toContainText("Revised briefing");
+  await expect(focusView(page)).not.toContainText("Team Lift");
+  agenda.status[first] = 403;
+  await page.clock.fastForward(301000);
+  await expect(stage(page)).toContainText("Team schedule unavailable");
+  await expect(stage(page)).not.toContainText("Revised briefing");
+  await expect(focusView(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.writes)).toBe(0);
+});
+
+test("different venues and all-day events stay distinct and a busy day has all its pages", async ({ page }) => {
+  const entries = Array.from({ length: 16 }, (_, n) => event("Briefing " + (n + 1)));
+  const at = location => [{ ...routine[0], location }, routine[1]];
+  await openWeek(page, { entries: {
+    [first]: entries, "2027-01-07": at("Pitch 1"), "2027-01-08": at("Pitch 2"),
+    "2027-01-09": [event("Day off", null, null), event("Evening departure")],
+  } });
+  await expect(stage(page)).toContainText("Briefing 1");
+  await expect(stage(page).locator(".presentation-week-group")).toHaveCount(0);
+  await expect(day(page, 5)).toContainText("Evening departure");
+  await stage(page).locator(".week-overflow button").click();
+  await expect(focusView(page)).toContainText("Briefing 10");
+  await focusView(page).getByRole("button", { name: "Later events" }).click();
+  await expect(focusView(page)).toContainText("Briefing 16");
+  await focusView(page).getByRole("button", { name: "Earlier events" }).click();
+  await expect(focusView(page)).toContainText("Briefing 8");
+  await openDay(page, 1);
+  await expect(focusView(page)).toContainText("No events scheduled");
+  expect(await page.evaluate(() => window.writes)).toBe(0);
+});
+
+test("a full seven-day agenda fits the slide and every omitted event is reachable", async ({ page }) => {
+  const entries = Object.fromEntries(Array.from({ length: 7 }, (_, d) => [
+    "2027-01-" + String(4 + d).padStart(2, "0"),
+    Array.from({ length: 12 }, (_, n) => event("Day " + d + " activity " + (n + 1))),
+  ]));
+  await openWeek(page, { entries });
+  await expect(stage(page).locator(".week-overflow")).toHaveCount(7);
+  for (const [width, height] of [[1180,763], [1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => stage(page).evaluate(el => {
+      const bottom = el.querySelector(".presentation-week-columns").getBoundingClientRect().bottom;
+      return [...el.querySelectorAll(".presentation-week-day")].every(item => item.getBoundingClientRect().bottom <= bottom + 1);
+    })).toBe(true);
+  }
+  await day(page, 6).locator(".week-overflow button").click();
+  await expect(focusView(page)).toContainText("Day 6 activity 4");
+  await focusView(page).getByRole("button", { name: "Later events" }).click();
+  await expect(focusView(page)).toContainText("Day 6 activity 12");
 });

@@ -1,43 +1,108 @@
 import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs";
+import { homeIcon as icon } from "../home/home-icons.mjs";
 import { addDaysToDateValue } from "./presentation-deck-defaults.mjs";
 import { customSlideName } from "./presentation-slide-names.mjs";
 import { linkedWeek, weekDayFields } from "./presentation-week.mjs";
+import { focusLimit, isOffDay, weekLayout } from "./presentation-week-layout.mjs";
 
-const dayName = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
-const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const range = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const format = options => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+const dayName = format({ weekday: "long" });
+const shortDate = format({ day: "numeric", month: "short" });
+const longDate = format({ day: "numeric", month: "long" });
+const range = format({ day: "numeric", month: "long", year: "numeric" });
+const asDate = day => new Date(day.date + "T00:00:00Z");
+const dayIndex = day => (asDate(day).getUTCDay() + 6) % 7;
+const name = day => dayName.format(asDate(day));
+const label = day => name(day) + " · " + shortDate.format(asDate(day));
+const sun = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="4.5"/><path d="M12 1v2.5M12 20.5V23M1 12h2.5M20.5 12H23M4.2 4.2 6 6m12 12 1.8 1.8M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>`;
 
-function eventLine(event) {
-  const time = event.start === null ? "All day" : event.start + "–" + event.end;
-  return `<li><time>${escape(time)}</time><span title="${escape(event.title)}">${escape(event.title)}</span></li>`;
+function symbol(title) {
+  if (/\bidp\b/i.test(title)) return "idp";
+  if (/\b(lift|weights|strength|gym)\b/i.test(title)) return "lift";
+  if (/\b(training|practice|träning)\b/i.test(title)) return "pitch";
+  if (/\b(lunch|dinner|breakfast|meal)\b/i.test(title)) return "meal";
+  if (/\b(briefing|video|review)\b/i.test(title)) return "meeting";
+  if (/\b(meeting|orientation)\b/i.test(title)) return "staff";
+  if (/\b(preactivation|warm[- ]?up|recovery)\b/i.test(title)) return "pulse";
+  if (/\b(prep|preparation)\b/i.test(title)) return "review";
+  if (/\b(match|kick[- ]?off)\b/i.test(title)) return "flag";
+  return "cal";
 }
 
-function renderDay(day) {
-  const date = new Date(day.date + "T00:00:00Z");
+function eventLine(event, detail = false, extraDay = null) {
+  const time = event.start === null ? "All day" : event.start + "–" + event.end;
+  const kind = symbol(event.title);
+  const practice = kind === "pitch";
+  const badge = extraDay ? `<b>${name(extraDay).slice(0, 3)}</b>` : "";
+  return `<li${practice ? ' class="is-week-training"' : ""}>${badge}<time>${escape(time)}</time>
+    ${detail || practice ? icon(kind) : ""}
+    <span title="${escape(event.title)}">${escape(event.title)}</span></li>`;
+}
+
+function empty(day) {
+  return `<p>${day.loading ? "Loading…" : day.unavailable ? "Schedule unavailable" : "No events scheduled"}</p>`;
+}
+
+function dayButton(day, compact = false) {
+  const text = compact ? name(day).slice(0, 3) : name(day);
+  return `<button type="button" data-week-open="${dayIndex(day)}" aria-label="Show ${label(day)}">
+    ${text}<time datetime="${escape(day.date)}">${shortDate.format(asDate(day))}</time>${icon("right")}</button>`;
+}
+
+function renderDay(day, limit) {
   const rows = day.entries || [];
-  const message = day.loading ? "Loading…" : day.unavailable ? "Schedule unavailable" : "No events scheduled";
-  const field = weekDayFields[(date.getUTCDay() + 6) % 7];
-  return `<section class="presentation-week-day" data-presentation-motion-field="${field}" aria-label="${dayName.format(date)} · ${shortDate.format(date)}">
-    <h2>${dayName.format(date)}<time datetime="${escape(day.date)}">${shortDate.format(date)}</time></h2>
-    ${rows.length ? `<ol>${rows.slice(0, 14).map(eventLine).join("")}${rows.length > 14
-      ? `<li class="week-overflow">${rows.length - 14} more in Schedule</li>` : ""}</ol>`
-      : `<p>${message}</p>`}
+  const off = isOffDay(day);
+  const count = rows.length > limit + 1 ? limit : rows.length;
+  return `<section class="presentation-week-day${off ? " is-week-off" : ""}" data-presentation-motion-field="${weekDayFields[dayIndex(day)]}" aria-label="${label(day)}">
+    <h2>${dayButton(day)}</h2>
+    ${off ? `<strong>${sun}${escape(rows[0].title)}</strong>`
+      : rows.length ? `<ol>${rows.slice(0, count).map(row => eventLine(row)).join("")}${rows.length > count
+        ? `<li class="week-overflow"><button type="button" data-week-open="${dayIndex(day)}" data-week-page="${Math.floor(count / focusLimit)}">+${rows.length - count} more ${icon("right")}</button></li>` : ""}</ol>`
+      : empty(day)}
   </section>`;
 }
 
-// Balance by number of events, never split one day across columns.
-function columns(days) {
-  const rows = days.map(day => 2 + Math.max(1, Math.min(15, day.entries?.length || 0)));
-  const total = rows.reduce((a,b) => a + b, 0);
-  let split = 1, height = total, used = 0;
-  for (let i = 1; i < days.length; i++) {
-    used += rows[i - 1];
-    const needed = Math.max(used, total - used);
-    if (needed < height) { split = i; height = needed; }
-  }
-  const column = items => `<div class="presentation-week-column">${items.map(renderDay).join("")}</div>`;
-  return `<div class="presentation-week-columns" style="--week-row:${Math.min(3.1, 41.1 / height).toFixed(3)}cqw">
-    ${column(days.slice(0, split))}${column(days.slice(split))}
+function renderBlock({ members, entries, extras }, limit) {
+  if (members.length === 1) return renderDay(members[0], limit);
+  return `<section class="presentation-week-group" aria-label="${name(members[0])} to ${name(members.at(-1))}">
+    <h2>${members.map(day => dayButton(day, members.length > 3)).join("")}</h2>
+    <ol>${entries.map(row => eventLine(row)).join("")}</ol>
+    ${extras.length ? `<ol class="week-extras">${extras.map(({ day, event }) => eventLine(event, false, day)).join("")}</ol>` : ""}
+  </section>`;
+}
+
+function overview(days, animated) {
+  const { columns, footer, row, limit } = weekLayout(days, animated);
+  const block = item => renderBlock(item, limit);
+  return `<div class="presentation-week-columns" style="--week-row:${row.toFixed(3)}cqw">
+    ${columns.map(items => `<div class="presentation-week-column">${items.map(block).join("")}</div>`).join("")}
+    ${footer.length ? `<div class="week-rest">${footer.map(block).join("")}</div>` : ""}
+  </div>`;
+}
+
+function focusDay(days, focus) {
+  const day = days[focus.index];
+  const entries = day.entries || [];
+  const pages = Math.ceil(entries.length / focusLimit);
+  const page = Math.max(0, Math.min(pages - 1, focus.page));
+  const rows = entries.slice(page * focusLimit, (page + 1) * focusLimit);
+  const controls = pages > 1 ? `<div class="week-pager">
+    <button type="button" aria-label="Earlier events" data-week-page="${page - 1}" ${!page ? "disabled" : ""}>${icon("prev")}</button>
+    ${page + 1} / ${pages}
+    <button type="button" aria-label="Later events" data-week-page="${page + 1}" ${page + 1 === pages ? "disabled" : ""}>${icon("right")}</button>
+  </div>` : "";
+  return `<div class="presentation-week-focus">
+    <nav aria-label="Weekdays">
+      <button type="button" data-week-back>${icon("prev")}Week overview</button>
+      ${days.map((item, i) => `<button type="button" data-week-open="${i}" aria-pressed="${i === focus.index}" ${focus.allowed.includes(i) ? "" : "disabled"}>
+        <time datetime="${escape(item.date)}">${escape(item.date.slice(-2))}</time>${name(item)}${icon("right")}</button>`).join("")}
+    </nav>
+    <section aria-live="polite" aria-label="${label(day)}">
+      <header><h2>${name(day)}<time>${longDate.format(asDate(day))}</time></h2>${controls}</header>
+      ${isOffDay(day) ? `<div class="week-free">${sun}${escape(entries[0].title)}<small>All day</small></div>`
+        : rows.length ? `<ol>${rows.map(row => eventLine(row, true)).join("")}</ol>` : empty(day)}
+    </section>
   </div>`;
 }
 
@@ -49,15 +114,18 @@ export function weekContent(model, slide) {
   const title = customSlideName(slide) || "Weekly schedule";
   const warning = week?.days?.find(day => day.syncWarning)?.syncWarning;
   const message = week?.unavailable ? "Team schedule unavailable" : "Loading weekly schedule…";
-  // Keep one target per day even if the first click precedes the calendar response.
+  // Keep the seven targets mounted at the same playback position during a close-up.
   const animated = weekDayFields.some(key => slide.textFieldStyles?.[key]?.motion?.length);
   const days = week?.days || (animated && !week?.unavailable && weekDayFields.map((_, i) => ({
     date: addDaysToDateValue(start, i), loading: true,
   })));
+  const focus = week?.days && week.focus?.slideId === slide.id && !model.weekThumbnail && week.focus;
   return `<header class="presentation-week-heading">
-    <p>Staff <span>/</span> ${escape(dates)}</p>
     <h1 title="${escape(title)}">${escape(title)}</h1>
+    <p><span>Staff</span> ${escape(dates)}</p>
   </header>
-  ${days ? columns(days) : `<p class="presentation-week-status" role="status">${message}</p>`}
+  ${!days ? `<p class="presentation-week-status" role="status">${message}</p>`
+    : !focus ? overview(days, animated)
+    : (animated ? `<div hidden>${overview(days, true)}</div>` : "") + focusDay(days, focus)}
   ${warning ? `<small class="presentation-week-warning" role="status">${escape(warning)}</small>` : ""}`;
 }

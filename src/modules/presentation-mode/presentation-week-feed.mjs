@@ -2,6 +2,7 @@ import { createHomeAgenda } from "../home/home-agenda.mjs";
 import { addDaysToDateValue } from "./presentation-deck-defaults.mjs";
 import { linkedWeek } from "./presentation-week.mjs";
 import { weekContent } from "./presentation-week-renderer.mjs";
+import { createWeekFocus } from "./presentation-week-focus.mjs";
 
 // Use the same authenticated, expiring day projections as Home. Only one week
 // per meeting window is live, even when there are dozens of thumbnail copies.
@@ -16,10 +17,10 @@ export function createWeekFeed(editor) {
     return JSON.stringify([user.id, user.teamId, user.organizationId, user.role]);
   }
 
-  function refreshViews() {
+  function refreshViews(navigation = false) {
     const model = view.renderedModel;
     if (!model || !state.isOpen) return;
-    const container = view.root.querySelector("[data-presentation-stage] .presentation-week");
+    const container = view.root.querySelector("[data-presentation-stage] > .presentation-slide .presentation-week");
     if (container) {
       container.innerHTML = weekContent(model, model.slides[model.slideIndex]);
       // Rebind fresh day nodes at the current click before the browser can paint.
@@ -28,7 +29,7 @@ export function createWeekFeed(editor) {
         playback.mount(view.root, model, editor.player.playbackSession.readyAt());
       }
     }
-    editor.player.thumbnails.refreshWeeks();
+    if (!navigation) editor.player.thumbnails.refreshWeeks();
     editor.player.playbackSession.refreshWeek();
   }
 
@@ -38,7 +39,7 @@ export function createWeekFeed(editor) {
     active = null;
     listeners.abort();
     for (const reader of readers) reader.clear();
-    week.days = week.timeZone = null;
+    week.focus = week.days = week.timeZone = null;
     week.unavailable = true;
   }
 
@@ -55,7 +56,7 @@ export function createWeekFeed(editor) {
       if (documentRef.hidden) {
         for (const reader of readers) reader.clear();
         days.fill(null);
-        week.days = week.timeZone = null;
+        week.focus = week.days = week.timeZone = null;
         refreshViews();
       } else if (current()) {
         readers.forEach((reader, i) => reader.sync(addDaysToDateValue(start, i)));
@@ -107,6 +108,9 @@ export function createWeekFeed(editor) {
     const owner = scope();
     if (active && (active.session !== view.meetingSession || active.owner !== owner || active.week.start !== start)) clear();
     model.scheduleWeek = active?.week || (owner ? startReading(start, owner) : { start, unavailable: true });
+    const focus = model.scheduleWeek.focus;
+    if (focus && (!weeks[model.slideIndex] || focus.slideId !== model.slides[model.slideIndex].id ||
+      focus.presenting !== model.presenting)) model.scheduleWeek.focus = null;
   }
-  return { sync, clear };
+  return { sync, clear, ...createWeekFocus(editor, () => refreshViews(true)) };
 }

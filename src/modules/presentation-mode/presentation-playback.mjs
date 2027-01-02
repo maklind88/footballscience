@@ -11,12 +11,13 @@ export function createPresentationPlayback(editor) {
 
   const thumbnails = createSlideThumbnails({
     win,
-    renderSlide: model => renderer.renderActiveSlide(model),
+    renderSlide: model => renderer.renderActiveSlide({ ...model, weekThumbnail: true }),
     refreshSlide: (slide, deck) => editor.model.applySlideStyle(deck, {
       ...slide, infoSlide: deck.infoSlides.find(info => info.id === slide.id) || slide.infoSlide,
     }, slide.style),
   });
   const playbackSession = createPresentationSession({
+    weekSchedule: editor.weekSchedule,
     win, documentRef, getScope: dependencies.getDraftScope, read: editor.model.buildModel, render: editor.stage.render,
     renderSlide: model => renderer.renderActiveSlide(model),
     motion: editor.tools.motionPlayback, go: editor.navigation.goToSlide, start: editor.navigation.startFullscreen, saveBuildUp,

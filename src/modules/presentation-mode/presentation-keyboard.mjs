@@ -10,7 +10,7 @@ export function createPresentationKeyboard(editor) {
       return;
     }
     if (event.target.closest?.("[data-build-token]") && !state.presenting && event.key.startsWith("Arrow")) return;
-    if ([" ", "Enter"].includes(event.key) && event.target.closest?.("[data-lineup-slot], [data-build-step], .presentation-footer-nav button")) return;
+    if ([" ", "Enter"].includes(event.key) && event.target.closest?.("[data-lineup-slot], [data-build-step], .presentation-footer-nav button, .presentation-week button")) return;
     if (state.isOpen && editor.tools.inlineText.handle(event)) return;
     if (event.target.closest?.("[data-presentation-draft-recovery], [data-presentation-undo-choice]")) return;
     if (event.key === "Escape" && editor.tools.lineupEditor.escape()) { event.preventDefault(); return; }
@@ -111,6 +111,7 @@ export function createPresentationKeyboard(editor) {
         editor.stage.render();
         return;
       }
+      if (editor.weekSchedule.back()) { event.preventDefault(); return; }
       if (state.presenting || documentRef.fullscreenElement) {
         editor.navigation.exitFullscreen();
         return;

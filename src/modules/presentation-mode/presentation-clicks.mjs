@@ -35,7 +35,7 @@ export function createPresentationClicks(editor) {
       return;
     }
     if (editor.tools.inlineText.handle(event) || event.target.closest("[data-presentation-draft-recovery], [data-presentation-undo-choice], [data-presentation-text-status]")) return;
-    if (editor.player.playbackSession.click(event)) return;
+    if (editor.weekSchedule.click(event) || editor.player.playbackSession.click(event)) return;
     if (editor.tools.stylePanel.handle(event)) return;
     if (editor.tools.themePanel.handle(event)) return;
     if (editor.tools.colorPanel.handle(event)) return;

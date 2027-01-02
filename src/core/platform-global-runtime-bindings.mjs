@@ -223,7 +223,6 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
 
   win.addEventListener("focus", () => {
     deps.applyPlatformThemeByTime?.();
-    deps.markDashboardPresenceActivity?.();
     deps.startDashboardPresenceRuntime?.();
     callAsync(deps.pushDashboardPresence || asyncNoop, "online");
     callAsync(deps.refreshDashboardPresence || asyncNoop, { forceRender: true });
@@ -243,7 +242,6 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
       return;
     }
     deps.applyPlatformThemeByTime?.();
-    deps.markDashboardPresenceActivity?.();
     deps.startDashboardPresenceRuntime?.();
     callAsync(deps.pushDashboardPresence || asyncNoop, "online");
     callAsync(deps.refreshDashboardPresence || asyncNoop, { forceRender: true });
@@ -255,11 +253,11 @@ export function bindPlatformGlobalRuntimeEvents(deps = {}) {
     setTimeoutRef(deps.flushDeferredCentralizedAppStateReload || noop, 180);
   });
 
-  ["pointerdown", "keydown", "mousemove", "touchstart"].forEach((eventName) => {
+  ["pointerdown", "keydown", "mousemove", "touchstart", "wheel"].forEach((eventName) => {
     documentRef.addEventListener(
       eventName,
-      () => {
-        deps.markDashboardPresenceActivity?.();
+      (event) => {
+        if (event.isTrusted) deps.markDashboardPresenceActivity?.();
       },
       { passive: true }
     );

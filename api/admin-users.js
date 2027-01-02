@@ -53,6 +53,14 @@ function sameTeam(firstUser, secondUser) {
   return Boolean(userTeamKey(firstUser) && userTeamKey(firstUser) === userTeamKey(secondUser));
 }
 
+function directoryUser(actor, user) {
+  if (actor?.canPreviewWorkspaces === true && actor.role === "admin" && actor.appMetadataRole === "admin" &&
+      actor.status === "active" && !actor.playerOnly && !actor.staffIdentityUnknown &&
+      !user.playerOnly && !user.staffIdentityUnknown) return user;
+  const { lastSignInAt, ...profile } = user;
+  return profile;
+}
+
 function canManageUsers(actor) {
   return actor?.status === "active" && !actor.playerOnly && !actor.staffIdentityUnknown &&
     actor.appMetadataRole === actor.role && MANAGEMENT_ROLES.has(actor.role);
@@ -198,9 +206,11 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization);
   const method = String(req.method || "").toUpperCase();
   const query = new URL(req.url, "http://localhost").searchParams;
+  const actor = await getCurrentActor(req.headers?.authorization || req.headers?.Authorization, {
+    fresh: !(method === "GET" && query.get("me") === "1"),
+  });
   const { url, serviceRoleKey } = readConfig();
   const security = guardApiRequest(req, res, {
     route: "/api/admin-users",
@@ -247,7 +257,7 @@ module.exports = async (req, res) => {
       const users = (await listAllAuthUsers()).filter((user) => canViewUser(actor, user));
       const directory = canManageUsers(actor) ? await classifyStaffDirectoryUsers(users) : users;
       res.setHeader("Cache-Control", "private, no-store");
-      return sendJson(res, 200, { ok: true, users: directory, roles: DEFAULT_ROLES });
+      return sendJson(res, 200, { ok: true, users: directory.map(user => directoryUser(actor, user)), roles: DEFAULT_ROLES });
     }
 
     if (method !== "POST" && method !== "PUT" && method !== "PATCH" && method !== "DELETE") {
@@ -286,7 +296,7 @@ module.exports = async (req, res) => {
         },
       });
 
-      return sendJson(res, 201, { ok: true, user: { ...result.user, playerOnly: false }, generatedPassword: result.generatedPassword || null });
+      return sendJson(res, 201, { ok: true, user: { ...directoryUser(actor, result.user), playerOnly: false }, generatedPassword: result.generatedPassword || null });
     }
 
     const body = await parseJsonBody(req);
@@ -396,7 +406,7 @@ module.exports = async (req, res) => {
     const [updatedUser] = await classifyStaffDirectoryUsers([result.user]);
     return sendJson(res, 200, {
       ok: true,
-      user: updatedUser,
+      user: directoryUser(actor, updatedUser),
       generatedPassword: result.generatedPassword || null,
     });
   } catch (error) {

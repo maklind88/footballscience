@@ -94,6 +94,10 @@ function settingsMarkup(renderIcon) {
         ${action("staff", renderIcon("staff"), "Team", "Staff directory and accounts", "staff")}
         ${action("admin", renderIcon("admin"), "Access &amp; users", "Roles and permissions", "admin")}
       </section>
+      <section class="settings-box settings-presence" aria-label="Staff presence">
+        <h2>Staff presence</h2>
+        <p>The platform admin can see your last sign-in, last activity and which Staff view is in focus while you’re active. Presence does not record what you type or read.</p>
+      </section>
     </aside>
   </div>`;
 }

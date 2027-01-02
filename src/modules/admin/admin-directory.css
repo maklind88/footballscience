@@ -121,16 +121,12 @@ body.is-dark-mode .admin-user-team-list .admin-user-main:not(:hover) {
   gap: .3rem;
 }
 
-.admin-directory-status::before {
+.admin-directory-status[data-status="paused"]::before {
   width: .38rem;
   height: .38rem;
   border-radius: 50%;
-  background: var(--fs-success);
-  content: "";
-}
-
-.admin-directory-status[data-status="paused"]::before {
   background: var(--fs-warning);
+  content: "";
 }
 
 .admin-user-list .admin-edit-user-button,
@@ -188,4 +184,147 @@ body.is-dark-mode .admin-user-team-list .admin-user-main:not(:hover) {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
+}
+
+.admin-user-directory:has([data-presence-bar]) {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.staff-presence-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin: .85rem 0 1.1rem;
+  color: var(--fs-text-muted);
+  font-size: .77rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.staff-presence-bar [role="group"] {
+  display: inline-flex;
+  padding: .18rem;
+  background: var(--fs-control-muted);
+  border-radius: .68rem;
+}
+
+.staff-presence-bar button, .admin-user-row .staff-presence-toggle {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  border: 0;
+  border-radius: .52rem;
+  background: transparent;
+  box-shadow: none;
+  font-size: .82rem;
+  letter-spacing: normal;
+  color: var(--fs-text-muted);
+  font-weight: 550;
+  min-height: 2.05rem;
+  padding: .35rem .85rem;
+}
+
+.staff-presence-bar button[aria-pressed="true"] {
+  background: var(--fs-surface-strong);
+  color: var(--fs-text);
+  box-shadow: 0 1px 4px #10182820;
+  font-weight: 680;
+}
+
+.staff-presence-bar button span {
+  color: var(--fs-accent);
+  font-weight: 650;
+}
+
+.admin-user-team-list .admin-user-row:has(.staff-presence-toggle) {
+  grid-template-columns: minmax(0,1.5fr) minmax(6.6rem,.57fr) minmax(10rem,.86fr) auto;
+  gap: .2rem .75rem;
+}
+.admin-user-row .staff-presence-toggle {
+  text-align: left;
+  justify-content: space-between;
+  min-width: 0;
+  padding: .32rem .45rem;
+  min-height: 2.65rem;
+  line-height: 1.32;
+}
+.staff-presence-toggle svg { flex: none; }
+.staff-presence-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.admin-user-row .staff-presence-toggle:not(:disabled):is(:hover, [aria-expanded="true"]) {
+  background: var(--fs-accent-soft);
+  color: var(--fs-text);
+}
+.staff-presence-toggle [data-view]:not(:empty) {
+  display: block;
+  color: var(--fs-text-muted);
+  font-size: .76rem;
+  margin-top: .13rem;
+  font-weight: 480;
+}
+.admin-user-row[data-presence-active="true"] [data-activity] {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  color: var(--fs-success);
+  font-weight: 670;
+}
+.admin-user-row[data-presence-active="true"] [data-activity]::before {
+  content: "";
+  width: .48rem;
+  height: .48rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.staff-presence-bar button:focus-visible, .staff-presence-toggle:focus-visible {
+  outline: 2px solid var(--fs-accent);
+  outline-offset: 1px;
+}
+.staff-presence-times:not([hidden]) {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem 2.5rem;
+  padding: .55rem 0 .6rem 2.85rem;
+  margin: 0;
+  font-size: .8rem;
+  color: var(--fs-text);
+  font-variant-numeric: tabular-nums;
+}
+.staff-presence-times dt { font-size: .74rem; color: var(--fs-text-muted); }
+.staff-presence-times dd { margin: .18rem 0 0; font-weight: 580; }
+
+@container (max-width: 42rem) {
+  .admin-user-team-list .admin-user-row:has(.staff-presence-toggle) {
+    grid-template-columns: minmax(0,1fr) minmax(7rem,.75fr) auto;
+  }
+  .admin-user-row[data-presence-active] .admin-directory-user-meta {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem .6rem;
+    margin: 0 0 .16rem 2.85rem;
+  }
+  .admin-user-row .staff-presence-toggle { grid-column: 2; grid-row: 1 / span 2; }
+  .admin-user-list .admin-user-row[data-presence-active] .admin-edit-user-button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+@container (max-width: 30rem) {
+  .admin-user-team-list .admin-user-row:has(.staff-presence-toggle) { grid-template-columns: minmax(0,1fr) auto; }
+  .admin-user-list .admin-user-row[data-presence-active] .admin-edit-user-button { grid-column: 2; }
+  .admin-user-row .staff-presence-toggle {
+    grid-column: 1/-1;
+    grid-row: 3;
+    margin-left: 2.45rem;
+  }
+  .staff-presence-toggle [data-view]:not(:empty) { display: inline; margin-left: .6rem; }
+  .staff-presence-bar button { padding-inline: .58rem; }
+  .staff-presence-times:not([hidden]) { gap: .5rem 1rem; }
+}
+@media (pointer: coarse) {
+  .staff-presence-bar button, .admin-user-row .staff-presence-toggle { min-height: 44px; }
 }

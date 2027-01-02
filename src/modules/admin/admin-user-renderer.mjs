@@ -32,8 +32,8 @@ export function createAdminUserRenderer(options = {}) {
     }
     return `
     <section class="admin-account-summary" aria-label="Account summary">
-      <div><span>Account status</span><strong>${escapeHtml(user.status === "paused" ? "Paused" : "Active")}</strong></div>
-      <div><span>Last sign in</span><strong>${escapeHtml(formatAdminDateTime(user.lastSignInAt))}</strong></div>
+      <div><span>Account status</span><strong>${escapeHtml(user.status === "paused" ? "Paused" : "Enabled")}</strong></div>
+      ${user.lastSignInAt ? `<div data-admin-presence-signin><span>Last sign in</span><strong>${escapeHtml(formatAdminDateTime(user.lastSignInAt))}</strong></div>` : ""}
       <div><span>Created</span><strong>${escapeHtml(formatAdminDateTime(user.createdAt))}</strong></div>
       <div><span>Updated</span><strong>${escapeHtml(formatAdminDateTime(user.updatedAt))}</strong></div>
     </section>
@@ -105,7 +105,7 @@ export function createAdminUserRenderer(options = {}) {
     const isSelected = adminUser.id === getSelectedUserId();
     const isSelf = adminUser.id === currentUser?.id;
     const isPaused = adminUser.status === "paused";
-    const status = isPaused ? "Paused" : "Active";
+    const status = isPaused ? "Paused" : "Enabled";
     const name = formatUserName(adminUser);
     const role = getRoleLabel(adminUser.role);
     const userId = escapeHtml(adminUser.id);

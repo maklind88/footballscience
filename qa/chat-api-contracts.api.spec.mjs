@@ -182,6 +182,7 @@ test("presence strips historical typing fields and ignores typing supplied by ol
     SUPABASE_URL: databaseUrl,
     SUPABASE_ANON_KEY: "presence-anon-fixture",
     SUPABASE_SECRET_KEY: "presence-server-fixture",
+    APP_STATE_DATABASE_MODE: "off",
   };
   const originalEnv = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
   Object.assign(process.env, environment);
@@ -191,6 +192,11 @@ test("presence strips historical typing fields and ignores typing supplied by ol
     expect(url.origin).toBe(databaseUrl);
     if (url.pathname === "/auth/v1/user") {
       return Response.json({ id: actorId, app_metadata: { role: "coach" } });
+    }
+    if (url.pathname === "/rest/v1/chat_team_memberships") {
+      return Response.json([actorId, otherId].map(user_id => ({
+        user_id, team_id: actorId, organization_id: otherId, relationship: "staff", role: "coach", status: "active",
+      })));
     }
     if (url.pathname === "/storage/v1/bucket/footballscience-app-state") {
       return Response.json({ id: "footballscience-app-state" });
@@ -226,10 +232,11 @@ test("presence strips historical typing fields and ignores typing supplied by ol
 
   try {
     const read = await request("GET");
-    expect(read.entries).toEqual([expect.objectContaining({ userId: otherId, status: "online", workspaceId: "team" })]);
+    expect(read.entries).toEqual([{ userId: otherId, status: "online", updatedAt: read.updatedAt }]);
     expectNoTyping(read.entries);
     const updated = await request("POST", { status: "away", workspaceId: "coach", typingThreadId: "another-private-dm", typingAt: seenAt });
-    expect(updated.entries).toEqual(expect.arrayContaining([expect.objectContaining({ userId: actorId, status: "away", workspaceId: "coach" })]));
+    expect(updated.entries).toContainEqual({ userId: actorId, status: "away", updatedAt: updated.updatedAt });
+    expect(updated.entries.every(row => !("workspaceId" in row) && !("lastActivityAt" in row))).toBe(true);
     expectNoTyping(updated.entries);
     expect(writes).toHaveLength(1);
     expectNoTyping(Object.values(writes[0].entries));

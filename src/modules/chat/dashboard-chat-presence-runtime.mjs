@@ -1,11 +1,31 @@
+import { staffView } from "../../core/staff-presence.mjs";
+
+function focusedView(id, doc) {
+  if (doc?.activeElement?.closest?.("#dashboardChatWidgetRoot")) return staffView("chat");
+  const find = selector => doc?.querySelector?.(selector);
+  let tab = "";
+  if (id === "schedule") {
+    const view = find("[data-schedule-view]")?.value;
+    if (view === "month" || view === "week") tab = view === "month" ? "Month" : "Week";
+  } else if (id === "session-planner") {
+    if (find("#sessionPlannerWorkspace [data-session-player-board-overlay]")) tab = "Player Board";
+    else if (find("#sessionPlannerWorkspace [data-session-library-overlay]")) tab = "Exercise Library";
+    else if (find("#sessionPlannerWorkspace .session-planner-grid")) tab = "Planner";
+  } else if (id === "admin") {
+    const section = find('#adminWorkspace [data-admin-section][aria-current="page"]')?.dataset.adminSection;
+    tab = { users: "Staff accounts", clubs: "Clubs & teams", permissions: "Permissions", incidents: "Incidents" }[section];
+  }
+  return staffView(id, tab);
+}
+
 export function createDashboardChatPresenceRuntime(dependencies = {}) {
   const {
     dashboardPresenceHeartbeatMs = 90000,
     dashboardPresencePollMs = 90000,
     dashboardPresenceSteadyPushMinMs = 45000,
     dashboardPresencePollMinMs = 60000,
-    dashboardPresenceIdleMs = 90000,
-    dashboardPresenceOnlineTtlMs = 85000,
+    dashboardPresenceIdleMs = 120000,
+    dashboardPresenceOnlineTtlMs = 120000,
     dashboardPresenceAwayTtlMs = 6 * 60 * 1000,
     getCurrentPlatformUser = () => null,
     getPlatformAuthStore = () => null,
@@ -23,7 +43,13 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
   let dashboardPresencePollTimer = null;
   let dashboardPresenceStarted = false;
   let dashboardPresenceInFlight = false;
-  let dashboardPresenceLastActivityAt = Date.now();
+  let dashboardPresenceLastActivityAt = 0;
+  let session = null;
+  let pendingTimer = null;
+  let pendingAt = 0;
+  let lastSignal = "";
+  let lastSentActivity = 0;
+  let pendingPush = false;
   let dashboardPresenceLastRenderedSignature = "";
   let dashboardPresenceLastPushAt = 0;
   let dashboardPresenceLastPollAt = 0;
@@ -42,7 +68,7 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
     if ((documentRef?.visibilityState || "") !== "visible" || !documentRef?.hasFocus?.()) {
       return "away";
     }
-    return Date.now() - dashboardPresenceLastActivityAt > dashboardPresenceIdleMs ? "away" : "online";
+    return !dashboardPresenceLastActivityAt || Date.now() - dashboardPresenceLastActivityAt >= dashboardPresenceIdleMs ? "away" : "online";
   }
 
   function isDashboardPresenceBackoffActive() {
@@ -94,8 +120,6 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
               userId,
               status: normalizeDashboardPresenceStatus(entry.status),
               lastSeenAt: String(entry.lastSeenAt || entry.updatedAt || ""),
-              lastActivityAt: String(entry.lastActivityAt || ""),
-              workspaceId: String(entry.workspaceId || ""),
               updatedAt: String(entry.updatedAt || ""),
             },
           ];
@@ -174,49 +198,88 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
   }
 
   function markDashboardPresenceActivity() {
+    if (!dashboardPresenceStarted || !documentRef?.hasFocus?.() || documentRef.visibilityState !== "visible") return;
     dashboardPresenceLastActivityAt = Date.now();
+    // Observe the resulting view after navigation settles. Never send an input
+    // event, target, title, URL or text. Multiple events share one timer.
+    if ((pendingTimer == null || pendingAt > dashboardPresenceLastActivityAt + 700) &&
+        !isDashboardPresenceBackoffActive()) schedulePush(700);
   }
 
-  function getDashboardPresenceWorkspaceId() {
-    return getHubState?.()?.activeWorkspaceId || "";
+  function schedulePush(delay) {
+    if (pendingTimer != null) win.clearTimeout(pendingTimer);
+    pendingAt = Date.now() + delay;
+    pendingTimer = win.setTimeout(() => {
+      pendingTimer = null;
+      pushDashboardPresence().catch(() => {});
+    }, delay);
   }
 
   async function pushDashboardPresence(statusOverride = "", options = {}) {
     const currentUser = getCurrentPlatformUser();
     const authStore = getPlatformAuthStore();
-    if (!currentUser?.id || !authStore?.updatePresence || dashboardPresenceInFlight) return;
-    if (!options.force && isDashboardPresenceBackoffActive()) return;
+    const source = session;
+    if (!source || source.id !== currentUser?.id || !authStore?.updatePresence || isDashboardPresenceBackoffActive()) return;
+    if (dashboardPresenceInFlight) {
+      pendingPush = true;
+      return;
+    }
     if ((documentRef?.visibilityState || "") !== "visible" && statusOverride !== "away" && statusOverride !== "offline") return;
 
-    const status = statusOverride || getDashboardSelfPresenceStatus();
-    const payload = {
-      lastActivityAt: new Date(dashboardPresenceLastActivityAt).toISOString(),
-      workspaceId: getDashboardPresenceWorkspaceId(),
-    };
+    const status = ["away", "offline"].includes(statusOverride) ? statusOverride : getDashboardSelfPresenceStatus();
+    const { workspaceId, tab } = status === "online" ? focusedView(getHubState()?.activeWorkspaceId, documentRef) : {};
+    const signature = [status, workspaceId, tab].join(":");
     const now = Date.now();
-    if (!options.force && now - dashboardPresenceLastPushAt < dashboardPresenceSteadyPushMinMs) return;
+    const elapsed = now - dashboardPresenceLastPushAt;
+    const activity = dashboardPresenceLastActivityAt;
+    if (lastSignal === signature && (status !== "online" || lastSentActivity === activity)) return;
+    if (lastSignal === signature && elapsed < dashboardPresenceSteadyPushMinMs) {
+      schedulePush(dashboardPresenceSteadyPushMinMs - elapsed);
+      return;
+    }
+    if (!options.force && lastSignal && elapsed < 6000) {
+      schedulePush(6000 - elapsed);
+      return;
+    }
+    if (!lastSignal && status !== "online") return;
+    const current = () => session === source && getCurrentPlatformUser()?.id === source.id;
+    const payload = {
+      tabId: source.tabId, sequence: ++source.sequence, focused: status === "online",
+      activityAgeMs: dashboardPresenceLastActivityAt ? Math.max(0, now - dashboardPresenceLastActivityAt) : null,
+      workspaceId, tab, isCurrent: () => current() && (!authStore.getCurrentUser || authStore.getCurrentUser()?.id === source.id),
+    };
     dashboardPresenceInFlight = true;
 
     try {
       const result = await authStore.updatePresence(status, payload);
+      if (!current()) return;
       if (result?.ok) {
         clearDashboardPresenceBackoff();
         dashboardPresenceLastPushAt = now;
-        applyDashboardPresenceEntries(result.entries, { forceRender: true });
+        lastSignal = signature;
+        lastSentActivity = activity;
+        if (Array.isArray(result.entries)) applyDashboardPresenceEntries(result.entries);
       } else {
         markDashboardPresenceBackoff();
       }
     } catch {
-      markDashboardPresenceBackoff();
+      if (current()) markDashboardPresenceBackoff();
     } finally {
-      dashboardPresenceInFlight = false;
+      if (current()) {
+        dashboardPresenceInFlight = false;
+        if (pendingPush) {
+          pendingPush = false;
+          pushDashboardPresence(dashboardPresenceStarted ? "" : "away", { force: !dashboardPresenceStarted }).catch(() => {});
+        }
+      }
     }
   }
 
   async function refreshDashboardPresence(options = {}) {
     const currentUser = getCurrentPlatformUser();
     const authStore = getPlatformAuthStore();
-    if (!currentUser?.id || !authStore?.getPresence || (documentRef?.visibilityState || "") !== "visible") return;
+    const source = session;
+    if (!source || source.id !== currentUser?.id || !authStore?.getPresence || (documentRef?.visibilityState || "") !== "visible") return;
     if (!options.forceNetwork && isDashboardPresenceBackoffActive()) return;
     const now = Date.now();
     if (!options.forceNetwork && now - dashboardPresenceLastPollAt < dashboardPresencePollMinMs) return;
@@ -224,6 +287,7 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
 
     try {
       const result = await authStore.getPresence();
+      if (session !== source || getCurrentPlatformUser()?.id !== source.id || !dashboardPresenceStarted) return;
       if (result?.ok) {
         clearDashboardPresenceBackoff();
         applyDashboardPresenceEntries(result.entries, { forceRender: Boolean(options.forceRender) });
@@ -231,17 +295,20 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
         markDashboardPresenceBackoff();
       }
     } catch {
-      markDashboardPresenceBackoff();
+      if (session === source) markDashboardPresenceBackoff();
     }
   }
 
   function startDashboardPresenceRuntime() {
     const currentUser = getCurrentPlatformUser();
-    if (!currentUser?.id) return stopDashboardPresenceRuntime();
+    if (!currentUser?.id || currentUser.role === "guest" || currentUser.playerOnly ||
+        currentUser.status === "paused") return stopDashboardPresenceRuntime();
+    if (session?.id !== currentUser.id) {
+      if (session) stopDashboardPresenceRuntime();
+      session = { id: currentUser.id, tabId: win.crypto?.randomUUID?.(), sequence: 0 };
+    }
     if (dashboardPresenceStarted) return;
     dashboardPresenceStarted = true;
-    markDashboardPresenceActivity();
-    pushDashboardPresence("online").catch(() => {});
     refreshDashboardPresence({ forceRender: true }).catch(() => {});
 
     dashboardPresenceHeartbeatTimer = win.setInterval(() => {
@@ -253,12 +320,21 @@ export function createDashboardChatPresenceRuntime(dependencies = {}) {
   }
 
   function pauseDashboardPresenceRuntime(options = {}) {
+    if (pendingTimer != null) win.clearTimeout(pendingTimer);
+    pendingTimer = null;
+    dashboardPresenceLastActivityAt = 0;
     if (dashboardPresenceHeartbeatTimer) win.clearInterval(dashboardPresenceHeartbeatTimer);
     if (dashboardPresencePollTimer) win.clearInterval(dashboardPresencePollTimer);
     dashboardPresenceHeartbeatTimer = null;
     dashboardPresencePollTimer = null;
     dashboardPresenceStarted = false;
     if (!options.clearEntries) return;
+    session = null;
+    lastSignal = "";
+    lastSentActivity = 0;
+    pendingPush = false;
+    dashboardPresenceLastPushAt = dashboardPresenceLastPollAt = dashboardPresenceBackoffUntil = 0;
+    dashboardPresenceInFlight = false;
     dashboardPresenceEntriesByUserId = {};
     dashboardPresenceLastRenderedSignature = "";
     renderDashboardChatWidget();

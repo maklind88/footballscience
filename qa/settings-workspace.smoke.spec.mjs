@@ -264,6 +264,7 @@ test("Settings caps favorites at three and allows replacing one without dropping
 
 test("A coach without preview access keeps personal settings without owner shortcuts", async ({ page, baseURL }) => {
   const { view, accountUpdates } = await openSettings(page, baseURL, { owner: false });
+  await expect(view.getByRole("region", { name: "Staff presence" })).toContainText("The platform admin can see your last sign-in");
   await expect(view.locator('[data-settings-action="profile"]')).toBeVisible();
   await expect(view.locator('[data-settings-action="notifications"]')).toBeVisible();
   await expect(view.locator('[data-settings-pin="admin"], [data-settings-pin="scouting"]')).toHaveCount(0);

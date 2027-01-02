@@ -33,7 +33,7 @@ async function fixture(page, baseURL) {
   actor.id = owner;
   const directory = [
     { ...actor, user_metadata: { ...actor.user_metadata, title: "QA directory ready", department: "Football" } },
-    { id: coach, firstName: "Jordan", lastName: "Coach", teamId: "team-ncc-first", department: "Football", role: "coach", status: "active" },
+    { id: coach, firstName: "Jordan", lastName: "Coach", teamId: "team-ncc-first", department: "Football", role: "coach", status: "active", lastSignInAt: "2026-11-09T09:32:00Z" },
     { id: peer, firstName: "Robin", lastName: "Coach", teamId: "team-ncc-first", department: "Football", role: "coach", status: "active" },
     { id: analyst, firstName: "Sam", lastName: "Analyst", department: "Analysis", role: "analyst", status: "active" },
     { id: paused, firstName: "Former", department: "Football", role: "coach", status: "paused" },

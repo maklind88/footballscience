@@ -3,6 +3,7 @@ import { filterAdminUsers } from "./admin-workspace-view.mjs";
 import { isStaffPlatformAccount } from "../../core/staff-platform-account.mjs";
 import { createAdminReflectionReaders } from "./admin-reflection-readers.mjs";
 import { createAdminIncidents } from "./admin-incidents.mjs";
+import { createStaffPresence } from "./admin-staff-presence.mjs";
 import { permissionModelFor } from "./admin-permission-editor.mjs";
 
 export function createAdminRuntimeService(deps = {}) {
@@ -37,6 +38,7 @@ export function createAdminRuntimeService(deps = {}) {
   const renderAdmin = (message = "") => service.renderAdminWorkspace(message);
   const mountReflectionReaders = createAdminReflectionReaders(deps);
   const incidents = createAdminIncidents(deps);
+  const presence = createStaffPresence(deps);
 
   function getAdminManagedWorkspaces() {
     const items = topIconMenuOrder
@@ -287,6 +289,7 @@ export function createAdminRuntimeService(deps = {}) {
     if (!call("isCurrentPlatformUserAdmin")) {
       receipt = null;
       incidents.unmount();
+      presence.unmount();
       ui.adminWorkspace.innerHTML = adminWorkspaceRenderer.renderNotAdmin();
       call("mountTeamSeasons", null);
       mountReflectionReaders(null);
@@ -343,6 +346,7 @@ export function createAdminRuntimeService(deps = {}) {
     const selectedSection = () => workspace.querySelector?.("[data-admin-section][aria-current='page']")?.dataset.adminSection;
     const previous = bindReloadView(workspace.ownerDocument?.defaultView, "admin", () => ({ section: selectedSection() }));
     const incidentView = incidents.prepare(currentUserIsPlatformAdmin);
+    const canViewPresence = currentUserIsPlatformAdmin && presence.allowed(currentUser);
     const adminSection = incidentView.section ?? selectedSection() ?? previous?.section;
     const permissionBinding = {
       ownerId: currentUser?.id,
@@ -353,6 +357,7 @@ export function createAdminRuntimeService(deps = {}) {
       adminAuditLoadedAt: state.adminAuditLoadedAt,
       adminSection,
       canViewIncidents: incidentView.allowed,
+      canViewPresence,
       adminStructureSetupOpen: Boolean(workspace.querySelector?.("[data-admin-structure-setup][open]")),
       adminSearchQuery,
       adminPermissionsOpen: Array.from(workspace.querySelectorAll?.("[data-admin-permission-panel][open]") ?? [], (panel) => panel.dataset.adminPermissionPanel),
@@ -380,6 +385,8 @@ export function createAdminRuntimeService(deps = {}) {
     });
     permissionBinding.mount?.(workspace.querySelector?.("#adminAccessForm"));
     incidents.mount(incidentView);
+    if (canViewPresence) presence.mount(users);
+    else presence.unmount();
     call("mountTeamSeasons", workspace.querySelector?.("[data-admin-team-seasons]"));
     mountReflectionReaders(workspace.querySelector?.("[data-admin-reflection-readers]"));
     if (adminSearchQuery) filterAdminUsers(workspace, adminSearchQuery);

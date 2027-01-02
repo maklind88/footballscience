@@ -333,6 +333,12 @@ body.is-dark-mode #settingsWorkspace [aria-checked="true"] .settings-switch::bef
 #settingsWorkspace .settings-profile:hover { filter: brightness(1.12); }
 
 #settingsWorkspace :is(.settings-club, .settings-device) { padding-bottom: 8px; }
+#settingsWorkspace .settings-presence p {
+  margin: .35rem 0 0;
+  color: var(--fs-text-muted);
+  font-size: .82rem;
+  line-height: 1.5;
+}
 #settingsWorkspace :is(.settings-link, [data-settings-action="sidebar"]) {
   background: transparent !important;
 }

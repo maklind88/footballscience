@@ -43,6 +43,14 @@ Normal sync only returns restricted content to the verified owner and explicitly
 
 Access is rechecked on focus, visibility and at intervals while the meeting is open. Changing the membership stamp invalidates an invitation. The editor retains pending text in scoped drafts when the check fails. Access changes cannot recall earlier copies, screenshots, or backups. Media stored on another device stays local.
 
+## Staff accounts presence
+
+Only the active, server-configured platform owner with the trusted admin role can read the Staff directory activity details at `GET /api/presence?directory=1`. Authorization is refreshed for every read, including after a role change. Sign-in times for other Staff accounts in the user directory require the same owner. Chat only receives coarse status for staff with an active shared team and organization membership, with the response time for cache expiry.
+
+The server updates one revision-checked record per authenticated Staff identity in the private `staff-presence:v2` namespace. It holds the latest activity and verified sign-in times, and up to eight expiring tab signals. Fresh foreground activity expires after two minutes. Old clients cannot assert a current view. New signals prune stale tab state. No navigation history, URLs, field values, targets, messages or player names are submitted. View labels come from a fixed vocabulary. The current module is hidden as soon as its signal expires. Staff can read the notice in Settings.
+
+Staff accounts refreshes its private snapshot every 30 seconds while visible and discards it on exit, loss of authorization or loss of connectivity. Presence is an estimate of interaction, unsuitable as an attendance record. It is separate from the Staff save and sync paths.
+
 ## Abuse Protection
 
 The API guard applies per-route, per-action rate limits and returns stable `X-RateLimit-*` headers. Login, chat, uploads, central app-state, backup, and restore endpoints have stricter limits than normal reads.
@@ -58,7 +66,7 @@ Backend route budgets mirror the same intent but stay identity-aware:
 
 - `/api/chat`: `read 60/min`, `write 60/min`.
 - `/api/push-subscriptions`: `read 30/min`, `write 20/min`, `delete 12/min`.
-- `/api/presence`: `read 30/min`, `write 20/min`.
+- `/api/presence`: `read 30/min`, `write 20/min`, `admin 12/min`.
 - `/api/leaderboard`: `read 90/min`, `write 30/min`.
 - `/api/team-seasons` allows 60 reads and 12 writes per minute.
 

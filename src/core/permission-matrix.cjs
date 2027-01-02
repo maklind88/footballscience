@@ -668,7 +668,7 @@ const apiRouteSecurity = Object.freeze({
   "/api/presence": Object.freeze({
     moduleId: "presence",
     actions: Object.freeze({ GET: "read", POST: "write" }),
-    rateLimits: Object.freeze({ read: 30, write: 20 }),
+    rateLimits: Object.freeze({ read: 30, write: 20, admin: 12 }),
     enforcePermission: true,
   }),
   "/api/profile-image": Object.freeze({

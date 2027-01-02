@@ -261,8 +261,8 @@ const dashboardPresenceHeartbeatMs = 90000;
 const dashboardPresencePollMs = 90000;
 const dashboardPresenceSteadyPushMinMs = 45000;
 const dashboardPresencePollMinMs = 60000;
-const dashboardPresenceIdleMs = 90000;
-const dashboardPresenceOnlineTtlMs = 85000;
+const dashboardPresenceIdleMs = 120000;
+const dashboardPresenceOnlineTtlMs = 120000;
 const dashboardPresenceAwayTtlMs = 6 * 60 * 1000;
 const { readDashboardJson, writeDashboardJson } = createDashboardJsonStorage({
   windowRef: win,

@@ -3500,6 +3500,7 @@ async function getActiveAccessToken() {
     }
     const response = await apiRequest(API_PRESENCE, {
       method: "GET",
+      referrerPolicy: "no-referrer",
       timeoutMs: 7000,
     });
     if (!response.ok) {
@@ -3517,13 +3518,17 @@ async function getActiveAccessToken() {
     }
     const response = await apiRequest(API_PRESENCE, {
       method: "POST",
+      referrerPolicy: "no-referrer",
       timeoutMs: 7000,
+      isCurrent: values.isCurrent,
       body: JSON.stringify({
         status,
-        lastActivityAt: values.lastActivityAt || new Date().toISOString(),
+        tabId: values.tabId,
+        sequence: values.sequence,
+        focused: values.focused === true,
+        activityAgeMs: values.activityAgeMs,
         workspaceId: values.workspaceId || "",
-        typingThreadId: values.typingThreadId || "",
-        typingAt: values.typingAt || "",
+        tab: values.tab || "",
       }),
     });
     if (!response.ok) {
@@ -3531,7 +3536,7 @@ async function getActiveAccessToken() {
     }
     return {
       ok: true,
-      entries: Array.isArray(response.payload?.entries) ? response.payload.entries : [],
+      entries: Array.isArray(response.payload?.entries) ? response.payload.entries : null,
       updatedAt: response.payload?.updatedAt || "",
     };
   }

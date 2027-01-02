@@ -41,7 +41,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
     const statusOptions = ["active", "paused"]
       .map(
         (status) =>
-          `<option value="${escapeHtml(status)}" ${status === selectedUser?.status ? "selected" : ""}>${escapeHtml(status === "active" ? "Active" : "Paused")}</option>`
+          `<option value="${escapeHtml(status)}" ${status === selectedUser?.status ? "selected" : ""}>${escapeHtml(status === "active" ? "Enabled" : "Paused")}</option>`
       )
       .join("");
     const userId = escapeHtml(selectedUser.id);
@@ -63,7 +63,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
                 <p>${escapeHtml([getRoleLabel(selectedUser.role), teamName].filter(Boolean).join(" · "))}</p>
               </div>
             </div>
-            ${selectedUser.status === "active" ? '<span class="admin-edit-status">✓ Active</span>' : ""}
+            ${selectedUser.status === "active" ? '<span class="admin-edit-status">Enabled</span>' : ""}
             <button type="button" class="admin-edit-close" data-admin-close-user-editor aria-label="Close"><span aria-hidden="true">×</span></button>
           </header>
           <form id="adminUserForm" class="platform-form admin-user-form">
@@ -99,7 +99,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
               </section>
               <details class="admin-edit-activity">
                 <summary>Account activity</summary>
-                ${renderAdminAccountSummary(selectedUser)}
+                ${renderAdminAccountSummary(context.canViewPresence ? selectedUser : { ...selectedUser, lastSignInAt: "" })}
               </details>
               ${canRemoveSelectedUser ? `
                 <div class="admin-edit-remove">
@@ -127,7 +127,7 @@ export function createAdminWorkspaceRenderer(options = {}) {
     const createRoleOptions = renderAdminRoleOptions(currentUser, getDraftValue("role", context.createRole));
     const createStatusValue = getDraftValue("status", "active");
     const createStatusOptions = ["active", "paused"]
-      .map((status) => `<option value="${escapeHtml(status)}" ${status === createStatusValue ? "selected" : ""}>${escapeHtml(status === "active" ? "Active" : "Paused")}</option>`)
+      .map((status) => `<option value="${escapeHtml(status)}" ${status === createStatusValue ? "selected" : ""}>${escapeHtml(status === "active" ? "Enabled" : "Paused")}</option>`)
       .join("");
     return `
       <div class="admin-user-editor-overlay" data-admin-create-user-overlay role="dialog" aria-modal="true" aria-label="Create user">
@@ -219,6 +219,14 @@ export function createAdminWorkspaceRenderer(options = {}) {
                 <h2>Staff accounts <span class="admin-directory-count" data-admin-user-count>${users.length}</span></h2>
                 <input type="search" data-admin-user-search-input aria-label="Search users" placeholder="Search name, email or username" value="${escapeHtml(adminSearchQuery)}" />
               </div>
+              ${currentUserIsPlatformAdmin && context.canViewPresence ? `
+                <div class="staff-presence-bar" data-presence-bar>
+                  <div role="group" aria-label="Staff activity">
+                    <button type="button" data-presence-filter="all" aria-pressed="true">All staff <span>${users.length}</span></button>
+                    <button type="button" data-presence-filter="active" title="Staff active in a focused view within the last 2 minutes" aria-pressed="false" disabled>Active now <span>—</span></button>
+                  </div>
+                  <span data-presence-as-of role="status">Checking activity…</span>
+                </div>` : ""}
               <div class="admin-user-list">${renderAdminGroupedUsers(users, currentUser, structure)}</div>
               <p class="admin-directory-empty" data-admin-user-empty role="status" hidden>No users match your search.</p>
             </div>

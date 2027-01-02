@@ -87,7 +87,9 @@ test("Admin user renderer owns account, audit, mini stack, rows, and grouped use
   expect(groupedMarkup).toContain("Football Science Live");
   expect(groupedMarkup).toContain("First Team");
   expect(groupedMarkup).toContain("Unassigned users");
-  expect(groupedMarkup).toContain('data-admin-user-search="Mak Lind mak@example.com Coach Active First Team');
+  expect(groupedMarkup).toContain('data-admin-user-search="Mak Lind mak@example.com Coach Enabled First Team');
+  expect(groupedMarkup).toContain('data-status="active">Enabled</span>');
+  expect(groupedMarkup).not.toContain('data-status="active">Active</span>');
   expect(groupedMarkup).not.toContain("data-admin-remove-user");
   expect(groupedMarkup).not.toContain("data-admin-generate-password");
   expect(groupedMarkup).not.toContain("data-admin-send-credentials");

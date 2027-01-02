@@ -50,17 +50,14 @@ function ribbon(ctx, rows) {
   const metric = (symbol, name, count, act, key = "") => button(
     `<span class="n-symbol">${icon(symbol)}</span><b>${count}</b><small>${name}</small>${icon("right")}`,
     act, key, "n-metric" + (count ? "" : " is-clear"), `aria-label="${name} · ${count}"`);
-  const first = days[0].slice(0, 4), last = days.at(-1).slice(0, 4);
-  const period = weekName(ctx.date) + " · " + (first === last ? first : first + "/" + last.slice(2));
   const pending = days.filter(iso => changed(ctx.data, iso, ctx.schedule)).length;
   const missing = days.filter(iso => !hasMeals(ctx.data.d[iso]) && ctx.schedule(iso)?.activity && ctx.schedule(iso)?.extra !== 8);
   const summary = pending ? `<span class="n-pending">${pending} ${pending === 1 ? "day" : "days"} with unshared changes</span>` :
     focusInfo(ctx.data, ctx.date).edited ? "Weekly focus · Draft" :
     missing.length ? missing.length + (missing.length === 1 ? " scheduled day without meals" : " scheduled days without meals") :
-    published ? period : "No club meals planned this week";
-  const scope = ctx.format === "month" ? `<small>Week of</small><b>${period}</b>` : summary;
-  return `<div class="n-metrics" role="group" aria-label="Week of ${shortDate(days[0])}">
-    <div class="n-scope">${scope}</div>
+    published ? "" : "No club meals planned this week";
+  return `<div class="n-metrics" role="group" aria-label="Weekly summary starting ${shortDate(days[0])}">
+    ${ctx.format !== "month" && summary ? `<div class="n-scope">${summary}</div>` : ""}
     ${metric("done", published === 1 ? "Day shared" : "Days shared", published, "weekShare", "all")}
     ${metric("orders", "To order", todo, "catering", "todo")}
     ${metric("reload", "Needs review", rows.length, "checks")}

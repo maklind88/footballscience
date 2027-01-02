@@ -296,6 +296,17 @@ test("Nutrition staff calendar separates ordering and sharing, reviews edits and
 });
 
 async function inspectCalendar(page, pane, width, mode) {
+  const metrics = pane.locator(".n-metrics");
+  await expect(metrics.locator(".n-scope")).toHaveCount(0);
+  await expect(metrics.getByRole("button")).toHaveCount(3);
+  await expect(pane.locator(".headbar .period")).toBeVisible();
+  const boxes = await metrics.getByRole("button").evaluateAll(buttons => buttons.map(b => {
+    const { top, right } = b.getBoundingClientRect();
+    return { top, right };
+  }));
+  const bar = await metrics.boundingBox();
+  expect(boxes[2].right).toBeCloseTo(bar.x + bar.width, 0);
+  expect(Math.abs(boxes[0].top - boxes[2].top)).toBeLessThan(1);
   const heading = page.locator("#nutritionWorkspace .workspace-top-card h1");
   await expect(heading).toBeVisible();
   await expect(heading).toHaveText("Nutrition");

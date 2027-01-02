@@ -9,10 +9,11 @@
 #fs-nutrition-suite .n-metrics .n-scope {
   display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 0 3px; font-size: 13px; color: var(--sub);
 }
-#fs-nutrition-suite .n-scope svg { color: var(--fs-success); }
+@container (width > 790px) {
+  #fs-nutrition-suite .n-metrics .n-metric:first-child { grid-column: 2; }
+}
 #fs-nutrition-suite .n-scope .n-pending { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
 #fs-nutrition-suite .n-scope .n-pending::before { content: ""; border-radius: 50%; width: 7px; height: 7px; background: var(--amber); }
-#fs-nutrition-suite .n-metrics .n-scope b { font-weight: 620; }
 #fs-nutrition-suite .n-metrics .n-metric, #fs-nutrition-suite .n-queue .n-thread {
   display: flex; align-items: center; gap: 12px; color: var(--ink); background: transparent;
   border-radius: 0; border: none; width: 100%; text-align: left; padding: 12px var(--space);

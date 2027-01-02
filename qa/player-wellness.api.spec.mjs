@@ -11,6 +11,8 @@ const playerId = "current-player";
 const date = "2026-11-30";
 const inputs = { sleepQuality: 4, fatigue: 3, soreness: 2, stress: 5 };
 const submittedAt = "2026-12-01T02:45:00Z";
+const editWindow = { serverNow: "2026-12-01T02:45:00.000Z", editUntil: "2026-12-01T03:15:00.000Z" };
+const edit = { action: "editRatings", date, expectedRevision: submittedAt, ...inputs };
 const binding = { actor, playerId };
 const noPain = { version: 1, mapVersion: "athlete-v1", mode: "none", sensations: [] };
 const sensation = {
@@ -34,7 +36,7 @@ async function request(method, options = {}) {
   };
   const handler = (options.phone ? phone.createPhoneHandler : wellness.createWellnessHandler)({
     config: () => options.config !== false,
-    now: () => new Date(submittedAt),
+    now: () => new Date(options.now ?? submittedAt),
     bind: async (auth) => {
       expect(auth).toBe("Bearer fixture");
       return options.binding ?? binding;
@@ -66,13 +68,96 @@ test("Wellness reads and saves only the bound active player and projects no priv
     body: { date, ...inputs }, rpc: () => ({ date, entry: { ...inputs, submittedAt, answeredBy: actor.id }, teamId: "private" }),
   });
   expect(saved.status).toBe(200);
-  expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt } });
+  expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt, ...editWindow } });
   expect(saved.calls).toEqual([{
     name: "access_player_daily_wellness_with_sleep", fields: {
       p_user_id: actor.id, p_player_id: playerId, p_expected_day: date,
       p_sleep_quality: 4, p_fatigue: 3, p_soreness: 2, p_stress: 5,
     },
   }]);
+});
+
+test("rating edits return a full receipt, keeping the initial deadline and exact revision for subsequent changes", async () => {
+  const original = "2026-12-01T02:45:00.04415+00:00";
+  const revised = "2026-12-01T02:50:00.123456+00:00";
+  const now = "2026-12-01T02:50:01.000Z";
+  const history = [{ date: "2026-11-29", bodyReport: noPain }];
+  const entry = { ...inputs, fatigue: 4, submittedAt: original, editedAt: revised, wellnessScore: 3.75,
+    sleepMinutes: 450, sleepSource: "oura_csv", bodyReport: reported };
+  const rpc = () => ({ date, entry: { ...entry, changedBy: "private", previousRatings: inputs }, history });
+  const saved = await request("POST", { enabled: true, now, rpc, body: { ...edit, fatigue: 4, expectedRevision: original } });
+  expect(saved.status).toBe(200);
+  expect(saved.body).toEqual({ ok: true, date, bodyReportEnabled: true, history,
+    entry: { ...entry, serverNow: now, editUntil: "2026-12-01T03:15:00.044Z" } });
+  expect(saved.calls).toEqual([{ name: "edit_player_daily_wellness_ratings", fields: {
+    p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_expected_revision: original,
+    p_sleep_quality: 4, p_fatigue: 4, p_soreness: 2, p_stress: 5, p_body_enabled: true,
+  } }]);
+  const read = await request("GET", { enabled: true, now, rpc });
+  expect(read.body).toEqual(saved.body);
+  const again = await request("POST", {
+    body: { ...edit, expectedRevision: read.body.entry.editedAt }, now: "2026-12-01T03:00:00.000Z",
+    rpc: () => ({ date, entry: { ...inputs, submittedAt: original, editedAt: "2026-12-01T03:00:00Z", wellnessScore: 3.5 } }),
+  });
+  expect(again.calls[0].fields).toMatchObject({ p_expected_revision: revised, p_body_enabled: false });
+  expect(again.body.entry.editUntil).toBe(saved.body.entry.editUntil);
+});
+
+test("only the original 30 minutes on the same team day can advertise rating edits", async () => {
+  const rpc = () => ({ date, entry: { ...inputs, submittedAt, wellnessScore: 3.5 } });
+  const lastMoment = "2026-12-01T03:14:59.999Z";
+  expect((await request("GET", { now: lastMoment, rpc })).body.entry)
+    .toEqual({ ...rpc().entry, ...editWindow, serverNow: lastMoment });
+  for (const now of ["2026-12-01T02:44:59.999Z", editWindow.editUntil, "2026-12-01T04:00:00.000Z"]) {
+    expect((await request("GET", { now, rpc })).body.entry).toEqual(rpc().entry);
+  }
+  for (const [day, start, midnight] of [
+    [date, "2026-12-01T04:45:30.000Z", "2026-12-01T05:00:00.000Z"],
+    ["2026-06-30", "2026-07-01T03:50:35.000Z", "2026-07-01T04:00:00.000Z"],
+  ]) {
+    const late = () => ({ date: day, entry: { ...inputs, submittedAt: start } });
+    expect((await request("GET", { now: start, rpc: late })).body.entry.editUntil).toBe(midnight);
+    expect((await request("GET", { now: midnight, rpc: late })).body.entry).toEqual(late().entry);
+  }
+});
+
+test("rating edits require an explicit action, valid day and a precise revision", async () => {
+  for (const extra of [{ action: "update" }, { action: undefined }, { date: "2026-02-30" },
+    { expectedRevision: undefined }, { expectedRevision: null }, { expectedRevision: date },
+    { expectedRevision: "2026-02-30T20:10:00Z" }, { expectedRevision: "2026-12-01T24:00:00Z" },
+    { expectedRevision: "2026-12-01T02:45:00.1234567Z" }, { expectedRevision: "2026-12-01T02:45:00" },
+    { expectedRevision: [submittedAt] }]) {
+    expect(await request("POST", { body: { ...edit, ...extra } })).toMatchObject({ status: 400, calls: [] });
+  }
+});
+
+test("rating edits reject other fields, malformed answers and unbound players before storage", async () => {
+  for (const extra of [{ sleepQuality: 0 }, { fatigue: 6 }, { stress: undefined },
+    { soreness: "1" }, { fatigue: 3.5 }, { sleepMinutes: 450 }, { sleepSource: "oura_csv" },
+    { painAreas: ["left-knee"] }, { bodyReport: reported }, { playerId: "other" }, { teamId: "other" },
+    { editedAt: submittedAt }, { submittedAt }, { wellnessScore: 3.5 }, { ...editWindow }]) {
+    expect(await request("POST", { body: { ...edit, ...extra }, enabled: true })).toMatchObject({ status: 400, calls: [] });
+  }
+  for (const options of [{ binding: { ...binding, demo: true } }, { binding: { status: 403 } }, { roster: [] }]) {
+    expect(await request("POST", { body: edit, ...options })).toMatchObject({ status: 403, calls: [] });
+  }
+});
+
+test("rating edits report conflicts and reject unconfirmed ratings or scores", async () => {
+  const send = result => request("POST", { body: edit, rpc: () => result });
+  for (const [state, reason] of [["edit-expired", /30-minute/], ["edit-conflict", /Refresh/],
+    ["day-changed", /new day/], ["checkin-required", /before editing/]]) {
+    expect(await send({ state })).toMatchObject({ status: 409, body: { ok: false, reason: expect.stringMatching(reason) } });
+  }
+  expect((await send({ state: "unavailable" })).status).toBe(403);
+  expect((await send({ state: "invalid" })).status).toBe(400);
+  const entry = { ...inputs, submittedAt, wellnessScore: 3.5 };
+  expect((await send({ date, entry })).status).toBe(200);
+  for (const result of [{ date, entry: null }, { date: "2026-11-29", entry },
+    { date, entry: { ...entry, stress: 4, fatigue: 4 } }, { date, entry: { ...entry, wellnessScore: 4 } },
+    { date, entry: { ...inputs, submittedAt } }]) {
+    expect(await send(result)).toMatchObject({ status: 503, body: { ok: false } });
+  }
 });
 
 test("body reports require explicit eligibility, preserve legacy calls, and return only the normalized receipt", async () => {
@@ -90,7 +175,7 @@ test("body reports require explicit eligibility, preserve legacy calls, and retu
   const saved = await request("POST", { enabled: true, rpc: () => result, body: {
     ...body, bodyReport: { ...reported, sensations: [{ ...sensation, triggers: ["walking", "deceleration"], note: " Self \n report " }] },
   } });
-  expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt, bodyReport: reported }, history,
+  expect(saved.body).toEqual({ ok: true, date, entry: { ...inputs, submittedAt, ...editWindow, bodyReport: reported }, history,
     bodyReportEnabled: true });
   expect(saved.calls).toEqual([{ name: "access_player_daily_wellness_with_sleep", fields: {
     p_body_enabled: true,
@@ -171,7 +256,7 @@ test("Wellness accepts named regions in a new check-in or as a separate same-day
   const supplemented = await request("POST", { body: { date, painAreas }, rpc: () => ({ date, entry }) });
   expect(supplemented).toEqual({
     status: 200,
-    body: { ok: true, date, entry: { ...entry, painAreas: normalized } },
+    body: { ok: true, date, entry: { ...entry, ...editWindow, painAreas: normalized } },
     calls: [{
       name: "access_player_daily_wellness_with_sleep",
       fields: { p_user_id: actor.id, p_player_id: playerId, p_expected_day: date, p_pain_areas: normalized },
@@ -255,7 +340,7 @@ test("optional sleep is bound to the four ratings and returns only the player's 
     });
     expect(result.status).toBe(200);
     expect(result.calls[0].fields).toMatchObject({ p_body_enabled: true, p_sleep_minutes: sleepMinutes });
-    expect(result.body.entry).toEqual(entry);
+    expect(result.body.entry).toEqual({ ...entry, ...editWindow });
   }
   for (const sleepMinutes of [-1, 1441, "450", 1.5, null, false]) {
     expect(await request("POST", { body: { date, ...inputs, sleepMinutes } })).toMatchObject({ status: 400, calls: [] });
@@ -296,7 +381,7 @@ test("Connected Devices only accepts explicitly player-reported sleep on a full 
     const entry = { ...inputs, sleepMinutes: 462, sleepSource, submittedAt };
     const sent = await request("POST", { body, rpc: () => ({ date, entry: { ...entry, rawFile: "never" } }) });
     expect(sent.status).toBe(200);
-    expect(sent.body.entry).toEqual(entry);
+    expect(sent.body.entry).toEqual({ ...entry, ...editWindow });
     expect(sent.calls).toEqual([{ name: "submit_player_device_wellness", fields: expect.objectContaining({
       p_user_id: actor.id, p_player_id: playerId, p_sleep_minutes: 462, p_sleep_source: sleepSource,
     }) }]);

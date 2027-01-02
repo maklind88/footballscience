@@ -154,7 +154,8 @@ function checkinSummary({ reviewCheckins: data, date, today, escape, checkinsEna
       <span>${responses.status}</span></p>` : ""}
     ${changes.length ? `<details><summary>Personal wellness changes · ${changes.length}</summary>
       <small>FS Player · current vs own season average</small>
-      ${changes.map(({player,summary})=>action("player-checkins",escape(player.id),escape(player.name)+" · "+summary.score+" / 5 · "+summary.comparison+" ›")).join(" ")}
+      ${changes.map(({ player, summary }) => action("player-checkins", escape(player.id),
+        `${escape(player.name)} · ${summary.score} / 5 · ${summary.comparison}${summary.edited ? " · Edited" : ""} ›`)).join(" ")}
     </details>`:""}
     <details><summary>Response details</summary>
       ${answers.size ? `<small>${reports.size} from FS Player · imported scores stay on their own scale</small>` : ""}

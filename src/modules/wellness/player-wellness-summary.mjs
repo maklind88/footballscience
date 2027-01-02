@@ -13,12 +13,12 @@ export function playerWellnessSummary(row) {
   const { wellnessScore, seasonAverage, seasonCount } = row;
   const sleep = formatSleep(row.sleepMinutes);
   const score = validRating(wellnessScore) ? rating.format(wellnessScore) : "";
-  const summary = { sleep, score, average: "", comparison: "" };
+  const summary = { sleep, score, average: "", comparison: "", edited: Boolean(row.editedAt) };
   if (!score || !validRating(seasonAverage) || !Number.isSafeInteger(seasonCount) || seasonCount <= 0) return summary;
   const difference = Math.round(wellnessScore * 100) - Math.round(seasonAverage * 100);
   const delta = difference === 0 ? "Level" : (difference > 0 ? "+" : "−") + rating.format(Math.abs(difference) / 100);
   return {
-    sleep, score, average: rating.format(seasonAverage),
+    ...summary, average: rating.format(seasonAverage),
     comparison: `${delta} · ${seasonCount} prior ${seasonCount === 1 ? "day" : "days"}`,
   };
 }

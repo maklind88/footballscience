@@ -339,18 +339,40 @@ test("the expiring practice account can answer its fixture without accessing liv
 test("only the authorized Performance detail loads individual sleep and season summaries", async () => {
   const row = { playerId: players[0].id, date: session.date, source: "player", score: null,
     sleepQuality: "3 / 5", fatigue: "5 / 5", stress: "4 / 5", soreness: "3 / 5" };
-  const summary = { sleepMinutes: 465, sleepSource: "oura_csv", wellnessScore: 3.75, seasonAverage: 3.68, seasonCount: 44 };
+  const summary = { sleepMinutes: 465, sleepSource: "oura_csv", wellnessScore: 3.75, seasonAverage: 3.68, seasonCount: 44,
+    editedAt: "2026-11-24T13:36:15.123456+00:00" };
   const result = await staffContracts.handleStaffCheckins({ scope, week, sources, includeWellnessSummary: true }, {
     now, rpc: async name => {
       expect(name).toBe("read_performance_player_checkins_with_sleep");
       return { rpe: [], linkedPlayerIds: [], wellness: [
         { ...row, ...summary, history: ["private"], bodyReport: {}, notes: "private" },
-        { ...row, date: future.date, sleepSource: "oura_manual", sleepMinutes: -1, wellnessScore: 4.01, seasonAverage: 7, seasonCount: 2 },
+        { ...row, date: future.date, sleepSource: "oura_manual", sleepMinutes: -1, wellnessScore: 4.01, seasonAverage: 7, seasonCount: 2, editedAt: "private" },
         { ...row, ...summary, playerId: "outside-roster" },
       ] };
     },
   });
   expect(result.payload.wellness).toEqual([{ ...row, ...summary }, { ...row, date: future.date }]);
+});
+
+test("Performance marks only the corrected player score even without a season average", async () => {
+  const { renderPerformanceCheckins } = await import("../src/modules/performance/performance-checkins.mjs");
+  const { profileReports } = await import("../src/modules/performance/performance-profile-reports.mjs");
+  const date = session.date;
+  const editedAt = date + "T12:02:04Z";
+  const row = { playerId: players[0].id, date, source: "player", score: null, wellnessScore: 4, editedAt,
+    sleepQuality: "4 / 5", fatigue: "3 / 5", stress: "4 / 5", soreness: "5 / 5" };
+  const rpc = async () => ({ rpe: [], linkedPlayerIds: [], wellness: [
+    { ...row, history: [{ wellnessScore: 3.75 }], originalAnswers: { stress: "3 / 5" } },
+    { playerId: players[1].id, date, score: 83, editedAt },
+  ] });
+  const result = await staffContracts.handleStaffCheckins({ scope, week, sources, includeWellnessSummary: true }, { now, rpc });
+  expect(result.payload.wellness).toEqual([row, { playerId: players[1].id, date, score: 83 }]);
+  const view = { ...result.payload, phase: "ready", date };
+  const team = renderPerformanceCheckins(view, String);
+  expect(team).toContain("<strong>4 / 5</strong><small>Edited</small>");
+  expect(team.match(/Edited/g)).toHaveLength(1);
+  const reviewCheckins = { ...view, playerId: row.playerId };
+  expect(profileReports({ reviewCheckins, date, escape: String }, players[0], () => "")).toContain("FS Player · Edited");
 });
 
 test("separate phone sleep remains scoped and never counts as a response", async () => {

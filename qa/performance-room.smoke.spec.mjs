@@ -1472,6 +1472,17 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await expect(records.getByText("Oura · player entry")).toBeVisible();
   await expect(records.getByRole("columnheader", { name: /100/ })).toHaveCount(0);
   expect(requests.at(-1)).toBe("qa-player-b");
+  await expect(records.getByText("Edited", { exact: true })).toHaveCount(0);
+  Object.assign(wellness.find(entry => entry.playerId === "qa-player-b"), {
+    stress: "5 / 5", wellnessScore: 3.5, editedAt: day + "T13:26:07Z",
+  });
+  await room.getByRole("button", { name: "Refresh responses" }).click();
+  await expect(records.getByText("Edited", { exact: true })).toBeVisible();
+  await expect(records.getByText("3.5 / 5", { exact: true })).toBeVisible();
+  await expect(records.getByText("2.75 / 5", { exact: true })).toHaveCount(0);
+  await expect(records.getByText("+0.25 · 12 prior days")).toBeVisible();
+  await expect(records.getByRole("row")).toHaveCount(2);
+  await expect(reportedAreas.getByRole("listitem")).toHaveText(["Left knee", "Right calf"]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(reportedAreas).toBeVisible();
   expect(await room.evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(1);
@@ -1484,6 +1495,9 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await expect(room.getByText("Linked to this Squad profile")).toBeVisible();
   await expect(reportedAreas).toHaveCount(0);
   expect(requests.at(-1)).toBe("qa-player-a");
+  await room.getByRole("button", { name: "Overview", exact: true }).click();
+  await room.getByText(/Personal wellness changes/).click();
+  await expect(room.getByRole("button", { name: /Blair Example · 3.5 \/ 5.*Edited/ })).toBeVisible();
 });
 
 test("a signed-in player on mobile sees their own records and submits a 1-10 RPE", async ({ page }, testInfo) => {

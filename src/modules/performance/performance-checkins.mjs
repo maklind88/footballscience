@@ -143,7 +143,7 @@ function renderWellnessResults(row, hasPlayerResponses, hasImports, escape) {
     : "—";
   const origin = player?.sleep && sleepOrigin(row);
   const duration = player ? player.sleep || "—" : text(row.sleepDuration, escape);
-  return `${hasPlayerResponses ? `<td>${score}</td><td>${average}</td>` : ""}
+  return `${hasPlayerResponses ? `<td>${score}${player?.edited ? "<small>Edited</small>" : ""}</td><td>${average}</td>` : ""}
     ${hasImports ? `<td>${player ? "—" : text(row.score, escape)}</td>` : ""}
     <td>${duration}${origin ? `<small>${origin}</small>` : ""}</td>`;
 }

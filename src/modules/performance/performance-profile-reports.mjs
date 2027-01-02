@@ -21,7 +21,8 @@ function wellnessReading(rows, escape) {
   const sleep = summary?.sleep || (!reports.length && imported.length === 1 && imported[0].sleepDuration);
   if (sleep) attributes.unshift(`<div><dt>Sleep</dt><dd>${escape(String(sleep))}</dd></div>`);
   const warning = reports.length > 1 || imported.length > 1 ? "Check duplicates" : "";
-  const detail = warning || (summary ? "FS Player" + (summary.average ? " · Season " + summary.average : "")
+  const detail = warning || (summary
+    ? `FS Player${summary.edited ? " · Edited" : ""}${summary.average ? " · Season " + summary.average : ""}`
     : score !== null ? "Imported" : "No report");
   if (reports.length && score !== null) attributes.push(`<div><dt>Imported</dt><dd>${score} / 100</dd></div>`);
   return {

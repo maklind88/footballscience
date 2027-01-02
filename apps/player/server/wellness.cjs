@@ -7,18 +7,22 @@ const { normalizeWellnessBodyReport, isWellnessDay, projectWellnessBodyHistory, 
   require("../../../api/_lib/wellness-body-report.cjs");
 const { authorizationHeader, playerDay, playerRoute, readBoundPlayer, rejectPlayer } = require("./player-access.cjs");
 
-const { validSleepMinutes, validSleepSource, projectPlayerScore } = require("../../../api/_lib/wellness-player-score.cjs");
+const { validSleepMinutes, validSleepSource, validWellnessRevision, projectPlayerScore } = require("../../../api/_lib/wellness-player-score.cjs");
 
 const fields = {
   sleepQuality: "p_sleep_quality", fatigue: "p_fatigue", soreness: "p_soreness", stress: "p_stress",
 };
 const metrics = Object.keys(fields);
 const submissionFields = new Set(["date", "sleepMinutes", "sleepSource", "painAreas", "bodyReport", ...metrics]);
+const editFields = new Set(["action", "date", "expectedRevision", ...metrics]);
 const isRating = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 const invalid = "Choose a rating from 1 to 5 for each question and any pain areas from the body map.";
 
 function submission(body) {
-  if (!body || !isWellnessDay(body.date) || Object.keys(body).some((field) => !submissionFields.has(field))) return null;
+  const editing = body?.action === "editRatings";
+  const allowed = editing ? editFields : submissionFields;
+  if (!body || !isWellnessDay(body.date) || Object.keys(body).some((field) => !allowed.has(field))) return null;
+  if (editing && !validWellnessRevision(body.expectedRevision)) return null;
   const hasPainAreas = Object.hasOwn(body, "painAreas");
   const painAreas = hasPainAreas ? normalizePainAreas(body.painAreas) : null;
   const hasBodyReport = Object.hasOwn(body, "bodyReport");
@@ -29,6 +33,8 @@ function submission(body) {
   const hasSource = Object.hasOwn(body, "sleepSource");
   if (hasSource && (!hasSleep || !validSleepSource(body.sleepSource))) return null;
   const answers = { p_expected_day: body.date,
+    // Preserve the original PostgreSQL precision for optimistic concurrency.
+    ...(editing ? { p_expected_revision: body.expectedRevision } : {}),
     ...(hasSource ? { p_sleep_source: body.sleepSource } : {}),
     ...(hasSleep ? { p_sleep_minutes: body.sleepMinutes } : {}),
     ...(painAreas ? { p_pain_areas: painAreas } : {}),
@@ -37,6 +43,15 @@ function submission(body) {
   if (!hasSleep && (painAreas || bodyReport) && !metrics.some((metric) => Object.hasOwn(body, metric))) return answers;
   if (!metrics.every((metric) => isRating(body[metric]))) return null;
   return { ...answers, ...Object.fromEntries(metrics.map((metric) => [fields[metric], body[metric]])) };
+}
+
+function editWindow(entry, date, now) {
+  const submitted = Date.parse(entry.submittedAt);
+  const until = new Date(submitted + 30 * 60_000);
+  if (now < submitted || now >= until || playerDay(submitted) !== date || playerDay(now) !== date) return {};
+  // The daily endpoint rolls over at Eastern midnight (a whole UTC hour in EST and EDT).
+  if (playerDay(until) !== date) until.setUTCMinutes(0, 0, 0);
+  return { editUntil: until.toISOString(), serverNow: now.toISOString() };
 }
 
 function projectEntry(entry) {
@@ -91,13 +106,18 @@ function createWellnessHandler({
       return fail(403, "Wellness is available to players on the active team roster.");
     }
 
-    const operation = answers.p_sleep_source ? "submit_player_device_wellness" : "access_player_daily_wellness_with_sleep";
+    const editing = answers.p_expected_revision !== undefined;
+    const operation = editing ? "edit_player_daily_wellness_ratings" :
+      answers.p_sleep_source ? "submit_player_device_wellness" : "access_player_daily_wellness_with_sleep";
     const result = await rpc(operation, {
-      ...(enabled ? { p_body_enabled: true } : {}),
+      ...(enabled || editing ? { p_body_enabled: enabled } : {}),
       p_user_id: actor.id, p_player_id: playerId, ...answers,
     });
     if (result?.state === "unavailable") return rejectPlayer(res);
     if (result?.state === "day-changed") return fail(409, "A new day has started. Open today's check-in.");
+    if (result?.state === "edit-expired") return fail(409, "The 30-minute window to edit this check-in has closed.");
+    if (result?.state === "edit-conflict") return fail(409, "Your ratings have changed. Refresh Wellness before editing again.");
+    if (editing && result?.state === "checkin-required") return fail(409, "Submit today's check-in before editing your ratings.");
     if (result?.state === "answered") return fail(409, "Today's Wellness check-in has already been submitted.");
     if (result?.state === "checkin-required") return fail(409, answers.p_body_report
       ? "Send today's Wellness check-in before adding a body report."
@@ -110,6 +130,10 @@ function createWellnessHandler({
       throw new Error("Invalid daily Wellness response.");
     }
     const entry = projectEntry(result.entry);
+    if (editing && (!metrics.every((metric) => entry[metric] === answers[fields[metric]]) ||
+        entry.wellnessScore !== metrics.reduce((sum, metric) => sum + entry[metric], 0) / metrics.length)) {
+      throw new Error("Wellness ratings not confirmed.");
+    }
     if (answers.p_sleep_minutes !== undefined && entry?.sleepMinutes !== answers.p_sleep_minutes) {
       throw new Error("Sleep duration not confirmed.");
     }
@@ -131,6 +155,7 @@ function createWellnessHandler({
         if (Object.keys(context).length) response.bodyReportContext = context;
       } catch { /* An unavailable prompts configuration must not hide a saved report. */ }
     }
+    if (entry) Object.assign(entry, editWindow(entry, result.date, now()));
     return sendJson(res, 200, response);
   }, { config });
 }

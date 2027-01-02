@@ -1,3 +1,8 @@
+// Exercise notes use line breaks to separate practice instructions. Match the API's normalizeNote.
+export function normalizeExerciseNote(value, limit = 1200) {
+  return String(value ?? "").replace(/\r\n/g, "\n").trim().slice(0, limit);
+}
+
 export function normalizeText(value = "", maxLength = 240) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }

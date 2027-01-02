@@ -2,7 +2,8 @@ import { escapeHtml } from "./idp-view-helpers.mjs";
 import { createSessionPlannerVisualRenderer } from "../session-planner/session-planner-visual-renderer.mjs";
 import { renderIdpBoardEquipmentIcon } from "./idp-board-equipment.mjs";
 import { renderIdpPlayerSharingButton } from "./idp-player-sharing.mjs";
-import { renderFocusSelect } from "./idp-focus-controls.mjs";
+import { readPractice } from "./idp-practice-notes.mjs";
+import { practiceDetails, practiceFacts, renderExerciseEditor } from "./idp-exercise-details.mjs";
 import {
   buildIdpPlayerBoardBlock,
   IDP_PLAYER_BOARD_NEW_EXERCISE_ID,
@@ -96,9 +97,15 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare =
     ? uiState.idpPlayerBoardSelectedInterventionId === id
     : block.interventionId === id;
   const editing = selected && canEdit && uiState.idpPlayerBoardEditingInterventionId === id;
-  const title = draft ? "Draft exercise" : normalizeText(item.title, `Exercise ${index + 1}`);
-  const objective = draft ? "Unsaved individual board" : normalizeText(item.objective || item.coachingCue, "Individual intervention");
-  const frameCount = Array.isArray(item.boardState?.tacticalFrames) ? item.boardState.tacticalFrames.length : 1;
+  const practice = readPractice(item.objective, uiState.findOriginalPractice);
+  if (editing) return `<article class="idp-exercise-entry is-active is-editing">
+    ${renderExerciseEditor(block, detail, practice, uiState.idpExerciseEdit)}
+  </article>`;
+  const title = draft && !practice ? "Draft exercise" : normalizeText(item.title, `Exercise ${index + 1}`);
+  const objective = practice ? practice.objective : draft ? "Unsaved individual board" : normalizeText(item.objective || item.coachingCue, "Individual intervention");
+  const frameCount = item.boardState?.tacticalFrames?.length || 1;
+  const status = draft ? (practice ? "Draft exercise" : "") :
+    frameCount > 1 ? `${frameCount} frames` : practice ? "" : "1 frame";
   const shareButton = canShare && !draft
     ? renderIdpPlayerSharingButton("exercise", { id, status: item.status || "active" })
     : "";
@@ -107,8 +114,9 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare =
       <div class="idp-exercise-entry-head">
         <button type="button" aria-pressed="${selected}" data-idp-board-select="${escapeHtml(id)}">
           <span>${escapeHtml(title)}</span>
-          <small>${escapeHtml(objective)}</small>
-          ${draft ? "" : `<em>${frameCount} frame${frameCount === 1 ? "" : "s"}</em>`}
+          ${objective ? `<small class="idp-practice-objective">${escapeHtml(objective.length > 110 ? objective.slice(0, 107) + "…" : objective)}</small>` : ""}
+          ${practiceFacts(practice)}
+          ${status ? `<em>${escapeHtml(status)}</em>` : ""}
         </button>
         ${canEdit || shareButton ? `<div class="idp-exercise-entry-actions">
           ${shareButton}
@@ -120,12 +128,7 @@ function renderExerciseEntry(item, block, canEdit, uiState, detail, { canShare =
           </button>` : ""}
         </div>` : ""}
       </div>
-      ${editing ? `<section class="idp-exercise-link-details" aria-label="Edit exercise">
-        <label><span>Exercise name</span><input data-idp-board-title maxlength="180" value="${escapeHtml(block.title)}"></label>
-        <label><span>Objective</span><textarea data-idp-board-objective maxlength="1200">${escapeHtml(block.objective)}</textarea></label>
-        ${renderFocusSelect(detail, block.focusId, { attribute: "data-idp-board-focus" })}
-        <button type="button" data-idp-board-save>Save exercise</button>
-      </section>` : ""}
+      ${selected ? practiceDetails(item, practice) : ""}
     </article>
   `;
 }
@@ -251,8 +254,9 @@ function renderIdpTacticalboardOverlay(renderer, block = {}, canEdit = false, pl
   return withActions;
 }
 
-export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, { canShare = false, renderTrainingBoard } = {}) {
+export function renderIdpPlayerBoardPage(detail = {}, canEdit = false, ui = {}, { canShare = false, renderTrainingBoard, findOriginalPractice } = {}) {
   const uiState = getIdpPlayerBoardUiState(ui);
+  uiState.findOriginalPractice = findOriginalPractice;
   const interventions = listIdpPlayerBoardInterventions(detail);
   const block = buildIdpPlayerBoardBlock(detail, {
     selectedInterventionId: uiState.idpPlayerBoardSelectedInterventionId,

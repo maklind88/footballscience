@@ -2,6 +2,7 @@ import {
   createSessionPlannerTacticalHelpers,
 } from "../session-planner/session-planner-tactical-helpers.mjs";
 import { trainingArea } from "../tactical-board/training-area.mjs";
+import { normalizeExerciseNote } from "./domain/idp-model-values.mjs";
 
 export const idpPlayerBoardPitchModeOptions = Object.freeze([
   { key: "full", label: "Full pitch", dimensions: { x: 65, y: 105 }, landscape: false },
@@ -262,8 +263,8 @@ export function buildIdpPlayerBoardBlock(detail = {}, options = {}) {
     playerId: profile.playerId || "",
     focusId: intervention?.focusId || "",
     title: normalizeText(intervention?.title, fallbackTitle),
-    objective: normalizeText(intervention?.objective, ""),
-    coachingCue: normalizeText(intervention?.coachingCue, ""),
+    objective: normalizeExerciseNote(intervention?.objective),
+    coachingCue: normalizeExerciseNote(intervention?.coachingCue, 800),
     successCriteria: Array.isArray(intervention?.successCriteria) ? intervention.successCriteria : [],
     status: intervention?.status || "active",
     ...(boardState.trainingArea && { trainingArea: boardState.trainingArea }),
@@ -320,8 +321,8 @@ export function blockToInterventionPatch(block = {}) {
     playerId: block.playerId || "",
     focusId: block.focusId || "",
     title: normalizeText(block.title, "Individual exercise"),
-    objective: normalizeText(block.objective, ""),
-    coachingCue: normalizeText(block.coachingCue, ""),
+    objective: normalizeExerciseNote(block.objective),
+    coachingCue: normalizeExerciseNote(block.coachingCue, 800),
     successCriteria: Array.isArray(block.successCriteria) ? block.successCriteria : [],
     pitchMode: normalizeIdpPlayerBoardPitchMode(block.tacticalPitchMode),
     boardState: createBoardStateFromBlock(block),

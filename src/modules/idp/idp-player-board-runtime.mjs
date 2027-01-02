@@ -30,6 +30,7 @@ import {
 } from "./idp-player-board-helpers.mjs";
 import { setIdpBoardToolGroup, syncIdpBoardToolbox, mountIdpBoardToolbox, handleToolTabKey } from "./idp-board-toolbox.mjs";
 import { chooseExerciseStart } from "./idp-exercise-start.mjs";
+import { exerciseEditorPatch, updateExerciseField } from "./idp-exercise-editor.mjs";
 
 export { getIdpPlayerBoardRuntimeUi, resetIdpPlayerBoardRuntimeDraft } from "./idp-board-session.mjs";
 
@@ -47,6 +48,7 @@ function setPreviewOpen(activeRuntime = {}, isOpen = false) {
 }
 
 function selectExercise(activeRuntime = {}, interventionId = "", navigation = {}) {
+  activeRuntime.idpExerciseEdit = null;
   activeRuntime.idpBoardHistory = null;
   closeTransientTacticalState(activeRuntime);
   setLocalSelectedInterventionId(activeRuntime, interventionId || "");
@@ -80,6 +82,7 @@ export function openIdpPlayerBoardExercise(activeRuntime, interventionId, naviga
 }
 
 function startNewExercise(activeRuntime, suggestion) {
+  activeRuntime.idpExerciseEdit = null;
   const { playerDetail } = activeRuntime.store.getState();
   const block = buildIdpPlayerBoardBlock(playerDetail, { intervention: suggestion, forceDraft: !suggestion });
   if (!suggestion && activeRuntime.context?.win?.matchMedia?.("(min-width: 860px)").matches) {
@@ -107,17 +110,13 @@ export function persistIdpPlayerBoardDraft(activeRuntime = {}) {
   return blockToInterventionPatch(block);
 }
 
-function updateExerciseField(activeRuntime = {}, field = "", value = "") {
-  const block = getCurrentBlock(activeRuntime);
-  if (!block || !canEdit(activeRuntime) || !["title", "objective", "focusId"].includes(field)) return;
-  const maxLength = field === "title" ? 180 : 1200;
-  block[field] = String(value ?? "").slice(0, maxLength);
-  persistBlockToDetail(activeRuntime, block);
-}
-
-function saveCurrentExercise(activeRuntime = {}) {
+function saveCurrentExercise(activeRuntime = {}, section) {
   if (activeRuntime.idpPlayerBoardSaving || !canEdit(activeRuntime)) return;
-  const payload = exerciseSavePayload(activeRuntime, persistIdpPlayerBoardDraft(activeRuntime));
+  const block = getCurrentBlock(activeRuntime);
+  const fields = section && exerciseEditorPatch(section, block, activeRuntime.idpExerciseEdit);
+  if (section && !fields) return;
+  const draft = section ? { ...blockToInterventionPatch(block), ...fields } : persistIdpPlayerBoardDraft(activeRuntime);
+  const payload = exerciseSavePayload(activeRuntime, draft);
   activeRuntime.idpPlayerBoardSaving = true;
   activeRuntime.runAction?.(async () => {
     try {
@@ -178,14 +177,10 @@ export function handleIdpPlayerBoardInput(event, activeRuntime = {}) {
     });
     return true;
   }
-  const titleField = target?.closest?.("[data-idp-board-title]");
-  if (titleField) {
-    updateExerciseField(activeRuntime, "title", titleField.value);
-    return true;
-  }
-  const objectiveField = target?.closest?.("[data-idp-board-objective]");
-  if (objectiveField) {
-    updateExerciseField(activeRuntime, "objective", objectiveField.value);
+  const title = target?.closest?.("[data-idp-board-title]");
+  const field = title || target?.closest?.("[data-idp-board-objective]") || target?.closest?.(".idp-exercise-link-details [data-edit-field]");
+  if (field) {
+    updateExerciseField(activeRuntime, field, title ? "title" : "objective");
     return true;
   }
   const controller = getController(activeRuntime);
@@ -232,7 +227,7 @@ export function handleIdpPlayerBoardChange(event, activeRuntime = {}) {
   }
   const focusField = target?.closest?.("[data-idp-board-focus]");
   if (focusField) {
-    updateExerciseField(activeRuntime, "focusId", focusField.value);
+    updateExerciseField(activeRuntime, focusField, "focusId");
     // Keep the draft and retry controls visible when the exercise leaves the filtered list.
     const ui = activeRuntime.store?.getState?.()?.ui;
     if (ui?.linkedFocusId && ui.linkedFocusId !== focusField.value) {
@@ -311,14 +306,17 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
   if (callIfClosest("[data-idp-board-exercise-search-toggle]", (button) => {
     setExerciseBankSearchOpen(activeRuntime, button.getAttribute("aria-expanded") !== "true");
   })) return true;
+  if (callIfClosest("[data-idp-board-cancel-edit]", () => {
+    activeRuntime.idpExerciseEdit = null;
+    activeRuntime.store.setState({ ui: { idpPlayerBoardEditingInterventionId: "" } });
+    getRoot(activeRuntime)?.querySelector(".idp-exercise-entry.is-active [data-idp-board-edit-details]")?.focus();
+  })) return true;
   if (callIfClosest("[data-idp-board-edit-details]", (el) => {
     if (!canEdit(activeRuntime)) return;
     const id = el.dataset.idpBoardEditDetails || "";
-    const ui = activeRuntime.store?.getState?.()?.ui || {};
-    const editingId = ui.idpPlayerBoardEditingInterventionId === id ? "" : id;
     if (getCurrentBlock(activeRuntime).interventionId !== id) selectExercise(activeRuntime, id);
-    activeRuntime.store?.setState?.({ ui: { idpPlayerBoardEditingInterventionId: editingId } });
-    getRoot(activeRuntime)?.querySelector?.(editingId ? "[data-idp-board-title]" : "[data-idp-board-select][aria-pressed='true']")?.focus?.();
+    activeRuntime.store?.setState?.({ ui: { idpPlayerBoardEditingInterventionId: id, message: "" } });
+    getRoot(activeRuntime)?.querySelector?.("[data-idp-board-title]")?.focus?.();
   })) return true;
   if (callIfClosest("[data-idp-board-select]", (el) => selectExercise(activeRuntime, el.dataset.idpBoardSelect || ""))) return true;
   if (callIfClosest("[data-idp-board-load-more]", () => {
@@ -327,7 +325,7 @@ export function handleIdpPlayerBoardClick(event, activeRuntime = {}) {
   })) return true;
   if (callIfClosest("[data-idp-board-open], [data-session-open-tacticalboard]", () => setBoardOpen(activeRuntime, true))) return true;
   if (callIfClosest("[data-session-close-tacticalboard]", () => setBoardOpen(activeRuntime, false))) return true;
-  if (callIfClosest("[data-idp-board-save]", () => saveCurrentExercise(activeRuntime))) return true;
+  if (callIfClosest("[data-idp-board-save]", el => saveCurrentExercise(activeRuntime, el.closest?.(".idp-exercise-link-details")))) return true;
   if (callIfClosest("[data-session-tactical-number]", (el) => controller.updateSessionPlannerTacticalPlayerNumber(el.dataset.sessionTacticalNumberElement, el.dataset.sessionTacticalNumber))) return true;
   if (callIfClosest("[data-session-tactical-frame]", (el) => selectFrame(activeRuntime, el.dataset.sessionTacticalFrame))) return true;
   if (callIfClosest("[data-session-add-tactical-frame]", () => addFrame(activeRuntime))) return true;

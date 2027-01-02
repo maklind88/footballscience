@@ -98,6 +98,7 @@
 }
 
 .idp-exercise-entry {
+  container-type: inline-size;
   border: 1px solid var(--idp-line, #e4e7ec);
   border-radius: 8px;
   min-width: 0;
@@ -107,6 +108,10 @@
 .idp-exercise-entry.is-active {
   border-color: #0f766e;
   box-shadow: inset 3px 0 #0f766e;
+}
+
+.idp-exercise-entry:not(.is-active):hover {
+  border-color: color-mix(in srgb, var(--idp-teal, #0f766e) 46%, var(--idp-line));
 }
 
 .idp-exercise-entry-head {
@@ -122,7 +127,69 @@
   color: var(--idp-ink, #101828);
   flex: 1;
   width: auto;
+  align-content: center;
+  row-gap: 5px;
 }
+
+.idp-exercise-entry .idp-practice-objective,
+.idp-exercise-entry .idp-practice-facts {
+  grid-column: 1 / -1;
+  color: var(--idp-muted);
+  line-height: 1.45;
+}
+
+.idp-exercise-entry .idp-practice-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+  margin-top: 4px;
+}
+
+.idp-practice-facts b,
+.idp-practice-details summary,
+.idp-exercise-link-details header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+:is(.idp-practice-facts, .idp-practice-details, .idp-exercise-link-details) svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--idp-teal, #0f766e);
+}
+
+.idp-practice-details {
+  border-top: 1px solid var(--idp-line);
+  margin-inline: 14px;
+  color: var(--idp-muted);
+  font-size: .82rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.idp-practice-details summary {
+  min-height: 36px;
+  cursor: pointer;
+  color: var(--idp-teal, #0f766e);
+  font-size: .77rem;
+  list-style: none;
+}
+
+.idp-practice-details summary::-webkit-details-marker { display: none; }
+.idp-practice-details[open] summary svg { transform: rotate(180deg); }
+.idp-practice-details dl { display: grid; gap: 12px; margin: 0 0 16px; }
+.idp-practice-details dt { font-size: .76rem; font-weight: 700; color: var(--idp-ink); }
+.idp-practice-details dd { margin: 2px 0 0; white-space: pre-line; }
+.idp-practice-details ul { padding-left: 17px; margin: 0; }
+.idp-practice-details li::marker { color: var(--idp-teal, #0f766e); }
 
 .idp-exercise-entry-actions {
   display: flex;
@@ -164,11 +231,121 @@
   stroke-linejoin: round;
 }
 
+.idp-exercise-entry.is-editing {
+  box-shadow: 0 4px 16px rgba(15,118,110,.08);
+  border-color: color-mix(in srgb, var(--idp-teal, #0f766e) 55%, var(--idp-line));
+}
+
+.idp-exercise-link-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  color: var(--idp-ink);
+}
+
+.idp-exercise-link-details header {
+  font-size: .92rem;
+  gap: 8px;
+}
+
+.idp-practice-name, .idp-practice-arrangement {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px;
+}
+
+.idp-practice-arrangement { grid-template-columns: 80px minmax(100px, 1fr) minmax(0, 2fr); }
+
+.idp-exercise-link-details label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin: 0;
+}
+
+.idp-exercise-link-details label span {
+  font-size: .75rem;
+  font-weight: 650;
+  color: var(--idp-muted);
+}
+
+.idp-exercise-link-details :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--idp-line);
+  border-radius: 7px;
+  background: var(--idp-panel);
+  color: inherit;
+  font: inherit;
+  font-size: .83rem;
+  line-height: 1.45;
+}
+
+.idp-exercise-link-details input[readonly] { background: var(--idp-subtle); color: var(--idp-muted); }
+.idp-exercise-link-details textarea {
+  field-sizing: content;
+  resize: vertical;
+  max-height: 18rem;
+}
+
+.idp-exercise-link-details :is(input, select, textarea):focus {
+  outline: 2px solid transparent;
+  border-color: var(--idp-teal, #0f766e);
+  box-shadow: 0 0 0 3px rgba(15,118,110,.12);
+}
+
+.idp-exercise-link-details [role="alert"] { color: #b42318; margin: 0; font-size: .82rem; }
+
+.idp-exercise-link-details footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--idp-line);
+  padding-top: 12px;
+}
+
 .idp-player-board-bank-list .idp-exercise-entry .idp-exercise-link-details button {
   display: block;
   width: auto;
   min-height: 36px;
   padding: 8px 12px;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.idp-player-board-bank-list .idp-exercise-link-details button[data-idp-board-save] {
+  background: #0f766e;
+  color: white;
+  border-color: transparent;
+}
+
+.idp-player-board-bank-list .idp-exercise-link-details button[data-idp-board-save]:hover {
+  background: #115e59;
+}
+
+@container (max-width: 470px) {
+  .idp-practice-name { grid-template-columns: minmax(0, 1fr); }
+  .idp-practice-arrangement { grid-template-columns: 1fr 2fr; }
+  .idp-practice-arrangement label:last-child { grid-column: 1 / -1; }
+  .idp-exercise-entry-head { flex-wrap: wrap; gap: 0; }
+  .idp-exercise-entry-head > button[data-idp-board-select] { flex: 1 0 100%; padding-bottom: 8px; }
+  .idp-exercise-entry-actions { padding: 0 8px 6px; margin-left: auto; }
+  .idp-exercise-entry-head:has(.idp-practice-facts):has(+ .idp-practice-details) .idp-exercise-entry-actions {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    padding-block: 3px;
+  }
+  .idp-exercise-entry-head:has(.idp-practice-facts) { position: relative; }
+  .idp-exercise-entry-head:has(.idp-practice-facts) + .idp-practice-details summary {
+    min-height: 46px;
+    padding-right: 124px;
+  }
+  .idp-exercise-link-details footer { flex-wrap: wrap; }
 }
 
 @media (pointer: coarse) {

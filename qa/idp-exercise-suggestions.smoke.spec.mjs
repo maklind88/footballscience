@@ -7,10 +7,10 @@ import { applyLibraryChange } from "../src/modules/exercise-library/library-save
 
 const libraryKey = "football-session-exercise-library-v1";
 
-async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = null, library = [], teammate, editLibrary = false } = {}) {
+async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = null, library = [], teammate, editLibrary = false, saved = {} } = {}) {
   const profile = { playerId: "p1", playerName: "Test Player", position: "Defender", role: "LB" };
   const players = [profile, teammate].filter(Boolean).map(profile => ({ profile }));
-  const interventions = [{ id: "saved", playerId: "p1", rowVersion: 1, title: "Keep my exercise" }];
+  const interventions = [{ id: "saved", playerId: "p1", rowVersion: 1, title: "Keep my exercise", ...saved }];
   const writes = [];
   const reads = [];
   const errors = [];
@@ -28,6 +28,13 @@ async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = 
     if (request.method() !== "GET") {
       const body = request.postDataJSON();
       writes.push(body);
+      if (body.action === "update-intervention") {
+        const patch = body.intervention;
+        const current = interventions.find(item => item.id === patch.id && item.playerId === patch.playerId);
+        if (!current || current.rowVersion !== patch.rowVersion) return route.fulfill({ status: 409, json: {} });
+        Object.assign(current, patch, { rowVersion: current.rowVersion + 1 });
+        return route.fulfill({ json: { intervention: current } });
+      }
       if (body.action !== "create-intervention") return route.fulfill({ status: 400, json: {} });
       const intervention = { ...body.intervention, id: "new", rowVersion: 1 };
       interventions.unshift(intervention);
@@ -123,6 +130,112 @@ for (const width of [1470, 390]) {
     expect(errors).toEqual([]);
   });
 }
+
+const [approach] = idpTrainingExercises({ skillId: "controlled-attacking-approach", role: "LB" });
+const practiceInfo = [approach.minutes + " min", approach.area, approach.players, approach.equipment].join(" · ");
+
+for (const width of [1470, 390]) {
+  test("Controlled Approach stays compact and editable after saving at " + width, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 763 });
+    const { trigger, modal, editor, writes, errors } = await mount(page);
+    await trigger.click();
+    await modal.getByRole("button", { name: "Suggest an exercise" }).click();
+    await modal.getByRole("searchbox").fill("Controlled Approach");
+    await modal.getByRole("button", { name: "Controlled Approach", exact: true }).click();
+    await expect(modal).toContainText(approach.setup);
+    await modal.getByRole("button", { name: "Use suggestion" }).click();
+    await editor.getByRole("button", { name: "Save exercise" }).click();
+
+    const card = page.locator('[data-idp-board-select="new"]');
+    const bank = page.locator(".idp-player-board-exercise-bank");
+    for (const text of [approach.title, approach.minutes + " min", approach.area, approach.objective]) {
+      await expect(card).toContainText(text);
+    }
+    await expect(card).not.toContainText(approach.setup);
+    const details = bank.locator("details").filter({ has: page.locator("summary", { hasText: "Practice details" }) });
+    await expect(details).not.toHaveAttribute("open");
+    await bank.screenshot({ path: testInfo.outputPath("saved-practice.png") });
+    await details.locator("summary").click();
+    await expect(details).toHaveAttribute("open");
+    await expect(details).toContainText(approach.setup);
+    await expect(details).toContainText(approach.timing);
+    await bank.screenshot({ path: testInfo.outputPath("practice-details.png") });
+
+    const edit = bank.locator('[data-idp-board-edit-details="new"]');
+    const form = bank.locator(".idp-exercise-link-details");
+    const setup = form.locator("[data-idp-practice-setup]");
+    await edit.click();
+    await expect(card).toBeHidden();
+    await expect(form.locator("[data-idp-board-objective]")).toHaveValue(approach.objective);
+    await expect(setup).toHaveValue(approach.setup);
+    await expect(form.locator("[data-idp-practice-timing]")).toHaveValue(approach.timing);
+    await form.screenshot({ path: testInfo.outputPath("practice-editor.png") });
+    expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await setup.fill("Discard this setup.");
+    await form.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(card).toBeVisible();
+    expect(writes).toHaveLength(1);
+    await edit.click();
+    await expect(setup).toHaveValue(approach.setup);
+    await setup.fill("a".repeat(1200));
+    await form.locator("[data-idp-board-save]").click();
+    await expect(form.getByRole("alert")).toContainText("Shorten the practice");
+    expect(writes).toHaveLength(1);
+    const revised = "Start 5 m from the gate. Finish at either goal.";
+    await setup.fill(revised);
+    await form.locator("[data-idp-board-save]").click();
+    await expect(card).toBeVisible();
+    expect(writes.map(write => write.action)).toEqual(["create-intervention", "update-intervention"]);
+    expect(writes[1].intervention).toEqual({
+      id: "new", playerId: "p1", rowVersion: 1,
+      objective: [approach.objective, approach.minutes + " min · " + approach.area, "Players: " + approach.players,
+        "Equipment: " + approach.equipment, "Setup: " + revised, "Timing: " + approach.timing].join("\n"),
+    });
+    await page.locator('[data-idp-board-select="saved"]').click();
+    await edit.click();
+    await expect(setup).toHaveValue(revised);
+    await expect(form.locator("[data-idp-practice-timing]")).toHaveValue(approach.timing);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("A renamed legacy suggestion with flattened text keeps its original content on a title-only edit", async ({ page }) => {
+  const saved = {
+    title: "My finishing drill", coachingCue: approach.cue, successCriteria: [approach.measure, approach.outcome],
+    objective: [approach.objective, practiceInfo, approach.setup, approach.timing].join(" "),
+  };
+  const { writes, errors } = await mount(page, { saved });
+  await page.locator('[data-idp-board-edit-details="saved"]').click();
+  const form = page.locator(".idp-exercise-link-details");
+  await expect(form.locator("[data-idp-board-objective]")).toHaveValue(approach.objective);
+  await expect(form.locator("[data-idp-practice-setup]")).toHaveValue(approach.setup);
+  await form.locator("[data-idp-board-title]").fill("Two exits");
+  await form.locator("[data-idp-board-save]").click();
+  await expect(page.locator('[data-idp-board-select="saved"]')).toContainText("Two exits");
+  expect(writes).toHaveLength(1);
+  expect(writes[0].intervention).toEqual({ id: "saved", playerId: "p1", rowVersion: 1, title: "Two exits" });
+  expect(errors).toEqual([]);
+});
+
+test("Free text stays intact and an out-of-date exercise form cannot overwrite a newer version", async ({ page }) => {
+  const objective = "My own 8 min · 12 × 16 m · exercise\n" + "Repeat and reset. ".repeat(52).trim();
+  const { writes } = await mount(page, { saved: { title: approach.title, objective } });
+  const edit = page.locator('[data-idp-board-edit-details="saved"]');
+  await edit.click();
+  const form = page.locator(".idp-exercise-link-details");
+  await expect(form.locator("[data-idp-board-objective]")).toHaveValue(objective);
+  await expect(form.locator("[data-idp-practice-setup]")).toHaveCount(0);
+  await form.evaluate(el => el.dataset.idpBoardRowVersion = "0");
+  await form.locator("[data-idp-board-save]").click();
+  await expect(form.getByRole("alert")).toContainText("Reopen");
+  expect(writes).toEqual([]);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await edit.click();
+  await form.locator("[data-idp-board-objective]").fill(objective + "\nWalk back.");
+  await form.locator("[data-idp-board-save]").click();
+  await expect(edit).toBeVisible();
+  expect(writes[0].intervention).toEqual({ id: "saved", playerId: "p1", rowVersion: 1, objective: objective + "\nWalk back." });
+});
 
 test("Focus changes choose matching cards. Cancelling preserves the scheduled exercise", async ({ page }) => {
   const other = { ...focus, id: "support", title: "Passing", focusLevel: "secondary", technicalSkillId: "one-touch-pass" };

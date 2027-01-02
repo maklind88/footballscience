@@ -100,6 +100,7 @@ export function getRuntimeLocalUi(activeRuntime = {}) {
 
 export function getIdpPlayerBoardRuntimeUi(activeRuntime = {}) {
   return {
+    idpExerciseEdit: activeRuntime.idpExerciseEdit,
     ...(activeRuntime.store?.getState?.()?.ui || {}),
     ...getRuntimeLocalUi(activeRuntime),
   };
@@ -173,6 +174,7 @@ export function setLocalSelectedInterventionId(activeRuntime = {}, interventionI
 }
 
 export function resetIdpPlayerBoardRuntimeDraft(activeRuntime = {}) {
+  activeRuntime.idpExerciseEdit = null;
   activeRuntime.idpBoardHistory = null;
   activeRuntime.idpPlayerBoardActiveBlock = null;
   activeRuntime.idpPlayerBoardActivePlayerId = "";
@@ -268,9 +270,9 @@ function rememberSavedExercise(activeRuntime, block) {
   const originals = activeRuntime.idpPlayerBoardOriginals ??= new Map();
   const saved = originals.get(block.interventionId);
   if (saved?.playerId === block.playerId && saved.rowVersion === block.rowVersion) return;
-  const { playerId, rowVersion, title, objective, focusId } = block;
+  const { playerId, rowVersion, title, objective, focusId, coachingCue } = block;
   originals.set(block.interventionId, {
-    playerId, rowVersion, title, objective, focusId,
+    playerId, rowVersion, title, objective, focusId, coachingCue,
     drawing: JSON.stringify(createBoardStateFromBlock(block)),
   });
 }
@@ -280,7 +282,7 @@ export function exerciseSavePayload(activeRuntime, draft) {
   const original = activeRuntime.idpPlayerBoardOriginals?.get(id);
   if (!original || original.playerId !== playerId || original.rowVersion !== rowVersion) return draft;
   const patch = { id, playerId, rowVersion };
-  for (const key of ["title", "objective", "focusId"]) {
+  for (const key of ["title", "objective", "focusId", "coachingCue"]) {
     if (draft[key] !== original[key]) patch[key] = draft[key];
   }
   if (JSON.stringify(draft.boardState) !== original.drawing) {

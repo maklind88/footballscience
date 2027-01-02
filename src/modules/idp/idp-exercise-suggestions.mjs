@@ -6,6 +6,7 @@ import { idpTrainingExercises } from "./idp-training-exercises.mjs";
 import { individualSkillTitles } from "./idp-exercise-library.mjs";
 import { exerciseBoardState } from "./idp-exercise-diagram.mjs";
 import { measuredCard } from "./training/measured-practice.mjs";
+import { practiceNote, originalPracticeNote } from "./idp-practice-notes.mjs";
 import { buildIdpPlayerBoardBlock } from "./idp-player-board-helpers.mjs";
 import { renderIdpPlayerBoardExerciseVisual } from "./idp-player-board-renderer.mjs";
 
@@ -25,10 +26,10 @@ function focusSuggestions(focus, profile, catalog, library) {
 }
 
 function exerciseDraft(card, focusId) {
+  const note = practiceNote(card);
   return {
     title: card.title, focusId,
-    objective: [card.objective, [card.minutes + " min", card.area, card.players, card.equipment].filter(Boolean).join(" · "),
-      card.setup, card.timing].join("\n"),
+    objective: note.length <= 1200 ? note : originalPracticeNote(card),
     coachingCue: card.cue, successCriteria: [card.measure, card.outcome],
     boardState: { ...exerciseBoardState(card.diagram, card.goalType, card.goalRotation), trainingArea: card.trainingArea },
   };

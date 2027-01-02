@@ -1,5 +1,6 @@
 import {
   normalizeText,
+  normalizeExerciseNote,
   normalizeImageUrl,
   normalizeDate,
   normalizeNumber,
@@ -263,8 +264,8 @@ export function normalizeIdpDevelopmentIntervention(value = {}) {
     focusId: normalizeText(value.focusId || value.focus_id, 160),
     goalId: normalizeText(value.goalId || value.goal_id, 160),
     title: normalizeText(value.title || "Individual exercise", 180),
-    objective: normalizeText(value.objective, 800),
-    coachingCue: normalizeText(value.coachingCue || value.coaching_cue, 800),
+    objective: normalizeExerciseNote(value.objective),
+    coachingCue: normalizeExerciseNote(value.coachingCue || value.coaching_cue, 800),
     successCriteria: Array.isArray(value.successCriteria || value.success_criteria)
       ? (value.successCriteria || value.success_criteria).map((item) => normalizeText(item, 160)).filter(Boolean).slice(0, 6)
       : [],

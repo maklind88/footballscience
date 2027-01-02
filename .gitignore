@@ -16,3 +16,8 @@ reference-video.mp4
 supabase/.temp
 test-results
 .playwright
+
+# Generated reports, local analysis results and nested Codex checkouts.
+/output/
+/outputs/
+/.codex/worktrees/

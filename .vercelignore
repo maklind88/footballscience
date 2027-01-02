@@ -19,3 +19,8 @@ supabase/.temp
 test-results
 
 supabase/migrations/*_private_season_review.sql
+
+# Generated reports, local analysis results and nested Codex checkouts.
+/output/
+/outputs/
+/.codex/worktrees/

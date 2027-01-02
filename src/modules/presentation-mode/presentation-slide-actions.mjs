@@ -1,5 +1,4 @@
 import { renderPresentationToolIcon as icon } from './presentation-toolbar-icons.mjs';
-import { canPrepareMeeting } from "./presentation-prepared-addition.mjs";
 
 export function renderSlideActionsContent(model, slide, escapeHtml) {
   const editable = Boolean(slide.infoSlide?.id && !slide.readOnly);
@@ -8,7 +7,6 @@ export function renderSlideActionsContent(model, slide, escapeHtml) {
       ${icon(symbol)}<span><strong>${label}</strong><small>${detail}</small></span>
     </button>`;
   return `<div class="presentation-slide-actions">
-    ${canPrepareMeeting(model) ? action('Update development slide', 'Check the saved meeting', 'slideAdd', 'data-presentation-prepare-meeting aria-haspopup="dialog"') : ''}
     ${model.canManageAccess ? action('Presentation access', model.restrictedAccess ? 'Manage viewers and editors' : 'Who can view and edit', 'lock', 'data-presentation-access aria-haspopup="dialog"') : ''}
     ${model.sharedMediaEnabled && model.localMediaCount > 0 && !model.viewOnly && !model.presenting
       ? action('Share local files', `${Number(model.localMediaCount)} local ${model.localMediaCount === 1 ? 'file' : 'files'} in this meeting`, 'send', 'data-presentation-share-media aria-haspopup="dialog"')

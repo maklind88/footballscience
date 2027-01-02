@@ -97,6 +97,7 @@
 #fs-nutrition-suite .ni-title { align-items: baseline; row-gap: 2px; }
 #fs-nutrition-suite .ni-heading > small { flex: none; }
 #fs-nutrition-suite .ni-heading .ni-clear { color: var(--fs-success); }
+#fs-nutrition-suite .ni-heading .ni-outstanding { color: var(--amber); }
 #fs-nutrition-suite .ni-heading h3 { font-size: 17px; }
 #fs-nutrition-suite .ni-heading small { gap: 6px; font-size: 13px; }
 #fs-nutrition-suite .ni-grid {

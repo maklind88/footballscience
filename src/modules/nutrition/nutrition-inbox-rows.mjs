@@ -74,10 +74,13 @@ function playerRow(ctx, group, detail) {
 export function inboxRows(ctx, groups, detail) {
   if (!groups.length) return `<div class="ni-blank">${icon("chat")}<h3>No private messages yet.</h3>
     <small>Player questions and change requests from all weeks will appear here.</small></div>`;
-  const clear = !groups.some(g => g.requests || g.questions);
+  const pending = groups.reduce((total, group) => total + group.requests + group.questions, 0);
+  const summary = pending === 1 ? "1 outstanding request" : `${pending || "No"} outstanding requests`;
   return `<section class="ni-panel ni-inbox ni-list" aria-label="All conversations">
     <div class="between ni-heading">
-      <div class="pack ni-title"><h3>Conversations</h3>${clear ? '<small class="ni-clear">(No outstanding requests)</small>' : ""}</div>
+      <div class="pack ni-title"><h3>Conversations</h3>
+        <small class="${pending ? "ni-outstanding" : "ni-clear"}">(${summary})</small>
+      </div>
       <small class="pack">${icon("calendar")}All weeks</small>
     </div>
     <div class="ni-grid ni-columns" aria-hidden="true"><span>Player</span><span>Conversation</span><span>Meal date</span><span>Status</span></div>

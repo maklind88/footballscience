@@ -495,13 +495,17 @@ test("Resolving one adjustment never closes a second request after an unrelated 
   await click("Inbox");
   await click(/QA Player/);
   const detail = pane.locator(".ni-detail");
+  const summary = pane.locator(".ni-heading h3 + small");
+  await expect(summary).toHaveText("(3 outstanding requests)");
   await expect(detail.locator(".ni-topics [data-act=threadDate]")).toHaveCount(2);
   await expect(detail.locator(".ni-history")).not.toContainText("Change snack");
   await field("msg").fill("Breakfast at the club");
   await click("Send reply");
   await expect(pane.locator(".n-thread")).toContainText("2 requests");
+  await expect(summary).toHaveText("(2 outstanding requests)");
   await expect(pane.locator(".ntabs .ni-count")).toHaveText("1");
   await click("Mark resolved");
+  await expect(summary).toHaveText("(1 outstanding request)");
   await expect(pane.locator(".n-thread")).toContainText("1 request");
   expect(state.data.plans[key].resolved).toEqual([0]);
   await detail.locator('.ni-topics [data-act=threadDate][data-key="2026-12-31"]').click();
@@ -510,8 +514,10 @@ test("Resolving one adjustment never closes a second request after an unrelated 
   await expect(detail.locator(".ni-menu")).toContainText("Beef tacos");
   await click("Mark resolved");
   await expect(pane.locator(".ni-count")).toHaveCount(0);
+  await expect(summary).toHaveText("(No outstanding requests)");
   expect(state.data.plans[key].resolved).toEqual([0, 1]);
   await click("Reopen");
+  await expect(summary).toHaveText("(1 outstanding request)");
   await expect(pane.locator(".ni-count")).toHaveText("1");
   expect(state.data.plans[key].resolved).toEqual([0]);
   expect(state.data.plans[key].chat).toHaveLength(4);
@@ -793,6 +799,7 @@ test("One expandable row per player keeps drafts, meals and read receipts scoped
   const detail = pane.locator(".ni-detail");
   const topic = date => detail.locator('.ni-topics [data-act=threadDate][data-key="' + date + '"]');
   await expect(rows).toHaveCount(2);
+  await expect(pane.locator(".ni-heading h3 + small")).toHaveText("(3 outstanding requests)");
   await expect(first).toHaveAttribute("aria-expanded", "false");
   await expect(second).toHaveAttribute("aria-expanded", "false");
   await expect(detail).toHaveCount(0);

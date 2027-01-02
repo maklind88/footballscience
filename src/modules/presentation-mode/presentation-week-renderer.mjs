@@ -2,6 +2,8 @@ import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs"
 import { homeIcon as icon } from "../home/home-icons.mjs";
 import { addDaysToDateValue } from "./presentation-deck-defaults.mjs";
 import { customSlideName } from "./presentation-slide-names.mjs";
+import { motionTimeline } from "./presentation-motion.mjs";
+import { weekMotionMode } from "./presentation-week-motion.mjs";
 import { linkedWeek, weekDayFields } from "./presentation-week.mjs";
 import { focusLimit, isOffDay, weekLayout } from "./presentation-week-layout.mjs";
 
@@ -50,11 +52,15 @@ function dayButton(day, compact = false) {
     ${text}<time datetime="${escape(day.date)}">${shortDate.format(asDate(day))}</time>${icon("right")}</button>`;
 }
 
+function dayAttributes(day) {
+  return `data-presentation-motion-field="${weekDayFields[dayIndex(day)]}" aria-label="${label(day)}"`;
+}
+
 function renderDay(day, limit) {
   const rows = day.entries || [];
   const off = isOffDay(day);
   const count = rows.length > limit + 1 ? limit : rows.length;
-  return `<section class="presentation-week-day${off ? " is-week-off" : ""}" data-presentation-motion-field="${weekDayFields[dayIndex(day)]}" aria-label="${label(day)}">
+  return `<section class="presentation-week-day${off ? " is-week-off" : ""}" ${dayAttributes(day)}>
     <h2>${dayButton(day)}</h2>
     ${off ? `<strong>${sun}${escape(rows[0].title)}</strong>`
       : rows.length ? `<ol>${rows.slice(0, count).map(row => eventLine(row)).join("")}${rows.length > count
@@ -65,15 +71,23 @@ function renderDay(day, limit) {
 
 function renderBlock({ members, entries, extras }, limit) {
   if (members.length === 1) return renderDay(members[0], limit);
-  return `<section class="presentation-week-group" aria-label="${name(members[0])} to ${name(members.at(-1))}">
-    <h2>${members.map(day => dayButton(day, members.length > 3)).join("")}</h2>
-    <ol>${entries.map(row => eventLine(row)).join("")}</ol>
-    ${extras.length ? `<ol class="week-extras">${extras.map(({ day, event }) => eventLine(event, false, day)).join("")}</ol>` : ""}
-  </section>`;
+  // Each click reveals one heading and its own exceptions. The first day
+  // brings in the shared rows, which remain visible through subsequent days.
+  const sections = members.map((day, index) => {
+    const rows = extras.filter(item => item.day === day);
+    const offset = rows.length ? extras.indexOf(rows[0]) : 0;
+    return `<section class="presentation-week-day" ${dayAttributes(day)} style="--member:${index + 1}">
+      <h2>${dayButton(day, members.length > 3)}</h2>
+      ${index ? "" : `<ol>${entries.map(row => eventLine(row)).join("")}</ol>`}
+      ${rows.length ? `<ol class="week-extras" style="--prior-extras:${offset}">${rows.map(({ event }) => eventLine(event, false, day)).join("")}</ol>` : ""}
+    </section>`;
+  });
+  return `<section class="presentation-week-group" aria-label="Shared schedule"
+    style="--member-count:${members.length};--shared-rows:${entries.length}">${sections.join("")}</section>`;
 }
 
-function overview(days, animated) {
-  const { columns, footer, row, limit } = weekLayout(days, animated);
+function overview(days, mode) {
+  const { columns, footer, row, limit } = weekLayout(days, mode);
   const block = item => renderBlock(item, limit);
   return `<div class="presentation-week-columns" style="--week-row:${row.toFixed(3)}cqw">
     ${columns.map(items => `<div class="presentation-week-column">${items.map(block).join("")}</div>`).join("")}
@@ -115,7 +129,8 @@ export function weekContent(model, slide) {
   const warning = week?.days?.find(day => day.syncWarning)?.syncWarning;
   const message = week?.unavailable ? "Team schedule unavailable" : "Loading weekly schedule…";
   // Keep the seven targets mounted at the same playback position during a close-up.
-  const animated = weekDayFields.some(key => slide.textFieldStyles?.[key]?.motion?.length);
+  const mode = weekMotionMode(motionTimeline(slide.textFieldStyles || {}));
+  const animated = mode !== "all";
   const days = week?.days || (animated && !week?.unavailable && weekDayFields.map((_, i) => ({
     date: addDaysToDateValue(start, i), loading: true,
   })));
@@ -125,7 +140,7 @@ export function weekContent(model, slide) {
     <p><span>Staff</span> ${escape(dates)}</p>
   </header>
   ${!days ? `<p class="presentation-week-status" role="status">${message}</p>`
-    : !focus ? overview(days, animated)
-    : (animated ? `<div hidden>${overview(days, true)}</div>` : "") + focusDay(days, focus)}
+    : !focus ? overview(days, mode)
+    : (animated ? `<div hidden>${overview(days, mode)}</div>` : "") + focusDay(days, focus)}
   ${warning ? `<small class="presentation-week-warning" role="status">${escape(warning)}</small>` : ""}`;
 }

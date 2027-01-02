@@ -105,25 +105,35 @@
 .presentation-week .week-overflow button { padding: .06em .3em; color: var(--week-blue); font-weight: 670; }
 .presentation-week-columns .presentation-week-day p { color: var(--week-muted); }
 .presentation-week-group {
-  --week-rule: #cfdfef;
+  --week-rule: #cfdfef; display: grid; grid-template-columns: minmax(0, 1fr);
+}
+/* One motion target per day, sharing a single schedule without moving on reveal. */
+.presentation-week-group > .presentation-week-day {
+  grid-area: 1 / 1; min-width: 0; display: grid;
+  grid-template-columns: repeat(var(--member-count), minmax(0, 1fr));
+  grid-template-rows: calc(1.78 * var(--week-row)) calc(var(--shared-rows) * var(--week-row)) auto;
   padding: calc(.34 * var(--week-row)) 1.35cqw;
+}
+.presentation-week-group > .presentation-week-day:first-child {
   background: var(--week-pale); border-radius: 1.15cqw;
 }
 .presentation-week-group h2 {
+  grid-column: var(--member); grid-row: 1;
   height: calc(1.78 * var(--week-row)); border-bottom-color: #aac6e3;
   font-size: min(1.93cqw, calc(.8 * var(--week-row)));
 }
 .presentation-week-group h2 button {
   position: relative; flex: 1; height: 92%; flex-direction: column; justify-content: center; gap: .22em;
 }
-.presentation-week-group h2 button + button { border-left: .1cqw solid #c1d7ee; border-radius: 0; }
-.presentation-week-group h2 time { color: var(--week-blue); font-size: .78em; font-weight: 600; }
+.presentation-week-group .presentation-week-day + .presentation-week-day h2 button { border-left: .1cqw solid #c1d7ee; border-radius: 0; }
+.presentation-week-group h2 time { margin-left: 0; color: var(--week-blue); font-size: .78em; font-weight: 600; }
 .presentation-week-group h2 button svg { display: none; }
 .presentation-week-group h2 button:enabled:hover svg, .presentation-week-group h2 button:focus-visible svg {
   display: block; position: absolute; right: .14em; bottom: .22em; width: .72em;
 }
+.presentation-week-group ol { grid-column: 1 / -1; grid-row: 2; }
 .presentation-week .week-extras {
-  margin: calc(.22 * var(--week-row)) -.55cqw 0;
+  grid-row: 3; align-self: start; margin: calc((var(--prior-extras) + .22) * var(--week-row)) -.55cqw 0;
   padding: 0 .7cqw; border-radius: .56cqw; background: #fff1cd; --week-rule: #ecd9a9;
 }
 .presentation-week .week-extras li { color: #392d19; font-size: min(1.55cqw, calc(.75 * var(--week-row))); font-weight: 630; }

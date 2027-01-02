@@ -39,11 +39,11 @@ function sharedBlock(days, from) {
   return best;
 }
 
-function blocksFor(days, animated) {
+function blocksFor(days, separate) {
   const blocks = [];
   for (let i = 0; i < days.length;) {
-    // Native motion steps need seven independent targets, even while loading.
-    const group = !animated && sharedBlock(days, i);
+    // A custom order may reveal the second day before the shared rows.
+    const group = !separate && sharedBlock(days, i);
     const block = group || { members: [days[i]], entries: days[i].entries || [], extras: [] };
     blocks.push(block);
     i += block.members.length;
@@ -69,10 +69,10 @@ function balance(content, limit) {
   return { split, height, limit };
 }
 
-export function weekLayout(days, animated) {
-  const blocks = blocksFor(days, animated);
+export function weekLayout(days, mode) {
+  const blocks = blocksFor(days, mode === "custom");
   const rest = blocks.filter(block => isOffDay(block.members[0]));
-  const footer = !animated && rest.length === 2 ? rest : [];
+  const footer = mode !== "custom" && rest.length === 2 ? rest : [];
   const content = blocks.filter(block => !footer.includes(block));
   const space = footer.length ? 35.25 : 42.15;
   // Keep large weeks readable on the projector. Day focus always has every row.

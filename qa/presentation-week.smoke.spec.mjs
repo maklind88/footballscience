@@ -375,6 +375,42 @@ test("a light grouped overview keeps each exception on its day and opens a reada
   expect(await page.evaluate(() => window.writes)).toBe(0);
 });
 
+test("one day per click keeps shared sessions together and reveals exceptions only on their day", async ({ page }) => {
+  await openWeek(page, { entries: staffWeek });
+  const group = stage(page).locator(".presentation-week-group");
+  await expect(group).toContainText("Thursday");
+  await enableDaily(page);
+  await expect(group.getByText("Team Training")).toHaveCount(1);
+  await page.locator("[data-presentation-start]").click();
+  await expect(visibleDays(page)).toHaveCount(0);
+  for (let n = 1; n <= 3; ++n) {
+    await page.keyboard.press("ArrowRight");
+    await expect(visibleDays(page)).toHaveCount(n);
+    await expect(group.getByText("Team Training")).toBeHidden();
+  }
+  await page.keyboard.press("ArrowRight");
+  await expect(group.getByText("Team Training")).toBeVisible();
+  await expect(group.getByText("Team Lift")).toBeVisible();
+  await expect(group.getByText("Afternoon video review")).toBeHidden();
+  await openDay(page, 3);
+  await expect(focusView(page).locator('[data-week-open="4"]')).toBeDisabled();
+  await focusView(page).getByRole("button", { name: "Week overview" }).click();
+  await expect(visibleDays(page)).toHaveCount(4);
+  await page.keyboard.press("ArrowRight");
+  await expect(group.getByText("Afternoon video review")).toBeVisible();
+  await expect(group.locator('[data-week-open="5"]')).toBeHidden();
+  await page.keyboard.press("ArrowLeft");
+  await expect(group.getByText("Afternoon video review")).toBeHidden();
+  for (let n = 5; n <= 7; ++n) {
+    await page.keyboard.press("ArrowRight");
+    await expect(visibleDays(page)).toHaveCount(n);
+  }
+  const [thu, fri] = await group.locator(".week-extras").evaluateAll(rows =>
+    rows.map(row => row.getBoundingClientRect().toJSON()));
+  expect(fri.top).toBeGreaterThanOrEqual(thu.bottom - 1);
+  expect(await page.evaluate(() => window.writes)).toBe(1);
+});
+
 test("a focused restricted view refreshes and clears immediately on loss of access", async ({ page }) => {
   await page.clock.install();
   const agenda = await openWeek(page, { viewer: true, entries: staffWeek });

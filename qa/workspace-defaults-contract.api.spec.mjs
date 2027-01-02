@@ -24,6 +24,7 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
   expect(workspaceIds).not.toContain("nutrition"); // Assigned by the Nutrition API, never a shared hub setting.
   expect(topIconMenuOrder).not.toContain("leaderboard");
   expect(topIconMenuOrder).not.toContain("game-simulator");
+  expect(topIconMenuOrder).not.toContain("skunks");
   expect(platformSidebarPrimaryOrder).toEqual([
     "player-profiles",
     "academy",
@@ -43,6 +44,7 @@ test("Workspace defaults expose stable hub workspaces and navigation order", () 
     "gameplan",
     "transfer-room",
     "staff",
+    "skunks",
     "sdp",
     "season-review",
     "admin",

@@ -7,14 +7,6 @@ const dayName = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "U
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const range = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-function zoneLabel(week) {
-  if (!week?.timeZone) return "";
-  const zone = new Intl.DateTimeFormat("en-US", { timeZone: week.timeZone, timeZoneName: "short" });
-  const name = day => zone.formatToParts(new Date(day.date + "T12:00:00Z")).find(p => p.type === "timeZoneName").value;
-  const zones = [...new Set(week.days.map(name))];
-  return "All times " + zones.join(" / ");
-}
-
 function eventLine(event) {
   const time = event.start === null ? "All day" : event.start + "–" + event.end;
   return `<li><time>${escape(time)}</time><span title="${escape(event.title)}">${escape(event.title)}</span></li>`;
@@ -65,7 +57,6 @@ export function weekContent(model, slide) {
   return `<header class="presentation-week-heading">
     <p>Staff <span>/</span> ${escape(dates)}</p>
     <h1 title="${escape(title)}">${escape(title)}</h1>
-    ${week?.timeZone ? `<small>${escape(zoneLabel(week))}</small>` : ""}
   </header>
   ${days ? columns(days) : `<p class="presentation-week-status" role="status">${message}</p>`}
   ${warning ? `<small class="presentation-week-warning" role="status">${escape(warning)}</small>` : ""}`;

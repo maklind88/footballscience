@@ -87,6 +87,8 @@ test("link the Monday after a Sunday meeting, retain the name, and save only the
   await page.getByRole("button", { name: "Link week", exact: true }).click();
   await expect(stage(page).locator("h1")).toHaveText("First week");
   await expect(day(page, 0)).toContainText("Room A & B <briefing>");
+  await expect(stage(page).locator(".presentation-week-heading")).not.toContainText("All times");
+  await expect(day(page, 0).locator("li time")).toHaveText("08:30–09:00");
   await expect(day(page, 1)).toContainText("No events scheduled");
   await expect(day(page, 2)).toContainText("Day off");
   await expect(day(page, 6)).toContainText("Sunday");

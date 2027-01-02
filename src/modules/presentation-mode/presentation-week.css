@@ -25,12 +25,10 @@
   position: absolute;
   inset: 2cqw 11cqw auto 4cqw;
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  align-items: baseline;
-  gap: .55cqw 1cqw;
+  grid-template-columns: minmax(0,1fr);
+  gap: .55cqw;
 }
 .presentation-week .presentation-week-heading p {
-  grid-column: 1 / -1;
   margin: 0;
   color: var(--week-tone);
   font-size: 1.45cqw;
@@ -50,11 +48,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-}
-.presentation-week .presentation-week-heading small {
-  font-size: 1.48cqw;
-  color: var(--presentation-panel-muted-strong);
-  font-weight: 600;
 }
 .presentation-week-columns {
   position: absolute;

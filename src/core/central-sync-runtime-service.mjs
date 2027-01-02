@@ -64,8 +64,13 @@ export function createCentralSyncRuntimeService(deps = {}) {
       previous.principalScope === write.principalScope && previous.baseRevision === write.baseRevision;
   }
 
+  function isTransferRetry(write) {
+    return write.key === transferRoomStorageKey && (write.retainedGeneration || write.retryAfterFailure) && !write.persistReceipt;
+  }
+
   function requiresDraftMatch(write) {
     return write.key === scoutingStorageKey || write.key === periodizationStorageKey ||
+      isTransferRetry(write) ||
       (write.principalScope && (homeDocument(write.key) ||
         (write.key === "football-medical-team-v1" && !write.medicalQuota && !write.removed)));
   }
@@ -399,6 +404,17 @@ export function createCentralSyncRuntimeService(deps = {}) {
           reportSyncStatus(key, "issue", "Transfer Room has a newer team version. Review local changes.");
           queueStatusRefresh();
           continue;
+        }
+        if (key === transferRoomStorageKey) {
+          // A ready event alone is not evidence that the user can still edit
+          // this room. Never claim an unscoped copy or replay another tab's view.
+          if (!entry.principalScope || entry.localWritePrepared || !Number.isSafeInteger(entry.pendingBaseRevision ?? entry.serverRevision) || revision < 0 ||
+              value !== rawGetItem(key, { nativeOnly: true }) ||
+              (entry.deletedAt ? value !== null : entry.hash !== hashString(value))) {
+            reportSyncStatus(key, "issue", "Local changes need review");
+            continue;
+          }
+          if (!getCentralStateBridge()?.canRetryTransferRoom?.(revision, Boolean(entry.deletedAt))) continue;
         }
         // A newer server view is not a receipt for a retained Scouting draft.
         // Leave its original base and ownership untouched for review.
@@ -750,7 +766,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
       retainedGeneration: Boolean(options.retainedGeneration),
       // Retained writes with read receipts must wait for an active reconciliation read.
       retryAfterFailure: Boolean(options.retainedGeneration &&
-        (options.removed || normalizedKey === "football-medical-team-v1" || normalizedKey === scoutingStorageKey)),
+        (options.removed || normalizedKey === "football-medical-team-v1" ||
+          normalizedKey === scoutingStorageKey || normalizedKey === transferRoomStorageKey)),
       principalScope,
       baseRevision,
       pendingEntry,
@@ -866,6 +883,10 @@ export function createCentralSyncRuntimeService(deps = {}) {
           if (write.medicalQuota.current()) reportSyncStatus(write.key, "issue", "Review the Medical draft before saving.");
           continue;
         }
+        // Access or the pending generation may have changed while the queue waited.
+        if (isTransferRetry(write) &&
+            (!bridge.canRetryTransferRoom?.(write.baseRevision, write.removed) ||
+              !isCurrentPendingDraft(write) || rawGetItem(write.key, { nativeOnly: true }) !== (write.removed ? null : write.value))) continue;
         const actor = getCurrentUser()?.id;
         const baseline = getCentralStateMetadataForKey(write.key);
         const confirmPending = pendingReadback({
@@ -1006,7 +1027,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
             flushIssue = "Saved locally. Access to central saving was denied.";
             reportSyncStatus(write.key, "issue", flushIssue);
             continue;
-          } else if (write.key !== scoutingStorageKey && isCentralStateWriteGenerationCurrent(write)) {
+          } else if (write.key !== scoutingStorageKey && write.key !== transferRoomStorageKey && isCentralStateWriteGenerationCurrent(write)) {
             setCentralSyncPendingState(write.key, true, write.removed);
           }
           reportSyncStatus(write.key, "issue", result?.reason || "Not authorized for this data.");

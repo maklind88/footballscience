@@ -704,6 +704,7 @@ test("platform auth boot hydrates central state in bounded read batches", async 
     .replace('await import("./src/modules/session-planner/session-state-transport.mjs")', 'transport');
   const read = require('node:vm').runInNewContext(`${executable}\nreadCentralStateBatches`, {
     CENTRAL_STATE_KEYS: new Set(keys), CENTRAL_STATE_LARGE_READ_KEYS: new Set(keys.slice(0, 2)),
+    TRANSFER_ROOM_STATE_KEY: "football-transfer-room-v1",
     CENTRAL_STATE_READ_BATCH_SIZE: 8, API_APP_STATE: '/api/app-state', SESSION_PLANNER_STATE_KEY: keys[1], URLSearchParams,
     transport: { decodeSessionResponse: async () => {} },
     apiRequest: async url => {

@@ -37,6 +37,7 @@
   const PLATFORM_STRUCTURE_STATE_KEY = "football-platform-structure-v1";
   const SESSION_PLANNER_STATE_KEY = "football-session-planner-v3";
   const SET_PIECES_ROOM_STATE_KEY = "football-set-pieces-room-v1";
+  const TRANSFER_ROOM_STATE_KEY = "football-transfer-room-v1";
   const EMPTY_SET_PIECES_STATE_VALUE = '{"schemaVersion":4,"activePlayId":"","plays":[],"updatedAt":""}';
   const PLAYER_PROFILES_STATE_KEY = "football-player-profiles-v1";
   const MEDICAL_TEAM_STATE_KEY = "football-medical-team-v1";
@@ -80,7 +81,7 @@
     PLAYER_PROFILES_STATE_KEY,
     SCOUTING_STATE_KEY,
     GAMEPLAN_STATE_KEY,
-    "football-transfer-room-v1",
+    TRANSFER_ROOM_STATE_KEY,
     "football-simulator-sequence-v1",
     "football-simulator-sequence-library-v2",
   ]);
@@ -384,6 +385,12 @@
   let activeCentralHydration = null;
   let volatileMedicalRecoveryMarker = "";
   let transferRoomReview = null;
+  let transferRoomRetry = null;
+  function canRetryTransferRoom(revision, removed) {
+    return Boolean(transferRoomRetry?.scope && transferRoomRetry.scope === getCentralReadScope() &&
+      transferRoomRetry.revision === revision &&
+      (transferRoomRetry.level === "manage" || (!removed && transferRoomRetry.level === "edit")));
+  }
   function normalizeRoleForAuth(rawRole, fallback = "coach") {
     if (Array.isArray(rawRole)) {
       return normalizeRoleForAuth(rawRole.find((entry) => typeof entry === "string" && entry.trim()) || "", fallback);
@@ -1010,6 +1017,7 @@ async function getActiveAccessToken() {
         combined.payload.canManageSessionWarmUp = combined.payload.canManageSessionWarmUp !== false && verified;
       }
       // Only a successful requested batch may replace or revoke its own read views.
+      if (keys.includes(TRANSFER_ROOM_STATE_KEY)) combined.payload.transferRoomRetry = response.payload.transferRoomRetry;
       combined.payload.readKeys.push(...keys);
       for (const key of keys) {
         if (typeof response.payload?.entries?.[key] === "string") combined.payload.entries[key] = response.payload.entries[key];
@@ -2375,8 +2383,21 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return false;
       if (homeDate && !homeMedicalRead) homeMedicalRead = { scope: readScope, summary: { unavailable: true } };
       const pendingBeforeRead = readCentralSyncManifestEntries();
+      const previousRetry = transferRoomRetry;
       const response = await readCentralStateBatches({ ...options, isCurrent, homeDate, parseHomeMedical });
       if (!isCurrent()) return false;
+      // A 403 during this read invalidates even a delayed response that still
+      // reported the old grant. Unrelated reads never re-enable the queue.
+      const room = TRANSFER_ROOM_STATE_KEY;
+      if (previousRetry === transferRoomRetry &&
+          (response.payload.readKeys?.includes(room) || response.payload.failedKeys?.includes(room))) {
+        const { entries, absentKeys, deniedKeys, metadata, transferRoomRetry: level } = response.payload;
+        const present = typeof entries[room] === "string" && !metadata[room]?.removed && !absentKeys.includes(room);
+        const absent = absentKeys.includes(room) && !Object.hasOwn(entries, room);
+        const revision = metadata[room]?.revision ?? (absent ? 0 : null);
+        transferRoomRetry = !deniedKeys.includes(room) && (present || absent) && Number.isSafeInteger(revision) &&
+          revision >= 0 ? { scope: readScope, revision, level } : null;
+      }
       if (response.payload.homeMedical) {
         homeMedicalRead = { scope: readScope, summary: response.payload.homeMedical, confirmed: true };
       } else if (isReadDeferred(medical) && response.payload.readKeys.includes(medical)) {
@@ -2771,6 +2792,7 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return staleResult();
       if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
       if (!response.ok) {
+        if (key === TRANSFER_ROOM_STATE_KEY && response.status === 403) transferRoomRetry = { scope: writeScope, level: "none" };
         const reason = response.payload?.reason || "Sync failed.";
         // A retained record conflict has its own scope-aware review state.
         // Do not overwrite unrelated failures or leave a stale global error after review.
@@ -4015,6 +4037,7 @@ async function getActiveAccessToken() {
           typeof payload.entries[key] !== "string") return null;
       return { value: payload.entries[key], revision: metadata.revision };
     },
+    canRetryTransferRoom,
     getTransferRoomReview: () => {
       if (!transferRoomReview || transferRoomReview.scope !== getCentralReadScope()) return "";
       const entry = readCentralSyncManifestEntries()["football-transfer-room-v1"];

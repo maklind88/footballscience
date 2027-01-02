@@ -117,12 +117,18 @@ test("Transfer Room grants always require existing room selection. View blocks w
   return fixture(async ({ call, save }) => {
     const setRoom = level => save(admin, { "transfer-room": access({ coach: level }) });
     expect((await setRoom("edit")).status).toBe(200);
+    expect((await call(first, null, [key])).transferRoomRetry).toBe("edit");
+    expect((await call(admin, null, [key])).transferRoomRetry).toBe("manage");
+    expect((await call(first, null, [schedule])).transferRoomRetry).toBeUndefined();
+    expect((await call(second, null, [key])).transferRoomRetry).toBe("none");
     expect((await call(second, null, [key])).entries[key]).toBeUndefined();
     expect((await call(second, write(key))).status).toBe(403);
     expect((await setRoom("view")).status).toBe(200);
+    expect((await call(first, null, [key])).transferRoomRetry).toBe("none");
     expect((await call(first, null, [key])).entries[key]).toBeTruthy();
     expect((await call(first, write(key))).status).toBe(403);
     expect((await setRoom("none")).status).toBe(200);
+    expect((await call(first, null, [key])).transferRoomRetry).toBe("none");
     expect((await call(first, null, [key])).entries[key]).toBeUndefined();
   }, false, undefined, [[key, "transfer-room", state]]);
 });

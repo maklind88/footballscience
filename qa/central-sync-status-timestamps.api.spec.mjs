@@ -402,6 +402,7 @@ function createHarness() {
   const context = {
     centralState, authState,
     medicalRead, homeMedicalRead: null, isReadDeferred: () => false,
+    TRANSFER_ROOM_STATE_KEY: "football-transfer-room-v1",
     MEDICAL_TEAM_STATE_KEY: "football-medical-team-v1",
     scheduleVerifiedReadMaintenance: () => {},
     pendingCentralHydration: null, activeCentralHydration: null,
@@ -428,9 +429,40 @@ function createHarness() {
     collectCentralLocalStateEntries: () => ({}),
   };
   const tombstoneSource = source.slice(source.indexOf("  function reconcileCentralTombstones("), source.indexOf("  function persistCentralHydrationRevisions("));
-  const api = runInNewContext(`${readScopeSource}\n${tombstoneSource}\n${maintenanceSource}\n${hydrateSource}\n${syncSource}\n({ hydrateCentralState, syncCentralStateKey, getCentralReadScope })`, context);
+  const retrySource = source.slice(source.indexOf("  let transferRoomRetry ="), source.indexOf("  function normalizeRoleForAuth("));
+  const api = runInNewContext(`${readScopeSource}\n${tombstoneSource}\n${maintenanceSource}\n${retrySource}\n${hydrateSource}\n${syncSource}\n({ hydrateCentralState, syncCentralStateKey, getCentralReadScope, canRetryTransferRoom })`, context);
   return { api, centralState, authState, context, events, timers };
 }
+
+test("Transfer Room retry proof belongs to one scope, operation and revision, and a late read cannot override 403", async () => {
+  const h = createHarness(), key = "football-transfer-room-v1";
+  const read = { ok: true, payload: { entries: { [key]: "{}" }, metadata: { [key]: { revision: 7 } },
+    readKeys: [key], absentKeys: [], deniedKeys: [], transferRoomRetry: "edit" } };
+  h.context.readCentralStateBatches = async () => read;
+  expect(await h.api.hydrateCentralState()).toBe(true);
+  expect(h.api.canRetryTransferRoom(7, false)).toBe(true);
+  expect(h.api.canRetryTransferRoom(7, true)).toBe(false);
+  expect(h.api.canRetryTransferRoom(6, false)).toBe(false);
+  h.authState.currentUser.teamId = "another-team";
+  expect(h.api.canRetryTransferRoom(7, false)).toBe(false);
+  h.authState.currentUser.teamId = "team-1";
+  let release;
+  h.context.readCentralStateBatches = () => new Promise(resolve => { release = resolve; });
+  const delayed = h.api.hydrateCentralState({ fresh: true });
+  await expect.poll(() => typeof release).toBe("function");
+  h.context.apiRequest = async () => ({ ok: false, status: 403, diagnosis: "denied", payload: { reason: "Denied" } });
+  expect((await h.api.syncCentralStateKey(key, "{}")).status).toBe(403);
+  release(read);
+  expect(await delayed).toBe(true);
+  expect(h.api.canRetryTransferRoom(7, false)).toBe(false);
+  h.context.readCentralStateBatches = async () => read;
+  read.payload.transferRoomRetry = "manage";
+  expect(await h.api.hydrateCentralState()).toBe(true);
+  expect(h.api.canRetryTransferRoom(7, true)).toBe(true);
+  delete read.payload.transferRoomRetry;
+  expect(await h.api.hydrateCentralState()).toBe(true);
+  expect(h.api.canRetryTransferRoom(7, false)).toBe(false);
+});
 
 for (const stale of [false, true]) {
 test(`partial hydration publishes only current verified reads without claiming complete readiness (${stale})`, async () => {

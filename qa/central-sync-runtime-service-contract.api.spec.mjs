@@ -756,6 +756,64 @@ test("a stale Transfer Room plan stays pending without forced replacement or a s
   expect(reopened.manifest.entries[key]).toEqual(h.manifest.entries[key]);
 });
 
+test("automatic Transfer Room writes require owned and complete copies and a matching access check", async () => {
+  const key = "football-transfer-room-v1", other = "football-schedule-v1";
+  for (const change of ["no grant", "revoked", "foreign", "unscoped", "no base", "prepared", "changed", "successor", "remove"]) {
+    const h = createServiceHarness({ getReadScope: () => "actor-A", syncResult: { ok: true, revision: 8 } });
+    let granted = true;
+    if (change !== "no grant") h.win.footballScienceCentralState.canRetryTransferRoom =
+      (revision, removed) => granted && revision === 7 && !removed;
+    if (change !== "remove") h.rawValues.set(key, "draft");
+    h.manifest.entries[key] = { principalScope: "actor-A", serverRevision: 7, pendingBaseRevision: 7,
+      pendingCentralSync: true, writes: 3, hash: "hash-5",
+      ...(change === "foreign" && { principalScope: "actor-B" }),
+      ...(change === "unscoped" && { principalScope: "" }),
+      ...(change === "no base" && { pendingBaseRevision: "7" }),
+      ...(change === "prepared" && { localWritePrepared: true }),
+      ...(change === "changed" && { hash: "different" }),
+      ...(change === "remove" && { deletedAt: "yesterday" }) };
+    const before = structuredClone(h.manifest.entries[key]);
+    h.rawValues.set(other, "allowed");
+    h.manifest.entries[other] = { principalScope: "actor-A", serverRevision: 7, pendingCentralSync: true };
+    await h.service.retryCentral(() => h.manifest);
+    if (change === "revoked") granted = false;
+    if (change === "successor") {
+      h.manifest.entries[key].writes++;
+      before.writes++;
+    }
+    await h.service.flushCentralStateWrites();
+    expect(h.syncCalls.map(call => call.key), change).toEqual([other]);
+    expect(h.manifest.entries[other].pendingCentralSync, change).toBe(false);
+    expect(h.manifest.entries[key], change).toMatchObject(before);
+    expect(h.rawValues.get(key), change).toBe(change === "remove" ? undefined : "draft");
+  }
+});
+
+test("a Transfer Room network retry waits for restored access and its receipt cannot acknowledge newer work", async () => {
+  const key = "football-transfer-room-v1";
+  let granted = false;
+  const h = createServiceHarness({ getReadScope: () => "actor-A", syncKey: async () => {
+    if (h.syncCalls.length === 1) return { ok: false, status: 503 };
+    h.manifest.entries[key].writes++;
+    return { ok: true, revision: 8 };
+  } });
+  h.win.footballScienceCentralState.canRetryTransferRoom = revision => granted && revision === 7;
+  h.rawValues.set(key, "draft");
+  h.manifest.entries[key] = { writes: 1, hash: "hash-5", serverRevision: 7 };
+  h.service.queueCentralStateWrite(key, "draft");
+  await h.service.flushCentralStateWrites();
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toHaveLength(1);
+  expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+  granted = true;
+  await h.service.retryCentral(() => h.manifest);
+  await h.service.flushCentralStateWrites();
+  expect(h.syncCalls).toHaveLength(2);
+  expect(h.manifest.entries[key]).toMatchObject({ pendingCentralSync: true, pendingBaseRevision: 7, writes: 2 });
+  expect(h.rawValues.get(key)).toBe("draft");
+});
+
 function createServiceHarness(options = {}) {
   const manifest = createManifest();
   const rawValues = new Map();

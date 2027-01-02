@@ -107,6 +107,7 @@ for (const scenario of ["busy", "network", "rate", "denied", "server-delay", "un
       setTimeout: fn => { if (scenario === "changed") current = false; fn(); } };
     let current = true;
     const read = runInNewContext(batch + "\nreadCentralStateBatches", {
+      TRANSFER_ROOM_STATE_KEY: "football-transfer-room-v1",
       window: win, SESSION_PLANNER_STATE_KEY: "sessions", transport: { decodeSessionResponse: async () => {} },
       buildCentralStateReadBatches: () => [["one"], ["two"]], buildCentralStateReadPath: keys => keys[0],
       apiRequest: async (id, options) => {

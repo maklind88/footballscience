@@ -13,6 +13,7 @@ const readerSource = source.slice(source.indexOf("  async function readCentralSt
 function reader(responses, decodeSessionResponse = async () => {}) {
   return runInNewContext(`${readerSource}\nreadCentralStateBatches`, {
     SESSION_PLANNER_STATE_KEY: sessions,
+    TRANSFER_ROOM_STATE_KEY: "football-transfer-room-v1",
     buildCentralStateReadBatches: () => [[medical], [sessions]],
     buildCentralStateReadPath: (keys) => keys[0],
     apiRequest: async (key) => responses[key],
@@ -20,6 +21,16 @@ function reader(responses, decodeSessionResponse = async () => {}) {
     transport: { decodeSessionResponse },
   });
 }
+
+test("unrelated batches cannot grant Transfer Room retry access", async () => {
+  const room = "football-transfer-room-v1";
+  const read = reader({
+    [medical]: { ok: true, status: 200, payload: { entries: {}, transferRoomRetry: "manage" } },
+    [room]: { ok: true, status: 200, payload: { entries: {}, transferRoomRetry: "none" } },
+  });
+  expect((await read({ keys: [medical] })).payload.transferRoomRetry).toBeUndefined();
+  expect((await read({ keys: [room] })).payload.transferRoomRetry).toBe("none");
+});
 
 test("a Sessions timeout does not discard the authorized Medical read", async () => {
   const read = reader({

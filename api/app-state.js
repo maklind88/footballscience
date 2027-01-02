@@ -2991,6 +2991,15 @@ function canActorManageTransferRoomAccess(actor, rawValue = "") {
   return canActorViewTransferRoom(actor, rawValue);
 }
 
+// A hint for retrying a local operation, never authority for a write. Only
+// consider the current actor's filtered read, including an authorized absence.
+function transferRoomRetryLevel(actor, entries, absentKeys, accessConfig) {
+  if ((!Object.hasOwn(entries, TRANSFER_ROOM_KEY) && !absentKeys.includes(TRANSFER_ROOM_KEY)) ||
+      deniedWorkspace(actor, TRANSFER_ROOM_KEY, accessConfig, true)) return "none";
+  return canActorManageTransferRoomAccess(actor, entries[TRANSFER_ROOM_KEY] || "{}") &&
+    hasModulePermission(actor, "transfer-room", "delete") ? "manage" : "edit";
+}
+
 function protectTransferRoomStateValue(rawValue, context = {}) {
   const incomingState = parseTransferRoomStateValue(rawValue);
   if (!incomingState) {
@@ -4073,6 +4082,9 @@ module.exports = async (req, res) => {
         (await checkWarmUpAccess(actor, accessConfig)).ok;
       return sendJson(res, 200, {
         deniedKeys,
+        ...((!requestedKeys || requestedKeys.includes(TRANSFER_ROOM_KEY)) && {
+          transferRoomRetry: transferRoomRetryLevel(actor, entries, absentKeys, accessConfig),
+        }),
         ...(requestsWarmUp ? { canManageSessionWarmUp } : {}),
         ok: true,
         // A coach projection must never be used to retire a private recovery copy.

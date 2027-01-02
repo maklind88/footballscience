@@ -1,10 +1,64 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./helpers/live-browser-readonly.mjs";
 import { installSetPiecesCentralFixture, manifestKey } from "./helpers/set-pieces-central-fixture.mjs";
 
 const key = "football-transfer-room-v1";
 const sessions = "football-session-planner-v3";
 const stale = "Stale transfer-room data was not saved because the central state is already newer.";
 test.use({ serviceWorkers: "block" });
+
+test("Transfer Room retains a denied change across background reads and restart until access returns", async ({ page }) => {
+  await page.route("**/api/**", route => route.fulfill({ json: { ok: true } }));
+  const fixture = await installSetPiecesCentralFixture(page);
+  const posts = [];
+  let access = "edit", accept = false;
+  const draft = JSON.stringify({ settings: { capBuffer: 42 } });
+  await page.route("**/api/app-state**", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const hidden = access === "hidden";
+      return route.fulfill({ json: fixture.withNews(request, {
+        ok: true, entries: { [sessions]: '{"sessions":{}}', ...(!hidden && { [key]: "{}" }) },
+        metadata: { [sessions]: { revision: 7, organizationId: "set-pieces-org" }, ...(!hidden && { [key]: { revision: 10 } }) },
+        deniedKeys: hidden ? [key] : [], transferRoomRetry: access === "edit" ? "edit" : "none",
+      }) });
+    }
+    const body = request.postDataJSON();
+    if (body.key !== key) return route.fallback();
+    posts.push({ value: body.value, baseRevision: body.baseRevision });
+    if (!accept) return route.fulfill({ status: 403, json: { ok: false, reason: "You do not have edit access for transfer-room." } });
+    return route.fulfill({ json: { ok: true, key, value: body.value, metadata: { revision: 11 } } });
+  });
+  const ready = () => page.waitForFunction(() => window.__footballScienceAppReady &&
+    window.footballScienceCentralState?.isHydrated() && window.footballScienceDataSafety);
+  const state = () => page.evaluate(({ key, manifestKey }) => ({
+    entry: JSON.parse(localStorage.getItem(manifestKey)).entries[key],
+    raw: window.__setPiecesNativeGet.call(localStorage, key),
+  }), { key, manifestKey });
+  const refresh = () => page.evaluate(() => window.footballScienceCentralState.hydrate({ fresh: true, background: true }));
+  await page.goto("/?workspace=home", { waitUntil: "domcontentloaded" });
+  await ready();
+  await page.evaluate(({ key, draft }) => localStorage.setItem(key, draft), { key, draft });
+  await expect.poll(() => posts.length).toBe(1);
+  await page.waitForFunction(() => window.footballScienceCentralState.getStatus().lastWriteError?.includes("edit access"));
+  const retained = await state();
+  expect(retained.raw).toBe(draft);
+  expect(retained.entry).toMatchObject({ pendingCentralSync: true, pendingBaseRevision: 10 });
+  for (access of ["hidden", "view"]) {
+    expect(await refresh()).toBe(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await ready();
+    expect(await refresh()).toBe(true);
+    expect(await state()).toEqual(retained);
+    expect(posts).toHaveLength(1);
+  }
+  access = "edit";
+  accept = true;
+  expect(await refresh()).toBe(true);
+  await expect.poll(async () => (await state()).entry.pendingCentralSync).toBe(false);
+  expect((await state()).entry.serverRevision).toBe(11);
+  expect(posts).toEqual(Array(2).fill({ value: draft, baseRevision: 10 }));
+});
 
 for (const different of [false, true]) {
   test(`Transfer Room recovers a stale save with ${different ? "different plans" : "only navigation and server timestamp changes"}`, async ({ page }) => {

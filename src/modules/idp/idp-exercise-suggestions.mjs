@@ -1,9 +1,10 @@
-import { gameModelTechnicalSkills } from "../game-model/technical-skills.mjs";
+import { matchesSkill } from "../game-model/workspace-technical-skills.mjs";
 import { buildSkillIndex } from "../game-model/skill-index.mjs";
 import { escapeHtml as esc } from "./idp-view-helpers.mjs";
 import { renderFocusSelect } from "./idp-focus-controls.mjs";
 import { idpTrainingExercises } from "./idp-training-exercises.mjs";
-import { individualSkillTitles } from "./idp-exercise-library.mjs";
+import { playerExercises } from "./idp-exercise-library.mjs";
+import { exercisePositions } from "./idp-exercise-positions.mjs";
 import { exerciseBoardState } from "./idp-exercise-diagram.mjs";
 import { measuredCard } from "./training/measured-practice.mjs";
 import { practiceNote, originalPracticeNote } from "./idp-practice-notes.mjs";
@@ -12,17 +13,32 @@ import { renderIdpPlayerBoardExerciseVisual } from "./idp-player-board-renderer.
 
 // Use the same team links as scheduled training. A saved action is a snapshot,
 // so it cannot by itself confirm a current skill link.
-function focusSuggestions(focus, profile, catalog, library) {
-  if (!focus) return [];
-  const { position, role } = profile;
+function focusSuggestions(focus, positions, catalog, library, byId) {
+  const result = new Map();
+  if (!focus) return result;
   const saved = focus.gameModelAction;
-  if (!saved) return idpTrainingExercises({ focus, position, role, library });
-  const action = catalog?.items?.find(a => !a.archived && a.kind === "individual-action"
-    && a.id === saved.actionId && a.positionIds?.includes(saved.positionId));
-  if (!action) return [];
-  const technicalSkillIds = focus.technicalSkillId ? action.technicalSkillIds
-    : buildSkillIndex(catalog.items).byAction.get(action.id)?.direct.map(s => s.id);
-  return idpTrainingExercises({ position, role, library, focus: { ...focus, gameModelAction: { ...saved, technicalSkillIds } } });
+  if (saved) {
+    if (!positions.includes(saved.positionId)) return result;
+    const action = catalog?.items?.find(a => !a.archived && a.kind === "individual-action"
+      && a.id === saved.actionId && a.positionIds?.includes(saved.positionId));
+    if (!action) return result;
+    const technicalSkillIds = focus.technicalSkillId ? action.technicalSkillIds
+      : buildSkillIndex(catalog.items).byAction.get(action.id)?.direct.map(s => s.id);
+    focus = { ...focus, gameModelAction: { ...saved, technicalSkillIds } };
+  }
+  // Prefer the first compatible role. Keep both variants, once, for a shared skill.
+  const roles = saved ? [saved.positionId] : positions.length ? positions : [""];
+  for (const position of roles) {
+    const choices = new Map();
+    for (const card of idpTrainingExercises({ position, library, focus })) {
+      const skill = byId.get(card.skillId);
+      if (!skill || result.has(skill.id) || !matchesSkill(skill, { positionId: position })) continue;
+      if (!choices.has(skill.id)) choices.set(skill.id, []);
+      choices.get(skill.id).push(card);
+    }
+    for (const [id, cards] of choices) result.set(id, cards);
+  }
+  return result;
 }
 
 function exerciseDraft(card, focusId) {
@@ -104,10 +120,8 @@ function showPreview(body, cards, skill, focusId, profile, change, onDraft) {
   body.querySelector("button").focus({ preventScroll: true });
 }
 
-export function showSuggestions(content, { profile, focuses, preferred, catalog, library: records, accept, back }) {
-  const library = records || new Map();
-  const titles = individualSkillTitles(library);
-  const skills = (catalog?.technicalSkills || gameModelTechnicalSkills).filter(skill => titles.get(skill.id) !== "");
+export function showSuggestions(content, { profile, positions = exercisePositions(profile).positions, focuses, preferred, catalog, library: records, accept, back }) {
+  const { library, skills, titles, roleBySkill } = playerExercises(records, positions, catalog);
   const byId = new Map(skills.map(skill => [skill.id, skill]));
   let draft;
   let matches;
@@ -125,8 +139,9 @@ export function showSuggestions(content, { profile, focuses, preferred, catalog,
   const use = content.querySelector("[data-use]");
   const focus = content.querySelector("[data-start-focus]");
   function choose(id) {
-    const cards = matches.has(id) ? matches.get(id) : idpTrainingExercises({ skillId: id, library, position: profile.position, role: profile.role });
-    if (!cards.length || !byId.has(id)) return list();
+    if (!byId.has(id)) return list();
+    const cards = matches.get(id) || idpTrainingExercises({ skillId: id, library, position: roleBySkill.get(id) });
+    if (!cards.length) return list();
     showPreview(body, cards, byId.get(id), focusId, profile, list, value => { draft = value; });
     use.hidden = false;
     body.parentElement.scrollTop = 0;
@@ -139,11 +154,7 @@ export function showSuggestions(content, { profile, focuses, preferred, catalog,
   }
   function updateFocus() {
     focusId = focus?.value || "";
-    matches = new Map();
-    for (const card of focusSuggestions(focuses.find(f => f.id === focusId), profile, catalog, library)) {
-      if (!matches.has(card.skillId)) matches.set(card.skillId, []);
-      matches.get(card.skillId).push(card);
-    }
+    matches = focusSuggestions(focuses.find(f => f.id === focusId), positions, catalog, library, byId);
     if (matches.size) choose(matches.keys().next().value);
     else list();
   }

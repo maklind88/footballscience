@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { gameModelTechnicalSkills } from "../src/modules/game-model/technical-skills.mjs";
+import { trainingStations } from "../src/modules/idp/idp-training-stations.mjs";
 import { idpTrainingExercises } from "../src/modules/idp/idp-training-exercises.mjs";
 import { individualTrainingSeed } from "../src/modules/idp/training/library-seed.mjs";
 import { measuredLayouts } from "../src/modules/idp/training/measured-layouts.mjs";
@@ -7,9 +9,20 @@ import { applyLibraryChange } from "../src/modules/exercise-library/library-save
 
 const libraryKey = "football-session-exercise-library-v1";
 
-async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = null, library = [], teammate, editLibrary = false, saved = {} } = {}) {
-  const profile = { playerId: "p1", playerName: "Test Player", position: "Defender", role: "LB" };
+// Cross-catalogue drawing and permissions tests intentionally exercise every position.
+const allRoles = { role: "ST", secondaryRoles: ["10", "LW", "RW", "8", "6", "LB", "CB", "RB", "GK"] };
+
+async function mount(page, {
+  role = "LB", secondaryRoles = [], focuses = [], canEdit = true, rows = [], catalog = null,
+  library = [], teammate, editLibrary = false, saved = {},
+} = {}) {
+  const position = { GK: "Goalkeeper", ST: "Forward", RW: "Forward", LB: "Defender" }[role];
+  const profile = { playerId: "p1", playerName: "Test Player", position, role };
   const players = [profile, teammate].filter(Boolean).map(profile => ({ profile }));
+  const squad = players.map(({ profile: player }) => ({
+    id: player.playerId, name: player.playerName, position: player.position,
+    primaryRole: player.role || player.position, secondaryRoles: player === profile ? secondaryRoles : [],
+  }));
   const interventions = [{ id: "saved", playerId: "p1", rowVersion: 1, title: "Keep my exercise", ...saved }];
   const writes = [];
   const reads = [];
@@ -56,14 +69,15 @@ async function mount(page, { focuses = [], canEdit = true, rows = [], catalog = 
     } });
   });
   await page.goto("/__idp-suggestion");
-  await page.evaluate(async ({ canEdit, catalog, hasLibrary, editLibrary }) => {
+  await page.evaluate(async ({ canEdit, catalog, hasLibrary, editLibrary, squad }) => {
     const idp = await import("/src/modules/idp/index.mjs");
     const root = document.getElementById("idpWorkspace");
     for (const [event, handler] of [["click", idp.handleClick], ["input", idp.handleInput], ["change", idp.handleChange], ["submit", idp.handleSubmit]]) root.addEventListener(event, handler);
     idp.render({ ui: { idpWorkspace: root }, win: window, canEdit: () => canEdit, getGameModelCatalog: () => catalog,
+      getPlayerProfilesState: () => ({ players: squad }),
       getAuthToken: () => hasLibrary ? "library-fixture" : "",
       canEditExerciseLibrary: () => editLibrary, currentUser: { id: "coach", role: "coach" }, team: { id: "team" } });
-  }, { canEdit, catalog, hasLibrary: Boolean(library), editLibrary });
+  }, { canEdit, catalog, hasLibrary: Boolean(library), editLibrary, squad });
   await page.locator('[data-idp-player="p1"]').click();
   await page.locator('.idp-profile-menu [data-idp-profile-view="player-board"]').click();
   const trigger = page.getByRole("button", { name: "New exercise", exact: true });
@@ -131,13 +145,13 @@ for (const width of [1470, 390]) {
   });
 }
 
-const [approach] = idpTrainingExercises({ skillId: "controlled-attacking-approach", role: "LB" });
+const [approach] = idpTrainingExercises({ skillId: "controlled-attacking-approach", role: "ST" });
 const practiceInfo = [approach.minutes + " min", approach.area, approach.players, approach.equipment].join(" · ");
 
 for (const width of [1470, 390]) {
   test("Controlled Approach stays compact and editable after saving at " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
-    const { trigger, modal, editor, writes, errors } = await mount(page);
+    const { trigger, modal, editor, writes, errors } = await mount(page, { role: "ST" });
     await trigger.click();
     await modal.getByRole("button", { name: "Suggest an exercise" }).click();
     await modal.getByRole("searchbox").fill("Controlled Approach");
@@ -329,6 +343,95 @@ function teamExercises() {
   return { exercises, keeper, library: [...exercises, { id: "unrelated", title: "Other team exercise" }] };
 }
 
+for (const withTen of [false, true]) {
+  test("Player Board limits both paths to a striker" + (withTen ? " and secondary 10" : " alone"), async ({ page }) => {
+    const { library, keeper } = teamExercises();
+    const { trigger, modal, writes, errors } = await mount(page, {
+      role: "ST", secondaryRoles: withTen ? ["10"] : [], library,
+      focuses: [{ ...focus, title: "Low Catch", technicalSkillId: "low-catch" }],
+    });
+    // Compute the expected sets from Game Model links, independently of the picker.
+    const positions = withTen ? ["9", "CMF-10"] : ["9"];
+    const skills = gameModelTechnicalSkills.filter(skill => skill.positionIds.length
+      ? positions.some(position => skill.positionIds.includes(position)) : skill.core).map(skill => skill.id).sort();
+    const templates = trainingStations.filter(station => Object.keys(station.skills).some(id => skills.includes(id)))
+      .map(station => "idp-training-" + station.id).sort();
+    expect(templates).toHaveLength(withTen ? 58 : 52);
+    await trigger.click();
+    await expect(modal.locator("header p")).toHaveText("Test Player · ST (9)" + (withTen ? " · 10" : ""));
+    await modal.getByRole("button", { name: "Individual Technical Training" }).click();
+    const list = modal.locator("[data-template]");
+    const count = modal.locator("[data-template-count]");
+    const search = modal.getByRole("searchbox");
+    await expect(list).toHaveCount(templates.length);
+    expect(await list.evaluateAll(rows => rows.map(row => row.dataset.template).sort())).toEqual(templates);
+    await expect(count).toContainText(templates.length + " shared exercises");
+    for (const term of [keeper.title, "Low Catch"]) {
+      await search.fill(term);
+      await expect(list).toHaveCount(0);
+    }
+    await search.fill("Curl the Pass into Zone 3");
+    await expect(list).toHaveCount(withTen ? 1 : 0);
+    if (withTen) await expect(list).toHaveAttribute("data-template", "idp-training-curl-zone-three");
+    await search.clear();
+    await expect(list).toHaveCount(templates.length);
+    await modal.getByRole("button", { name: "‹ Back", exact: true }).click();
+    await modal.getByRole("button", { name: "Suggest an exercise" }).click();
+    // Even a saved focus with an explicit keeper link must not bypass the position scope.
+    await expect(search).toBeVisible();
+    await expect(modal.locator(".idp-start-preview")).toHaveCount(0);
+    const options = modal.locator("[data-skill]");
+    expect(await options.evaluateAll(rows => rows.map(row => row.dataset.skill).sort())).toEqual(skills);
+    await search.fill("Low Catch");
+    await expect(options).toHaveCount(0);
+    await search.fill("Curled Pass");
+    const curved = modal.locator('[data-skill="curled-pass"]');
+    await expect(curved).toHaveCount(withTen ? 1 : 0);
+    if (withTen) await curved.click();
+    else {
+      await search.fill("Controlled Approach");
+      await modal.locator('[data-skill="controlled-attacking-approach"]').click();
+    }
+    const preview = modal.locator(".idp-start-preview");
+    await expect(preview).toContainText(withTen ? "Curl the Pass into Zone 3" : approach.title);
+    await expect(preview.locator(".session-tactical-blue-player")).toHaveText(withTen ? "10" : "9");
+    expect(writes).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("A secondary role exercise stays compact after copying and editing a personal copy", async ({ page }, testInfo) => {
+  const library = individualTrainingSeed().exercises;
+  const row = library.find(item => item.id === "idp-training-curl-zone-three");
+  const { trigger, modal, editor, writes, errors } = await mount(page, { role: "ST", secondaryRoles: ["10"], library });
+  await trigger.click();
+  await modal.getByRole("button", { name: "Individual Technical Training" }).click();
+  await modal.getByRole("searchbox").fill("Curled Pass");
+  await modal.locator(`[data-template="${row.id}"]`).click();
+  await expect(editor.locator("[data-idp-board-title]")).toHaveValue(row.title);
+  expect(writes).toEqual([]);
+  await editor.getByRole("button", { name: "Save exercise" }).click();
+  const card = page.locator('[data-idp-board-select="new"]');
+  const bank = page.locator(".idp-player-board-exercise-bank");
+  await expect(card).toContainText(row.objective);
+  await expect(card).toContainText(row.minutes + " min");
+  const setup = row.organization.split("\n")[1];
+  await expect(card).not.toContainText(setup);
+  await bank.locator(".idp-practice-details summary").click();
+  await expect(bank.locator(".idp-practice-details")).toContainText(setup);
+  await bank.screenshot({ path: testInfo.outputPath("secondary-copy.png") });
+  await bank.locator('[data-idp-board-edit-details="new"]').click();
+  const form = bank.locator(".idp-exercise-link-details");
+  await expect(form.locator("[data-idp-board-objective]")).toHaveValue(row.objective);
+  await expect(form.locator("[data-idp-practice-setup]")).toHaveValue(row.organization);
+  await form.locator("[data-idp-board-title]").fill("Curved delivery");
+  await form.locator("[data-idp-board-save]").click();
+  await expect(card).toContainText("Curved delivery");
+  expect(writes).toHaveLength(2);
+  expect(writes[1].intervention).toEqual({ id: "new", rowVersion: 1, playerId: "p1", title: "Curved delivery" });
+  expect(errors).toEqual([]);
+});
+
 // Use the real record merge on the same collection the fresh GET reads.
 // IDP writes go to their own endpoint and must remain empty during edits.
 async function mockTemplateStorage(page, library, allowed = true) {
@@ -380,7 +483,7 @@ test("The 20 imported templates display the right scale, including the goal mout
   await page.setViewportSize({ width: 1470, height: 763 });
   const { exercises: library } = individualTrainingSeed({ importedOnly: true });
   expect(library).toHaveLength(20);
-  const { trigger, modal, writes, errors } = await mount(page, { library, editLibrary: true });
+  const { trigger, modal, writes, errors } = await mount(page, { ...allRoles, library, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
@@ -417,7 +520,7 @@ test("All 54 additional shared templates open at their metric scale without writ
   const imported = new Set(library.map(row => row.id));
   const added = individualTrainingSeed().exercises.filter(row => !imported.has(row.id));
   expect(added).toHaveLength(54);
-  const { trigger, modal, writes, errors } = await mount(page, { library, editLibrary: true });
+  const { trigger, modal, writes, errors } = await mount(page, { ...allRoles, library, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
@@ -448,13 +551,13 @@ test("All 54 additional shared templates open at their metric scale without writ
 test("A measured template keeps its drawing when resized and saves the new dimensions in a player copy", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1470, height: 763 });
   const { exercises: library } = individualTrainingSeed();
-  const { trigger, modal, editor, writes, errors } = await mount(page, { library, editLibrary: true });
+  const { trigger, modal, editor, writes, errors } = await mount(page, { role: "GK", library, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   const id = "idp-training-gk-hands-to-line";
   const title = "Take the Ball Cleanly";
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
-  await expect(modal.locator("[data-template-edit]")).toHaveCount(74);
+  await expect(modal.locator("[data-template-edit]")).toHaveCount(27);
   await modal.locator(`[data-template-edit="${id}"]`).click();
   await expect(modal.getByLabel("Exercise name")).toHaveValue(title);
   const area = modal.getByLabel("Area", { exact: true });
@@ -509,11 +612,11 @@ test("A measured template keeps its drawing when resized and saves the new dimen
 test("A shared edit updates one template, the personal copy option and another player's suggestion", async ({ page }, testInfo) => {
   const { library, keeper } = teamExercises();
   const teammate = { playerId: "p2", playerName: "Second Player", position: "GK" };
-  const { trigger, modal, editor, writes, errors } = await mount(page, { library, teammate, editLibrary: true });
+  const { trigger, modal, editor, writes, errors } = await mount(page, { role: "GK", library, teammate, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
-  await expect(modal.locator("[data-template-edit]")).toHaveCount(74);
+  await expect(modal.locator("[data-template-edit]")).toHaveCount(27);
   await modal.locator(`[data-template-edit="${keeper.id}"]`).click();
   await expect(modal.locator("[name=title]")).toHaveValue(keeper.title);
   await expect(modal.locator("[name=principles]")).toHaveValue(keeper.principles);
@@ -563,7 +666,7 @@ test("First save of Outside Turn creates one shared record and another player ge
   const { library } = teamExercises();
   const original = structuredClone(library);
   const teammate = { playerId: "p2", playerName: "Second Player", position: "RW" };
-  const { trigger, modal, writes, errors } = await mount(page, { library, teammate, editLibrary: true });
+  const { trigger, modal, writes, errors } = await mount(page, { role: "RW", library, teammate, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   const id = "idp-training-outside-turn";
   const title = "Turn Outside and Accelerate";
@@ -581,7 +684,7 @@ test("First save of Outside Turn creates one shared record and another player ge
   await measuredSurface(modal, 16, 8);
   await modal.getByRole("button", { name: "Save for all players" }).click();
   await expect(modal.locator(`[data-template="${id}"]`)).toContainText(title);
-  await expect(modal.locator("[data-template]")).toHaveCount(74);
+  await expect(modal.locator("[data-template]")).toHaveCount(59);
   expect(changes).toHaveLength(1);
   expect(changes[0].records).toMatchObject([{ id, before: null, after: { id, title, pitchSize: "16 × 8 m" } }]);
   expect(library.filter(row => row.id !== id)).toEqual(original);
@@ -618,7 +721,7 @@ test("First save of Outside Turn creates one shared record and another player ge
 test("The shared editor fits a phone and leaving without saving keeps the original", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 763 });
   const { library, keeper } = teamExercises();
-  const { trigger, modal, writes, errors } = await mount(page, { library, editLibrary: true });
+  const { trigger, modal, writes, errors } = await mount(page, { role: "GK", library, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
@@ -641,7 +744,7 @@ test("The shared editor fits a phone and leaving without saving keeps the origin
 
 test("Coaches without library write access can use all 74 copies but cannot edit templates", async ({ page }) => {
   const { library } = teamExercises();
-  const { trigger, modal, writes } = await mount(page, { library });
+  const { trigger, modal, writes } = await mount(page, { ...allRoles, library });
   const changes = await mockTemplateStorage(page, library, false);
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
@@ -653,7 +756,7 @@ test("Coaches without library write access can use all 74 copies but cannot edit
 
 test("Low Catch finds the edited library drill by skill and title, then saves only on request", async ({ page }) => {
   const { library, keeper } = teamExercises();
-  const { trigger, modal, editor, writes, reads, errors } = await mount(page, { library });
+  const { trigger, modal, editor, writes, reads, errors } = await mount(page, { role: "GK", library });
   await trigger.click();
   await modal.getByRole("button", { name: "Suggest an exercise" }).click();
   const search = modal.getByRole("searchbox");
@@ -688,7 +791,7 @@ test("Low Catch finds the edited library drill by skill and title, then saves on
 
 test("Individual Technical Training offers all 74 team exercises and opens the full drawing as a draft", async ({ page }) => {
   const { exercises, library, keeper } = teamExercises();
-  const { trigger, modal, editor, writes, reads, errors } = await mount(page, { library });
+  const { trigger, modal, editor, writes, reads, errors } = await mount(page, { ...allRoles, library });
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
   const templates = modal.locator("button[data-template]");
@@ -715,10 +818,10 @@ test("Individual Technical Training offers all 74 team exercises and opens the f
 test("Archived exercises are unavailable through templates and skill search", async ({ page }) => {
   const { library, keeper } = teamExercises();
   keeper.archivedAt = "2026-12-11T12:00:00Z";
-  const { trigger, modal, writes, errors } = await mount(page, { library });
+  const { trigger, modal, writes, errors } = await mount(page, { role: "GK", library });
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();
-  await expect(modal.locator("button[data-template]")).toHaveCount(73);
+  await expect(modal.locator("button[data-template]")).toHaveCount(26);
   await expect(modal).not.toContainText(keeper.title);
   await modal.getByRole("button", { name: "Cancel" }).click();
   await trigger.click();
@@ -731,7 +834,7 @@ test("Archived exercises are unavailable through templates and skill search", as
 
 test("A coach can change one skill cue without losing another skill or creating a player copy", async ({ page }, testInfo) => {
   const library = individualTrainingSeed().exercises;
-  const { trigger, modal, writes, errors } = await mount(page, { library, editLibrary: true });
+  const { trigger, modal, writes, errors } = await mount(page, { role: "GK", library, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   const id = "idp-training-gk-hands-to-line";
   const before = library.find(row => row.id === id);
@@ -770,7 +873,7 @@ test("A coach can change one skill cue without losing another skill or creating 
 
 test("A newer shared template is never overwritten and the coach can still read the unsaved edit", async ({ page }) => {
   const { library, keeper } = teamExercises();
-  const { trigger, modal, writes, errors } = await mount(page, { library, editLibrary: true });
+  const { trigger, modal, writes, errors } = await mount(page, { role: "GK", library, editLibrary: true });
   const changes = await mockTemplateStorage(page, library);
   await trigger.click();
   await modal.getByRole("button", { name: "Individual Technical Training" }).click();

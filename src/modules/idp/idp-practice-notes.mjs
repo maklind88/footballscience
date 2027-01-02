@@ -18,8 +18,19 @@ export function readPractice(note, findOriginal) {
     const [, objective = "", minutes, area = "", players, equipment, setup, timing = ""] = match;
     return { objective, minutes, area, players, equipment, setup, timing };
   }
-  // Personal copies from Individual Technical Training have a single facts line.
+  // The library's organization may contain any number of labelled lines. Keep
+  // both fields intact so the editor can rejoin them without rewriting cues.
   const lines = note.split("\n");
+  const index = lines.findIndex((line, i) => /^\d+ min · /.test(line) && lines[i + 1]?.startsWith("Players · "));
+  if (index >= 0) {
+    const facts = lines[index];
+    const [duration, area, ...rest] = facts.split(" · ");
+    return {
+      objective: lines.slice(0, index).join("\n"), facts, setup: lines.slice(index + 1).join("\n"),
+      manual: { duration, area, players: lines[index + 1].slice("Players · ".length),
+        materials: rest.join(" · "), instructions: lines.slice(index + 2) },
+    };
+  }
   if (lines.length === 3 && /^\d+ min · /.test(lines[1])) {
     return { objective: lines[0], facts: lines[1], setup: lines[2] };
   }

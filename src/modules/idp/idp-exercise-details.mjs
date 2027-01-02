@@ -12,8 +12,9 @@ const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24">${icons[name]}
 
 export function practiceFacts(practice) {
   if (!practice) return "";
-  const facts = practice.facts ? [["clock", practice.facts]] :
-    [["clock", practice.minutes + " min"], ["pitch", practice.area], ["players", practice.players]];
+  const { area, players, duration } = practice.manual || practice;
+  const facts = practice.facts && !practice.manual ? [["clock", practice.facts]] :
+    [["clock", duration || practice.minutes + " min"], ["pitch", area], ["players", players]];
   return `<small class="idp-practice-facts">${facts.filter(([, value]) => value)
     .map(([name, value]) => `<b>${icon(name)}${esc(value)}</b>`).join("")}</small>`;
 }
@@ -22,12 +23,21 @@ export function practiceDetails(item, practice) {
   const objective = practice?.objective ?? item.objective ?? "";
   const long = objective.length > 110 || objective.includes("\n");
   const cues = item.coachingCue?.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
-  const row = (label, text) => text ? `<div><dt>${label}</dt><dd>${esc(text)}</dd></div>` : "";
+  const row = (label, text) => text ? `<div><dt>${esc(label)}</dt><dd>${esc(text)}</dd></div>` : "";
   const list = (label, lines) => lines?.length ? `<div><dt>${label}</dt><dd><ul>${lines.map(line =>
     `<li>${esc(line)}</li>`).join("")}</ul></dd></div>` : "";
+  const manual = practice?.manual;
+  const organization = manual ? [
+    row(manual.materials.includes(" · ") ? "Area & equipment" : "Equipment", manual.materials),
+    ...manual.instructions.map(line => {
+      const separator = line.indexOf(" · ");
+      return separator > 0 && separator + 3 < line.length
+        ? row(line.slice(0, separator), line.slice(separator + 3)) : row("Setup", line);
+    }),
+  ] : [row("Setup", practice?.setup), row("Equipment", practice?.equipment), row("Timing", practice?.timing)];
   const sections = [
     long && row("Objective", objective),
-    row("Setup", practice?.setup), row("Equipment", practice?.equipment), row("Timing", practice?.timing),
+    ...organization,
     list("Coaching points", cues), list("Success criteria", item.successCriteria),
   ].filter(Boolean).join("");
   return sections ? `<details class="idp-practice-details">
@@ -59,7 +69,7 @@ export function renderExerciseEditor(block, detail, practice, edit) {
         ${field("Players", "players")}
       </div>
       ${field("Equipment", "equipment")}`}
-      ${text("Setup", "setup", "data-idp-practice-setup", 3)}
+      ${text(practice.manual ? "Setup & instructions" : "Setup", "setup", "data-idp-practice-setup", practice.manual ? 5 : 3)}
       ${practice.facts ? "" : text("Timing", "timing", "data-idp-practice-timing")}
     ` : ""}
     ${block.coachingCue ? text("Coaching points", "coachingCue", "", 2) : ""}

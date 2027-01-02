@@ -1,4 +1,5 @@
 import { librarySaveKeys } from "../../exercise-library/library-save-protocol.mjs";
+import { createGameModelCatalogClient } from "../../game-model/catalog-client.mjs";
 import { feedbackMediaSource } from "./idp-feedback-media.mjs";
 
 async function parseJson(response) {
@@ -40,6 +41,19 @@ export function createIdpApiService(context = {}) {
   }
 
   return {
+    async exerciseCatalog() {
+      const snapshot = context.getGameModelCatalog?.();
+      if (!snapshot?.teamId || snapshot.technicalSkills) return snapshot;
+      // The dashboard normally loads actions only. Resolve team skill edits on
+      // demand, with the same authorization and scope checks as Game Model.
+      const client = createGameModelCatalogClient({
+        request: fetch, getAuthToken, getCurrentUser: () => context.currentUser,
+        getActiveTeam: () => context.team,
+      });
+      const catalog = await client.getSkillsCatalog();
+      if (catalog.teamId !== snapshot.teamId) throw new Error("Game Model team changed.");
+      return catalog;
+    },
     loadProfileConversation: (playerId, signal) =>
       request(`/api/idp?${new URLSearchParams({ action: "profile-conversation", playerId })}`, { signal }),
     saveProfileConversation: (playerId, body) =>

@@ -1,4 +1,5 @@
 import { activeProfileFocuses } from "./domain/idp-focus-selection.mjs";
+import { exercisePositions } from "./idp-exercise-positions.mjs";
 import { canEdit, getRoot, getDraftDetailForCurrentPlayer } from "./idp-board-session.mjs";
 import { escapeHtml as esc, isInactiveIdpProfile } from "./idp-view-helpers.mjs";
 
@@ -45,6 +46,9 @@ export function chooseExerciseStart(runtime, trigger, start) {
   }
   if (!current() || doc.querySelector(".idp-new-exercise[open]")) return;
 
+  const playerPositions = () => exercisePositions(runtime.store.getState().playerDetail.profile,
+    runtime.context.getPlayerProfilesState?.() || {});
+  const { label, positions } = playerPositions();
   const focuses = activeProfileFocuses(playerDetail);
   const preferred = focuses.find(f => f.id === ui.linkedFocusId) || focuses[0];
   const draft = getDraftDetailForCurrentPlayer(runtime, playerDetail)?.interventions?.find(item => item.id === "draft-idp-player-board");
@@ -53,7 +57,7 @@ export function chooseExerciseStart(runtime, trigger, start) {
   dialog.setAttribute("aria-labelledby", "idp-start-title");
   dialog.innerHTML = `<header class="idp-form-dialog-header">
     <div><h2 id="idp-start-title" tabindex="-1" autofocus>New exercise</h2>
-    <p>${esc([profile.playerName, profile.role || profile.position].filter(Boolean).join(" · "))}</p></div>
+    <p>${esc([profile.playerName, label].filter(Boolean).join(" · "))}</p></div>
     <button type="button" class="idp-dialog-close" aria-label="Cancel">×</button>
   </header><div class="idp-start-content"></div>`;
   const heading = dialog.querySelector("h2");
@@ -67,6 +71,10 @@ export function chooseExerciseStart(runtime, trigger, start) {
 
   function accept(suggestion) {
     if (!dialog.open || !current()) return dialog.close();
+    if (suggestion && label !== playerPositions().label) {
+      content.innerHTML = '<p class="idp-form-dialog-body" role="alert">Player positions have changed. Close and reopen New exercise.</p>';
+      return;
+    }
     if (suggestion?.focusId && !activeProfileFocuses(runtime.store.getState().playerDetail)
       .some(f => f.id === suggestion.focusId && f.rowVersion === focuses.find(old => old.id === f.id)?.rowVersion)) {
       content.innerHTML = '<p class="idp-form-dialog-body" role="alert">This focus has changed. Close and reopen New exercise.</p>';
@@ -83,16 +91,17 @@ export function chooseExerciseStart(runtime, trigger, start) {
       const manual = button.dataset.start === "library";
       const { readIndividualExercises, showIndividualExercises } = await import("./idp-exercise-library.mjs");
       if (!dialog.open || !current()) return dialog.close();
-      const [library, suggestions] = await Promise.all([
+      const [library, suggestions, catalog] = await Promise.all([
         readIndividualExercises(runtime.api).catch(() => null),
         manual ? null : import("./idp-exercise-suggestions.mjs"),
+        runtime.api.exerciseCatalog(),
       ]);
       if (!dialog.open || !current()) return dialog.close();
       if (!library) throw new Error("Library unavailable");
       heading.textContent = manual ? "Individual Technical Training" : "Exercise suggestions";
       dialog.classList.add("is-suggesting");
       const render = manual ? showIndividualExercises : suggestions.showSuggestions;
-      render(content, { profile, focuses, preferred, catalog: runtime.context.getGameModelCatalog?.(), library, accept, back: showOptions,
+      render(content, { profile, positions, focuses, preferred, catalog, library, accept, back: showOptions,
         runtime, current: () => dialog.open && current() });
     } catch {
       if (!dialog.open) return;

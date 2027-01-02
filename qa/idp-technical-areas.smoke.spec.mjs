@@ -23,7 +23,7 @@ test("All 374 manual Player Board suggestions preserve the measured practice and
     const issues = [], sizes = new Set();
     let count = 0;
     for (const skill of gameModelTechnicalSkills) {
-      const profile = { playerId: "test", position: skill.category.startsWith("Goalkeeping") ? "GK" : "RW" };
+      const profile = { playerId: "test", position: skill.positionIds[0] || "RW" };
       let draft;
       // Exercise the actual preview and Use suggestion callbacks. No IDP is saved.
       showSuggestions(root, { profile, library, focuses: [], catalog: { technicalSkills: [skill] },

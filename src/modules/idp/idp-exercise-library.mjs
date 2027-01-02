@@ -6,6 +6,8 @@ import { individualExerciseId, isIndividualExercise } from "./training/library-c
 import { normalizeIdpPlayerBoardState } from "./idp-player-board-helpers.mjs";
 import { escapeHtml as esc } from "./idp-view-helpers.mjs";
 import { renderFocusSelect } from "./idp-focus-controls.mjs";
+import { gameModelTechnicalSkills } from "../game-model/technical-skills.mjs";
+import { matchesSkill } from "../game-model/workspace-technical-skills.mjs";
 
 const stations = trainingStations.filter(isIndividualExercise);
 const text = s => typeof s === "string" ? s.trim() : "";
@@ -16,15 +18,34 @@ export async function readIndividualExercises(api) {
   return individualTrainingLibrary(await api.loadExerciseLibrary());
 }
 
-export function individualSkillTitles(library) {
+// Match stable Game Model skill IDs, never the wording of a team-edited title.
+// Only the picker sees this subset. Template editing still resolves the full team library.
+export function playerExercises(records, positions, catalog) {
+  const library = new Map();
   const titles = new Map();
+  const roleBySkill = new Map();
+  const keywords = new Map();
+  const skills = catalog?.technicalSkills || gameModelTechnicalSkills;
+  const byId = new Map(skills.map(skill => [skill.id, skill]));
   for (const station of stations) {
-    const row = library.get(individualExerciseId(station));
-    for (const skill of Object.keys(station.skills)) {
-      titles.set(skill, row && Number.isInteger(row.minutes) && row.minutes >= 1 && row.minutes <= 120 ? row.title : "");
+    const row = records.get(individualExerciseId(station));
+    if (!row || !Number.isInteger(row.minutes) || row.minutes < 1 || row.minutes > 120) continue;
+    const terms = [];
+    for (const id of Object.keys(station.skills)) {
+      const skill = byId.get(id);
+      if (!Array.isArray(skill?.positionIds)) continue;
+      const role = positions.find(positionId => matchesSkill(skill, { positionId }));
+      if (!role && !(skill.core && !skill.positionIds.length)) continue;
+      titles.set(id, row.title);
+      roleBySkill.set(id, role || "");
+      terms.push(skill.title, ...(skill.aliases || []));
+    }
+    if (terms.length) {
+      library.set(row.id, row);
+      keywords.set(row.id, terms);
     }
   }
-  return titles;
+  return { library, keywords, titles, roleBySkill, skills: skills.filter(skill => titles.has(skill.id)) };
 }
 
 // The manual path starts a new personal draft, just like Use suggestion.
@@ -48,7 +69,8 @@ function templateDraft(row, focusId) {
   };
 }
 
-export function showIndividualExercises(content, { library, focuses, preferred, accept, back, runtime, current }) {
+export function showIndividualExercises(content, { library: records, positions, catalog, focuses, preferred, accept, back, runtime, current }) {
+  const { library, keywords } = playerExercises(records, positions, catalog);
   const { context } = runtime;
   const editor = individualTemplateEditor({
     bridge: context.win.footballScienceCentralState, actorId: context.currentUser?.id,
@@ -84,10 +106,11 @@ export function showIndividualExercises(content, { library, focuses, preferred, 
     const rows = [...library.values()].sort((a,b) => a.title.localeCompare(b.title));
     const query = input.value.trim().toLowerCase();
     const editable = editor.allowed();
-    const results = rows.filter(row => [row.title, row.focus, ...(Array.isArray(row.tags) ? row.tags : [])]
+    const results = rows.filter(row => [row.title, ...keywords.get(row.id)]
       .some(field => text(field).toLowerCase().includes(query)));
     const count = query ? results.length + " of " + rows.length : rows.length;
-    content.querySelector("[data-template-count]").textContent = count + " shared exercises · Select one to copy for this player";
+    content.querySelector("[data-template-count]").textContent = count + " shared exercises · "
+      + (positions.length ? "Select one to copy for this player" : "No position assigned. Showing core skills only.");
     list.innerHTML = results.map(row => renderRow(row, editable)).join("") || '<p role="status">No matching exercises.</p>';
     list.scrollTop = 0;
   }

@@ -1,5 +1,7 @@
 import { formatHomeDate, isDateInHomeSeason } from "../home/home-season-dates.mjs";
 import { platformSidebarPrimaryOrder, platformSidebarMoreOrder } from "../../core/workspace-defaults.mjs";
+import { isGuest } from "../academy/academy-state.mjs";
+import { isReportingPlayer, selectActivePerformanceProfiles, selectPerformanceSquadPlayers } from "../performance/performance-squad-roster.mjs";
 
 // Private workspaces are available exclusively in More.
 const destinations = new Set(["home", ...platformSidebarPrimaryOrder,
@@ -34,16 +36,17 @@ function makeRow(type, id, title, detail, keywords = "") {
   return { type, id, title, detail, keywords };
 }
 
-function rankMatches(rows, needle, parts) {
+function rankMatches(rows, needle, parts, limit = 30) {
   const matches = [];
   const workspaceQuery = rows.some(row => row.type === "workspace" && clean(row.title) === needle);
   for (const row of rows) {
     const title = clean(row.title);
     // "Schedule" should not match every fixture just because its source is Schedule.
-    const detail = workspaceQuery && ["date", "session", "player"].includes(row.type)
+    const detail = workspaceQuery && ["date", "session"].includes(row.type)
       ? row.detail.split(" · ").slice(1).join(" ") : row.detail;
     const content = `${title} ${clean(detail)} ${clean(row.keywords)}`;
-    if (!parts.every(part => content.includes(part))) continue;
+    const roster = row.roster?.toLowerCase();
+    if (!parts.every(part => content.includes(part) || (part.length >= 3 && roster?.startsWith(part)))) continue;
     // Favor names and destinations over a long run of similarly named fixtures.
     const shortcut = row.type === "player" || row.type === "workspace";
     const words = title.split(" ");
@@ -57,7 +60,42 @@ function rankMatches(rows, needle, parts) {
     else if (parts.some(part => title.includes(part))) score = 1;
     matches.push({ row, score });
   }
-  return matches.sort((a, b) => b.score - a.score).slice(0, 30).map(match => match.row);
+  return matches.sort((a, b) => b.score - a.score).slice(0, limit).map(match => match.row);
+}
+
+// Only read the member IDs for a viewer who can open both sources. The
+// calendar and availability decisions are not part of Home search.
+function academyMembers(api, workspaces) {
+  if (!workspaces.some(item => item.id === "academy")) return null;
+  return api.getAcademyMemberIds?.() ?? null;
+}
+
+function playerRows(api, workspaces, shirt) {
+  const players = api.getPlayers();
+  const squad = selectPerformanceSquadPlayers({ players });
+  const members = new Set(academyMembers(api, workspaces));
+  const academy = members.size ? selectActivePerformanceProfiles({ players })
+    .filter(p => isGuest(p) && members.has(p.id)) : [];
+  const rows = [];
+  for (const [roster, profiles] of [["Squad", squad], ["Academy", academy]]) {
+    for (const player of profiles) {
+      if (player.archived || !player.name?.trim() || !isReportingPlayer(player)) continue;
+      const number = String(player.number ?? "").trim().replace(/^#\s*/, "");
+      const tag = number ? `#${number}` : "";
+      if (shirt && tag !== shirt) continue;
+      const detail = [...new Set([tag, player.position, player.primaryRole].filter(Boolean))].join(" · ");
+      const row = makeRow("player", player.id, player.name.trim(), detail, tag);
+      rows.push({ ...row, roster, photoUrl: player.photoUrl });
+    }
+  }
+  return rows;
+}
+
+export function hasAcademySearch(api) {
+  if (!api.getUser()?.id || api.getActive() !== "home") return false;
+  const workspaces = visibleWorkspaces(api);
+  return ["home", "player-profiles"].every(id => workspaces.some(w => w.id === id))
+    && academyMembers(api, workspaces) !== null;
 }
 
 export function getCoachSearchFilters(api) {
@@ -84,17 +122,11 @@ export function getCoachResults(api, query = "", filter = "all") {
   const rows = [];
   const all = filter === "all";
   if ((filter === "player" || (all && parts.length)) && allowed("player-profiles")) {
-    for (const player of api.getPlayers()) {
-      if (!player?.name || !player.id || player.archived || player.archivedAt || player.deletedAt) continue;
-      const number = String(player.number ?? "").trim().replace(/^#\s*/, "");
-      const tag = number ? `#${number}` : "";
-      if (shirt && tag !== shirt) continue;
-      rows.push(makeRow("player", player.id, player.name, ["Squad Room", player.position, tag].filter(Boolean).join(" · "), tag));
-    }
+    rows.push(...playerRows(api, workspaces, shirt));
   }
   if (filter === "player" || shirt) {
-    return parts.length ? rankMatches(rows, needle, parts)
-      : rows.sort((a, b) => a.title.localeCompare(b.title)).slice(0, 30);
+    rows.sort((a, b) => a.title.localeCompare(b.title));
+    return parts.length ? rankMatches(rows, needle, parts, rows.length) : rows;
   }
   const date = api.dashboard.getHomeDate();
   const season = api.dashboard.getHomeSeason();

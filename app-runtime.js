@@ -3445,6 +3445,10 @@ bindCoachTools({
   getWorkspaces: getAccessibleWorkspacePool, getLabel: getPlatformTopIconLabel,
   getActive: () => hubState?.activeWorkspaceId, setActive: setActiveWorkspace,
   getPlayers: () => playerProfilesState?.players || [], openPlayer: openPlayerProfileModal,
+  getAcademyMemberIds: (state = playerProfilesState) => state?.academyRestricted ? null
+    : state?.academy?.members?.map(member => member.playerId) ?? [],
+  readSearchWorkspaces: () => getAccessibleWorkspacePool(readWorkspaceHubState()),
+  readSearchProfiles: readPlayerProfilesState,
   getArchivedPlayers: () => playerProfilesState?.archivedPlayers || [],
   getSchedule: dashboardHomeContextSelectors.getScheduleState, isTraining: isScheduleSessionEvent,
   openDate: date => scheduleWorkspaceController?.selectDate(date), openSession: selectSessionPlannerDate,

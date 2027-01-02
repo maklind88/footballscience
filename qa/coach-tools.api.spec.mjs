@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getCoachResults, getCoachSearchFilters, getHomeReminders } from "../src/modules/platform/coach-search.mjs";
+import { getCoachResults, getCoachSearchFilters, getHomeReminders, hasAcademySearch } from "../src/modules/platform/coach-search.mjs";
 import { createReminderHistory, reminderStorageKey } from "../src/modules/platform/coach-reminders.mjs";
 
 function setup(ids) {
@@ -61,6 +61,54 @@ test("Home search matches names across accents, punctuation and term order, and 
   expect(getCoachResults(api, "7")[0].id).toBe("target");
   expect(getCoachResults(api, "#0")[0].id).toBe("keeper");
   expect(getCoachResults(api, "#70")).toEqual([]);
+});
+
+test("Home players are the current squad plus registered academy members, including existing guests", () => {
+  const { api } = setup(["home", "player-profiles", "academy"]);
+  const guest = { countsInSquad: false, rosterType: "guest" };
+  const squad = Array.from({ length: 32 }, (_, i) => ({ id: "s" + i, name: "First " + i, rosterType: "squad" }));
+  api.getPlayers = () => [
+    ...squad, { ...guest, id: "old", name: "Former" },
+    { ...guest, id: "y", name: "Zoe Lee", number: "6", primaryRole: "LB", temporaryTo: "2026-01-01" },
+    { ...guest, id: "u", name: "Zoe Lee", rosterType: "academy", number: "6" },
+    { ...guest, id: "unlisted", name: "Unlisted", rosterType: "academy" },
+    { ...guest, id: "trial", name: "Trial", rosterType: "trialist" },
+    { ...guest, id: "loan", name: "Loan", rosterType: "loan" },
+    { ...guest, id: "gone", name: "Removed", deletedAt: "2025-06-29" },
+    { ...guest, id: "archive", name: "Retired", archivedAt: "2025-06-19" },
+    { id: "test", name: "Test Spelare", rosterType: "squad" },
+  ];
+  api.getAcademyMemberIds = () => ["s0", "y", "u", "u", "loan", "trial", "gone", "archive", "missing"];
+  expect(hasAcademySearch(api)).toBe(true);
+  const rows = getCoachResults(api, "", "player");
+  expect(rows).toHaveLength(34);
+  expect(rows.filter(r => r.roster === "Academy").map(r => r.id)).toEqual(["y", "u"]);
+  expect(getCoachResults(api, "First", "player")).toHaveLength(32);
+  expect(getCoachResults(api, "Academy", "player").map(r => r.id)).toEqual(["y", "u"]);
+  expect(getCoachResults(api, "#6").map(r => r.id)).toEqual(["y", "u"]);
+  expect(getCoachResults(api, "zoe lb").map(r => r.id)).toEqual(["y"]);
+  expect(getCoachResults(api, "ad", "player")).toEqual([]);
+  expect(getCoachResults(api, "Academy").filter(r => r.type === "player")).toHaveLength(2);
+  expect(getCoachResults(api).every(r => r.type !== "player")).toBe(true);
+});
+
+test("Home hides academy players on restricted membership, loss of access or a hidden workspace", () => {
+  const { api, active } = setup(["home", "player-profiles", "academy"]);
+  api.getPlayers = () => [
+    { id: "a", name: "Goalkeeper" },
+    { id: "b", name: "Youth Keeper", rosterType: "academy", countsInSquad: false },
+  ];
+  api.getAcademyMemberIds = () => null;
+  expect(hasAcademySearch(api)).toBe(false);
+  expect(getCoachResults(api, "keeper", "player").map(r => r.id)).toEqual(["a"]);
+  api.getAcademyMemberIds = () => { throw Error("Unexpected membership read"); };
+  active.workspaces[2].hiddenFromNav = true;
+  expect(hasAcademySearch(api)).toBe(false);
+  expect(getCoachResults(api, "youth")).toEqual([]);
+  active.workspaces = [{ id: "home" }, { id: "academy" }];
+  api.getPlayers = () => { throw Error("Unexpected profile read"); };
+  expect(hasAcademySearch(api)).toBe(false);
+  expect(getCoachResults(api, "", "player")).toEqual([]);
 });
 
 test("Search filters browse accessible players and in-season dates before ranking or limiting results", () => {

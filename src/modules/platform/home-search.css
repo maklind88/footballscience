@@ -140,6 +140,52 @@ body.is-dark-mode .home-search { --search-blue: var(--fs-accent); }
   color: var(--fs-panel-bg-strong) !important;
 }
 .home-search button:focus-visible { outline: 2px solid var(--search-blue); outline-offset: -2px; }
+.home-search-rosters {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin: .2rem .9rem .25rem;
+  border-bottom: 1px solid var(--fs-border);
+}
+.home-search .home-search-rosters button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .3rem;
+  min-height: 2.25rem;
+  padding: 0 .15rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  color: var(--fs-text-muted) !important;
+  font: inherit;
+  line-height: 1.2;
+  font-size: .79rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none;
+}
+.home-search-rosters button span {
+  min-width: 1.35rem;
+  padding: .14rem .27rem;
+  border-radius: 1rem;
+  background: var(--fs-control-muted);
+  font-size: .71rem;
+  font-variant-numeric: tabular-nums;
+}
+.home-search .home-search-rosters button:is(:hover, [aria-pressed="true"]) { color: var(--search-blue) !important; }
+.home-search .home-search-rosters button[aria-pressed="true"] { border-bottom-color: var(--search-blue); }
+.home-search-rosters button[aria-pressed="true"] span { background: var(--search-tint); }
+.home-search-rosters:not([hidden]) + .home-search-feedback:has(+ #coachSearchResults:not(:empty)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .home-search-feedback:not(:empty) {
   padding: .55rem 1.05rem .28rem;
   color: var(--fs-text-muted);
@@ -177,7 +223,8 @@ body.is-dark-mode .home-search { --search-blue: var(--fs-accent); }
 }
 #coachSearchResults strong { font-size: .875rem; font-weight: 620; }
 #coachSearchResults small { font-size: .77rem; margin-top: .08rem; }
-#coachSearchResults :is(small, span[aria-hidden="true"]) { color: var(--fs-text-muted); }
+#coachSearchResults :is(small, span[aria-hidden="true"]:last-child) { color: var(--fs-text-muted); }
+#coachSearchResults small:empty { display: none; }
 #coachSearchResults [role="option"] > svg {
   width: 2.1rem;
   height: 2.1rem;
@@ -186,7 +233,41 @@ body.is-dark-mode .home-search { --search-blue: var(--fs-accent); }
   color: var(--search-blue);
   background: var(--search-tint);
 }
-#coachSearchResults :is([data-kind="meeting"], [data-kind="player"]) > svg { color: #684799; background: #f1edf9; }
+#coachSearchResults [data-kind="meeting"] > svg { color: #684799; background: #f1edf9; }
+#coachSearchResults [data-roster] {
+  --team-ink: var(--search-blue);
+  --team-tint: var(--search-tint);
+  grid-template-columns: auto minmax(0, 1fr) auto 1rem;
+  gap: .62rem;
+}
+#coachSearchResults [data-roster="Academy"] {
+  --team-ink: #654594;
+  --team-tint: color-mix(in srgb, var(--team-ink) 10%, var(--fs-panel-bg-strong));
+}
+body.is-dark-mode #coachSearchResults [data-roster="Academy"] { --team-ink: #d6bcff; }
+#coachSearchResults .home-search-avatar {
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  color: var(--team-ink);
+  background: var(--team-tint);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--fs-panel-bg-strong);
+}
+#coachSearchResults .home-search-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center 24%; }
+#coachSearchResults .home-search-avatar img + strong { display: none; }
+#coachSearchResults .home-search-avatar strong { font-size: .78rem; font-weight: 700; }
+#coachSearchResults .home-search-team {
+  color: var(--team-ink);
+  background: var(--team-tint);
+  font-size: .72rem;
+  font-weight: 610;
+  padding: .22rem .5rem;
+  border-radius: .43rem;
+}
 #coachSearchResults [data-kind="match"] > svg { color: #a2384d; background: #ffedf0; }
 #coachSearchResults [data-kind="leaderboard"] > svg { color: #915506; background: #fff1cc; }
 #coachSearchResults [data-kind="workspace"] > svg { color: var(--fs-text-muted); background: var(--fs-control-muted); }
@@ -247,6 +328,9 @@ body.is-dark-mode .home-search { --search-blue: var(--fs-accent); }
 @container (max-width: 22rem) {
   .home-search-filters { margin-inline: .38rem; gap: .1rem; }
   .home-search .home-search-filters button { font-size: .74rem; padding-inline: .16rem; }
+  .home-search-rosters { justify-content: space-between; margin-inline: .62rem; gap: .12rem; }
+  .home-search .home-search-rosters button { font-size: .74rem; gap: .16rem; padding-inline: 0; }
+  #coachSearchResults [data-roster] { gap: .42rem; padding-inline: .38rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-search-surface { transition: none; }

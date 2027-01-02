@@ -55,6 +55,44 @@
   font-weight: 500;
 }
 
+#medicalTeamWorkspace .medical-plan-case-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+#medicalTeamWorkspace .medical-plan-scroll .medical-plan-case-heading h3:first-child {
+  justify-content: flex-start;
+  gap: .35rem .8rem;
+}
+#medicalTeamWorkspace .medical-plan-scroll button.medical-case-close {
+  width: auto;
+  min-height: var(--medical-control-height);
+  padding: .5rem .9rem;
+  border: 1px solid var(--medical-line-strong);
+  border-radius: 6px;
+  color: var(--medical-ink);
+  background: var(--medical-surface);
+  font-size: var(--medical-text-body);
+  font-weight: 600;
+  box-shadow: none;
+}
+#medicalTeamWorkspace .medical-plan-scroll button.medical-case-close:hover {
+  color: var(--medical-action);
+  border-color: currentColor;
+}
+#medicalTeamWorkspace .medical-case-result {
+  padding: .75rem 1rem;
+  background: var(--medical-accent-soft);
+  color: var(--medical-accent);
+  font-weight: 600;
+}
+#medicalTeamWorkspace .medical-case-result[role="alert"] {
+  background: var(--medical-danger-soft);
+  color: var(--medical-danger);
+}
+
 #medicalTeamWorkspace .medical-plan-case-section .medical-plan-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

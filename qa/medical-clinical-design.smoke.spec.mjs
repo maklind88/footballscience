@@ -2392,6 +2392,60 @@ async function choosePlanSection(dialog, label) {
   else await navigation.getByRole("button", { name: label, exact: true }).click();
 }
 
+test("Medical Close case confirms the saved injury, keeps drafts on cancel and archives only that plan", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 763 });
+  await openMedical(page, { severalPrograms: true });
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("football-medical-team-v1")));
+  await page.locator('[data-medical-ops-tab="cases"]').click();
+  const edit = page.locator('.medical-case-actions [data-medical-edit-injury-plan="qa-second"]');
+  await edit.click();
+  const dialog = page.locator(".medical-player-dialog");
+  const reason = dialog.locator('#medicalInjuryPlanForm [name="injuryType"]');
+  const close = dialog.getByRole("button", { name: "Close case", exact: true });
+  const confirmation = page.locator(".platform-confirm-dialog");
+  const before = await read();
+  await expect(close).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("close-case-editor.png") });
+  await reason.fill("Unsaved change");
+  await close.click();
+  await expect(confirmation).toContainText("Design Player 2");
+  await expect(confirmation).toContainText("Ankle injury");
+  await expect(confirmation).not.toContainText("Unsaved change");
+  await expect(confirmation).toContainText("does not grant return-to-play clearance");
+  await page.screenshot({ path: testInfo.outputPath("close-case-confirmation.png") });
+  await confirmation.getByRole("button", { name: "Keep open" }).click();
+  await expect(close).toBeFocused();
+  await expect(reason).toHaveValue("Unsaved change");
+  expect((await read()).injuryPlans).toEqual(before.injuryPlans);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(close).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("close-case-mobile.png") });
+  await choosePlanSection(dialog, "Clearance");
+  await expect(close).toHaveAttribute("data-medical-close-case", "qa-second");
+  await close.click();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toHaveCount(0);
+  await expect(close).toBeVisible();
+  await choosePlanSection(dialog, "Injury & dates");
+  await close.click();
+  await confirmation.getByRole("button", { name: "Close case", exact: true }).click();
+  await expect(dialog.locator("#medicalSavedPlans [role=status]")).toContainText("Case closed");
+  await expect(dialog.locator('#medicalInjuryPlanForm [name="planId"]')).toHaveValue("");
+  await expect(edit).toHaveCount(0);
+  const after = await read();
+  const rest = data => data.injuryPlans.filter(plan => plan.id !== "qa-second");
+  const injury = data => data.injuryPlans.find(plan => plan.id === "qa-second");
+  // First persistence also fills in optional metadata omitted by the seed.
+  expect(rest(after)).toMatchObject(rest(before));
+  expect(after.records).toMatchObject(before.records);
+  expect(after.injuryPlans.filter(plan => plan.archivedAt).map(plan => plan.id)).toEqual(["qa-second"]);
+  expect(after.records.some(record => record.archivedAt)).toBe(false);
+  expect(injury(after).archivedAt).toBeTruthy();
+  expect(injury(after).injuryType).toBe("Ankle injury");
+  expect(injury(after).clearance).toEqual(injury(before).clearance);
+  expect(injury(after).gates).toEqual(injury(before).gates);
+});
+
 test("Medical plan keeps steps separate, validates hidden fields and previews coach sharing without writes", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1470, height: 763 });
   await openMedical(page, { noPlans: true });
@@ -2403,6 +2457,7 @@ test("Medical plan keeps steps separate, validates hidden fields and previews co
   const form = dialog.locator("#medicalInjuryPlanForm");
   const reason = form.locator("[name=injuryType]");
   const next = form.locator("[data-plan-next]");
+  await expect(dialog.locator("[data-medical-close-case]")).toHaveCount(0);
   await expect(dialog.locator(".medical-modal-current")).toHaveCount(0);
   await expect(form.locator("[name=participation]")).toBeHidden();
   await expect(form.locator("[name=comment]")).toBeHidden();

@@ -276,7 +276,7 @@ ${renderMedicalInjuryPlanForm(player, canEdit, options)}
 </div>
 <aside class="medical-modal-side" aria-label="Saved plans and clearance">
 ${renderMedicalClearanceChecklist(player, canEdit)}
-${renderMedicalPlanListCard(player)}
+${renderMedicalPlanListCard(player, options.planSavedFor === player.id ? options.caseResult : null)}
 <button class="medical-plan-return" type="button" data-medical-plan-jump aria-controls="medicalPlanInjury">Back to plan</button>
 </aside>
 </div>

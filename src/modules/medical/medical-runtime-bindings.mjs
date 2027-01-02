@@ -124,6 +124,7 @@ export function bindMedicalRuntimeBindings(deps = {}) {
 
   const { handleRehabClick } = createMedicalRehabClick({
     actions, state, win, workspaceElement, session, renderWorkspace, canEdit, recordSync,
+    getMedicalPlanById, captureCurrentView,
     isCanonicalMedicalWriteConfirmed, recordCanonicalSync, getRecommendationSyncFailureMessage,
     closeMedicalRtpProfileModal, switchMedicalRtpGuideGroup, jumpToMedicalRtpProfileSection,
     closeMedicalRtpGuideDraftModal, openMedicalRtpProfileModal, openMedicalRtpGuideDraftModal,

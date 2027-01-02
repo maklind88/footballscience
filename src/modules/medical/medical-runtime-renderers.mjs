@@ -430,7 +430,7 @@ export function createMedicalRuntimeRenderers(deps = {}) {
     renderMedicalLogCard: medicalRecommendationRenderer.renderLogCard,
     renderMedicalLog: (player) => medicalRecommendationRenderer.renderLog(player),
     renderMedicalNewPlayerCard: () => medicalRosterRenderer.renderNewPlayerCard(),
-    renderMedicalPlanListCard: (player) => medicalRecommendationRenderer.renderPlanListCard(player),
+    renderMedicalPlanListCard: medicalRecommendationRenderer.renderPlanListCard,
     renderMedicalRtpProgramCard: player => medicalRecommendationRenderer.renderRtpProgramSummaryCard(player),
     renderMedicalActualParticipationOptions,
     renderMedicalParticipationOptions,

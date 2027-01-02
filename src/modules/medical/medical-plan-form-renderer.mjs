@@ -34,9 +34,17 @@ export function createMedicalPlanFormRenderer({
     escapeHtml, getMedicalRtpExercisesForProfile, getMedicalRtpLibraryProfiles, getProgramText,
   });
 
+  function renderCloseCase(plan, player) {
+    if (!plan || plan.archivedAt || plan.playerId !== player.id) return "";
+    return `<button type="button" class="secondary medical-case-close" aria-haspopup="dialog"
+      data-medical-close-case="${escapeHtml(plan.id)}" data-case-player="${escapeHtml(player.id)}"
+      data-case-version="${escapeHtml(plan.updatedAt || "")}">Close case</button>`;
+  }
+
   const renderInjuryPlanForm = (player, canEdit, options = {}) => {
     const draft = getMedicalInjuryPlanDraft(player.id);
     const isEditing = Boolean(draft.planId);
+    const closeCase = isEditing && canEdit ? renderCloseCase(getSavedPlan(player), player) : "";
     const focusReviewDate = options.rtpFocusKey === "review-date" && isRtpFocusForDraft(draft, options);
     return `
 <article id="medicalPlanEditor" class="medical-modal-main-card medical-injury-plan-card">
@@ -49,7 +57,10 @@ export function createMedicalPlanFormRenderer({
 <input type="hidden" name="rtpLibrarySummary" value="${escapeHtml(draft.rtpLibrarySummary)}" />
 <section id="medicalPlanInjury" class="medical-plan-case-section" aria-label="Injury and dates">
 ${!isEditing && canEdit ? renderInjuryShortcut(player, getMedicalPlayerInjuryPlans(player.id), getMedicalClinicalDateValue(), escapeHtml) : ""}
+<div class="medical-plan-case-heading">
 <h3>Injury &amp; dates <small>${isEditing ? "Editing plan" : "New plan"}</small></h3>
+${closeCase}
+</div>
 <div class="medical-form-grid medical-plan-form-grid">
 <label>
 <span>Injury / reason</span>
@@ -218,7 +229,10 @@ ${isEditing ? `<button type="button" class="secondary medical-secondary-button" 
 <h2>Clearance Checklist</h2>
 <span class="${cleared ? "is-cleared" : "is-pending"}">${cleared ? "Cleared" : "Pending"}</span>
 </div>
+<div class="medical-plan-case-heading">
 <p class="medical-clearance-context">${escapeHtml(plan.injuryType || "Medical plan")}<small>${escapeHtml([plan.bodyArea, plan.startDate].filter(Boolean).join(" / "))}</small></p>
+${canEdit ? renderCloseCase(plan, player) : ""}
+</div>
 <form id="medicalClearanceForm" class="medical-profile-form">
 <input type="hidden" name="planId" value="${escapeHtml(plan.id)}" />
 <label>

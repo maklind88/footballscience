@@ -236,6 +236,43 @@ test("Medical runtime bindings register the expected workspace listeners", () =>
   expect(typeof workspace.listeners.submit).toBe("function");
 });
 
+test("Medical Close case rechecks the saved version and requires central confirmation", async () => {
+  const click = h => h.workspace.listeners.click(createEvent(createTarget({
+    closest: {
+      "[data-medical-close-case], [data-medical-delete-injury-plan]": {
+        dataset: { medicalCloseCase: "plan-1", casePlayer: "p-1", caseVersion: "" },
+      },
+    },
+  })));
+  const stale = createHarness({ win: { confirm: () => {
+    stale.mutable.medicalState.injuryPlans[0].updatedAt = "newer";
+    return true;
+  } } });
+  await click(stale);
+  expect(stale.calls).toContainEqual(["render", "", expect.objectContaining({
+    caseResult: { ok: false, message: expect.stringContaining("changed") },
+  })]);
+  expect(stale.calls.some(call => call[0] === "sync")).toBe(false);
+
+  const failed = createHarness({ configureWorkspace: workspace => {
+    workspace.nodesBySelector["#medicalInjuryPlanForm"] = [{ elements: {
+      playerId: { value: "p-1" }, planId: { value: "plan-1" },
+    } }];
+  } });
+  failed.mutable.syncResult = { ok: false, stored: true, canonicalStored: false };
+  await click(failed);
+  const attempts = failed.calls.filter(call => call[0] === "sync");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(["sync", "availability-plan-archived", expect.objectContaining({
+    planId: "plan-1", playerId: "p-1", idempotencyKey: "availability-plan-archived:plan-1:now",
+  })]);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(failed.calls).not.toContain("clear-draft:p-1");
+  expect(failed.calls).toContainEqual(["render", "", {
+    planSavedFor: "p-1", caseResult: { ok: false, message: expect.stringContaining("central confirmation failed") },
+  }]);
+});
+
 test("Medical runtime bindings preserve quick recommendation, clear, archive, and plan edit behavior", async () => {
   const { calls, mutable, workspace } = createHarness();
 

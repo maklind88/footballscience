@@ -221,7 +221,7 @@ ${
     return plans.map(plan => renderSavedPlan(plan, context)).join("");
   };
 
-  const renderPlanListCard = (player) => {
+  const renderPlanListCard = (player, caseResult) => {
     const plans = getMedicalPlayerInjuryPlans(player.id);
     const archived = getMedicalPlayerInjuryPlans(player.id, { includeArchived: true }).filter(isMedicalItemArchived).length;
     return `<section id="medicalSavedPlans" class="medical-plan-list-card" aria-label="Saved plans">
@@ -229,6 +229,7 @@ ${
         <h2>Medical Plans <span>${plans.length}${archived ? ` / ${archived} archived` : ""}</span></h2>
         <button type="button" class="medical-plan-return" data-medical-plan-jump aria-controls="medicalPlanInjury">Back to plan</button>
       </header>
+      ${caseResult ? `<div class="medical-case-result" role="${caseResult.ok ? "status" : "alert"}">${escapeHtml(caseResult.message)}</div>` : ""}
       ${renderInjuryPlanList(player, plans)}
     </section>`;
   };

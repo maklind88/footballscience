@@ -4,7 +4,7 @@ import { createMedicalPlanFormRenderer } from "../src/modules/medical/index.mjs"
 test("Medical clearance stays with the edited plan and never substitutes another case after archival", () => {
   const player = { id: "p1" };
   const first = { id: "one", injuryType: "Knee" };
-  const second = { id: "two", injuryType: "Ankle" };
+  const second = { id: "two", playerId: player.id, injuryType: "Ankle" };
   const plans = [first, second];
   const renderer = createMedicalPlanFormRenderer({
     getActiveMedicalInjuryPlan: () => first,
@@ -17,16 +17,20 @@ test("Medical clearance stays with the edited plan and never substitutes another
   });
   const html = renderer.renderClearanceChecklist(player, true);
   expect(html).toContain('name="planId" value="two"');
+  expect(html).toContain('data-medical-close-case="two"');
+  expect(renderer.renderClearanceChecklist(player, false)).not.toContain("data-medical-close-case");
   expect(html).toContain("Ankle");
   expect(html).not.toContain("Knee");
   plans.pop();
   expect(renderer.renderClearanceChecklist(player, true)).not.toContain("medicalClearanceForm");
+  expect(renderer.renderClearanceChecklist(player, true)).not.toContain("data-medical-close-case");
 });
 
 test("Medical plan form renderer keeps injury plan and clearance form contracts", () => {
   const player = { id: "p1", name: "Mak Player" };
   const plan = {
     id: "plan1",
+    playerId: player.id,
     rtpPhase: "phase-2",
     clearance: { medical: true },
     gates: { pain: "pass" },
@@ -88,6 +92,8 @@ test("Medical plan form renderer keeps injury plan and clearance form contracts"
   expect(form).toContain('<section id="medicalPlanRtp" class="medical-plan-program-section"');
   expect(form.indexOf("medical-plan-case-section")).toBeLessThan(form.indexOf("medical-plan-program-section"));
   expect(form).toContain('name="planId" value="plan1"');
+  expect(form).toContain('data-medical-close-case="plan1"');
+  expect(renderer.renderInjuryPlanForm(player, false)).not.toContain("data-medical-close-case");
   expect(form).toContain("RTP Library starter");
   expect(form).toContain("Hamstring Strain");
   expect(form).toContain('name="rtpLibraryProfileId" value="hamstring-strain"');

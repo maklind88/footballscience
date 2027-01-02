@@ -1,9 +1,11 @@
 import { confirmPlatformAction } from "../../core/platform-confirm-dialog.mjs";
 import { MEDICAL_RTP_LIBRARY_PAGE_SIZE } from "./medical-rtp-library-renderer.mjs";
+import { dateLabel } from "./medical-rtp-program-resources-renderer.mjs";
 import { setStateValue, getMedicalState, queryWorkspace } from "./medical-binding-helpers.mjs";
 
 export function createMedicalRehabClick({
   actions, state, win, workspaceElement, session, renderWorkspace, canEdit, recordSync,
+  getMedicalPlanById, captureCurrentView,
   isCanonicalMedicalWriteConfirmed, recordCanonicalSync, getRecommendationSyncFailureMessage,
   closeMedicalRtpProfileModal, switchMedicalRtpGuideGroup, jumpToMedicalRtpProfileSection,
   closeMedicalRtpGuideDraftModal, openMedicalRtpProfileModal, openMedicalRtpGuideDraftModal,
@@ -13,6 +15,55 @@ export function createMedicalRehabClick({
   saveMedicalBoardForPlan, exerciseWorkflow, getMedicalBoardTool, getMedicalBoardPointFromEvent,
   createMedicalBoardElement,
 }) {
+  async function archivePlan(button) {
+    const { medicalCloseCase, medicalDeleteInjuryPlan, casePlayer, caseVersion } = button.dataset;
+    const planId = medicalCloseCase || medicalDeleteInjuryPlan;
+    const plan = getMedicalPlanById(planId);
+    const report = (message, ok = false) => renderWorkspace("", {
+      planSavedFor: getMedicalState(state).selectedPlayerId, caseResult: { message, ok },
+    });
+    const stale = () => report("The saved plan changed. Check Saved plans before trying again.");
+    if (!plan || plan.archivedAt || (medicalCloseCase &&
+      (plan.playerId !== casePlayer || (plan.updatedAt || "") !== caseVersion))) return stale();
+    const { playerId, updatedAt } = plan;
+    const player = getMedicalState(state).players.find(entry => entry.id === playerId);
+    if (!player || playerId !== getMedicalState(state).selectedPlayerId) return;
+    const dates = [dateLabel(plan.startDate), dateLabel(plan.endDate)].filter(Boolean).join(" \u2013 ");
+    const summary = [player.name, plan.injuryType || "Medical plan", plan.bodyArea].filter(Boolean).join(" \u00b7 ");
+    const isCurrent = captureCurrentView();
+    const confirmed = await confirmPlatformAction({
+      eyebrow: "Medical Room",
+      title: medicalCloseCase ? "Close case?" : "Archive availability plan?",
+      message: [
+        summary, dates,
+        "The plan leaves active Cases and Rehab. It stays in Medical history but no longer counts toward plan totals.",
+        "This does not grant return-to-play clearance. Unsaved edits to this plan will be lost.",
+      ].join("\n"),
+      confirmLabel: medicalCloseCase ? "Close case" : "Archive",
+      cancelLabel: "Keep open",
+      tone: "warning",
+      win,
+    });
+    if (!confirmed || !isCurrent() || getMedicalState(state).selectedPlayerId !== playerId) return;
+    const current = getMedicalPlanById(planId);
+    if (!current || current.archivedAt || current.playerId !== playerId || current.updatedAt !== updatedAt) return stale();
+    const archivedPlan = actions.removeMedicalInjuryPlan?.(planId);
+    if (!archivedPlan?.archivedAt) return report("Case could not be closed. Check the saved plan and try again.");
+    button.disabled = true;
+    const result = await recordCanonicalSync("availability-plan-archived", {
+      playerId, planId, plan: archivedPlan,
+      idempotencyKey: `availability-plan-archived:${planId}:${archivedPlan.archivedAt}`,
+    });
+    button.disabled = false;
+    if (!isCurrent() || getMedicalState(state).selectedPlayerId !== playerId) return;
+    if (!isCanonicalMedicalWriteConfirmed(result)) return report(getRecommendationSyncFailureMessage(result, "Medical plan archive"));
+    const form = queryWorkspace(workspaceElement, "#medicalInjuryPlanForm");
+    if (form?.elements?.planId?.value === planId && form.elements.playerId.value === playerId) {
+      actions.clearMedicalInjuryPlanDraft?.(playerId);
+    }
+    report("Case closed. The plan is archived in Medical history.", true);
+  }
+
   const handleRehabClick = async (event) => {
     const choice = event.target.closest(".rehab-exercise-choices button");
     if (choice) {
@@ -370,33 +421,8 @@ export function createMedicalRehabClick({
       }
       return;
     }
-    const deleteInjuryPlanButton = event.target.closest("[data-medical-delete-injury-plan]");
-    if (deleteInjuryPlanButton && canEdit()) {
-      const confirmed = await confirmPlatformAction({
-        eyebrow: "Medical Room",
-        title: "Archive availability plan?",
-        message: "Archive this availability plan? It will remain in protected clinical history.",
-        confirmLabel: "Archive",
-        tone: "warning",
-        win,
-      });
-      if (confirmed) {
-        const planId = deleteInjuryPlanButton.dataset.medicalDeleteInjuryPlan;
-        const medicalState = getMedicalState(state);
-        const plan = medicalState.injuryPlans.find((entry) => entry.id === planId) ?? null;
-        const archivedPlan = actions.removeMedicalInjuryPlan?.(planId);
-        const syncResult = await recordCanonicalSync("availability-plan-archived", {
-          playerId: plan?.playerId || "",
-          planId,
-          plan: archivedPlan || plan,
-          idempotencyKey: `availability-plan-archived:${planId}:${archivedPlan?.archivedAt || Date.now()}`,
-        });
-        renderWorkspace(isCanonicalMedicalWriteConfirmed(syncResult)
-          ? "Availability plan archived in protected clinical history."
-          : getRecommendationSyncFailureMessage(syncResult, "Medical plan archive"));
-      }
-      return;
-    }
+    const archive = event.target.closest("[data-medical-close-case], [data-medical-delete-injury-plan]");
+    if (archive && canEdit()) return archivePlan(archive);
     const editInjuryPlanButton = event.target.closest("[data-medical-edit-injury-plan]");
     if (editInjuryPlanButton && canEdit()) {
       if (session.fieldEditor && !await allowBoardClose()) return;

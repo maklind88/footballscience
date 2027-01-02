@@ -145,7 +145,6 @@ function renderOrganizer(count, stats, browse) {
         <button type="button" data-video-analysis-clip-library-play-selected>${playerHeaderIcon("play")}Play selected</button>
         <button type="button" data-video-analysis-clip-library-compare title="Compare 2 to 4 clips" ${count > 1 && count <= 4 ? "" : "disabled"}>${count > 4 ? "Compare (2-4)" : "Compare"}</button>
         <button type="button" data-video-analysis-clip-library-create-playlist>Create playlist</button>
-        <button type="button" data-video-analysis-clip-library-build-report>Build report</button>
         <button type="button" class="video-analysis-clip-library-icon-button" aria-label="Clear selection" title="Clear selection" data-video-analysis-clip-library-clear-selected>${playerHeaderIcon("x")}</button>
       </div>` : ""}
     </section>

@@ -1151,6 +1151,7 @@ test("Video Analysis Clip Library filters clips by football metadata in one list
   await library.getByRole("checkbox", { name: "Select all visible clips" }).check();
   await expect(library.getByRole("region", { name: "Clip organizer" })).toContainText("2 selected");
 
+  await expect(library.getByRole("button", { name: /build .*report/i })).toHaveCount(0);
   await page.locator("[data-video-analysis-clip-library-create-playlist]").click();
   await expect(page.locator("[data-video-analysis-presentation-module]")).toBeVisible();
   await expect(page.locator("[data-video-analysis-presentation-title]")).toHaveValue("FS Player Playlist");
@@ -1158,10 +1159,7 @@ test("Video Analysis Clip Library filters clips by football metadata in one list
 
   await page.getByRole("button", { name: "Clip Library", exact: true }).click();
   await expect(page.locator("[data-video-analysis-clip-library]")).toBeVisible();
-  await page.locator("[data-video-analysis-clip-library-build-report]").click();
-  await expect(page.locator("[data-video-analysis-presentation-module]")).toBeVisible();
-  await expect(page.locator("[data-video-analysis-presentation-title]")).toHaveValue("FS Player Analysis Report");
-  await expect(page.locator('[data-video-analysis-presentation-drop-section="player-focus"]')).toContainText("2");
+  await expect(library.locator("[data-video-analysis-clip-library-build-report]")).toHaveCount(0);
 
   await page.setViewportSize({ width: 360, height: 780 });
   await page.reload({ waitUntil: "domcontentloaded" });

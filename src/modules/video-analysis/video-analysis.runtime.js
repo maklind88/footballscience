@@ -274,7 +274,6 @@ export function intelligenceControls(context = {}) {
     clipIntelligenceController = createClipIntelligenceController({
       getRuntime: () => runtime,
       getWindow: () => runtime?.context?.win || context.win || window,
-      loadPresentationSources,
       previewClip: clipLibraryPreviewPatch,
     });
   }

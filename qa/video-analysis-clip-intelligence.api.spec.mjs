@@ -125,9 +125,8 @@ test("advanced matrix supports metrics, drilldown and latest-match filters", asy
   expect(drilldown.clipIds).toEqual(["clip-3", "clip-4"]);
 });
 
-test("cohort comparison and analysis report preserve compact evidence", async () => {
+test("cohort comparison preserves the selected labels and clip counts", async () => {
   const analytics = await import(moduleUrl("src/modules/video-analysis/services/clipAnalyticsService.js"));
-  const reports = await import(moduleUrl("src/modules/video-analysis/services/analysisReportService.js"));
   const cohortA = { label: "High Press", query: { filters: { subPhases: ["High Press"] } } };
   const cohortB = { label: "Build Up", query: { filters: { subPhases: ["Build Up"] } } };
   const comparison = analytics.buildCohortComparison(corpus, cohortA, cohortB);
@@ -136,27 +135,6 @@ test("cohort comparison and analysis report preserve compact evidence", async ()
     b: { clipCount: 2, label: "Build Up" },
     deltas: { clipCount: -2 },
   });
-  const output = reports.createAnalysisReportPresentation({
-    intelligence: {
-      active: true,
-      queryText: "Jamfor hog press med build up",
-      querySpec: { filters: {} },
-      corpus,
-      corpusCount: corpus.length,
-      sourceScope: "team-corpus",
-      cohortA,
-      cohortB,
-    },
-    matrix: { rowAxis: "subPhase", columnAxis: "outcome", metric: "count" },
-    clipLibrary: { selectedClipIds: [] },
-  }, corpus);
-  expect(output.current).toMatchObject({
-    purpose: "analysis",
-    metadata: { analysisReport: { schema: "football-science-analysis-report-v1" } },
-  });
-  expect(output.snapshot.comparison).toMatchObject({ a: { clipCount: 4 }, b: { clipCount: 2 } });
-  expect(JSON.stringify(output.snapshot)).not.toMatch(/local[_ ]?(?:path|file)|video[_ ]?(?:blob|bytes)/i);
-  expect(JSON.stringify(output.snapshot).length).toBeLessThan(20000);
 });
 
 test("analysis facts endpoint is tenant-scoped and paginated fail-closed", async () => {

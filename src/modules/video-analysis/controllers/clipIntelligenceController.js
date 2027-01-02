@@ -10,17 +10,9 @@ import {
   maxClipIntelligenceHandoff,
 } from "../services/clipAnalyticsService.js";
 import { parseClipQueryRequest } from "../services/clipQueryLanguageService.js";
-import { createAnalysisReportPresentation } from "../services/analysisReportService.js";
-import { presentationQueue } from "../services/presentationService.js";
 
 const CORPUS_PAGE_SIZE = 500;
 const CORPUS_MAX_CLIPS = 20000;
-
-function currentClips(state = {}) {
-  const intelligence = state.intelligence || {};
-  return normalizeClipAnalysisFacts(intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
-    ? intelligence.corpus : (state.allClips?.length ? state.allClips : state.clips || []));
-}
 
 function queryContext(state = {}, clips = []) {
   return { players: state.players || [], clips };
@@ -44,7 +36,6 @@ function unionIds(values = []) {
 export function createClipIntelligenceController(options = {}) {
   const getRuntime = options.getRuntime || (() => null);
   const getWindow = options.getWindow || (() => globalThis.window);
-  const loadPresentationSources = options.loadPresentationSources || (() => {});
   const previewClip = options.previewClip;
   let queryRequest = 0;
 
@@ -211,29 +202,6 @@ export function createClipIntelligenceController(options = {}) {
     });
   }
 
-  function buildReport() {
-    const run = getRuntime();
-    if (!run) return;
-    const state = run.store.getState();
-    const output = createAnalysisReportPresentation({ ...state, clipLibrary: {} }, currentClips(state));
-    const firstItem = presentationQueue(output.current)[0];
-    run.store.update((current) => ({
-      ...current,
-      activeAnalysisRoomTab: "presentation",
-      selectedClipId: firstItem?.clipId || current.selectedClipId || "",
-      presentation: {
-        ...(current.presentation || {}),
-        current: output.current,
-        mode: "builder",
-        activeSectionId: output.activeSectionId,
-        selectedItemId: firstItem?.id || "",
-        selectedClipId: firstItem?.clipId || "",
-      },
-      message: "Analysis report created.",
-    }));
-    loadPresentationSources(null, { silent: true });
-  }
-
   function printReport() {
     const win = getWindow();
     const body = win?.document?.body;
@@ -344,7 +312,6 @@ export function createClipIntelligenceController(options = {}) {
       selectResults({ useMatrix: action === "select-results", breakdown: action === "breakdown" ? actionButton.value : "" });
       actionButton.ownerDocument.querySelector("[data-video-analysis-clip-library-clear-analysis]")?.focus();
     }
-    else if (action === "report") buildReport();
     return true;
   }
 

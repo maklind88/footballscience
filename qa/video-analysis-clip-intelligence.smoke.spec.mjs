@@ -71,8 +71,8 @@ function analysisClips() {
   ];
 }
 
-async function openIntelligence(page, clips = analysisClips()) {
-  await page.addInitScript(({ clips, matchId, videoId }) => {
+async function openIntelligence(page, clips = analysisClips(), savedSearches = []) {
+  await page.addInitScript(({ clips, matchId, videoId, savedSearches }) => {
     window.__videoAnalysisSmokeClips = clips;
     window.__videoAnalysisInitialState = {
       status: "ready",
@@ -86,15 +86,13 @@ async function openIntelligence(page, clips = analysisClips()) {
       nativePlaybackReady: true,
       players: [{ id: "player-ks", name: "KS" }, { id: "player-mb", name: "MB" }],
       clips,
-      savedSearches: [{ id: "saved-analysis", title: "Saved analysis", search_json: {
-        intelligence: { queryText: "Positive High Press" },
-      } }],
+      savedSearches,
     };
-  }, { clips, matchId, videoId });
+  }, { clips, matchId, videoId, savedSearches });
   await page.goto("/qa/video-analysis-browser-smoke.html?workspace=1", { waitUntil: "domcontentloaded" });
 }
 
-test("Clip Library, matrix and report agree on a positive transition with two tags", async ({ page }) => {
+test("Clip Library and matrix agree on a positive transition with two tags", async ({ page }) => {
   const action = { ...analysisClips()[0], phase: "Offensive Transition", subPhase: "Offensive Transition",
     metadata: { momentKey: "transition", clipKind: "subPhase" } };
   const phase = { ...action, id: "transition-phase", outcome: "Neutral",
@@ -112,9 +110,10 @@ test("Clip Library, matrix and report agree on a positive transition with two ta
   await panel.getByRole("button", { name: "Offensive Transition, Positive, 1" }).click();
   const drilldown = panel.getByRole("region", { name: "Matrix drilldown" });
   await expect(drilldown).toContainText("100%");
-  await panel.getByRole("button", { name: "Build analysis report" }).click();
-  const report = page.locator("[data-video-analysis-report-summary] .video-analysis-report-kpis");
-  await expect(report.locator("strong")).toHaveText(["1", "2", "0:00:15", "100%", "0%"]);
+  await expect(panel.getByRole("button", { name: /build .*report/i })).toHaveCount(0);
+  await panel.getByRole("button", { name: "View selected clips" }).click();
+  await expect(organizer).toContainText("2 selected");
+  await expect(organizer).toContainText("1 situation");
 });
 
 test("Clip Library analysis keeps quick search and clip preview under Clips", async ({ page }, testInfo) => {
@@ -197,6 +196,8 @@ test("analysis opens matching situations directly and compares two searches with
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCount(0);
   await expect(panel.getByText(/Use search as group/)).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Save search" })).toHaveCount(0);
+  await expect(panel.locator(".video-analysis-intelligence-actions")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /build .*report/i })).toHaveCount(0);
   const subPhase = panel.getByRole("button", { name: "Sub-phase", exact: true });
   const phase = panel.getByRole("button", { name: "Phase", exact: true });
   await expect(subPhase).toHaveAttribute("aria-pressed", "true");
@@ -237,8 +238,10 @@ test("analysis opens matching situations directly and compares two searches with
   await expect(subPhase).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Advanced analysis in Clip Library preserves saved searches, matrix selection, comparison and reports", async ({ page }, testInfo) => {
-  await openIntelligence(page);
+test("Advanced analysis preserves saved searches, matrix selection and comparison without report actions", async ({ page }, testInfo) => {
+  await openIntelligence(page, analysisClips(), [{ id: "saved-analysis", title: "Saved analysis", search_json: {
+    intelligence: { queryText: "Positive High Press" },
+  } }]);
   const nav = page.getByRole("navigation", { name: "Analysis Room sections" });
   const libraryTab = nav.getByRole("button", { name: "Clip Library", exact: true });
   const simplePanel = page.locator("[data-video-analysis-intelligence]");
@@ -305,7 +308,8 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   await expect(panel.locator(".video-analysis-intelligence-comparison")).toContainText("Build Up");
   await page.screenshot({ path: testInfo.outputPath("clip-intelligence-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 320, height: 740 });
-  await expect(panel.getByRole("button", { name: "Build analysis report" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /build .*report/i })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Saved analysis" })).toBeVisible();
   await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await panel.getByRole("button", { name: "Custom table" }).click();
   await expect(panel.getByRole("region", { name: "Clip matrix" })).toHaveCSS("overflow-x", "auto");
@@ -320,11 +324,7 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
   await panel.getByRole("button", { name: "Compare searches" }).click();
   await expect(panel.getByRole("region", { name: "Cohort comparison" })).toBeVisible();
 
-  await page.locator('[data-video-analysis-intelligence-action="report"]').click();
-  await expect(page.locator("[data-video-analysis-report-summary]")).toBeVisible();
-  await expect(page.locator("[data-video-analysis-report-summary]")).toContainText("Analysis report");
-  await expect(page.locator("[data-video-analysis-report-summary]")).toContainText("High Press");
-  await expect(page.locator("[data-video-analysis-report-print]")).toBeVisible();
+  await expect(panel.locator('[data-video-analysis-intelligence-action="report"]')).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.locator("#analysisRoomWorkspace").evaluate((node) => ({
@@ -332,5 +332,5 @@ test("Advanced analysis in Clip Library preserves saved searches, matrix selecti
     scrollWidth: node.scrollWidth,
   }));
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
-  await page.locator("[data-video-analysis-report-summary]").screenshot({ path: testInfo.outputPath("analysis-report-mobile.png") });
+  await panel.screenshot({ path: testInfo.outputPath("analysis-compare-mobile.png") });
 });

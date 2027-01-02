@@ -207,18 +207,10 @@
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-actions {
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
   border-top: 1px solid var(--intelligence-border);
   padding-top: 9px;
-}
-
-#analysisRoomWorkspace .video-analysis-intelligence-actions .video-analysis-clip-library-saved {
-  margin-right: auto;
-}
-
-#analysisRoomWorkspace .video-analysis-intelligence-actions:not(:has(button)) {
-  display: none;
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-advanced__tools .video-analysis-clip-library-icon-button {

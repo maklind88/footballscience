@@ -157,20 +157,16 @@ export function handleLibraryPreviewClick({ event, target, context, run }) {
     }));
     return true;
   }
-  const createLibraryOutput = target.closest(
-    "[data-video-analysis-clip-library-create-playlist], [data-video-analysis-clip-library-build-report]"
-  );
-  if (createLibraryOutput) {
-    const kind = createLibraryOutput.hasAttribute("data-video-analysis-clip-library-build-report") ? "report" : "playlist";
+  if (target.closest("[data-video-analysis-clip-library-create-playlist]")) {
     run.store.update((state) => {
-      const output = presentationFromClipLibrarySelection(state, kind);
+      const output = presentationFromClipLibrarySelection(state);
       const firstItem = presentationQueue(output.current)[0];
       if (!output.clips.length) return { ...state, message: "Select clips first." };
       return {
         ...state,
         activeAnalysisRoomTab: "presentation",
         selectedClipId: output.clips[0]?.id || state.selectedClipId || "",
-        message: kind === "report" ? "Analysis report draft created." : "Playlist draft created.",
+        message: "Playlist draft created.",
         presentation: {
           ...(state.presentation || {}),
           current: output.current,

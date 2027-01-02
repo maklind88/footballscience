@@ -2,7 +2,6 @@ import {
   clipsForClipLibrary, clipStartMs, buildClipLibraryClipOrder, clipLibraryGroupBy,
   clipLibraryBrowseFilters, clipEndMs,
 } from "./services/clipLibraryService.js";
-import { createAnalysisReportPresentation } from "./services/analysisReportService.js";
 import {
   createDefaultPresentation, updatePresentationSection, addClipToPresentation,
 } from "./services/presentationService.js";
@@ -53,10 +52,7 @@ function orderedSelectedClipLibraryClips(state = {}) {
   ];
 }
 
-export function presentationFromClipLibrarySelection(state = {}, kind = "playlist") {
-  if (kind === "report") {
-    return createAnalysisReportPresentation({ ...state, intelligence: {}, matrix: {} }, clipsForClipLibrary(state));
-  }
+export function presentationFromClipLibrarySelection(state = {}) {
   const clips = orderedSelectedClipLibraryClips(state);
   let current = createDefaultPresentation();
   current = {

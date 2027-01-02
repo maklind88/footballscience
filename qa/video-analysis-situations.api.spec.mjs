@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { buildClipMatrix, buildCohortMetrics, buildMatrixDrilldown } from "../src/modules/video-analysis/services/clipAnalyticsService.js";
 import { buildClipLibraryStats } from "../src/modules/video-analysis/services/clipLibraryService.js";
-import { createAnalysisReportPresentation } from "../src/modules/video-analysis/services/analysisReportService.js";
 import { renderAnalysisReportSummary } from "../src/modules/video-analysis/components/AnalysisReportSummary.js";
 
 const phase = { id: "phase", videoId: "video1", matchId: "game", period: "1",
@@ -11,19 +10,23 @@ const action = { ...phase, id: "action", outcome: "Positive",
   metadata: { ...phase.metadata, clipKind: "subPhase" } };
 const other = { ...action, id: "other", startMs: 10000, endMs: 25000, outcome: "Development", metadata: {} };
 
-test("phase and sub-phase count once, retain both originals and agree with a selected report", () => {
+test("phase and sub-phase count once and retain both originals", () => {
   const clips = [phase, action, other];
   const expected = { situationCount: 1, tagCount: 2, durationMs: 15000, positiveRate: 1 };
   const matrix = { selectedRow: phase.phase, selectedColumn: "Positive" };
   expect(buildMatrixDrilldown(clips, matrix)).toMatchObject({ ...expected, clipIds: ["phase", "action"] });
   expect(buildClipMatrix(clips).columns).not.toContain("Neutral");
-  for (const state of [{ matrix }, { clipLibrary: { selectedClipIds: ["phase", "action"] } },
-    { intelligence: { resultClipIds: ["phase", "action"], resultsResolved: true } }]) {
-    const report = createAnalysisReportPresentation(state, clips);
-    expect(report.snapshot.summary).toMatchObject(expected);
-    expect(report.clips.map(item => item.id)).toEqual(["phase", "action"]);
-    expect(renderAnalysisReportSummary(report.current)).toContain("Situations");
-  }
+  expect(buildCohortMetrics([phase, action])).toMatchObject(expected);
+});
+
+test("previously saved presentations still display situation and legacy clip summaries", () => {
+  const saved = renderAnalysisReportSummary({ metadata: { analysisReport: {
+    schema: "football-science-analysis-report-v1", summary: { situationCount: 1, tagCount: 2, durationMs: 15000, positiveRate: 1 },
+  } } });
+  expect(saved).toContain("Situations");
+  expect(saved).toContain("Tags");
+  expect(saved).toContain("100%");
+  expect(saved).toContain("Print / PDF");
   const legacy = renderAnalysisReportSummary({ metadata: { analysisReport: {
     schema: "football-science-analysis-report-v1", summary: { clipCount: 2, durationMs: 30000 },
   } } });

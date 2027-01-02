@@ -230,9 +230,9 @@ export function renderClipIntelligenceAdvanced(state) {
   const corpus = intelligence.sourceScope === "team-corpus" || intelligence.corpus?.length
     ? intelligence.corpus : (state.allClips?.length ? state.allClips : state.clips || []);
   const comparison = comparing && buildCohortComparison(corpus, intelligence.cohortA, intelligence.cohortB);
-  const canReport = !loading && (comparing ? comparison : results.length);
   const canSave = !loading && intelligence.active && intelligence.queryText?.trim() === intelligence.interpretation?.text
     && (!comparing || comparison);
+  const searches = renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave });
   return `
       ${comparing ? renderComparisonForm(intelligence, loading) : renderClipIntelligenceSearch(intelligence, loading, { advanced: true })}
       ${comparing ? "" : renderClipIntelligenceSearchContext(intelligence, loading, { quick: false })}
@@ -241,10 +241,7 @@ export function renderClipIntelligenceAdvanced(state) {
       <div class="video-analysis-intelligence-advanced">
         ${comparing ? renderComparison(comparison) : view === "table" ? renderCustomTable(results, state.matrix || {}, loading)
           : renderOverview(results, intelligence.breakdownAxis || defaultBreakdownAxis)}
-        <footer class="video-analysis-intelligence-actions">
-          ${renderClipSavedSearches(state.savedSearches || [], { analysis: true, canSave })}
-          ${canReport ? '<button type="button" data-video-analysis-intelligence-action="report">Build analysis report</button>' : ""}
-        </footer>
+        ${searches ? `<div class="video-analysis-intelligence-actions">${searches}</div>` : ""}
       </div>
   `;
 }

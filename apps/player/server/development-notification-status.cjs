@@ -44,9 +44,16 @@ async function readFocusShare(link, start, now, rpc) {
   const { user_id: playerId, player_id: rosterId, linked_at: linkedAt } = link;
   const source = await rpc("read_courage_player_profile_modules", { p_user_id: playerId, p_week: null });
   const modules = projectPlayerModules(source, rosterId, new Map());
-  const published = Date.parse(modules?.developmentSharing?.focus?.publishedAt ?? modules?.development?.publishedAt);
-  if (!Number.isFinite(published) || published < Math.max(start, Date.parse(linkedAt)) || published > now) return null;
-  return { playerId, publishedAt: new Date(published).toISOString() };
+  // The profile orders visible cards by coaching priority, not publication time.
+  // The projection also suppresses legacy text once structured sharing takes over.
+  const focuses = modules?.development ? [modules.development] : modules?.developmentSharing?.focuses ?? [];
+  const earliest = Math.max(start, Date.parse(linkedAt));
+  let latest;
+  for (const focus of focuses) {
+    const at = Date.parse(focus.publishedAt);
+    if (at >= earliest && at <= now && (latest === undefined || at > latest)) latest = at;
+  }
+  return latest === undefined ? null : { playerId, publishedAt: new Date(latest).toISOString() };
 }
 
 function createDevelopmentNotificationStatus({ env = process.env, config = () => playerConfig(env), queryRows = selectRows,

@@ -62,11 +62,11 @@ test("only the latest scoped Leadership reply reaches the bound player, without 
   assert.deepEqual((await request(setup({ readReplies, structuredRows:[] }).handler)).body.shares,[latest]);
 });
 
-test("shares only the canonical bell publication and a canonical UTC timestamp", async () => {
+test("shares only the newest visible focus with a canonical UTC timestamp, regardless of card order", async () => {
   const { handler, reads } = setup({
     playerModules: {
       ...modules,
-      developmentSharing: { focus: shared, focuses: [shared, { ...shared, id: secondaryId, publishedAt: now }] },
+      developmentSharing: { focus: shared, focuses: [shared, { ...shared, id: secondaryId, publishedAt: since }] },
     },
   });
   const { status, body } = await request(handler);
@@ -85,6 +85,33 @@ test("shares only the canonical bell publication and a canonical UTC timestamp",
   assert.deepEqual(query.getAll("published_at"), [`gte.${since}`, `lte.${now}`]);
 });
 
+test("an old main focus does not suppress a newly shared secondary focus or a later Leadership reply", async () => {
+  const main = { ...shared, focusLevel: "main", publishedAt: "2026-12-04T13:00:00Z" };
+  const secondary = { ...shared, id: secondaryId, focusLevel: "secondary" };
+  const playerModules = { ...modules, developmentSharing: { focus: main, focuses: [main, secondary] } };
+  const reply = { playerId, goalId: uuid(7), kind: "leadership-reply", publishedAt: now };
+  for (const [replies, expected] of [
+    [[], { playerId, publishedAt }],
+    [[{ ...reply, publishedAt: since }], { playerId, publishedAt }],
+    [[reply], reply],
+  ]) {
+    const { handler } = setup({ playerModules, readReplies: async () => replies });
+    assert.deepEqual((await request(handler)).body, { ok: true, shares: [expected] });
+  }
+});
+
+test("the newest eligible publication wins even with a future or malformed sibling", async () => {
+  for (const invalid of ["2026-12-04T17:00:01Z", "not-a-date"]) {
+    const focuses = [
+      { ...shared, publishedAt: since },
+      { ...shared, id: secondaryId, publishedAt: invalid },
+      { ...shared, id: uuid(8) },
+    ];
+    const { handler } = setup({ playerModules: { ...modules, developmentSharing: { focuses } } });
+    assert.deepEqual((await request(handler)).body.shares, [{ playerId, publishedAt }]);
+  }
+});
+
 test("supports the legitimate legacy bell fallback and suppresses it after structured sharing starts", async () => {
   const development = { focus: "Legacy focus", nextStep: "Test next step", publishedAt };
   const legacyInput = { structuredRows: [], legacyRows: [{ player_id: rosterId }] };
@@ -94,20 +121,29 @@ test("supports the legitimate legacy bell fallback and suppresses it after struc
   assert.deepEqual((await request(hidden.handler)).body.shares, []);
 });
 
-test("never pushes unauthorised, withdrawn, stale, or non-primary shared focuses", async (t) => {
+test("never pushes unauthorised, withdrawn, stale, or hidden focuses", async (t) => {
+  const old = { ...shared, publishedAt: "2026-12-04T13:00:00Z" };
   for (const [label, options, expectedCalls] of [
     ["revoked link", { links: [{ ...binding, revoked_at: publishedAt }] }, 0],
     ["practice link", { links: [{ ...binding, demo_until: now }] }, 0],
     ["unrequested player", { links: [{ ...binding, user_id: otherId }] }, 0],
     ["not in squad", { roster: [] }, 0],
+    ["no recently published focus", { structuredRows: [] }, 0],
     ["other subject publication", { structuredRows: [{ player_id: "someone-else" }] }, 0],
     ["focus withdrawn from profile", { playerModules: { ...modules, developmentSharing: null } }, 1],
     ["mismatched profile", { playerModules: { ...modules, playerId: "another-player" } }, 1],
     ["published before account was linked", { links: [{ ...binding, linked_at: now }] }, 1],
-    ["recent secondary focus with old primary", { playerModules: {
-      ...modules,
-      developmentSharing: { focus: shared, focuses: [{ ...shared, publishedAt: "2026-12-04T13:00:00Z" },
-        { ...shared, id: secondaryId }] },
+    ["empty visible list overrides stale primary", { playerModules: {
+      ...modules, developmentSharing: { focus: shared, focuses: [] },
+    } }, 1],
+    ["withdrawn secondary absent from current profile", { playerModules: {
+      ...modules, developmentSharing: { focus: old, focuses: [old] },
+    } }, 1],
+    ["secondary before the time window", { playerModules: {
+      ...modules, developmentSharing: { focuses: [old, { ...old, id: secondaryId }] },
+    } }, 1],
+    ["invalid secondary filtered by the player projection", { playerModules: {
+      ...modules, developmentSharing: { focuses: [old, { ...shared, id: secondaryId, title: " " }] },
     } }, 1],
   ]) await t.test(label, async () => {
     const { handler, reads } = setup(options);

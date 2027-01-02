@@ -12,7 +12,7 @@ import { shapeOptions, symbolOptions } from "./presentation-asset-catalog.mjs";
 import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 
 export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
-  function renderThemeControl(slide = {}) {
+  function renderThemeControl(slide, model) {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor });
     return `
       <details class="presentation-theme-menu" data-presentation-theme-menu>
@@ -20,7 +20,7 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
           style="--sample-bg: ${escapeHtml(style.backgroundColor)}; --sample-accent: ${escapeHtml(style.accentColor)}; --sample-text: ${escapeHtml(style.textColor)}">
           ${renderToolbarIcon("theme")}<span>Theme</span>
         </summary>
-        ${renderThemePanel(style)}
+        ${renderThemePanel(style, model)}
       </details>
     `;
   }
@@ -43,7 +43,7 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
         </div>
         <div class="presentation-pass-controls" role="group" aria-label="Slide commands">
           ${readOnlySlide ? "" : renderInsertControl(model)}
-          ${readOnlySlide ? "" : renderThemeControl(slide)}
+          ${readOnlySlide ? "" : renderThemeControl(slide, model)}
           ${renderNewSlideControl()}
           ${renderSlideActions(model, slide)}
 

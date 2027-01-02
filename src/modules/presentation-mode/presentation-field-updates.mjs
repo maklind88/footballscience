@@ -1,9 +1,7 @@
 import {
   normalizeFontSize, normalizeHexColor, normalizeInfoMediaOffset, normalizeInfoMediaSize,
 } from "./presentation-style-values.mjs";
-import {
-  getPresentationThemePreset, normalizePresentationSlideStyle,
-} from "./presentation-mode-themes.mjs";
+import { normalizePresentationSlideStyle } from "./presentation-mode-themes.mjs";
 import { getSetPiecePresentationCatalog } from "../set-pieces-room/presentation-adapter.mjs";
 import {
   normalizePresentationLineupAssignments, normalizePresentationLineupFormation,
@@ -222,7 +220,7 @@ export function createPresentationFieldUpdates(editor) {
   }
 
   function updateCurrentSlideStyle(field, value) {
-    const allowedFields = new Set(["theme", "palette", "accentColor", "backgroundColor", "glowColor", "textColor"]);
+    const allowedFields = new Set(["accentColor", "backgroundColor", "glowColor", "textColor"]);
     if (!allowedFields.has(field)) {
       return;
     }
@@ -232,36 +230,11 @@ export function createPresentationFieldUpdates(editor) {
     }
     editor.decks.writeDeckForDate(state.dateValue, (deck) => {
       const currentStyle = normalizePresentationSlideStyle(deck.slideStyles?.[currentSlide.id], currentSlide.style);
-      let nextStyle;
-      if (field === "palette") {
-        nextStyle = normalizePresentationSlideStyle(value, currentStyle);
-      } else if (field === "theme") {
-        const themeValue = String(value || "").trim();
-        if (themeValue === "custom") {
-          nextStyle = normalizePresentationSlideStyle({ ...currentStyle, theme: "custom" }, currentSlide.style);
-        } else {
-          const preset = getPresentationThemePreset(themeValue);
-          nextStyle = normalizePresentationSlideStyle(
-            {
-              theme: preset.value,
-              accentColor: preset.accentColor,
-              backgroundColor: preset.backgroundColor,
-              glowColor: preset.glowColor,
-              textColor: preset.textColor,
-            },
-            currentSlide.style
-          );
-        }
-      } else {
-        nextStyle = normalizePresentationSlideStyle(
-          {
-            ...currentStyle,
-            theme: "custom",
-            [field]: normalizeHexColor(value, currentStyle[field]),
-          },
-          currentSlide.style
-        );
-      }
+      const nextStyle = normalizePresentationSlideStyle({
+        ...currentStyle,
+        theme: "custom",
+        [field]: normalizeHexColor(value, currentStyle[field]),
+      }, currentSlide.style);
       return {
         ...deck,
         slideStyles: {

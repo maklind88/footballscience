@@ -190,11 +190,6 @@ export function createPresentationClicks(editor) {
       editor.shapes.selectShapeTool(shapeButton.dataset.presentationAddShape);
       return;
     }
-    const themePresetButton = event.target.closest("[data-presentation-theme-preset]");
-    if (themePresetButton) {
-      editor.fields.updateCurrentSlideStyle("theme", themePresetButton.dataset.presentationThemePreset);
-      return;
-    }
     if (event.target.closest("[data-presentation-add-text-box]")) {
       event.target.closest?.("details")?.removeAttribute?.("open");
       editor.boxes.addTextBox();

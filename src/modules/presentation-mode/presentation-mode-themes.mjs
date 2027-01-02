@@ -1,6 +1,7 @@
 const defaultTheme = "whiteboard";
 
-export const presentationThemeOptions = Object.freeze([
+// Old decks may only store the theme id. Keep their original color defaults.
+const originalThemes = [
   {
     value: "classic",
     label: "Club Dark",
@@ -89,8 +90,29 @@ export const presentationThemeOptions = Object.freeze([
     backgroundColor: "#08120f",
     glowColor: "#0f766e",
   },
-]);
+];
 
+const originalThemeMap = new Map(originalThemes.map(theme => [theme.value, theme]));
+
+function theme(value, treatment, backgroundColor, textColor, accentColor, glowColor) {
+  return { value, label: originalThemeMap.get(value).label, treatment, backgroundColor, textColor, accentColor, glowColor };
+}
+
+// The gallery and the slide share the same type and color specifications.
+export const presentationThemeOptions = Object.freeze([
+  theme("whiteboard", "swiss", "#f3f7fb", "#0f172a", "#2563eb", "#bfdbfe"),
+  theme("clean", "minimal", "#ffffff", "#202322", "#18674c", "#dddeda"),
+  theme("recovery", "editorial", "#faf6ec", "#342728", "#914333", "#d3bba0"),
+  theme("medical", "swiss", "#e7f3f2", "#103734", "#00675d", "#8cb4af"),
+  theme("classic", "minimal", "#102421", "#f4f7ef", "#92d5ab", "#305349"),
+  theme("matchday", "sport", "#14110b", "#ffffff", "#f59e0b", "#d92d3f"),
+  theme("blueprint", "swiss", "#102d55", "#f4f8ff", "#90caff", "#18477f"),
+  theme("stadium", "minimal", "#202027", "#ffffff", "#bcb6f5", "#36374e"),
+  theme("tactical", "sport", "#19392e", "#f6f8ee", "#d1e491", "#36564a"),
+  theme("filmroom", "editorial", "#201e1d", "#fcf6e7", "#d6af71", "#473932"),
+  originalThemeMap.get("custom"),
+]);
+const treatments = new Set(presentationThemeOptions.map(theme => theme.treatment).filter(Boolean));
 const presentationThemeMap = new Map(presentationThemeOptions.map((theme) => [theme.value, theme]));
 const readableLightTextColor = "#f8fafc";
 const readableDarkTextColor = "#111827";
@@ -153,19 +175,27 @@ export function getPresentationThemeFamily(style) {
 }
 
 export function getMatchingPresentationTheme(style) {
-  return presentationThemeOptions.find(theme => theme.value !== 'custom' && ['backgroundColor','textColor','accentColor','glowColor'].every(key => theme[key].toLowerCase() === style[key]?.toLowerCase()));
+  return presentationThemeOptions.find(theme => theme.value !== 'custom' && theme.treatment === style.treatment &&
+    ['backgroundColor','textColor','accentColor','glowColor'].every(key => theme[key].toLowerCase() === style[key]?.toLowerCase()));
 }
 
 export function getPresentationThemePreset(value = defaultTheme) {
   return presentationThemeMap.get(String(value || "").trim()) || presentationThemeMap.get(defaultTheme);
 }
 
+export function presentationThemeStyle(value, base = {}) {
+  if (typeof value !== "string") return normalizePresentationSlideStyle({ treatment: "swiss", ...base, ...value, theme: "custom" });
+  const preset = getPresentationThemePreset(value);
+  return normalizePresentationSlideStyle({ ...preset, theme: preset.value });
+}
+
 export function normalizePresentationSlideStyle(style = {}, fallback = {}) {
-  const fallbackTheme = getPresentationThemePreset(fallback.theme || defaultTheme);
+  const defaults = treatments.has(style.treatment) ? presentationThemeMap : originalThemeMap;
+  const fallbackTheme = defaults.get(fallback.theme) || defaults.get(defaultTheme);
   const requestedTheme = String(style.theme || fallback.theme || defaultTheme).trim();
   const hasRequestedTheme = presentationThemeMap.has(requestedTheme);
   const theme = hasRequestedTheme ? requestedTheme : fallbackTheme.value;
-  const preset = theme === "custom" ? fallbackTheme : getPresentationThemePreset(theme);
+  const preset = theme === "custom" ? fallbackTheme : defaults.get(theme);
   const backgroundColor = normalizeHexColor(style.backgroundColor, fallback.backgroundColor || preset.backgroundColor);
   const preferredTextColor = normalizeHexColor(style.textColor, fallback.textColor || preset.textColor);
   const glowColor = normalizeHexColor(style.glowColor, fallback.glowColor || preset.glowColor);
@@ -176,6 +206,7 @@ export function normalizePresentationSlideStyle(style = {}, fallback = {}) {
     || candidates.sort((a,b) => worstContrast(b) - worstContrast(a))[0];
   return {
     theme,
+    ...(treatments.has(style.treatment) ? { treatment: style.treatment } : {}),
     accentColor: normalizeHexColor(style.accentColor, fallback.accentColor || preset.accentColor),
     textColor,
     backgroundColor,

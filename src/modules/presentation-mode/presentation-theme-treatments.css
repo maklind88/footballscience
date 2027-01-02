@@ -1,0 +1,116 @@
+/* Themes opt in on selection. The gallery, editor and audience use the same
+   heading styles. Explicit inline formatting stays in charge of each field. */
+:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment] {
+  --theme-type: "Helvetica Neue", Arial, sans-serif;
+  --theme-weight: 700;
+  --theme-tracking: -.034em;
+  --theme-rule: 8%;
+  --theme-rule-height: .44cqw;
+}
+
+:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment="editorial"] {
+  --theme-type: "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --theme-weight: 500;
+  --theme-tracking: -.042em;
+  --theme-rule: 100%;
+  --theme-rule-height: max(1px, .11cqw);
+}
+
+:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment="minimal"] {
+  --theme-type: "Helvetica Neue", system-ui, sans-serif;
+  --theme-weight: 450;
+  --theme-tracking: -.04em;
+  --theme-rule: 5%;
+  --theme-rule-height: max(1px, .23cqw);
+}
+
+:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment="sport"] {
+  --theme-type: "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif;
+  --theme-weight: 700;
+  --theme-tracking: -.01em;
+  --theme-rule: 14%;
+  --theme-rule-height: .65cqw;
+}
+
+.presentation-slide[data-theme-treatment] {
+  background: linear-gradient(180deg, var(--presentation-slide-bg), var(--presentation-slide-tint));
+}
+
+.presentation-slide[data-theme-treatment]::before {
+  border-top: none;
+}
+.presentation-slide[data-theme-treatment] .presentation-logo:not(.is-initials) {
+  background: transparent;
+  box-shadow: none;
+}
+.presentation-slide[data-theme-treatment] .presentation-slide-footer,
+.presentation-slide[data-theme-treatment] .presentation-slide-footer strong {
+  font-weight: 550;
+  letter-spacing: -.01em;
+}
+.presentation-slide[data-theme-treatment] .presentation-slide-footer strong {
+  border-left: 1px solid var(--presentation-panel-border-strong);
+  border-radius: 0;
+  padding-left: .78em;
+}
+.presentation-slide[data-theme-treatment] .presentation-cover-copy {
+  position: relative;
+  gap: 2cqw;
+}
+.presentation-slide[data-theme-treatment] .presentation-cover-copy h1 {
+  width: 100%;
+  max-width: 100%;
+  line-height: .98;
+  font-size: 7.8cqw;
+  text-wrap: balance;
+}
+.presentation-slide[data-theme-treatment] .presentation-cover-copy p {
+  font-size: 2.15cqw;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+.presentation-slide[data-theme-treatment] .presentation-cover-copy::before,
+.presentation-theme-library .presentation-theme-sample .presentation-theme-copy::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 2cqw);
+  left: 0;
+  width: var(--theme-rule);
+  height: var(--theme-rule-height);
+  background: var(--presentation-accent);
+}
+.presentation-slide[data-theme-treatment="editorial"] .presentation-cover-copy::before,
+.presentation-theme-library [data-theme-treatment="editorial"] .presentation-theme-copy::before {
+  width: 72%;
+}
+.presentation-slide[data-theme-treatment="sport"] .presentation-cover-copy::before,
+.presentation-theme-library [data-theme-treatment="sport"] .presentation-theme-copy::before {
+  width: var(--theme-rule-height);
+  height: 100%;
+  bottom: 0;
+  left: -2.6cqw;
+}
+
+.presentation-slide[data-theme-treatment] .presentation-cover-copy h1,
+.presentation-slide[data-theme-treatment] .presentation-info-sheet .presentation-info-title,
+.presentation-theme-library .presentation-theme-sample .presentation-theme-copy b {
+  font-family: var(--theme-type);
+  font-weight: var(--theme-weight);
+  letter-spacing: var(--theme-tracking);
+}
+.presentation-slide[data-theme-treatment] .presentation-info-sheet:not(.is-layout-bullets) .presentation-info-rule {
+  height: var(--theme-rule-height);
+  width: var(--theme-rule);
+  border-radius: 0;
+}
+.presentation-slide[data-theme-treatment] .presentation-info-sheet .presentation-info-body {
+  font-weight: 500;
+  letter-spacing: -.012em;
+}
+.presentation-slide[data-theme-treatment="sport"] .presentation-cover-copy h1,
+.presentation-theme-library [data-theme-treatment="sport"] .presentation-theme-copy b {
+  font-style: italic;
+}
+.presentation-slide[data-theme-treatment="minimal"] .presentation-info-sheet .presentation-info-title {
+  font-weight: 500;
+}

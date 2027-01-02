@@ -262,6 +262,7 @@ export function createPresentationModeRenderer(options = {}) {
       <section
         class="presentation-slide presentation-slide-${escapeHtml(slide.type || "blank")} is-theme-${escapeHtml(style.theme)}${slide.precisionCanvas ? " is-precision-canvas" : ""}${slide.systemKind ? ` is-system-${escapeHtml(slide.systemKind)}` : ""}"
         data-presentation-slide-id="${escapeHtml(slide.id)}"
+        ${style.treatment ? `data-theme-treatment="${style.treatment}"` : ""}
         style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-tint: ${getPresentationThemeTint(style)}; --presentation-slide-text: ${escapeHtml(style.textColor)};"
         aria-label="${escapeHtml(slide.label || "Presentation slide")}"
       >

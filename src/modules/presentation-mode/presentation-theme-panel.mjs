@@ -1,99 +1,189 @@
-import { escapeLineupHtml as esc } from './presentation-lineup-board.mjs';
-import { presentationThemeOptions, getPresentationThemeTint, getPresentationThemeFamily, getMatchingPresentationTheme, normalizePresentationSlideStyle } from './presentation-mode-themes.mjs';
-const themeOrder = ['whiteboard','clean','recovery','medical','classic','matchday','blueprint','stadium','tactical','filmroom'];
-const fields = [['backgroundColor','Background'],['textColor','Text'],['accentColor','Accent'],['glowColor','Tint']];
-function palette(style) {
-  return `<span class="presentation-theme-palette" aria-hidden="true">${['backgroundColor','textColor','accentColor','glowColor'].map(key=>`<i style="background:${style[key]}"></i>`).join('')}</span>`;
+import { escapeLineupHtml as esc } from "./presentation-lineup-board.mjs";
+import {
+  presentationThemeOptions, getPresentationThemeTint, getPresentationThemeFamily,
+  getMatchingPresentationTheme, presentationThemeStyle,
+} from "./presentation-mode-themes.mjs";
+
+const fields = [["backgroundColor", "Background"], ["textColor", "Text"], ["accentColor", "Accent"], ["glowColor", "Tint"]];
+
+function sampleStyle(style) {
+  return `--sample-bg:${style.backgroundColor};--sample-tint:${getPresentationThemeTint(style)};--sample-text:${style.textColor};--sample-accent:${style.accentColor}`;
 }
-function preview(style) {
-  return `<span class="presentation-theme-sample" style="--sample-bg:${style.backgroundColor};--sample-tint:${getPresentationThemeTint(style)};--sample-text:${style.textColor};--sample-accent:${style.accentColor}" aria-hidden="true"><b>Team meeting</b><i></i><i></i><em></em></span>`;
+
+function preview(style, model) {
+  const { logoUrl, fallbackLogoUrl } = model.brand || {};
+  // Avoid repeating embedded images in the editor markup for every preset.
+  const logo = logoUrl && logoUrl.length < 2048 ? logoUrl : fallbackLogoUrl;
+  return `<span class="presentation-theme-sample" data-theme-treatment="${style.treatment || ""}" style="${sampleStyle(style)}" aria-hidden="true">
+    ${logo ? `<img alt="" loading="lazy" src="${esc(logo)}">` : ""}
+    <span class="presentation-theme-copy"><b>${model.meetingType === "technical" ? "Staff" : "Team"}<br>Meeting</b>
+      <small>${esc(model.dateLabel)}</small></span>
+  </span>`;
 }
-export function renderThemePanel(style) {
+
+function themeCard(theme, model, match, family) {
+  const group = getPresentationThemeFamily(theme);
+  return `<button type="button" data-presentation-theme-preset="${theme.value}" data-theme-group="${group}"
+    aria-label="Use ${theme.label} theme" aria-pressed="${match?.value === theme.value}" ${group === family ? "" : "hidden"}>
+    ${preview(theme, model)}
+    <span class="presentation-theme-caption"><strong>${theme.label}</strong>
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </span>
+  </button>`;
+}
+
+function colors(style, model) {
+  return `<details class="presentation-theme-custom"><summary>Customize colors</summary>
+    <div class="presentation-theme-custom-preview">${preview(style, model)}</div>
+    <div class="presentation-theme-fields">${fields.map(([id, label]) => `<label><span>${label}</span>
+      <span class="presentation-theme-color-field">
+        <input type="color" data-presentation-style-field="${id}" value="${style[id]}" aria-label="Slide ${label.toLowerCase()} color">
+        <input type="text" data-theme-hex="${id}" aria-label="${label} HEX" value="${style[id].toUpperCase()}" maxlength="7" autocomplete="off" spellcheck="false">
+      </span></label>`).join("")}
+    </div>
+    <button type="button" class="presentation-theme-apply" data-theme-apply>Apply colors</button>
+  </details>`;
+}
+
+export function renderThemePanel(style, model = {}) {
   const match = getMatchingPresentationTheme(style);
   const family = getPresentationThemeFamily(style);
+  const slides = model.slides || [];
+  const count = slides.filter(slide => !slide.readOnly).length;
+  const locked = slides.length - count;
   return `<div class="presentation-theme-popover presentation-menu-panel presentation-theme-library" role="group" aria-label="Slide theme">
-    <header class="presentation-menu-header"><div><strong>Theme</strong></div><button type="button" data-presentation-close-menu aria-label="Close Theme menu">×</button></header>
-    <div class="presentation-theme-current"><div><span>Current slide</span><strong>${esc(match?.label || 'Custom colors')}</strong></div>${palette(style)}</div>
-    <div class="presentation-theme-families" role="group" aria-label="Theme appearance">${['light','dark'].map(id=>`<button type="button" data-theme-family="${id}" aria-pressed="${id === family}">${id === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div>
-    <div class="presentation-theme-gallery">${[...presentationThemeOptions].filter(t=>t.value !== 'custom').sort((a,b)=>themeOrder.indexOf(a.value)-themeOrder.indexOf(b.value)).map(theme=>`<button type="button" data-presentation-theme-preset="${theme.value}" data-theme-group="${getPresentationThemeFamily(theme)}" aria-label="Use ${theme.label} theme" aria-pressed="${match?.value === theme.value}" ${getPresentationThemeFamily(theme) === family ? '' : 'hidden'}>
-      ${preview(theme)}<span class="presentation-theme-check" aria-hidden="true">✓</span><span class="presentation-theme-caption"><strong>${theme.label}</strong>${palette(theme)}</span>
-    </button>`).join('')}</div>
-    <details class="presentation-theme-custom"><summary>Customize colors</summary>
-      <div class="presentation-theme-custom-preview">${preview(style)}</div>
-      <div class="presentation-theme-fields">${fields.map(([id,label])=>`<label><span>${label}</span><span class="presentation-theme-color-field"><input type="color" data-presentation-style-field="${id}" value="${style[id]}" aria-label="Slide ${label.toLowerCase()} color"><input type="text" data-theme-hex="${id}" aria-label="${label} HEX" value="${style[id].toUpperCase()}" maxlength="7" autocomplete="off" spellcheck="false"></span></label>`).join('')}</div>
-      <button type="button" class="presentation-theme-apply" data-theme-apply>Apply colors</button>
-    </details>
+    <header class="presentation-menu-header">
+      <strong>Theme</strong><span class="presentation-theme-current"><strong>${esc(match?.label || "Custom colors")}</strong></span>
+      <button type="button" data-presentation-close-menu aria-label="Close Theme menu">×</button>
+    </header>
+    <div class="presentation-theme-scope" role="group" aria-label="Apply theme to">
+      <button type="button" data-theme-scope="current" aria-pressed="true">This slide</button>
+      <button type="button" data-theme-scope="all" aria-pressed="false" aria-label="All slides" ${count < 2 ? "disabled" : ""}>All slides <span>(${count})</span></button>
+    </div>
+    ${locked ? `<p class="presentation-theme-locked">${locked} locked ${locked === 1 ? "slide" : "slides"} excluded</p>` : ""}
     <p class="presentation-theme-feedback" role="status" data-theme-status></p>
+    <div class="presentation-theme-families" role="group" aria-label="Theme appearance">
+      <button type="button" data-theme-family="light" aria-pressed="${family === "light"}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4m-12.8 0L5 15M15 5l1.4-1.4"/></svg>Light
+      </button>
+      <button type="button" data-theme-family="dark" aria-pressed="${family === "dark"}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17.8 11A8 8 0 0 1 9 2.2 8 8 0 1 0 17.8 11Z"/></svg>Dark
+      </button>
+    </div>
+    <div class="presentation-theme-gallery">${presentationThemeOptions.filter(t => t.value !== "custom").map(t => themeCard(t, model, match, family)).join("")}</div>
+    ${colors(style, model)}
   </div>`;
 }
 
-export function createThemePanel({getRoot, getStyle, applyTheme}) {
-  const panel = () => getRoot()?.querySelector('.presentation-theme-library');
-  function filter(family) {
-    const node = panel();
-    node.querySelectorAll('[data-theme-family]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeFamily === family)));
-    node.querySelectorAll('[data-theme-group]').forEach(button=>{button.hidden=button.dataset.themeGroup !== family;});
-  }
-  function apply(value, focus) {
-    const node = panel(), family = node.querySelector('[data-theme-family][aria-pressed="true"]').dataset.themeFamily;
-    const customOpen = node.querySelector('.presentation-theme-custom').open;
-    const scroll = node.scrollTop;
-    try { applyTheme(value); }
-    catch { panel().querySelector('[data-theme-status]').textContent='Theme could not be saved. Try again.'; return; }
-    getRoot().querySelector('[data-presentation-theme-menu]').open=true;
-    filter(family);
-    panel().querySelector('.presentation-theme-custom').open=customOpen;
-    panel().scrollTop=scroll;
-    panel().querySelector(focus)?.focus({preventScroll:true});
-    if (typeof value !== 'string' && getStyle().textColor.toLowerCase() !== value.textColor.toLowerCase()) {
-      panel().querySelector('[data-theme-status]').textContent='Text color adjusted to stay readable against the background.';
-    }
-  }
-  function previewColors() {
-    const node = panel(), draft = { ...getStyle(), theme: 'custom' };
-    for (const [id] of fields) {
-      const input = node.querySelector(`[data-theme-hex="${id}"]`);
-      let hex = input.value.trim().replace(/^#/, '');
-      if (/^[a-f\d]{3}$/i.test(hex)) hex = hex.split('').map(c => c + c).join('');
-      if (!/^[a-f\d]{6}$/i.test(hex)) return;
-      draft[id] = '#' + hex.toLowerCase();
-      input.removeAttribute('aria-invalid');
-      node.querySelector(`[data-presentation-style-field="${id}"]`).value = draft[id];
-    }
-    node.querySelector('.presentation-theme-custom-preview').innerHTML = preview(normalizePresentationSlideStyle(draft));
-  }
-  function applyColors(focus = '[data-theme-apply]') {
-    const node = panel(), value = {theme:'custom'};
-    for(const [id] of fields) {
-      const input=node.querySelector(`[data-theme-hex="${id}"]`);
-      let hex=input.value.trim().replace(/^#/,'');
-      if (/^[a-f\d]{3}$/i.test(hex)) hex=hex.split('').map(c=>c+c).join('');
-      if (!/^[a-f\d]{6}$/i.test(hex)) {
-        input.setAttribute('aria-invalid','true'); input.focus();
-        node.querySelector('[data-theme-status]').textContent='Enter a HEX color, for example #2563EB.'; return;
+function choose(node, name, value) {
+  node.querySelectorAll(`[data-theme-${name}]`).forEach(button =>
+    button.setAttribute("aria-pressed", String(button.getAttribute(`data-theme-${name}`) === value)));
+}
+
+function filter(node, family) {
+  choose(node, "family", family);
+  node.querySelectorAll("[data-theme-group]").forEach(button => { button.hidden = button.dataset.themeGroup !== family; });
+}
+
+function readColors(node, report) {
+  const value = { theme: "custom" };
+  for (const [id] of fields) {
+    const input = node.querySelector(`[data-theme-hex="${id}"]`);
+    let hex = input.value.trim().replace(/^#/, "");
+    if (/^[a-f\d]{3}$/i.test(hex)) hex = hex.split("").map(c => c + c).join("");
+    if (!/^[a-f\d]{6}$/i.test(hex)) {
+      if (report) {
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        node.querySelector("[data-theme-status]").setAttribute("data-error", "");
+        node.querySelector("[data-theme-status]").textContent = "Enter a HEX color, for example #2563EB.";
       }
-      input.removeAttribute('aria-invalid'); value[id]='#'+hex.toLowerCase();
+      return;
     }
-    apply(value,focus);
+    input.removeAttribute("aria-invalid");
+    value[id] = "#" + hex.toLowerCase();
+    node.querySelector(`[data-presentation-style-field="${id}"]`).value = value[id];
   }
-  return {handle(event) {
-    const node=event.target.closest('.presentation-theme-library'); if(!node) return false;
-    if(event.type === 'click') {
-      const button=event.target.closest('button');
-      if(button?.hasAttribute('data-theme-family')) filter(button.dataset.themeFamily);
-      else if(button?.hasAttribute('data-presentation-theme-preset')) apply(button.dataset.presentationThemePreset,`[data-presentation-theme-preset="${button.dataset.presentationThemePreset}"]`);
-      else if(button?.hasAttribute('data-theme-apply')) applyColors();
-      else if(button?.hasAttribute('data-presentation-close-menu')) return false;
+  return value;
+}
+
+export function createThemePanel({ getRoot, getStyle, applyTheme }) {
+  function apply(node, value, focus) {
+    if (!value) return;
+    const scope = node.querySelector('[data-theme-scope][aria-pressed="true"]').dataset.themeScope;
+    const family = node.querySelector('[data-theme-family][aria-pressed="true"]').dataset.themeFamily;
+    const customOpen = node.querySelector(".presentation-theme-custom").open;
+    const scroll = node.scrollTop;
+    let result;
+    try { result = applyTheme(value, scope); }
+    catch { result = { error: "Theme could not be saved. Try again." }; }
+    const next = getRoot()?.querySelector(".presentation-theme-library");
+    if (!next) return;
+    next.closest("[data-presentation-theme-menu]").open = true;
+    filter(next, family);
+    if (!result.error) setScope(next, scope);
+    next.querySelector(".presentation-theme-custom").open = customOpen;
+    const status = next.querySelector("[data-theme-status]");
+    status.toggleAttribute("data-error", Boolean(result.error));
+    const messages = [];
+    if (result.error) messages.push(result.error);
+    else {
+      if (scope === "all") messages.push(`Applied to ${result.count} slides.`);
+      if (typeof value !== "string" && result.style.textColor.toLowerCase() !== value.textColor.toLowerCase()) {
+        messages.push("Text color adjusted to stay readable against the background.");
+      }
     }
-    if(event.type === 'input' && event.target.type === 'color') {
-      node.querySelector(`[data-theme-hex="${event.target.dataset.presentationStyleField}"]`).value=event.target.value.toUpperCase();
+    status.textContent = messages.join(" ");
+    next.scrollTop = messages.length ? 0 : scroll;
+    next.querySelector(focus)?.focus({ preventScroll: true });
+  }
+
+  function resetScope(event) {
+    const menu = event.currentTarget;
+    if (menu.open) return;
+    menu.removeEventListener("toggle", resetScope);
+    setScope(menu.querySelector(".presentation-theme-library"), "current");
+  }
+
+  function setScope(node, scope) {
+    choose(node, "scope", scope);
+    node.querySelector("[data-theme-status]").textContent = "";
+    // Never leave a whole-deck write armed for a later visit.
+    const menu = node.closest("[data-presentation-theme-menu]");
+    if (scope === "all") menu.addEventListener("toggle", resetScope);
+  }
+
+  function handle(event) {
+    const node = event.target.closest(".presentation-theme-library");
+    if (!node) return false;
+    const target = event.target;
+    if (event.type === "click") {
+      const button = target.closest("button");
+      if (button?.hasAttribute("data-theme-family")) filter(node, button.dataset.themeFamily);
+      else if (button?.hasAttribute("data-theme-scope")) setScope(node, button.dataset.themeScope);
+      else if (button?.hasAttribute("data-presentation-theme-preset")) {
+        const id = button.dataset.presentationThemePreset;
+        apply(node, id, `[data-presentation-theme-preset="${id}"]`);
+      } else if (button?.hasAttribute("data-theme-apply")) apply(node, readColors(node, true), "[data-theme-apply]");
+      else if (button?.hasAttribute("data-presentation-close-menu")) return false;
     }
-    if(event.type === 'input' && event.target.matches('[data-theme-hex],input[type="color"]')) previewColors();
-    if(event.type === 'change' && event.target.type === 'color') applyColors(`[data-presentation-style-field="${event.target.dataset.presentationStyleField}"]`);
-    if(event.type === 'keydown') {
-      if(event.key === 'Enter' && event.target.matches('[data-theme-hex]')) {event.preventDefault();applyColors(`[data-theme-hex="${event.target.dataset.themeHex}"]`);return true;}
-      return false;
+    if (event.type === "input" && target.matches('[data-theme-hex],input[type="color"]')) {
+      node.querySelector("[data-theme-status]").textContent = "";
+      if (target.type === "color") node.querySelector(`[data-theme-hex="${target.dataset.presentationStyleField}"]`).value = target.value.toUpperCase();
+      const value = readColors(node, false);
+      if (value) node.querySelector(".presentation-theme-custom-preview .presentation-theme-sample").style.cssText =
+        sampleStyle(presentationThemeStyle(value, getStyle()));
+    }
+    // Let the user finish all four colors before changing a whole meeting.
+    if (event.type === "change" && target.type === "color" && node.querySelector('[data-theme-scope="current"][aria-pressed="true"]')) {
+      apply(node, readColors(node, true), `[data-presentation-style-field="${target.dataset.presentationStyleField}"]`);
+    }
+    if (event.type === "keydown") {
+      if (event.key !== "Enter" || !target.matches("[data-theme-hex]")) return false;
+      event.preventDefault();
+      apply(node, readColors(node, true), `[data-theme-hex="${target.dataset.themeHex}"]`);
     }
     return true;
-  }};
+  }
+  return { handle };
 }

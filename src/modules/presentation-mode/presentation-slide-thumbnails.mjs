@@ -3,6 +3,8 @@ import { fitAudienceTactics } from "./presentation-display-tactics.mjs";
 import { fitPresentationText, sizePresentationStage } from "./presentation-stage-layout.mjs";
 import { textValue } from "./presentation-text-editing.mjs";
 import { bindSlideHover } from "./presentation-slide-hover.mjs";
+import { bindThemePreview } from "./presentation-theme-preview.mjs";
+import { presentationThemeStyle } from "./presentation-mode-themes.mjs";
 import { linkedWeek } from "./presentation-week.mjs";
 import { sharedSheet, stylesFor } from "./presentation-shadow-styles.mjs";
 
@@ -137,23 +139,36 @@ function withDrafts(root, slide) {
 }
 
 export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
-  let root, model, strip, finder, timer, editedDeck;
+  let root, model, strip, finder, themePreview, timer, editedDeck;
   const visible = new Set();
   const indices = new Map();
   const markup = new Map();
   const frames = new Map();
 
-  function paint(index, view) {
-    if (!markup.has(index)) {
-      const active = index === model.slideIndex;
-      const slide = active && editedDeck ? refreshSlide(model.slides[index], editedDeck) : model.slides[index];
-      const html = renderSlide({
-        ...model, slides: [active ? withDrafts(root, slide) : slide], slideIndex: 0, buildStep: active ? model.buildStep : 0,
-        presenting: true, presenter: false, dualDisplay: false, activeTextTarget: null, activeShapeTarget: null,
-      });
-      markup.set(index, html);
+  function slideMarkup(index, theme) {
+    const active = index === model.slideIndex;
+    const source = active && editedDeck ? refreshSlide(model.slides[index], editedDeck) : model.slides[index];
+    const slide = active ? withDrafts(root, source) : source;
+    if (theme) {
+      slide.style = presentationThemeStyle(theme);
+      slide.accentColor = slide.style.accentColor;
     }
+    return renderSlide({
+      ...model, slides: [slide], slideIndex: 0, buildStep: active ? model.buildStep : 0,
+      presenting: true, presenter: false, dualDisplay: false, activeTextTarget: null, activeShapeTarget: null,
+    });
+  }
+
+  function paint(index, view) {
+    if (!markup.has(index)) markup.set(index, slideMarkup(index));
     view.paint(markup.get(index));
+  }
+
+  function previewTheme(tile, theme) {
+    const slide = model.slides[model.slideIndex];
+    const view = createTile(tile, slide.systemKind || slide.type, frames);
+    view.paint(slideMarkup(model.slideIndex, theme));
+    return view.remove;
   }
 
   function mountTile(tile, key) {
@@ -204,6 +219,8 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     if (!next || next.dateValue !== model?.dateValue || next.meetingType !== model?.meetingType) frames.clear();
     strip?.();
     strip = null;
+    themePreview?.();
+    themePreview = null;
     observeList(null);
     if (timer) win.clearTimeout(timer);
     timer = null;
@@ -219,6 +236,7 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     model = current;
     model.slides.forEach((slide, i) => indices.set(slide.id, i));
     strip = observe(root.querySelector(".presentation-slide-tabs"));
+    themePreview = bindThemePreview(root, previewTheme);
   }
 
   function changed(deck, step) {

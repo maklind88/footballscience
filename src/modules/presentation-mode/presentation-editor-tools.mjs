@@ -1,4 +1,5 @@
 import { createThemePanel } from "./presentation-theme-panel.mjs";
+import { applyPresentationTheme } from "./presentation-theme-apply.mjs";
 import { createStylePanel } from "./presentation-style-panel.mjs";
 import { createInlineTextTools } from "./presentation-inline-text.mjs";
 import { createColorPanel } from "./presentation-color-panel.mjs";
@@ -19,8 +20,8 @@ export function createPresentationEditorTools(editor) {
 
   const themePanel = createThemePanel({
     getRoot: () => view.root,
-    getStyle: () => { const model=editor.model.buildModel(); return normalizePresentationSlideStyle(model.slides[model.slideIndex]?.style); },
-    applyTheme: value => editor.fields.updateCurrentSlideStyle(typeof value === 'string' ? 'theme' : 'palette', value),
+    getStyle: () => view.renderedModel.slides[state.slideIndex].style,
+    applyTheme: (value, scope) => applyPresentationTheme(editor, value, scope),
   });
   const inlineText = createInlineTextTools({
     win, getRoot: () => view.root, getField: editor.selection.getActiveTextElement, getStyle: editor.selection.getActiveTextStyle,

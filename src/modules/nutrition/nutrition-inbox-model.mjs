@@ -42,6 +42,12 @@ export function inboxPlayers(ctx) {
     (order.get(a.player.id) ?? order.size) - (order.get(b.player.id) ?? order.size));
 }
 
+export function inboxSummary(groups) {
+  const count = groups.reduce((total, group) => total + group.requests + group.questions, 0);
+  const label = count === 1 ? "1 outstanding request" : `${count || "No"} outstanding requests`;
+  return { count, label };
+}
+
 export function mealSubject(item) {
   const slot = requestSlot(item);
   const [first, ...lines] = item.text.split("\n");

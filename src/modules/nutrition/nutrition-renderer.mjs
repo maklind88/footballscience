@@ -1,5 +1,5 @@
 import { overview, plannerAction } from "./nutrition-overview.mjs";
-import { inboxPlayers, inInbox } from "./nutrition-inbox-model.mjs";
+import { inboxPlayers, inboxSummary, inInbox } from "./nutrition-inbox-model.mjs";
 import { education, labels, levelTitle, sections } from "./nutrition-state.mjs";
 import { showDate, weekDays, weekday, dateNumber } from "./nutrition-dates.mjs";
 
@@ -118,10 +118,10 @@ function calendarView(format) {
 export function workspaceShell(ctx, body) {
   const { tab, message, view } = ctx;
   const inbox = inInbox(ctx);
-  const waiting = (ctx.inboxRows || inboxPlayers(ctx)).filter(group => group.requests || group.questions).length;
-  const count = waiting ? tag(waiting, "ni-count") : "";
-  const tool = button("Inbox" + count, "inbox", "", "", pressed(inbox) +
-    ` aria-label="Inbox" aria-description="${waiting} ${waiting === 1 ? "player needs" : "players need"} action across all weeks"`);
+  const { count, label } = inboxSummary(ctx.inboxRows || inboxPlayers(ctx));
+  const badge = count ? tag(count, "ni-count") : "";
+  const tool = button("Inbox" + badge, "inbox", "", "", pressed(inbox) +
+    ` aria-label="Inbox" aria-description="${label} across all weeks"`);
   const nav = Object.entries(sections).slice(0, 2).map(([key, label]) => {
     const short = { calendar: "Meals", plans: "Players" }[key];
     const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;

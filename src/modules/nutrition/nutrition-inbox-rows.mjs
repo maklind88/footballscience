@@ -1,7 +1,7 @@
 import { shortDate, showDate, weekday } from "./nutrition-dates.mjs";
 import { labels } from "./nutrition-state.mjs";
 import { button, clean, icon, pressed } from "./nutrition-renderer.mjs";
-import { mealSubject, topicsFor } from "./nutrition-inbox-model.mjs";
+import { inboxSummary, mealSubject, topicsFor } from "./nutrition-inbox-model.mjs";
 
 export function avatar({ name, number }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
@@ -74,12 +74,11 @@ function playerRow(ctx, group, detail) {
 export function inboxRows(ctx, groups, detail) {
   if (!groups.length) return `<div class="ni-blank">${icon("chat")}<h3>No private messages yet.</h3>
     <small>Player questions and change requests from all weeks will appear here.</small></div>`;
-  const pending = groups.reduce((total, group) => total + group.requests + group.questions, 0);
-  const summary = pending === 1 ? "1 outstanding request" : `${pending || "No"} outstanding requests`;
+  const { count, label } = inboxSummary(groups);
   return `<section class="ni-panel ni-inbox ni-list" aria-label="All conversations">
     <div class="between ni-heading">
       <div class="pack ni-title"><h3>Conversations</h3>
-        <small class="${pending ? "ni-outstanding" : "ni-clear"}">(${summary})</small>
+        <small class="${count ? "ni-outstanding" : "ni-clear"}">(${label})</small>
       </div>
       <small class="pack">${icon("calendar")}All weeks</small>
     </div>

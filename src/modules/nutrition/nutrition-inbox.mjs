@@ -85,7 +85,8 @@ function requestActions(ctx, item, index, pending, single) {
     ? `<small class="ni-current">${icon("done")}Already in app · ${clean(row.meal[0])}</small>`
     : `<small class="ni-reference">In app · ${clean(row.meal[0])} · ${clean(row.meal[2])}</small>`;
   const actions = [
-    pending && !single && button("Reply", "answer", index, "ghost"),
+    pending && !single && button("Reply", "answer", index, "ghost",
+      inInbox(ctx) ? pressed(!ctx.declining && index === ctx.replyTarget) : ""),
     pending && change && editable && !(single && matched) && button("Change meal", "openPersonal", n + "/" + slot, single ? "inline" : "ghost"),
     pending && change && button("Decline", "decline", index, "ghost"),
     change && button(pending ? "Mark resolved" : "Reopen", pending ? "resolveRequest" : "reopenRequest", index, single && matched ? "inline" : "ghost"),
@@ -126,13 +127,13 @@ function history(ctx, pending) {
     ${recent.join("") || "<small>No messages this week.</small>"}`;
 }
 
-function composer(ctx, target, multiple) {
+function composer(ctx, target) {
   const name = clean(ctx.player.name);
   const reply = !!ctx.plan.chat?.length;
   const decline = ctx.declining && target?.index === ctx.replyTarget && target?.type === "Adjustment" && !ctx.plan.resolved?.includes(target.index);
   return `<form class="editor ni-compose" data-submit="send" autocomplete="off">
     <input name="answerTo" type="hidden" value="${target?.index ?? ""}">
-    ${target && (multiple || decline || !inInbox(ctx)) ? `<div class="between ni-reply-target"><small>${decline ? "Declining" : "Replying to"} · ${clean(target.text)}</small>
+    ${target && (decline || !inInbox(ctx)) ? `<div class="between ni-reply-target"><small>${decline ? "Declining" : "Replying to"} · ${clean(target.text)}</small>
       ${decline ? button("Cancel", "cancelDecline", "", "ghost") + '<input type="hidden" name="decline" value="yes">' : ""}</div>` : ""}
     <textarea name="msg" rows="2" maxlength="320" required aria-label="Private message to ${name} · ${shortDate(ctx.date)}"
       placeholder="${reply ? "Reply" : "Write"} to ${name}…"></textarea>
@@ -169,7 +170,7 @@ function detail(ctx, topics, active) {
        ${button("Back to plan", "viewPlan", "", "inline")}</div>${dayNav(ctx)}`;
   return `<section class="ni-detail"${inbox ? ' id="ni-expanded" aria-label="Conversation with ' + clean(player.name) + '"' : ""}>
     ${inbox ? "" : title}<div class="ni-work">${inbox ? title : ""}${dayMeals(ctx, slot)}
-      <div class="ni-dialog"><div class="ni-history">${history(ctx, pending)}</div>${decision}${composer(ctx, target, forDay.length > 1)}</div>
+      <div class="ni-dialog"><div class="ni-history">${history({ ...ctx, replyTarget: target?.index }, pending)}</div>${decision}${composer(ctx, target)}</div>
     </div></section>`;
 }
 

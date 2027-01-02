@@ -93,7 +93,10 @@
 
 #fs-nutrition-suite .ni-inbox { --ni-pad: clamp(14px, 1.75cqw, 23px); }
 #fs-nutrition-suite .ni-inbox ul, #fs-nutrition-suite .ni-row { padding: 0; margin: 0; list-style: none; }
-#fs-nutrition-suite .ni-heading { padding: 16px var(--ni-pad); }
+#fs-nutrition-suite .ni-heading { padding: 16px var(--ni-pad); flex-wrap: nowrap; }
+#fs-nutrition-suite .ni-title { align-items: baseline; row-gap: 2px; }
+#fs-nutrition-suite .ni-heading > small { flex: none; }
+#fs-nutrition-suite .ni-heading .ni-clear { color: var(--fs-success); }
 #fs-nutrition-suite .ni-heading h3 { font-size: 17px; }
 #fs-nutrition-suite .ni-heading small { gap: 6px; font-size: 13px; }
 #fs-nutrition-suite .ni-grid {
@@ -145,7 +148,6 @@
 #fs-nutrition-suite .ni-open .n-thread > svg { color: var(--action); transform: rotate(180deg); }
 #fs-nutrition-suite .ni-open .ni-snippet { display: none; }
 #fs-nutrition-suite .ni-open .ni-detail { margin-left: 3px; border-top: 1px solid var(--line); }
-#fs-nutrition-suite .ni-clear { color: var(--fs-success); padding: 11px var(--ni-pad); font-size: 13px; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion:no-preference) {
   #fs-nutrition-suite .ni-detail.ni-enter { display: grid; overflow: clip; animation: ni-unfold .24s ease-out; }
   #fs-nutrition-suite .ni-enter .ni-work { min-height: 0; }
@@ -188,6 +190,7 @@
 #fs-nutrition-suite .ni-inbox .ni-dialog > .ni-actions { margin-top: auto; justify-content: flex-end; gap: 3px 8px; }
 #fs-nutrition-suite .ni-inbox .ni-actions :is(.ni-current,.ni-reference) { margin-right: auto; }
 #fs-nutrition-suite .ni-inbox .ni-dialog > .ni-actions button { font-size: 12px; min-height: 32px; padding: 6px 8px; }
+#fs-nutrition-suite .ni-inbox .ni-actions .ghost[aria-pressed=true] { background: var(--selected); border-color: var(--fs-button-selected-border); }
 #fs-nutrition-suite .ni-inbox .ni-dialog > .ni-actions .ghost { color: var(--sub); }
 #fs-nutrition-suite .ni-inbox .ni-dialog > .ni-actions .ghost:hover { color: var(--action); }
 #fs-nutrition-suite .ni-inbox .ni-dialog > .ni-actions + form.ni-compose { margin-top: 0; }

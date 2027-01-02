@@ -174,6 +174,21 @@ test("closing a preview with Escape restores hidden text before editing and savi
   await shows(field, "Press now");
 });
 
+test("the object picker and whole-field builds reflect edits to native slide fields", async ({ page }) => {
+  await open(page);
+  await button(page, "Go to Team Information").click();
+  const title = page.locator("[data-presentation-stage] .presentation-info-title");
+  await title.fill("Game Model");
+  await add(page, "fade-in");
+  await body(page).fill("First line\nSecond line");
+  await add(page, "fade-out");
+  await body(page).fill("New first line\nNew second line");
+  await menu(page).click();
+  await expect(page.locator('[data-motion-target] option[value="info.title"]')).toHaveText("Game Model");
+  await expect(page.locator('[data-motion-target] option[value="info.body"]')).toHaveText("New first line New second line");
+  await expect(page.locator(".presentation-motion-step-copy > span")).toHaveText(["Game Model", "New first line New second line"]);
+});
+
 test("line builds skip blank lines and keep reordered clicks after reopening", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
@@ -241,6 +256,10 @@ test("a phrase crossing styled text stays synchronized on the audience display a
   await page.keyboard.insertText("1. ");
   await field.blur();
   await open(page);
+  await menu(page).click();
+  await expect(page.locator('[data-motion-target] option[value^="textbox."]')).toHaveText("1. Play wide then press");
+  await expect(page.locator(".presentation-motion-step-copy > span")).toHaveText("“wide then”");
+  await menu(page).click();
   await page.locator("[data-presentation-display]").click();
   const created = page.context().waitForEvent("page");
   await page.locator('[data-mode="display"]').click();

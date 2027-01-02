@@ -13,10 +13,19 @@ function textElement(el) {
   return el?.matches("[data-presentation-text-field], [data-presentation-motion-field]:not([data-presentation-shape], .presentation-info-media-panel)") ? el : null;
 }
 
-export function motionText(el) {
+// Use the same plain text and offsets for object labels and animated excerpts.
+// An empty editor is an intentional edit, distinct from a non-text object.
+export function readMotionText(el) {
   const field = textElement(el);
   if (!field?.hasAttribute("data-presentation-text-field")) return null;
   const text = typeof field.value === "string" ? field.value : readEditableContent(field).text;
+  return { field, text };
+}
+
+export function motionText(el) {
+  const content = readMotionText(el);
+  if (!content) return null;
+  const { field, text } = content;
   const selection = currentTextSelection(field);
   const selected = selection?.end > selection?.start && selection.end <= text.length &&
     text.slice(selection.start, selection.end).trim();

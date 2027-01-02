@@ -4,7 +4,7 @@ import { bindMotionControls } from "./presentation-motion-controls.mjs";
 import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-library.mjs";
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { appendMotion, motionBuilds, motionLimit, stylesForBuilds } from "./presentation-motion-builds.mjs";
-import { motionText } from "./presentation-motion-text.mjs";
+import { motionText, readMotionText } from "./presentation-motion-text.mjs";
 export function presentationPlayers(state = {}) {
   return (Array.isArray(state.players) ? state.players : []).filter(p => p?.id && !p.archivedAt && p.countsInSquad !== false && (!p.rosterType || p.rosterType === 'squad'))
     .map(p => {
@@ -21,6 +21,51 @@ export function renderObjectTools(model, popover) {
   return popover('Players', renderPlayerLibrary(players), 'data-presentation-players-menu', { icon: 'players' })
     + popover('Animate', '<div data-presentation-motion-panel class="presentation-motion-panel"></div>', 'data-presentation-motion-menu', { icon: 'animate' });
 }
+
+function motionNames(model, slide, elements) {
+  // The two automatic dates can be identical. Keep their distinct roles until edited.
+  const defaults = {
+    "cover.title": ["Cover title", model.sessionTitle],
+    "cover.dateLabel": ["Cover date", model.dateLabel],
+    "footer.teamName": ["Team name", model.teamName],
+    "footer.dateLabel": ["Footer date", slide.dateLabel || model.dateLabel],
+  };
+  // Share the editor text between the picker and steps. The box's seed text can predate
+  // both a saved override and the draft currently visible on the slide.
+  const values = new Map();
+  const textFor = field => {
+    if (!values.has(field)) values.set(field, readMotionText(elements.get(field))?.text ?? slide.textOverrides?.[field]);
+    return values.get(field);
+  };
+  const objectName = field => {
+    const element = elements.get(field);
+    const shape = slide.shapes?.find(shape => `shape.${shape.id}` === field);
+    if (shape) return assetByType.get(shape.type)?.label || "Shape";
+    if (field === "info.media") return element?.classList.contains("is-video") ? "Video" : "Image";
+    const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
+    if (box && box.kind !== "text") return String(box.mediaName || box.text || element?.getAttribute("aria-label") || "Object").slice(0, 40);
+    const value = textFor(field) ?? box?.text;
+    const [role, automatic] = Object.hasOwn(defaults, field) ? defaults[field] : [];
+    if (role && value === automatic && !Object.hasOwn(slide.textOverrides || {}, field)) return role;
+    const label = value?.replace(/\s+/g, " ").trim();
+    if (label) return label;
+    if (box) return "Text box";
+    if (field === "info.title") return "Title";
+    if (field === "info.body") return "Body";
+    return role || element?.getAttribute("aria-label") || "Object";
+  };
+  const stepName = step => {
+    if (step.followers) {
+      const names = [step, ...step.followers].map(item => objectName(item.field));
+      return `${names.length} objects · ${names.join(", ")}`;
+    }
+    if (!step.range) return objectName(step.field);
+    const excerpt = textFor(step.field)?.slice(step.range.start, step.range.end).trim();
+    return excerpt ? `“${excerpt}”` : objectName(step.field);
+  };
+  return { objectName, stepName };
+}
+
 export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, saveStyles, insertPlayer, playback, render, transitionEditor }) {
   let pending = null, drag = null;
   let selectedDuration = 600, scope = "", chosen = null;
@@ -73,30 +118,15 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
     chosen = { el, text, ranges, batch: target?.batch };
     const atLimit = fields.some(key => !elements.has(key)) ? "Select the objects again."
       : motionLimit(styles, fields, ranges?.length);
-    const objectName = field => {
-      const shape = slide.shapes?.find(shape => `shape.${shape.id}` === field);
-      if (shape) return assetByType.get(shape.type)?.label || "Shape";
-      const box = slide.textBoxes?.find(box => `textbox.${box.id}.text` === field);
-      return String(box?.mediaName || box?.text || ({ 'cover.title': 'Cover title', 'cover.dateLabel': 'Cover date', 'footer.teamName': 'Team name', 'footer.dateLabel': 'Footer date', 'info.title': 'Title', 'info.body': 'Body', 'info.media': elements.get(field)?.classList.contains("is-video") ? "Video" : "Image" })[field] || elements.get(field)?.getAttribute('aria-label') || 'Object').slice(0, 40);
-    };
+    const { objectName, stepName } = motionNames(model, slide, elements);
     const delivery = group ? deliveryFor(target) : null;
     const targets = [...elements.keys()].map(field => ({ field, name: objectName(field) }));
     if (group) {
       targets.unshift({ field: "@selection", name: `${fields.length} objects selected` });
       fields.forEach((field, i) => elements.get(field)?.setAttribute("data-motion-pick-order", String(i + 1)));
     }
-    const labels = new Map();
-    const name = step => {
-      if (step.followers) {
-        const names = [step, ...step.followers].map(item => objectName(item.field));
-        return `${names.length} objects · ${names.join(", ")}`;
-      }
-      if (!step.range) return objectName(step.field);
-      if (!labels.has(step.field)) labels.set(step.field, motionText(elements.get(step.field))?.text || "");
-      return "“" + labels.get(step.field).slice(step.range.start, step.range.end).trim() + "”";
-    };
     const focusPreview = playback.status().preview && panel.contains(panel.ownerDocument.activeElement);
-    panel.innerHTML = tabs + renderMotionPanel({ targets, selected: group ? "@selection" : el ? target.field : '', steps, name, text, scope,
+    panel.innerHTML = tabs + renderMotionPanel({ targets, selected: group ? "@selection" : el ? target.field : '', steps, name: stepName, text, scope,
       duration: selectedDuration, delivery, pending, atLimit, playback: playback.status() });
     if (!playback.status().preview) {
       bindMotionControls(panel, { slide, model, steps, context, saveSteps, sync,
@@ -125,6 +155,8 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
     sync, cancel,
     get moving() { return Boolean(drag); },
     input(event) {
+      if (event.target.closest("[data-presentation-text-field]") &&
+          getRoot()?.querySelector("[data-presentation-motion-menu][open] [data-motion-target]")) sync();
       if (event.target.matches('[data-presentation-player-search]')) filterPlayerLibrary(event.target);
       if (event.target.matches('[data-motion-target]')) {
         if (event.target.value === "@selection") return;

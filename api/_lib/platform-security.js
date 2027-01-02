@@ -379,6 +379,18 @@ function finishApiRequest(res, status, payload = {}) {
     return;
   }
   const responseStatus = Number(status || res.statusCode || 0);
+  // An inactive panel deliberately returns 429 without starting a chat read.
+  // Keep the HTTP result observable. Only the server's explicit pause response
+  // can take this path, never a request header, a real throttle, or a write.
+  if (context.verifiedStaff && !context.playerOnly && context.method === "GET" &&
+      context.route === "/api/chat" && responseStatus === 429 &&
+      payload?.code === "chat_read_inactive" && payload.status === 429 &&
+      payload.ok === false && payload.retryable === true) {
+    logSecurityEvent(context, {
+      eventType: "api.request.paused", status: responseStatus, ms: Date.now() - context.startedAt,
+    });
+    return;
+  }
   if (responseStatus >= 400 && context.verifiedStaff && !context.playerOnly) {
     // Keep database dependencies out of auth startup. Incidents must never
     // affect the response, including when the diagnostics service is down.

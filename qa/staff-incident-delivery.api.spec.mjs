@@ -7,6 +7,52 @@ const require = createRequire(import.meta.url);
 const capture = require("../api/_lib/staff-incident-capture.js");
 const { finishApiRequest, attachApiRequestContext } = require("../api/_lib/platform-security.js");
 
+test("the monitor's paused Chat read stays observable without paging Staff for overload", () => {
+  const actor = { id: randomUUID(), role: "coach", appMetadataRole: "coach", status: "active" };
+  const signals = [], events = [], original = capture.captureStaffFailure;
+  const logging = { log: console.log, warn: console.warn, error: console.error };
+  const paused = { ok: false, status: 429, code: "chat_read_inactive", retryable: true };
+  const { sendJson } = require("../api/_lib/supabase-admin.js");
+  capture.captureStaffFailure = event => signals.push(event);
+  try {
+    console.log = console.warn = console.error = line => events.push(JSON.parse(line));
+    for (const [method, route, status, fields, expected] of [
+      ["GET", "chat", 429, paused, "paused"],
+      ["GET", "chat", 429, { retryable: true }, "busy"],
+      ["GET", "chat", 429, { ...paused, retryable: false }, "busy"],
+      ["POST", "chat", 429, paused, "busy"],
+      ["GET", "chat", 503, paused, "busy"],
+      ["GET", "chat", 403, paused, "denied"],
+      ["GET", "nutrition", 429, paused, "busy"],
+    ]) {
+      const payload = { ...fields, reason: "private-detail" };
+      const req = { method, url: "/api/" + route + "?code=chat_read_inactive", headers: { "x-code": paused.code } };
+      const res = { setHeader() {}, end(body) { this.body = JSON.parse(body); } };
+      const before = signals.length;
+      attachApiRequestContext(req, res, { actor });
+      sendJson(res, status, payload);
+      finishApiRequest(res, 503, {});
+      expect(res.statusCode).toBe(status);
+      expect(res.body).toEqual(payload);
+      const event = events.at(-1);
+      expect(event.status).toBe(status);
+      if (expected === "paused") {
+        expect(signals).toHaveLength(before);
+        expect(event.eventType).toBe("api.request.paused");
+        expect(event).not.toHaveProperty("diagnosis");
+      } else {
+        expect(signals).toHaveLength(before + 1);
+        expect(signals.at(-1)).toMatchObject({ status, diagnosis: expected });
+        expect(event).toMatchObject({ eventType: "api.request.failed", diagnosis: expected });
+      }
+    }
+    expect(JSON.stringify([signals, events])).not.toContain("private-detail");
+  } finally {
+    Object.assign(console, logging);
+    capture.captureStaffFailure = original;
+  }
+});
+
 test("shared Staff HTTP completion sends a minimal signal once, only for known active Staff", () => {
   const actor = { id: randomUUID(), role: "coach", appMetadataRole: "coach", status: "active" };
   const signals = [], original = capture.captureStaffFailure;

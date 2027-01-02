@@ -254,7 +254,7 @@ export function renderPerformanceCheckins(view, escape) {
   if (view.phase === "loading") return '<p role="status" class="pr-placeholder">Loading player check-ins…</p>';
   if (view.phase === "error") return `<p role="status" class="pr-placeholder">${escape(view.message)}</p>
     <button type="button" class="pr-link" data-pr-action="checkins-refresh">Try again</button>`;
-  return `<div class="pr-checkin-toolbar">
+  return `<div class="pr-checkin-toolbar" data-pr-checkin-tools>
     <label class="pr-plan-select"><span>Player</span>
       <select data-pr-checkin-player data-pr-focus="checkin-player">
         <option value="">All players</option>

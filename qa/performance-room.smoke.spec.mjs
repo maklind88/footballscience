@@ -102,6 +102,11 @@ async function attachLoadPlanRoutes(page, entries, backend) {
     if (params.get("view") === "gps-test-report") {
       return route.fulfill({ json: { ok: true, ...(backend.gpsTestReport?.(request) ?? { eligible: false, report: null }) } });
     }
+    if (params.get("view") === "wellness-test") {
+      expect(request.method()).toBe("GET");
+      expect([...params.keys()].sort()).toEqual(["view", "week"]);
+      return route.fulfill(await backend.testWellness(params.get("week")));
+    }
     if (params.get("view") === "checkins" && backend.checkins) {
       return route.fulfill({ json: { ok: true, week: params.get("week"), ...backend.checkins(request, params, entries) } });
     }
@@ -1394,6 +1399,105 @@ test("Season Monitoring loads only the selected GPS range and shows per-player a
   await expect(room.locator("[data-pr-date-picker]")).toHaveValue("2026-11-23");
 });
 
+test("admin Wellness test loads on demand, refreshes in isolation and closes when the week or player changes", async ({ page }) => {
+  const calls = [];
+  let canViewWellnessTest = true;
+  let row = { date: day, source: "player", stress: "4 / 5", fatigue: "3 / 5",
+    sleepQuality: "4 / 5", soreness: "5 / 5", wellnessScore: 4 };
+  const backend = {
+    canEdit: true, records: [], writes: [],
+    checkins(request, params, entries) {
+      expect(request.method()).toBe("GET");
+      return { canViewWellnessTest, players: entries[squadKey].players, linkedPlayerIds: ["qa-player-a"],
+        activities: entries[scheduleKey].events, wellness: [], rpe: [] };
+    },
+    testWellness(week) {
+      calls.push(week);
+      return { json: { ok: true, week, wellness: row ? [row] : [] } };
+    },
+  };
+  const room = await boot(page, { backend });
+  await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
+  const open = room.getByRole("button", { name: "Test Spelare", exact: true });
+  const panel = room.getByRole("region", { name: "Test Spelare · Wellness" });
+  const refresh = panel.getByRole("button", { name: "Refresh test" });
+  const ratings = panel.getByRole("table", { name: "Test Spelare ratings" });
+  const selected = room.getByRole("checkbox", { name: "Open RPE for Alex Example" });
+  await selected.check();
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(room.getByRole("option", { name: "Test Spelare" })).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await open.click();
+  await expect(ratings.getByRole("rowheader")).toContainText("25 Nov");
+  await expect(ratings.getByRole("cell")).toHaveText(["4 / 5", "4 / 5", "3 / 5", "4 / 5", "5 / 5"]);
+  row = { ...row, fatigue: "4 / 5", wellnessScore: 4.25, editedAt: day + "T14:16:17Z" };
+  await refresh.click();
+  await expect(ratings.getByRole("rowheader")).toHaveCount(1);
+  await expect(ratings.getByText("Edited")).toBeVisible();
+  await expect(ratings.getByText("4.25 / 5")).toBeVisible();
+  await expect(panel.locator("form, input, select")).toHaveCount(0);
+  await expect(room.getByText("0 of 3 players recorded")).toBeVisible();
+  await expect(selected).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await room.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await room.getByRole("combobox", { name: "Player" }).selectOption("qa-player-b");
+  await expect(open).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await room.getByRole("combobox", { name: "Player" }).selectOption("");
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await open.click();
+  await expect(ratings.getByText("Edited")).toBeVisible();
+  await room.getByRole("button", { name: "Previous week" }).click();
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(room.getByText("Edited")).toHaveCount(0);
+  expect(calls).toEqual(Array(3).fill("2026-11-23"));
+  await open.click();
+  await expect(panel).toContainText("Test check-ins unavailable");
+  row = null;
+  await refresh.click();
+  await expect(panel).toContainText("No test check-ins this week");
+  expect(calls.slice(3)).toEqual(["2026-11-16", "2026-11-16"]);
+  canViewWellnessTest = "true";
+  await room.getByRole("button", { name: "Refresh responses" }).click();
+  await expect(room.getByText("0 of 3 players recorded")).toBeVisible();
+  await expect(open).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+});
+
+test("admin Wellness test discards late results and clears the panel when access is revoked", async ({ page }) => {
+  let release;
+  const late = new Promise(resolve => { release = resolve; });
+  let calls = 0;
+  const room = await boot(page, { backend: {
+    canEdit: true, records: [], writes: [],
+    checkins: (request, params, entries) => ({ canViewWellnessTest: true, players: entries[squadKey].players,
+      linkedPlayerIds: [], activities: [], wellness: [], rpe: [] }),
+    testWellness(week) {
+      calls++;
+      if (calls === 1) return late;
+      if (calls === 2) return { json: { ok: true, week, wellness: [] } };
+      return { status: 403, json: { ok: false } };
+    },
+  } });
+  await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
+  const open = room.getByRole("button", { name: "Test Spelare", exact: true });
+  const panel = room.getByRole("region", { name: "Test Spelare · Wellness" });
+  await open.click();
+  await expect.poll(() => calls).toBe(1);
+  await open.click();
+  await expect(panel).toBeHidden();
+  await open.click();
+  await expect(panel).toContainText("No test check-ins this week");
+  release({ json: { ok: true, week: "2026-11-23", wellness: [{ date: day, source: "player", stress: "4 / 5",
+    fatigue: "4 / 5", sleepQuality: "4 / 5", soreness: "4 / 5", wellnessScore: 4 }] } });
+  await expect(panel.getByRole("table")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Refresh test" }).click();
+  await expect(open).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await expect(room.getByText("0 of 3 players recorded")).toBeVisible();
+  expect(calls).toEqual(3);
+});
+
 test("staff follow up Wellness by Squad profile and open RPE for selected linked players", async ({ page }) => {
   const requests = [];
   const responses = [];
@@ -1429,6 +1533,7 @@ test("staff follow up Wellness by Squad profile and open RPE for selected linked
   await room.getByRole("button", { name: "Overview", exact: true }).click();
   await room.getByRole("button", { name: "Wellness & RPE", exact: true }).click();
   await expect(room.getByText("1 of 3 players recorded")).toBeVisible();
+  await expect(room.getByRole("button", { name: "Test Spelare" })).toHaveCount(0);
   const deviceTable = room.getByRole("table", { name: "Shared sleep" });
   await expect(deviceTable).toContainText("Oura via Health Connect");
   await expect(deviceTable).toContainText("7h 42m");

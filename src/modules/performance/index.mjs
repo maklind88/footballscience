@@ -7,6 +7,7 @@ import { createLoadPlanApi } from "./performance-load-plan-api.mjs";
 import { createLoadPlanController } from "./performance-load-plan-controller.mjs";
 import { updateTeamWeekTotals, trainingAverage } from "./performance-team-week-matrix.mjs";
 import { createPerformanceCheckins, staffReadScope } from "./performance-checkins.mjs";
+import { createWellnessTest } from "./performance-wellness-test.mjs";
 import { createGpsHistory } from "./performance-gps-history.mjs";
 import { createPlayerReference } from "./performance-player-reference.mjs";
 import { createGpsRange } from "./performance-gps-range.mjs";
@@ -32,6 +33,8 @@ export function createPerformanceSurface(context) {
   const gpsTestReport = persistence ? createGpsTestReport(persistence) : null;
   const checkins = persistence ? createPerformanceCheckins(persistence, render) : null;
   const canOpenCheckins = () => Boolean(checkins && (context.canUseCheckins?.() ?? true));
+  const wellnessTest = createWellnessTest(root, context.getLoadPlanToken,
+    () => isActive() && scope === getScope() && view === "checkins" && canOpenCheckins());
   const canOpenLift = () => Boolean(context.getLoadPlanToken && context.canUseLift?.());
   const lift = createLift({
     getToken: context.getLoadPlanToken, escape: context.escapeHtml, getLiftSquad: context.getLiftSquad,
@@ -63,6 +66,7 @@ export function createPerformanceSurface(context) {
 
   function render() {
     if (!isActive()) {
+      wellnessTest.reset();
       lift.reset();
       sessionTools.reset();
       meeting?.reset();
@@ -79,6 +83,7 @@ export function createPerformanceSurface(context) {
     }
     const activeScope = getScope();
     if (scope !== activeScope) {
+      wellnessTest.reset();
       lift.reset();
       sessionTools.reset();
       meeting?.reset();
@@ -150,6 +155,7 @@ export function createPerformanceSurface(context) {
       planning, history, participation, checkinView, reviewCheckins, checkinsEnabled: canOpenCheckins(), gpsHistoryEnabled: Boolean(gpsHistory), loadPlanningEnabled: Boolean(loadPlan), isSample: context.isSampleLoadPlan,
     });
     if (view === "players") filterRoster(root, playerFilters);
+    wellnessTest.mount(checkinView);
     if (view === "load-plan") sessionTools.mount({ ...planning, events: sources.events, readWeek: persistence?.read, escape: context.escapeHtml, reviewCheckins, participation });
     lift.mount(root.querySelector("[data-pr-lift]"), date, overview.days);
     mountTargetHistory(root,context.getLoadPlanToken,isActive);

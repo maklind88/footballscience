@@ -19,6 +19,7 @@ const {
 const { matchesPerformancePlayerHistoryTeam, parsePerformancePlayerHistoryQuery, readPerformancePlayerHistory } = require("./_lib/performance-player-history.js");
 
 const { callCheckinRpc, handleStaffCheckins } = require("./_lib/performance-checkins.js");
+const { canViewWellnessTest, readWellnessTest } = require("./_lib/performance-wellness-test.cjs");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { projectWellnessBodyHistory, projectWellnessBodyHeatmap } = require("./_lib/wellness-body-report.cjs");
 
@@ -155,7 +156,7 @@ function rpcRecord({ kind, subjectKey, activityId, revision, targets }) {
 function createPerformanceLoadPlanHandler({
   readActor = getCurrentActor, readScope = resolvePlatformActorScope, resolveTeam = resolvePerformanceTeam,
   readSources = readPerformanceSources, rpc = callPerformanceRpc, readActuals, readGpsSnapshots = readPublishedGpsSnapshots,
-  registerRpc = callCheckinRpc, gpsTestRpc = callCheckinRpc, homeTestStore,
+  registerRpc = callCheckinRpc, gpsTestRpc = callCheckinRpc, homeTestStore, wellnessTestRpc, wellnessTestRows,
   liftRpc, liftToday, liftMedia,
   checkins = handleStaffCheckins, readBodyReports = callCheckinRpc, readBodyPolicy = readMedicalWellnessPolicy,
   readMedicalActivities = readPerformanceActivities,
@@ -172,14 +173,20 @@ function createPerformanceLoadPlanHandler({
     const fail = (status, reason) => reply(status, { ok: false, reason });
 
     try {
-      const actor = await readActor(req.headers?.authorization || req.headers?.Authorization);
       const params = new URL(req.url, "http://localhost").searchParams;
       const view = params.get("view");
+      const wellnessTest = params.getAll("view").includes("wellness-test");
+      const actor = await readActor(req.headers?.authorization || req.headers?.Authorization, { fresh: wellnessTest });
       // A coach may confirm only their own reading of a specific published revision.
       // This dedicated branch can never fall through to a plan or check-in mutation.
       const receipt = view === "coach-receipt";
       const options = { route, actor, requireAuth: true, ...(receipt ? { action:"read" } : {}) };
       if (!guardApiRequest(req, res, { ...options, enforcePermission: false }).ok) return;
+      if (wellnessTest && req.method !== "GET") {
+        res.setHeader("Allow", "GET");
+        return fail(405, "Method not allowed.");
+      }
+      if (wellnessTest && (params.size !== 2 || !params.has("week"))) return fail(400, "Choose only a test week.");
       if (receipt && req.method !== "POST") return fail(405, "Method not allowed.");
       // Shared URL, different Staff workspaces. A receipt is a read action.
       const workspace = view === "lift" ? "lift"
@@ -229,9 +236,9 @@ function createPerformanceLoadPlanHandler({
       const platform = await readScope(actor);
       if (!platform.ok) return fail(platform.status >= 500 ? 503 : 403, platform.status >= 500 ? unavailable : "Active team membership required.");
       const checkinsView = view === "checkins" || archivedView === "checkins";
-      const individualCheckins = checkinsView || view === "target-history" || playerHistory || view === "source-register" || view === "gps-devices";
+      const individualCheckins = checkinsView || wellnessTest || view === "target-history" || playerHistory || view === "source-register" || view === "gps-devices";
       const scope = await resolveTeam(platform, (write && !receipt) || individualCheckins ? "write" : "read");
-      if (!scope) return fail(403, "Performance planning is unavailable for this team.");
+      if (!scope || (wellnessTest && scope.actor?.id !== actor.id)) return fail(403, "Performance planning is unavailable for this team.");
       if (!enforceApiPermission(req, res, { ...options, actor: scope.actor }).ok) return;
       if (receipt || view === "coach-brief") {
         if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
@@ -239,6 +246,10 @@ function createPerformanceLoadPlanHandler({
         return await sessionBrief({ scope, sources, params, write, body, reply, fail, rpc: briefRpc });
       }
       if (individualCheckins && (!scope.canEdit || !access.canEdit)) return fail(403, "Individual check-ins require Performance staff access.");
+      if (wellnessTest) {
+        return await readWellnessTest({ actor, scope, week, end, readRoster: readHistoryRoster,
+          readRows: wellnessTestRows, rpc: wellnessTestRpc, reply, fail });
+      }
       if (view === "source-register" || view === "gps-devices") {
         if (!write && req.method !== "GET") return fail(405, "Method not allowed.");
         const handle = view === "gps-devices" ? handleDevices : handleSourceRegister;
@@ -316,6 +327,10 @@ function createPerformanceLoadPlanHandler({
         const result = await checkins({
           scope, week, sources, body, write, playerId: params.get("player"), ...(archivedPlayer ? { rpeOnly: true } : { includeWellnessSummary: true }),
         });
+        if (req.method === "GET" && view === "checkins" && !params.has("player") && result.status === 200 &&
+            result.payload?.ok && canViewWellnessTest(actor, scope)) {
+          return reply(200, { ...result.payload, canViewWellnessTest: true });
+        }
         return reply(result.status, result.payload);
       }
       const weekKey = `week:${week}`;

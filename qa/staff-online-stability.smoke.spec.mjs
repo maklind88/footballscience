@@ -230,6 +230,98 @@ test("a passive window coalesces reconnects and checks once on focus without sen
   expect(state.incidents).toHaveLength(0);
 });
 
+test("Staff wake reads share one session lookup and use only the renewed token", async ({ page, baseURL }) => {
+  const state = await start(page, baseURL);
+  await expect.poll(() => state.reports).toBeGreaterThanOrEqual(2);
+  let rejected = 0;
+  await page.route("**/api/support-reports**", route => {
+    if (route.request().headers().authorization === "Bearer qa-wake-renewed") return route.fallback();
+    rejected++;
+    return route.fulfill({ status: 401, json: { ok: false } });
+  });
+  const result = await page.evaluate(async () => {
+    const { requestSupport } = await import("/src/core/staff-support.mjs");
+    const { requestIncidentSummary } = await import("/src/core/staff-incidents.mjs");
+    const auth = window.platformAuthStore.getSupabaseClient().auth;
+    let lookups = 0;
+    let forced = 0;
+    auth.refreshSession = async () => { forced++; throw new Error("Unexpected rotation"); };
+    auth.getSession = async () => {
+      lookups++;
+      const session = { ...window.__qaSetPiecesSession, access_token: "qa-wake-renewed",
+        expires_at: Math.floor(Date.now() / 1000) + 3600 };
+      window.__qaSetPiecesSession = session;
+      await window.__qaSetPiecesAuth("TOKEN_REFRESHED", session);
+      return { data: { session }, error: null };
+    };
+    // A sleeping browser has missed the scheduled renewal. The auth service
+    // still owns the current account and announces renewal through its listener.
+    window.__qaSetPiecesSession.expires_at = Math.floor(Date.now() / 1000) - 60;
+    const results = await Promise.allSettled([requestSupport(window, () => true, "GET"),
+      requestIncidentSummary(window, () => true)]);
+    return { lookups, forced, available: results.filter(r => r.status === "fulfilled").length };
+  });
+  expect({ rejected, ...result }).toEqual({ rejected: 0, available: 2, lookups: 1, forced: 0 });
+  expect(state.attempts).toEqual([]);
+  expect(state.incidents).toEqual([]);
+});
+
+test("Staff wake reads reject failed or unverified renewal and preserve pending Home work", async ({ page, baseURL }) => {
+  const state = await start(page, baseURL);
+  const draft = [done(task("one")), task("two")];
+  let release;
+  state.gate = new Promise(resolve => { release = resolve; });
+  try {
+    await write(page, tasks, draft);
+    await expect.poll(() => state.attempts.length).toBe(1);
+    const before = await view(page, tasks);
+    expect(before).toMatchObject({ pending: true, disk: draft });
+    const result = await page.evaluate(async () => {
+      const store = window.platformAuthStore;
+      const auth = store.getSupabaseClient().auth;
+      const session = window.__qaSetPiecesSession;
+      const now = Math.floor(Date.now() / 1000);
+      let lookups = 0;
+      const outcomes = [
+        { error: { status: 503 } },
+        { data: { session } },
+        { data: { session: { ...session, expires_at: now + 3600, access_token: "qa-unconfirmed" } } },
+        { data: { session: { ...session, expires_at: now + 3600, user: { id: "different" } } } },
+      ];
+      auth.getSession = async () => outcomes[lookups++];
+      session.expires_at = now + 3600;
+      const immediate = await store.getAccessToken() === session.access_token;
+      session.expires_at = now - 60;
+      const blocked = [];
+      for (const _ of outcomes) blocked.push(await store.getAccessToken() === null);
+      return { immediate, blocked, lookups, sameOwner: store.getCurrentUser()?.id === session.user.id };
+    });
+    expect(result).toEqual({ immediate: true, blocked: [true, true, true, true], lookups: 4, sameOwner: true });
+    expect(await view(page, tasks)).toEqual(before);
+  } finally { release(); }
+  await expect.poll(() => view(page, tasks)).toMatchObject({ pending: false, revision: 8, disk: draft });
+  expect(state.attempts).toHaveLength(1);
+});
+
+test("a delayed Staff wake lookup cannot authorize an earlier caller after sign-out", async ({ page, baseURL }) => {
+  const state = await start(page, baseURL);
+  const blocked = await page.evaluate(async () => {
+    const store = window.platformAuthStore;
+    const auth = store.getSupabaseClient().auth;
+    const session = window.__qaSetPiecesSession;
+    const now = Math.floor(Date.now() / 1000);
+    session.expires_at = now - 60;
+    let release;
+    auth.getSession = () => new Promise(resolve => { release = resolve; });
+    const reading = store.getAccessToken();
+    store.clearCurrentUser();
+    release({ data: { session: { ...session, expires_at: now + 3600 } } });
+    return await reading === null && !store.getCurrentUser();
+  });
+  expect(blocked).toBe(true);
+  expect(state.attempts).toHaveLength(0);
+});
+
 test("later recovery is linked only after the affected document is independently verified", async ({ page, baseURL }) => {
   const state = await start(page, baseURL);
   state.failures = 1;

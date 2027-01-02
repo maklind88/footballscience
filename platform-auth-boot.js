@@ -740,6 +740,28 @@ async function getActiveAccessToken() {
     return authState.session?.access_token || null;
   }
 }
+  // After sleep the module timers can resume before the SDK renews the
+  // session. Share its normal lookup. Never install credentials here, force
+  // rotation, or replay a request. Boot and central writes pin their own token.
+  function getModuleAccessToken() {
+    const session = authState.session;
+    const expiry = Number(session?.expires_at);
+    if (!session?.access_token || !Number.isFinite(expiry) || expiry <= 0 || expiry * 1000 > Date.now()) {
+      return getActiveAccessToken();
+    }
+    return readRenewedModuleToken(session.user?.id, getCentralReadScope(), session.access_token);
+  }
+  async function readRenewedModuleToken(userId, scope, expiredToken) {
+    const current = () => scope && scope === getCentralReadScope() && userId && userId === authState.currentUser?.id &&
+      authState.currentUser.status === "active" && !authState.isSigningOut && !profileReverificationNeeded;
+    if (!authState.supabase || !current()) return null;
+    const { data, error } = await readSupabaseSession() || {};
+    const session = data?.session;
+    if (error || !current() || !session?.access_token || session.access_token === expiredToken || session.user?.id !== userId ||
+        authState.session?.user?.id !== userId || session.access_token !== authState.session.access_token ||
+        !(Number(authState.session.expires_at) * 1000 > Date.now())) return null;
+    return session.access_token;
+  }
   function isAuthTokenOversized(token) {
     return String(token || "").length > MAX_AUTH_ACCESS_TOKEN_LENGTH;
   }
@@ -3947,7 +3969,7 @@ async function getActiveAccessToken() {
     getPresence,
     updatePresence,
     getUsers: () => authState.users,
-    getAccessToken: getActiveAccessToken,
+    getAccessToken: getModuleAccessToken,
     refreshAccessToken,
     getSupabaseClient: () => authState.supabase,
     isDevMode: () => Boolean(authState.devMode),

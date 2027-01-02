@@ -43,8 +43,33 @@ function startPhotoTimer(session, onEnd) {
   session.timeout = setTimeout(onEnd, photoSeconds * 1000);
 }
 
+// A history GET can finish after the view-once claim. Keep only recent
+// terminal decisions in this tab, scoped to the recipient and conversation.
+export function createBlinkViewReceipts(getContext, getThreadId) {
+  const receipts = new Map();
+  const key = (context, databaseId, id) => JSON.stringify([
+    context.userId, context.organizationId, context.teamId, context.threadId, databaseId, id,
+  ]);
+  return {
+    remember(context, databaseId, id, state) {
+      if (!context.userId || !databaseId || !id || !["opened", "gone"].includes(state)) return;
+      receipts.set(key(context, databaseId, id), state);
+      if (receipts.size > 128) receipts.delete(receipts.keys().next().value);
+    },
+    reconcile(message) {
+      const blink = message?.metadata?.blink;
+      if (blink?.state !== "ready" || !receipts.size || message.status === "deleted") return message;
+      const context = getContext(message.threadId);
+      const state = receipts.get(key(context, blink.threadId || getThreadId(message.threadId), message.id));
+      if (!state) return message;
+      return { ...message, metadata: { ...message.metadata, blink: { ...blink, state } } };
+    },
+  };
+}
+
 export function createChatBlinkRuntime({ getContext, isCurrent, getThreadId, getToken, restoreFocus, onSent, markViewed, notify }) {
   let view;
+  const receipts = createBlinkViewReceipts(getContext, getThreadId);
   const attemptIds = new WeakMap();
   function current(context) {
     return isCurrent(context) && context.databaseId === getThreadId(context.threadId);
@@ -118,13 +143,15 @@ export function createChatBlinkRuntime({ getContext, isCurrent, getThreadId, get
     document.body.append(dialog);
     dialog.showModal();
     try {
-      const response = await request(context, {
-        action: "openBlink", threadId: button.dataset.blinkThread || context.databaseId, messageId: button.dataset.dashboardChatOpenBlink,
-      }, session.abort.signal);
+      const threadId = button.dataset.blinkThread || context.databaseId;
+      const messageId = button.dataset.dashboardChatOpenBlink;
+      const response = await request(context, { action: "openBlink", threadId, messageId }, session.abort.signal);
       if (view !== session || !current(context)) return;
       if (response.status === 410 || response.ok) {
+        const state = response.ok ? "opened" : "gone";
+        receipts.remember(context, threadId, messageId, state);
         button.disabled = true;
-        markViewed(button.dataset.dashboardChatOpenBlink, response.ok ? "opened" : "gone");
+        markViewed(messageId, state);
       }
       if (response.status === 410) {
         status.textContent = "This Blink is no longer available.";
@@ -172,6 +199,7 @@ export function createChatBlinkRuntime({ getContext, isCurrent, getThreadId, get
 
   window.addEventListener("pagehide", dismiss);
   return {
+    reconcile: receipts.reconcile,
     handleClick(target) {
       const trigger = target.closest("[data-dashboard-chat-blink], [data-dashboard-chat-open-blink]");
       if (!trigger) return false;

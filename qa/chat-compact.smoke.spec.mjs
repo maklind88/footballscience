@@ -920,8 +920,18 @@ test("desktop media Blink opens the camera for a photo and records video only wh
   expect(writes).toEqual([]);
   let clip;
   let opens = 0;
+  let delayedHistory;
   await page.route("**/api/chat**", async route => {
     const req = route.request();
+    // The post-send refresh can arrive after the one-time view is consumed.
+    if (clip && !delayedHistory && req.method() === "GET" && new URL(req.url()).searchParams.get("threadId") === directId) {
+      const thread = structuredClone(threads[1]);
+      const earlier = { ...thread.lastMessage, id: "earlier-history", metadata: {}, text: "Earlier message in delayed history",
+        createdAt: new Date(Date.parse(thread.lastMessage.createdAt) - 1000).toISOString() };
+      thread.messageCount = 2;
+      delayedHistory = () => route.fulfill({ json: { ok: true, thread, messages: [earlier, thread.lastMessage], nextCursor: null } });
+      return;
+    }
     if (req.method() !== "POST") return route.fallback();
     if (req.headers()["content-type"]?.startsWith("multipart/")) {
       const form = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
@@ -942,12 +952,15 @@ test("desktop media Blink opens the camera for a photo and records video only wh
   expect(clip.type).toMatch(/^video\/(mp4|webm)$/);
   const received = page.locator('[data-dashboard-chat-open-blink="video-incoming"]');
   await expect(received).toBeEnabled();
+  await expect.poll(() => Boolean(delayedHistory)).toBe(true);
   expect(opens).toBe(0);
   await received.click();
   const viewer = page.locator(".dashboard-chat-blink-viewer");
   await expect(viewer.locator("video")).toBeVisible();
+  await delayedHistory();
   await expect(viewer.getByRole("timer")).toHaveCount(0);
   await expect(viewer).toHaveCount(0, { timeout: 6000 });
+  await expect(page.locator("[data-dashboard-chat-list]")).toContainText("Earlier message in delayed history");
   await expect(received).toBeDisabled();
   expect(opens).toBe(1);
   expect(writes).toEqual([]);

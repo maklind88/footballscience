@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
+import { createBlinkViewReceipts } from "../src/modules/chat/chat-blink.mjs";
 
 const require = createRequire(import.meta.url);
 const { createChatBlinks } = require("../api/_lib/chat-blinks.js");
@@ -10,6 +11,30 @@ const [author, recipient, peer, outsider, threadId, messageId, clientId, key] =
   Array.from({ length: 8 }, (_, i) => uuid(i + 1));
 const actor = { id: author, firstName: "Test", lastName: "Coach", role: "coach" };
 const thread = { id: threadId };
+
+test("delayed Blink history cannot reopen a claim or transfer the decision between recipients", () => {
+  const owner = { userId: recipient, organizationId: "org", teamId: "team", threadId: "dm" };
+  let active = owner;
+  const receipts = createBlinkViewReceipts(id => ({ ...active, threadId: id }), () => threadId);
+  const ready = { id: messageId, threadId: "dm", metadata: { blink: { kind: "video", state: "ready" } } };
+  expect(receipts.reconcile(ready)).toBe(ready);
+  receipts.remember(owner, threadId, messageId, "opened");
+  expect(receipts.reconcile(ready).metadata.blink.state).toBe("opened");
+  expect(ready.metadata.blink.state).toBe("ready");
+  for (const different of [{ userId: peer }, { teamId: "other" }, { organizationId: "other" }]) {
+    active = { ...owner, ...different };
+    expect(receipts.reconcile(ready)).toBe(ready);
+  }
+  active = owner;
+  for (const different of [{ id: clientId }, { threadId: "other" }, { status: "deleted" },
+    { metadata: { blink: { state: "ready", threadId: key } } }, { metadata: { blink: { state: "gone" } } }]) {
+    const message = { ...ready, ...different };
+    expect(receipts.reconcile(message)).toBe(message);
+  }
+  receipts.remember(owner, threadId, clientId, "gone");
+  expect(receipts.reconcile({ ...ready, id: clientId }).metadata.blink.state).toBe("gone");
+});
+
 const headers = {
   "image/jpeg": "ffd8ffe000104a4649460001",
   "video/webm": "1a45dfa39f4286810142f781",

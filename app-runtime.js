@@ -2499,7 +2499,10 @@ const dashboardChatMessageRuntime = createDashboardChatMessageRuntime({
   persistDeletedMessageIdsToStorage: false,
   normalizeDashboardChatThreadId,
   normalizeDashboardMessage,
-  normalizeDashboardApiMessage,
+  normalizeDashboardApiMessage: (...args) => {
+    const message = normalizeDashboardApiMessage(...args);
+    return dashboardChatBlink?.reconcile?.(message) ?? message;
+  },
   getDashboardMessageIdentityKeys,
   getDashboardMessageCreatedAtMs,
   compareDashboardChatMessages,

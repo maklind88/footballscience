@@ -464,6 +464,49 @@ test("Transfer Room retry proof belongs to one scope, operation and revision, an
   expect(h.api.canRetryTransferRoom(7, false)).toBe(false);
 });
 
+test("Transfer Room keeps a denial across failed reads, without repeating incidents or blocking another team", async () => {
+  const h = createHarness(), key = "football-transfer-room-v1";
+  let requests = 0, incidents = 0;
+  h.authState.recordIncident = () => { incidents++; };
+  h.context.apiRequest = async () => {
+    requests++;
+    return { ok: false, status: 403, diagnosis: "denied", payload: { reason: "Denied" } };
+  };
+  const edit = () => h.api.syncCentralStateKey(key, "{}");
+  expect((await edit()).status).toBe(403);
+  expect(await edit()).toMatchObject({ ok: false, accessDenied: true });
+  expect([requests, incidents]).toEqual([1, 1]);
+  h.context.readCentralStateBatches = async () => ({ ok: false, payload: {
+    failedKeys: [key], readKeys: [], entries: {}, metadata: {}, absentKeys: [], deniedKeys: [],
+  } });
+  expect(await h.api.hydrateCentralState({ fresh: true })).toBe(false);
+  expect((await edit()).accessDenied).toBe(true);
+  expect(requests).toBe(1);
+  h.authState.currentUser.teamId = "other-team";
+  expect((await edit()).status).toBe(403);
+  expect(requests).toBe(2);
+});
+
+test("Transfer Room separates a denied removal from an edit, and a denied read blocks a stale editor", async () => {
+  const h = createHarness(), key = "football-transfer-room-v1", methods = [];
+  h.context.apiRequest = async (_, request) => {
+    methods.push(request.method);
+    return { ok: false, status: 403, diagnosis: "denied", payload: { reason: "Denied" } };
+  };
+  const remove = () => h.api.syncCentralStateKey(key, "", { removed: true });
+  expect((await remove()).status).toBe(403);
+  expect((await remove()).accessDenied).toBe(true);
+  expect((await h.api.syncCentralStateKey(key, "{}")).status).toBe(403);
+  expect(methods).toEqual(["DELETE", "POST"]);
+  h.authState.currentUser.id = "other-actor";
+  h.context.readCentralStateBatches = async () => ({ ok: true, payload: {
+    readKeys: [key], entries: { profile: "{}" }, metadata: {}, absentKeys: [], deniedKeys: [key], transferRoomRetry: "none",
+  } });
+  expect(await h.api.hydrateCentralState({ fresh: true })).toBe(true);
+  expect((await h.api.syncCentralStateKey(key, "{}")).accessDenied).toBe(true);
+  expect(methods).toEqual(["DELETE", "POST"]);
+});
+
 for (const stale of [false, true]) {
 test(`partial hydration publishes only current verified reads without claiming complete readiness (${stale})`, async () => {
   const h = createHarness(), key = "football-medical-team-v1", applied = [];

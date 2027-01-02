@@ -1016,7 +1016,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
           reportSyncStatus(write.key, "issue", "Sync needs attention");
           continue;
         }
-        if (result?.status === 403) {
+        if (result?.status === 403 || (write.key === transferRoomStorageKey && result?.accessDenied)) {
           pendingManifestRetry?.denied.add(write.key);
           // Stop this queued attempt without blocking permitted keys. A denial
           // is not a receipt: retain durable retry/recovery intent for a later

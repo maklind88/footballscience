@@ -2395,8 +2395,15 @@ async function getActiveAccessToken() {
         const present = typeof entries[room] === "string" && !metadata[room]?.removed && !absentKeys.includes(room);
         const absent = absentKeys.includes(room) && !Object.hasOwn(entries, room);
         const revision = metadata[room]?.revision ?? (absent ? 0 : null);
-        transferRoomRetry = !deniedKeys.includes(room) && (present || absent) && Number.isSafeInteger(revision) &&
-          revision >= 0 ? { scope: readScope, revision, level } : null;
+        if (deniedKeys.includes(room) || level === "none") {
+          transferRoomRetry = { scope: readScope, denied: "all" };
+        } else if ((present || absent) && Number.isSafeInteger(revision) && revision >= 0 &&
+            (level === "manage" || level === "edit")) {
+          transferRoomRetry = { scope: readScope, revision, level };
+        } else if (previousRetry?.scope !== readScope || !previousRetry.denied) {
+          // An inconclusive read invalidates a grant, but cannot lift a denial.
+          transferRoomRetry = null;
+        }
       }
       if (response.payload.homeMedical) {
         homeMedicalRead = { scope: readScope, summary: response.payload.homeMedical, confirmed: true };
@@ -2637,6 +2644,14 @@ async function getActiveAccessToken() {
       return { ok: false, staleContext: true, reason: "Account or team changed. Local changes were retained." };
     };
     if (!isCurrent()) return staleResult();
+    // A later edit can already be in the queue when an earlier request is
+    // denied. Keep its local generation pending without another HTTP attempt
+    // or incident. A denied deletion alone does not revoke editing.
+    if (key === TRANSFER_ROOM_STATE_KEY && transferRoomRetry?.scope === writeScope &&
+        (transferRoomRetry.denied === "all" || (options.removed &&
+          (transferRoomRetry.denied === "delete" || transferRoomRetry.level === "edit")))) {
+      return { ok: false, accessDenied: true, reason: "Transfer Room change kept locally. Waiting for access." };
+    }
     try {
       centralState.localDev = false;
       if (key === SESSION_PLANNER_STATE_KEY && !options.removed) {
@@ -2794,7 +2809,9 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return staleResult();
       if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
       if (!response.ok) {
-        if (key === TRANSFER_ROOM_STATE_KEY && response.status === 403) transferRoomRetry = { scope: writeScope, level: "none" };
+        if (key === TRANSFER_ROOM_STATE_KEY && response.status === 403) {
+          transferRoomRetry = { scope: writeScope, denied: options.removed ? "delete" : "all" };
+        }
         const reason = response.payload?.reason || "Sync failed.";
         // A retained record conflict has its own scope-aware review state.
         // Do not overwrite unrelated failures or leave a stale global error after review.

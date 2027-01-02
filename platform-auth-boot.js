@@ -2421,8 +2421,10 @@ async function getActiveAccessToken() {
         const failed = response.payload?.failedKeys;
         noteCentralReadFailure(readScope, response, failed, centralState.readDiagnosis);
         centralState.readDiagnosisScope = readScope;
+        // Connectivity can return before this read settles. The refresh service
+        // checks the current connection separately from server retry restrictions.
         centralState.readRetryBlocked = Boolean(response.waitForServer ||
-          ["session", "denied", "conflict", "offline"].includes(response.diagnosis));
+          ["session", "denied", "conflict"].includes(response.diagnosis));
         centralState.lastError = response.payload?.reason || "Central app data could not be loaded.";
         await (await getLibrarySaveBridge()).offline();
         const readKeys = response.payload?.readKeys || [];

@@ -265,6 +265,42 @@ test("a passive window coalesces reconnects and checks once on focus without sen
   expect(state.incidents).toHaveLength(0);
 });
 
+test("Staff checks again when connectivity returns before a partial background read settles", async ({ page, baseURL }) => {
+  const state = await start(page, baseURL);
+  await expect.poll(() => state.reports).toBeGreaterThanOrEqual(2);
+  const batches = state.reads;
+  let attempts = 0;
+  await page.route("**/api/app-state**", async route => {
+    const request = route.request();
+    if (request.method() !== "GET" ||
+        !new URL(request.url()).searchParams.get("keys")?.split(",").includes(tasks) ||
+        ++attempts !== 1) return route.fallback();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+      window.dispatchEvent(new Event("offline"));
+    });
+    return route.abort("internetdisconnected");
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true });
+    window.addEventListener("footballscience:central-state-partial", () => {
+      window.__qaInterruptedRead = window.footballScienceCentralState.getStatus().readDiagnosis;
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+      window.dispatchEvent(new Event("online"));
+    }, { once: true });
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect.poll(() => page.evaluate(() => window.__qaInterruptedRead)).toBe("offline");
+  await expect.poll(() => attempts, { timeout: 12000 }).toBe(2);
+  await expect.poll(() => page.evaluate(() => {
+    const { hydrating, readDiagnosis, lastError } = window.footballScienceCentralState.getStatus();
+    return !hydrating && !readDiagnosis && !lastError;
+  })).toBe(true);
+  expect(state.reads + 1).toBe(3 * batches);
+  expect(state.attempts).toHaveLength(0);
+  expect(state.revision).toBe(7);
+});
+
 test("Staff wake reads share one session lookup and use only the renewed token", async ({ page, baseURL }) => {
   const state = await start(page, baseURL);
   await expect.poll(() => state.reports).toBeGreaterThanOrEqual(2);

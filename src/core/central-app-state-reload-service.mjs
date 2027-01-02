@@ -235,7 +235,7 @@ export function createCentralAppStateReloadService(deps = {}) {
 
   function refreshCentralStateFromSource(reason = "refresh", options = {}) {
     const bridge = call("getCentralStateBridge");
-    if (documentRef.visibilityState === "hidden" || refreshInFlight || !call("getCurrentPlatformUser") || !bridge?.hydrate) return;
+    if (refreshInFlight || !call("getCurrentPlatformUser") || !bridge?.hydrate) return;
     if (reason === "interval" && !documentRef.hasFocus()) return;
     const expectedScope = getRefreshScope();
     if (refreshScope !== expectedScope) {
@@ -244,6 +244,12 @@ export function createCentralAppStateReloadService(deps = {}) {
       deferredReconnect = false;
       lastRefreshAt = 0;
       refreshFailures = 0;
+    }
+    // Remember a reconnect in a hidden window for this account and team only.
+    // Timers and focus events must not turn a known disconnection into a failed read.
+    if (documentRef.visibilityState === "hidden" || win.navigator?.onLine === false) {
+      if (reason === "online") deferredReconnect = true;
+      return;
     }
     // Several visible windows can come back online together. Only defer
     // routine reads when we know this window has no saves or failed reads.
@@ -276,12 +282,16 @@ export function createCentralAppStateReloadService(deps = {}) {
       call("queueCentralStateStatus", error?.message || `${reason} failed.`);
       // Bounded automatic recovery; lifecycle events can retry after backoff.
       const status = bridge.getStatus?.();
-      const blocked = status?.readRetryBlocked && status.readDiagnosisScope === bridge.getReadScope?.();
+      const sameScope = status?.readDiagnosisScope === bridge.getReadScope?.();
+      const blocked = sameScope && status?.readRetryBlocked;
+      // The online event may already have arrived while this partial read
+      // was settling. Use the bounded timer and require a fresh reconnect read.
+      const interrupted = sameScope && status?.readDiagnosis === "offline";
       if (refreshFailures <= 3 && !blocked && win.navigator?.onLine !== false) {
         refreshRetryTimer = setTimeoutRef(() => {
           refreshRetryTimer = null;
           if (getRefreshScope() !== expectedScope) return;
-          return refreshCentralStateFromSource("retry");
+          return refreshCentralStateFromSource(interrupted ? "online" : "retry");
         }, retryDelay());
       }
     }).finally(() => {

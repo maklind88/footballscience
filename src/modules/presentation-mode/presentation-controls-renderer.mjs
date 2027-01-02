@@ -179,7 +179,10 @@ export function createPresentationControlsRenderer({ escapeHtml, renderLogo }) {
               <button type="button" data-presentation-context-action="delete-object" role="menuitem">Delete</button>
             </div>
           `
-          : ""}
+          : `<div class="presentation-context-section presentation-context-slide">
+              <button type="button" data-presentation-context-action="rename-slide" role="menuitem">${renderToolbarIcon("rename")}Rename slide</button>
+              <button type="button" data-presentation-context-action="slide-actions" role="menuitem" aria-label="Slide actions" title="Slide actions" aria-haspopup="menu">${renderToolbarIcon("more")}</button>
+            </div>`}
         <div class="presentation-context-section">
           <strong>Insert</strong>
           <button type="button" data-presentation-context-action="text" role="menuitem">Text</button>

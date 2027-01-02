@@ -1,3 +1,4 @@
+import { nameDuplicate } from "./presentation-slide-names.mjs";
 import { getDataObject } from "./presentation-deck-defaults.mjs";
 import { normalizeSlideOrder } from "./presentation-deck-normalization.mjs";
 
@@ -81,7 +82,7 @@ export function duplicatePresentationSlides(deck, order, keys, date) {
   const copies = ids.map(id => {
     const copyId = appendCopy(deck, sources.get(id), next, used, date, timestamp);
     const copy = next.infoSlides.at(-1);
-    copy.title = String(copy.title || "").slice(0, 85).trimEnd() + " Copy";
+    nameDuplicate(next, copy);
     return copyId;
   });
   next.slideOrder = [...order];

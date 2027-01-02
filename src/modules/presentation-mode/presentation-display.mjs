@@ -1,3 +1,4 @@
+import { slideTitle } from "./presentation-slide-names.mjs";
 import { createDisplayDesk } from "./presentation-display-desk.mjs";
 import { bindDisplayVideo } from "./presentation-display-video.mjs";
 import { bindDisplayTactics } from "./presentation-display-tactics.mjs";
@@ -111,7 +112,7 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     frame = frameFor(model, settings, renderSlide);
     const next = model.slides[nextIndex];
     desk.mount(root, {
-      status, settings, nextLabel: next?.infoSlide?.title || next?.label || "",
+      status, settings, nextLabel: slideTitle(next),
       preview: next ? renderSlide({ ...model, presenter: false, dualDisplay: false, buildStep: 0, slideIndex: nextIndex }) : "",
     });
     publish(transition);

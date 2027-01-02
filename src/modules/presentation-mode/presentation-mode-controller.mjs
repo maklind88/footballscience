@@ -16,6 +16,7 @@ import { createPresentationObjectSelection } from "./presentation-object-selecti
 import { createPresentationTextBoxActions } from "./presentation-text-box-actions.mjs";
 import { createPresentationShapeActions } from "./presentation-shape-actions.mjs";
 import { createPresentationSlideEditing } from "./presentation-slide-editing.mjs";
+import { createSlideContextMenu } from "./presentation-slide-context.mjs";
 import { createPresentationContextActions } from "./presentation-context-actions.mjs";
 import { createPresentationClicks } from "./presentation-clicks.mjs";
 import { createPresentationKeyboard } from "./presentation-keyboard.mjs";
@@ -150,6 +151,7 @@ export function createPresentationModeController(dependencies = {}) {
   editor.access = createPresentationAccess(editor);
   editor.sharedMedia = createPresentationSharedMedia(editor);
   editor.pointer = createPresentationPointerInput(editor);
+  editor.slideContext = createSlideContextMenu(editor);
 
   function bindInteractions() {
     if (state.bound) {
@@ -173,7 +175,10 @@ export function createPresentationModeController(dependencies = {}) {
       documentRef.addEventListener("pointercancel", finish, true);
     }
     documentRef.addEventListener("click", editor.clicks.handleClick);
-    documentRef.addEventListener("contextmenu", editor.menu.openContextMenu);
+    documentRef.addEventListener("keydown", editor.slideContext.keyboard, true);
+    documentRef.addEventListener("contextmenu", event => {
+      if (!editor.slideContext.open(event)) editor.menu.openContextMenu(event);
+    });
     documentRef.addEventListener("focus", editor.text.handleFocusin, true);
     documentRef.addEventListener("focusin", editor.text.handleFocusin, true);
     documentRef.addEventListener("focusout", editor.text.handleFocusout, true);

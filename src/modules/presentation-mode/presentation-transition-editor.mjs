@@ -1,3 +1,4 @@
+import { slideTitle } from "./presentation-slide-names.mjs";
 import { normalizeTransition, withSlideTransition } from "./presentation-transition-settings.mjs";
 import { renderTransitionPanel, bindTransitionPanel } from "./presentation-transition-panel.mjs";
 import { previewTransition } from "./presentation-transition-visuals.mjs";
@@ -18,7 +19,7 @@ export function createTransitionEditor(editor) {
     const session = view.meetingSession;
     const slide = model.slides[model.slideIndex];
     const next = model.slides[model.slideIndex + 1];
-    const nextLabel = next ? next.infoSlide?.title || next.label || `Slide ${model.slideIndex + 2}` : "";
+    const nextLabel = next ? slideTitle(next) || `Slide ${model.slideIndex + 2}` : "";
     let settings = normalizeTransition(slide.transition);
     panel.innerHTML = tabs + renderTransitionPanel({ settings, nextLabel });
     const matches = () => state.isOpen && !state.presenting && !editor.access?.viewing() &&

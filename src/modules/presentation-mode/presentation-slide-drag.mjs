@@ -211,7 +211,7 @@ export function createPresentationSlideDrag(editor) {
   }
 
   return {
-    selectSlide, clearSelection, refreshSelection,
+    selectSlide, clearSelection, refreshSelection, contextKeys: selection.contextKeys,
     clearSlideDragState, handleSlideDragStart, handleSlideDragOver, handleSlideDragLeave, handleSlideDrop,
     handleSlideDragEnd,
   };

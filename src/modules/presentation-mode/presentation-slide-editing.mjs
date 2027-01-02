@@ -1,3 +1,4 @@
+import { nameDuplicate } from "./presentation-slide-names.mjs";
 import { availableSlideTemplates, getSlideTemplateDefaults } from "./presentation-slide-templates.mjs";
 import { openPresentationSlideDialog } from "./presentation-slide-dialog.mjs";
 import { createLineupBoardPair } from "./presentation-lineup-board.mjs";
@@ -175,7 +176,7 @@ export function createPresentationSlideEditing(editor) {
       targetDateValue: state.dateValue, targetSlideOrder: editor.model.buildModel().slides.map(slide => slide.id),
     });
     if (!copied.copiedSlideId) return;
-    copied.deck.infoSlides.find(slide => slide.id === copied.copiedSlideId).title += " Copy";
+    nameDuplicate(copied.deck, copied.deck.infoSlides.find(slide => slide.id === copied.copiedSlideId));
     const order = copied.deck.slideOrder.filter(id => id !== copied.copiedSlideId);
     order.splice(order.indexOf(slideId) + 1, 0, copied.copiedSlideId);
     copied.deck.slideOrder = order;

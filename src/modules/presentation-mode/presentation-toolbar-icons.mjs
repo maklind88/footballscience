@@ -11,6 +11,10 @@ const paths = {
   animate: '<path d="m10 4 12 8-12 8Z" fill="currentColor" fill-opacity=".45"/><path d="M4 7h2m-5 5h5m-2 5h2"/>',
   color: '<g stroke="none"><circle cx="12" cy="8.5" r="6.6" fill="#ff889e"/><circle cx="8" cy="15.4" r="6.6" fill="#6cbeff"/><circle cx="16" cy="15.4" r="6.6" fill="#6ce4a7"/><path d="M5.5 9.3A6.6 6.6 0 0 1 14.5 14a6.6 6.6 0 0 1-9-4.7" fill="#c399ff"/><path d="M18.5 9.3A6.6 6.6 0 0 0 9.5 14a6.6 6.6 0 0 0 9-4.7" fill="#ffda7c"/><path d="M12 10.2a6.6 6.6 0 0 1 0 10.5 6.6 6.6 0 0 1 0-10.5" fill="#91eff0"/><path d="M12 10.2a6.6 6.6 0 0 1 2.5 4.4 6.6 6.6 0 0 1-5 0 6.6 6.6 0 0 1 2.5-4.4" fill="#fff"/></g>',
   style: '<path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h3m5 0h10"/><g fill="currentColor" fill-opacity=".3"><circle cx="8.5" cy="6" r="2.4"/><circle cx="15.5" cy="12" r="2.4"/><circle cx="8.5" cy="18" r="2.4"/></g>',
+  rename: '<path d="M13 6 18 11M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15zM13 20h8"/>',
+  first: '<path d="M4 4v16m16-8H8m5-5-5 5 5 5"/>',
+  last: '<path d="M20 4v16M4 12h12m-5-5 5 5-5 5"/>',
+  transition: '<rect x="2" y="4" width="13" height="11" rx="2"/><path d="M9 15v3a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-5M6 9.5h5m-2-2 2 2-2 2"/>',
   duplicate: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V4H4v11h4"/>',
   send: '<path d="M9 5H4v15h15v-5M13 4h7v7M20 4l-9 9"/>',
   more: `<circle cx="12" cy="12" r="9.7" fill="currentColor" fill-opacity=".08" stroke-width="1.5"/>

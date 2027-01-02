@@ -83,6 +83,10 @@ export function createPresentationContextActions(editor) {
       return;
     }
     state.contextMenu = null;
+    if (menu.targetType === "slide" && (safeAction === "rename-slide" || safeAction === "slide-actions")) {
+      editor.slideContext.fromCanvas(menu, safeAction === "rename-slide");
+      return;
+    }
     if (safeAction === "text") {
       editor.boxes.addTextBox();
       return;

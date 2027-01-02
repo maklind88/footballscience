@@ -1,0 +1,146 @@
+dialog.presentation-slide-context {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 246px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid #354752;
+  border-radius: 13px;
+  background: #14212a;
+  box-shadow: 0 16px 45px #02080e57, 0 3px 10px #02080e38;
+  color: #f3f8fb;
+  color-scheme: dark;
+  font: 500 13px/1.35 system-ui, sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+}
+dialog.presentation-slide-context::backdrop { background: transparent; backdrop-filter: none; }
+.presentation-slide-context header {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border-bottom: 1px solid #ffffff15;
+  margin: 0 5px 4px;
+  padding: 7px 5px 10px;
+  font-size: 12px;
+  color: #c2d1dc;
+}
+.presentation-slide-context header span {
+  flex: none;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-weight: 650;
+  color: #95f2c1;
+  background: #25453f;
+  font-variant-numeric: tabular-nums;
+}
+.presentation-slide-context header strong {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.presentation-slide-context hr { margin: 4px 6px; border: 0; border-top: 1px solid #ffffff15; }
+.presentation-slide-context button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 35px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  cursor: pointer;
+  transform: none;
+}
+.presentation-slide-context .presentation-keynote-icon,
+.presentation-slide-context .presentation-keynote-icon svg { display: block; width: 17px; height: 17px; }
+.presentation-slide-context .presentation-keynote-icon { color: #adc4d2; }
+.presentation-slide-context kbd { margin-left: auto; color: #9fb3c0; font: 500 11px system-ui; }
+.presentation-slide-context button[data-action="present"] .presentation-keynote-icon { color: #90ebb8; }
+.presentation-slide-context button:is(:hover, :focus-visible):enabled {
+  background: #263e48;
+  transform: none;
+  box-shadow: none;
+}
+.presentation-slide-context button[data-action="delete"],
+.presentation-slide-context button[data-action="delete"] .presentation-keynote-icon { color: #ffa9aa; }
+.presentation-slide-context button[data-action="delete"]:is(:hover,:focus-visible) { background: #512d37; }
+.presentation-slide-context button:disabled { opacity: .43; cursor: default; }
+.presentation-slide-context button:focus-visible,
+.presentation-slide-context input:focus { outline: 2px solid #91edb6; outline-offset: -2px; }
+.presentation-slide-results button[data-menu-target],
+.presentation-slide-tabs button[data-menu-target] { outline: 2px solid #91edb6; outline-offset: -2px; }
+
+dialog.presentation-slide-context:has(form, section) { width: 344px; }
+.presentation-slide-context :is(form, section) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 13px;
+  margin: 0;
+}
+.presentation-slide-context h2 {
+  font: 650 17px/1.2 system-ui;
+  color: #f3f8fb;
+  margin: 0;
+}
+.presentation-slide-context p {
+  margin: 0;
+  color: #bccdd8;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.presentation-slide-context input {
+  border-radius: 8px;
+  border: 1px solid #425563;
+  color: #f3f8fb;
+  background: #0d1821;
+  font: 500 14px/1.4 system-ui;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  box-sizing: border-box;
+}
+.presentation-slide-context footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+.presentation-slide-context footer button { width: auto; font-size: 12px; font-weight: 600; background: #23343e; }
+.presentation-slide-context button[data-reset] { margin-right: auto; padding-inline: 4px; color: #a8dbff; background: none; }
+.presentation-slide-context button[type="submit"] { background: #91edb6; color: #052719; }
+.presentation-slide-context button[type="submit"]:is(:hover,:focus-visible):enabled { background: #baffd6; }
+.presentation-slide-context button[data-confirm] { background: #ffabb0; color: #431821; }
+.presentation-slide-context button[data-confirm]:is(:hover,:focus-visible):enabled { background: #ffc4c7; }
+@media (pointer: coarse) {
+  .presentation-slide-context button { min-height: 44px; }
+}
+
+.presentation-context-section.presentation-context-slide {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.presentation-context-slide button { display: flex; align-items: center; gap: 8px; }
+.presentation-context-slide .presentation-keynote-icon,
+.presentation-context-slide svg { display: block; width: 17px; height: 17px; color: #91edb6; }
+.presentation-context-menu:has(.presentation-context-slide) {
+  max-height: min(calc(100dvh - 16px), calc(100dvh - var(--presentation-context-menu-y) - 8px));
+  overflow-y: auto;
+}

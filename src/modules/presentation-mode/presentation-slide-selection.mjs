@@ -37,6 +37,7 @@ export function createSlideSelection(getList, onChange, { toggle, count } = {}) 
   }
 
   function replace(keys) {
+    if (keys.length) active = true;
     selected.clear();
     for (const id of keys) selected.add(id);
     anchor = keys[0] ?? null;
@@ -74,6 +75,11 @@ export function createSlideSelection(getList, onChange, { toggle, count } = {}) 
     return true;
   }
 
+  function contextKeys(card) {
+    if (!selected.has(key(card))) clear();
+    return selected.size ? new Set(selected) : new Set([key(card)]);
+  }
+
   function dragKeys(card) {
     const id = key(card);
     if (!active) return new Set([id]);
@@ -99,5 +105,5 @@ export function createSlideSelection(getList, onChange, { toggle, count } = {}) 
     refresh();
   });
 
-  return { refresh, replace, clear, click, dragKeys, keys: () => new Set(selected), get active() { return active; } };
+  return { refresh, replace, clear, click, dragKeys, contextKeys, keys: () => new Set(selected), get active() { return active; } };
 }

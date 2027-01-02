@@ -1,3 +1,4 @@
+import { customSlideName, slideTitle } from "./presentation-slide-names.mjs";
 import { bindFinderReorder, gridStep } from "./presentation-slide-reorder.mjs";
 import { createSlideSelection } from "./presentation-slide-selection.mjs";
 import { createSlideBatchControls } from "./presentation-slide-batch.mjs";
@@ -9,17 +10,20 @@ const grid = icon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14"
 const transition = icon('<rect x="2" y="4" width="13" height="11" rx="2"/><path d="M9 15v3a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-5M6 9.5h5m-2-2 2 2-2 2"/>');
 
 function renderTab(slide, index, active, escape) {
-  const title = slide.systemKind ? slide.label : slide.infoSlide?.title?.trim() || slide.label;
+  const title = slideTitle(slide);
+  const name = customSlideName(slide);
+  const label = name || slide.label;
   const hint = slide.readOnly ? `${title} is generated from player profiles` : dragHint(title);
   return `<button type="button" class="${active ? "is-active" : ""}" ${active ? 'aria-current="page"' : 'tabindex="-1"'}
     data-presentation-goto="${index}" data-presentation-slide-tab data-presentation-slide-index="${index}"
-    data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}"
+    data-slide-key="${escape(slide.id)}" data-slide-title="${escape(title)}" ${name ? "data-custom-name" : ""}
+    aria-haspopup="menu" aria-keyshortcuts="Shift+F10${slide.readOnly ? "" : " F2"}"
     data-editable="${slide.removableOverview ? "delete" : Boolean(slide.infoSlide?.id && !slide.readOnly)}"
     data-presentation-slide-read-only="${Boolean(slide.readOnly)}" draggable="${!slide.readOnly}"
-    aria-label="${escape(`Go to ${slide.label}`)}" aria-description="${escape(hint)}">
+    aria-label="${escape(`Go to ${label}`)}" aria-description="${escape(hint)}">
     <i class="presentation-slide-mini" aria-hidden="true" inert style="--mini-bg:${escape(slide.style?.backgroundColor || "#27333b")}"></i>
     <span>${String(index + 1).padStart(2, "0")}</span>
-    <strong>${escape(slide.label)}</strong>
+    <strong>${escape(label)}</strong>
   </button>`;
 }
 
@@ -45,7 +49,7 @@ const dragHint = title => `Drag to reorder ${title}. Command or Ctrl-click to se
 // Reflect the input without re-rendering the canvas or committing a draft.
 export function updateSlideTabTitle(root, input, label) {
   const tab = activeTab(strip(root));
-  if (!tab || tab.dataset.slideKey !== input.dataset.presentationInfoId) return;
+  if (!tab || tab.hasAttribute("data-custom-name") || tab.dataset.slideKey !== input.dataset.presentationInfoId) return;
   const title = input.value.trim() || label;
   tab.dataset.slideTitle = title;
   tab.querySelector("strong").textContent = label;
@@ -111,7 +115,7 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   const list = dialog.querySelector(".presentation-slide-results");
   const search = dialog.querySelector("input");
   const count = dialog.querySelector(".presentation-slide-count");
-  const batch = createSlideBatchControls(dialog, list, order, copies => {
+  const afterBatch = copies => {
     if (search.value) {
       search.value = "";
       filter();
@@ -120,7 +124,8 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
     const focus = list.querySelector('[aria-pressed="true"]') || list.querySelector("[aria-current]");
     focus?.focus({ preventScroll: true });
     focus?.scrollIntoView({ block: "nearest" });
-  });
+  };
+  const batch = createSlideBatchControls(dialog, list, order, afterBatch);
   const transitions = dialog.querySelector("[data-batch-transition]");
   const notice = dialog.querySelector("[data-transition-notice]");
   const selection = createSlideSelection(() => list, (active, keys) => {
@@ -178,7 +183,9 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
       row.dataset.editable = tab.dataset.editable;
       row.draggable = tab.draggable;
       row.setAttribute("aria-description", tab.getAttribute("aria-description"));
-      if (row.draggable) row.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
+      row.setAttribute("aria-haspopup", "menu");
+      row.setAttribute("aria-keyshortcuts", tab.getAttribute("aria-keyshortcuts") +
+        (row.draggable ? " Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown" : ""));
       row.dataset.search = [tab.dataset.slideTitle, tab.querySelector("strong").textContent].join(" ").toLowerCase();
       if (tab.hasAttribute("aria-current")) row.setAttribute("aria-current", "page");
       const label = doc.createElement("strong");
@@ -264,5 +271,8 @@ export function openSlideFinder(root, onClose, thumbnails, order) {
   refresh();
   dialog.showModal();
   list.querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
-  return { close, refresh };
+  return { close, refresh, list, afterBatch, contextKeys: card => {
+    batch.cancelDelete();
+    return selection.contextKeys(card);
+  } };
 }

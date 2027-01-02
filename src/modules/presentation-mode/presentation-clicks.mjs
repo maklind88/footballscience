@@ -3,6 +3,7 @@ import { openSlideFinder } from "./presentation-slide-navigator.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { normalizeDateValue } from "./presentation-deck-defaults.mjs";
 import { openMediaSharing } from "./presentation-media-transfer.mjs";
+import { openPreparedAddition } from "./presentation-prepared-addition.mjs";
 
 export function createPresentationClicks(editor) {
   const { documentRef, getTodayValue, state, view } = editor;
@@ -14,6 +15,12 @@ export function createPresentationClicks(editor) {
     if (editor.selection.marquee.consumeClick(event)) return;
     // A captured drag ends with a browser click on the stage.
     if (editor.selection.marquee.current && event.target.matches("[data-presentation-stage]")) return;
+    const prepare = event.target.closest("[data-presentation-prepare-meeting]");
+    if (prepare) {
+      prepare.closest("details")?.removeAttribute("open");
+      openPreparedAddition(editor);
+      return;
+    }
     const accessButton = event.target.closest("[data-presentation-access]");
     if (accessButton) {
       accessButton.closest("details")?.removeAttribute("open");

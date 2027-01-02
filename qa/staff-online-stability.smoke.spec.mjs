@@ -2,10 +2,12 @@ import { test, expect } from "@playwright/test";
 import { installStorageHealthAppFixture, waitForStorageHealthApp } from "./helpers/storage-health-app-fixture.mjs";
 import { manifestKey, qaCoach } from "./helpers/set-pieces-central-fixture.mjs";
 import { dashboardNewsSeenStorageKey as news, dashboardNewsVersion } from "../src/modules/home/dashboard-runtime-controller.mjs";
+import { readJournal } from "./helpers/session-full-app-storage-fixture.mjs";
 
 test.use({ serviceWorkers: "block" });
 const tasks = "football-dashboard-tasks-v1";
 const presentation = "football-dashboard-presentation-mode-v1";
+const sessions = "football-session-planner-v3";
 const task = id => ({ id, title: id, createdBy: qaCoach.id, assignedTo: qaCoach.id, scope: "team",
   note: "", status: "open", createdAt: "2026-12-31T12:00:00.000Z", completedAt: "" });
 const done = row => ({ ...row, status: "done", completedAt: "2027-01-01T12:00:00.000Z" });
@@ -20,7 +22,7 @@ async function start(page, baseURL, key = tasks) {
   });
   const { server } = await installStorageHealthAppFixture(page);
   const state = { reads: 0, reports: 0, attempts: [], incidents: [], failures: 0, active: 0, peak: 0, revision: 7,
-    value: JSON.stringify(key === tasks ? [task("one"), task("two")] : { team: {}, technical: {} }) };
+    value: JSON.stringify(key === tasks ? [task("one"), task("two")] : key === sessions ? { sessions: {} } : { team: {}, technical: {} }) };
   await page.route("**/api/admin-users?me=1", route => route.fulfill({ json: {
     ok: true, canPreviewWorkspaces: true, user: { ...server.actor, role: "admin", status: "active", appMetadataRole: "admin" },
   } }));
@@ -29,7 +31,7 @@ async function start(page, baseURL, key = tasks) {
     else state.incidents.push(route.request().postDataJSON());
     return route.fulfill({ json: { ok: true, reports: [], count: 0, critical: 0 } });
   });
-  const metadata = () => ({ revision: state.revision, organizationId: "set-pieces-org", moduleId: "home" });
+  const metadata = () => ({ revision: state.revision, organizationId: "set-pieces-org", moduleId: key === sessions ? "session-planner" : "home" });
   await page.route("**/api/app-state**", async route => {
     const req = route.request();
     if (req.method() === "GET") {
@@ -84,6 +86,39 @@ const view = (page, key) => page.evaluate(({ key, manifestKey }) => {
 const read = (page, key) => page.evaluate(key => window.footballScienceCentralState.hydrate({
   fresh: true, forceApply: true, keys: [key],
 }), key);
+
+test("Staff Sessions distinguishes a connection loss, unavailable verification and rejection without losing the queued edit", async ({ page, baseURL }) => {
+  const state = await start(page, baseURL, sessions);
+  expect(await read(page, sessions)).toBe(true);
+  const attempts = [];
+  let status = 0;
+  await page.route("**/api/app-state**", route => {
+    const req = route.request();
+    if (req.method() !== "POST" || req.postDataJSON().key !== sessions) return route.fallback();
+    attempts.push(req.postDataJSON().sessionChange);
+    if (!status) return route.abort("failed");
+    return route.fulfill({ status, json: { ok: false, reason: "Test unavailable" } });
+  });
+  const save = replay => page.evaluate(async ({ key, replay }) => {
+    const api = window.footballScienceCentralState;
+    const date = "2027-01-02";
+    const value = JSON.stringify({ sessions: { [date]: { date, title: "Synthetic test", blocks: [] } } });
+    const result = await api.syncKey(key, value, { sessionStaged: replay });
+    return { ok: result.ok, pending: result.durablePending, diagnosis: api.getStatus().writeDiagnosis };
+  }, { key: sessions, replay });
+  expect(await save(false)).toEqual({ ok: false, pending: true, diagnosis: "network" });
+  const rows = await readJournal(page);
+  expect(rows).toHaveLength(1);
+  status = 503;
+  expect(await save(true)).toEqual({ ok: false, pending: true, diagnosis: "busy" });
+  status = 401;
+  expect(await save(true)).toEqual({ ok: false, pending: true, diagnosis: "session" });
+  expect(await readJournal(page)).toEqual(rows);
+  expect(attempts).toHaveLength(3);
+  expect(attempts[0]).toBeTruthy();
+  expect(attempts).toEqual([attempts[0], attempts[0], attempts[0]]);
+  expect(state.revision).toBe(7);
+});
 
 test("two rapid edits use the previous exact receipt, without a 409", async ({ page, baseURL }) => {
   const state = await start(page, baseURL, presentation);

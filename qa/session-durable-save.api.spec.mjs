@@ -260,6 +260,7 @@ function harness(options = {}) {
       ...(options.autoRebase ? { getLatest: options.getLatest || (async () => ({ value: JSON.stringify(state.central), metadata: { revision: state.revision } })) } : {}),
       send: async (edit) => {
       state.sent.push(copy(edit));
+      if (state.transportFailure) return state.transportFailure;
       if (state.offline) return { ok: false, status: 503 };
       const merged = applySessionDateChange(state.central, edit);
       if (!merged.ok) return { ok: false, status: 409, payload: { conflicts: merged.conflicts, currentRevision: state.revision } };
@@ -274,6 +275,28 @@ function harness(options = {}) {
   }
   return { state, rows, client, store };
 }
+
+test("transport interruption preserves the pending Sessions edit and only trusted network diagnostics", async () => {
+  const h = harness(), client = h.client();
+  const before = copy(h.state.central), local = copy(before);
+  local.sessions[date].blocks[0].objective = "Pending objective";
+  await client.stage(JSON.stringify(local), { previousValue: JSON.stringify(before) });
+  const rows = copy([...h.rows.values()]);
+  expect(rows).toHaveLength(1);
+  for (const diagnosis of ["network", "offline", undefined, "session"]) {
+    h.state.transportFailure = { ok: false, status: 0, diagnosis, payload: { diagnosis: "network" } };
+    const result = await client.replay();
+    expect(result).toMatchObject({ ok: false, durablePending: true, status: 0 });
+    expect(result.diagnosis).toBe(["network", "offline"].includes(diagnosis) ? diagnosis : undefined);
+    expect([...h.rows.values()]).toEqual(rows);
+    expect(h.state.central).toEqual(before);
+  }
+  h.state.transportFailure = null;
+  expect((await h.client().replay()).ok).toBe(true);
+  expect(h.rows.size).toBe(0);
+  expect(h.state.central.sessions[date].blocks[0].objective).toBe("Pending objective");
+  expect(h.state.sent.map(edit => edit.id)).toEqual(Array(5).fill(rows[0].change.id));
+});
 
 test("the read view overlays only journal deltas without changing the server baseline or acknowledging them", async () => {
   const h = harness(), client = h.client();

@@ -655,7 +655,7 @@ async function getStaffDirectoryRestriction(target) {
   return null;
 }
 
-async function getCurrentActor(authHeader, { fresh = false } = {}) {
+async function getCurrentActor(authHeader, { fresh = false, onUnavailable } = {}) {
   const token = parseBearer(authHeader);
   if (!token) {
     return null;
@@ -668,6 +668,7 @@ async function getCurrentActor(authHeader, { fresh = false } = {}) {
 
   const { url, anonKey } = readConfig();
   if (!url || !anonKey) {
+    onUnavailable?.(503);
     return null;
   }
 
@@ -682,16 +683,26 @@ async function getCurrentActor(authHeader, { fresh = false } = {}) {
       signal: supabaseTimeoutSignal(),
     });
   } catch {
+    onUnavailable?.(503);
     return null;
   }
 
   if (!response.ok) {
+    if (response.status === 408 || response.status === 429 || response.status >= 500) onUnavailable?.(response.status);
     return null;
   }
 
-  const payload = await parseResponseJson(response);
+  let payload;
+  try {
+    payload = await parseResponseJson(response);
+  } catch (error) {
+    if (!onUnavailable) throw error;
+    onUnavailable(503);
+    return null;
+  }
   const user = payload?.user || payload?.data?.user || payload;
   if (!user?.id) {
+    onUnavailable?.(503);
     return null;
   }
 

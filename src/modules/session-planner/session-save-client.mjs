@@ -134,7 +134,10 @@ export function createSessionSaveClient({ getScope, getWorkingScope = getScope, 
           await store.put({ ...row, status: "review", conflicts: result.payload.conflicts });
           blocked.push(row.change); issue = "Local changes need review"; continue;
         }
-        if (!result.ok) return failure(result.payload?.reason || "Saved locally; central sync pending", { status: result.status, durablePending: true });
+        return failure(result.payload?.reason || "Saved locally; central sync pending", {
+          status: result.status, durablePending: true,
+          ...(result.status === 0 && ["network", "offline"].includes(result.diagnosis) && { diagnosis: result.diagnosis }),
+        });
       }
       const receipt = result.payload?.sessionChange;
       const receiptRevision = Number(result.payload?.metadata?.revision);

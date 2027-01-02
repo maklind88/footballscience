@@ -18,7 +18,7 @@ const { appendSessionPlannerHistory, createSessionHistoryEntry } = require("./_l
 const { createAppStateWriteTiming } = require("./_lib/app-state-write-timing.js");
 const { decodeSessionStateValue, encodeSessionStateValue } = require("./_lib/session-state-transport.js");
 const { operationIdentity, findSessionReceipt, commitSessionReceipt, sessionEventId } = require("./_lib/session-save-receipts.js");
-const { guardApiRequest } = require("./_lib/platform-security.js");
+const { guardApiRequest, readStaffAuth } = require("./_lib/platform-security.js");
 const { homeTasksStorageKey, homeTaskPolicyUnavailable, protectHomeTaskWrite, projectHomeTaskEntry } = require("./_lib/home-task-authorization.js");
 const presentation = require("./_lib/presentation-access.js");
 const { servePresentationMedia } = require("./_lib/presentation-media.js");
@@ -3897,8 +3897,8 @@ module.exports = async (req, res) => {
   const measure = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method)
     ? createAppStateWriteTiming(res).measure
     : (_phase, action) => action();
-  const actor = await measure("auth", () => getCurrentActor(req.headers?.authorization || req.headers?.Authorization));
-  if (!actor) {
+  const { actor, authFailureStatus } = await measure("auth", () => readStaffAuth(req, getCurrentActor));
+  if (!actor && !authFailureStatus) {
     return sendJson(res, 401, { ok: false, reason: "You must be signed in." });
   }
 
@@ -3906,6 +3906,8 @@ module.exports = async (req, res) => {
     route: "/api/app-state",
     moduleId: "app-state",
     actor,
+    authFailureStatus,
+    requireAuth: true,
     enforcePermission: false,
   });
   if (!security.ok) {

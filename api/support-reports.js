@@ -2,7 +2,7 @@ const { createHash } = require("node:crypto");
 const {
   getCurrentActor, getRawAuthUserById, normalizeRole, parseJsonBody, sendCorsHeaders, sendJson,
 } = require("./_lib/supabase-admin.js");
-const { guardApiRequest } = require("./_lib/platform-security.js");
+const { guardApiRequest, readStaffAuth } = require("./_lib/platform-security.js");
 const { isOwner } = require("./_lib/reflection-readers.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { readAppStateRecord, writeAppStateRecord } = require("./_lib/app-state-records-database.js");
@@ -109,11 +109,11 @@ function createSupportReportsHandler({
     const fail = (status, reason = "Support unavailable.") => sendJson(res, status, { ok: false, reason });
     if (!["GET", "POST", "PATCH"].includes(method)) return fail(405, "Method not allowed.");
     try {
-      const actor = await readActor(req.headers?.authorization || req.headers?.Authorization, { fresh: true });
+      const { actor, authFailureStatus } = await readStaffAuth(req, readActor, { fresh: true });
       const action = method === "POST" ? "write" : "admin";
       const params = new URL(req.url, "https://footballscience.xyz").searchParams;
       const incidents = params.has("incidents");
-      if (!guardApiRequest(req, res, { route, moduleId, action, actor, requireAuth: true,
+      if (!guardApiRequest(req, res, { route, moduleId, action, actor, authFailureStatus, requireAuth: true,
         ...(incidents && { rateLimitBucket: "staff-incidents" }),
       }).ok) return;
       if (!uuid(actor.id) || actor.status !== "active" || actor.role !== actor.appMetadataRole

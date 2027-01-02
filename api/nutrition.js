@@ -1,5 +1,5 @@
 const { sendCorsHeaders, getCurrentActor, sendJson, parseJsonBody } = require("./_lib/supabase-admin.js");
-const { guardApiRequest, enforceApiPermission } = require("./_lib/platform-security.js");
+const { guardApiRequest, readStaffAuth, enforceApiPermission } = require("./_lib/platform-security.js");
 const { isUuid } = require("./_lib/leaderboard-contract.js");
 const { MAX_BYTES, only, validDocument, validChanges, monday, during, validPlayer } = require("./_lib/nutrition-contract.js");
 const { nutritionRpc, readNutritionRoster, fail, errorBody } = require("./_lib/nutrition-data.js");
@@ -63,8 +63,8 @@ function createNutritionHandler({ readActor = getCurrentActor, rpc = nutritionRp
     if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
     if (!["GET", "POST"].includes(req.method)) return sendJson(res, 405, { ok: false });
     try {
-      const actor = await readActor(req.headers?.authorization || req.headers?.Authorization, { fresh: true });
-      if (!guardApiRequest(req, res, { ...policy, actor, enforcePermission: false }).ok) return;
+      const { actor, authFailureStatus } = await readStaffAuth(req, readActor, { fresh: true });
+      if (!guardApiRequest(req, res, { ...policy, actor, authFailureStatus, enforcePermission: false }).ok) return;
       if (!isUuid(actor?.id) || actor.status !== "active" || actor.playerOnly ||
           !["admin", "performance"].includes(actor.role) || actor.appMetadataRole !== actor.role) fail(403);
       const { access, updates, teamId } = parseQuery(req);

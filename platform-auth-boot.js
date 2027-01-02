@@ -2602,6 +2602,7 @@ async function getActiveAccessToken() {
       centralState.writeDiagnosisScope = writeScope;
     };
     const operationFailure = result => result.reviewRequired || result.conflict || result.status === 409 ? "conflict"
+      : result.status === 0 && ["network", "offline"].includes(result.diagnosis) ? result.diagnosis
       : result.status === 403 ? "denied" : result.status === 401 ? "session" : result.status === 408 ? "network"
         : [429, 502, 503, 504].includes(result.status) ? "busy" : "unverified";
     let requestStarted = false;

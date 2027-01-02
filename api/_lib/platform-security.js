@@ -232,6 +232,17 @@ function sendSecurityJson(res, status, payload) {
 
 const playerAccountRoutes = new Set(["/api/performance-rpe", "/api/profile-image", "/api/admin-users"]);
 
+// A failed identity lookup is not a rejected session. Never authorize from
+// the failure or share its status between requests in the same process.
+async function readStaffAuth(req, readActor, { fresh = false } = {}) {
+  let authFailureStatus;
+  const actor = await readActor(req.headers?.authorization || req.headers?.Authorization, {
+    fresh,
+    onUnavailable(status) { authFailureStatus = status === 429 ? 429 : 503; },
+  });
+  return { actor: authFailureStatus ? null : actor, authFailureStatus };
+}
+
 function guardApiRequest(req, res, options = {}) {
   const route = normalizeRoute(options.route || req?.url || "");
   const routeConfig = getApiRouteSecurityConfig(route) || {};
@@ -270,6 +281,13 @@ function guardApiRequest(req, res, options = {}) {
     return { ok: false, status: 429, reason: "rate_limited" };
   }
   context.rateLimitPassed = true;
+
+  if (options.authFailureStatus === 503 || options.authFailureStatus === 429) {
+    const status = options.authFailureStatus;
+    sendSecurityJson(res, status, { ok: false, code: "AUTH_UNAVAILABLE",
+      reason: "Account verification is temporarily unavailable. Try again shortly." });
+    return { ok: false, status, reason: "auth_unavailable" };
+  }
 
   if (options.requireAuth && !options.actor) {
     logSecurityEvent(context, {
@@ -417,6 +435,7 @@ module.exports = {
   enforceApiPermission,
   finishApiRequest,
   guardApiRequest,
+  readStaffAuth,
   logSecurityEvent,
   rateLimitBuckets,
 };

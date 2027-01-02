@@ -67,6 +67,33 @@ test("browser transport never forwards an authenticated redirect or allows URL o
   expect(backend.events).toEqual([{ action: "fetch", options: { headers: {}, maxRedirects: 0 } }]);
 });
 
+test("production smoke isolates optional background reads while checking the actual planner and sync APIs", async () => {
+  let handler;
+  await installProductionBrowserReadGuard({
+    async route(_, dispatch) { handler = dispatch; },
+    async routeWebSocket() {},
+  }, production);
+  const headers = { authorization: "Bearer synthetic", "x-agenda-display": "delayed-v1" };
+  const check = async (path, action, { method = "GET", ...options } = {}) => {
+    const route = browserRoute(production + path, method, 200, options.headers ?? headers);
+    await handler(route);
+    expect(route.events, path).toEqual([{ action }]);
+  };
+  await check("/api/schedule-agenda?date=2027-01-02", "abort");
+  await check("/api/nutrition?teamId=qa-team&view=access", "abort");
+  await check("/api/nutrition?view=access", "abort");
+  await check("/api/schedule-agenda?date=2027-01-02", "fallback", { headers: {} });
+  await check("/api/schedule-agenda?date=2027-01-02", "fallback", { headers: { authorization: headers.authorization } });
+  await check("/api/nutrition?view=access", "fallback", { headers: {} });
+  for (const path of [
+    "/api/nutrition?view=updates", "/api/nutrition", "/api/schedule-agenda-publish",
+    "/api/app-state?keys=football-schedule-v1", "/api/support-reports", "/api/admin-users?me=1",
+  ]) await check(path, "fallback");
+  for (const path of ["/api/nutrition", "/api/schedule-agenda-publish", "/api/app-state", "/api/support-reports"]) {
+    await check(path, "abort", { method: "POST" });
+  }
+});
+
 test("ordinary staging browser blocks writes and active Chat reads before transport", async () => {
   let routeHandler;
   let socketHandler;
@@ -92,6 +119,12 @@ test("ordinary staging browser blocks writes and active Chat reads before transp
   const allowedRead = browserRoute(stageUrl, "GET");
   await routeHandler(allowedRead);
   expect(allowedRead.events.map(event => event.action)).toEqual(["fetch", "fulfill"]);
+  for (const path of ["/api/nutrition?view=access", "/api/schedule-agenda?date=2027-01-02"]) {
+    const probe = browserRoute(canonicalStagingOrigin + path, "GET", 200,
+      { authorization: "Bearer synthetic", "x-agenda-display": "delayed-v1" });
+    await routeHandler(probe);
+    expect(probe.events.map(event => event.action)).toEqual(["fetch", "fulfill"]);
+  }
   const staticAsset = browserRoute("https://cdn.example.test/asset.js", "GET");
   await routeHandler(staticAsset);
   expect(staticAsset.events).toEqual([{ action: "fallback" }]);

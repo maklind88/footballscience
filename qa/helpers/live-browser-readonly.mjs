@@ -5,6 +5,18 @@ const productionOrigin = 'https://footballscience.xyz';
 const productionAuth = 'https://bustidorxevacosqhkcz.supabase.co';
 const readMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// A fresh Staff window also probes two optional team integrations. The
+// production smoke account receives 403 for both. A denied GET creates
+// a real incident, so stop it before transport without faking a success.
+function isOptionalStaffProbe(request, url) {
+  if (request.method() !== 'GET' || url.origin !== productionOrigin) return false;
+  const headers = request.headers();
+  if (!headers.authorization) return false;
+  if (url.pathname === '/api/nutrition') return url.searchParams.get('view') === 'access';
+  return url.pathname === '/api/schedule-agenda' && headers['x-agenda-display'] === 'delayed-v1' &&
+    url.searchParams.has('date');
+}
+
 export async function installProductionBrowserReadGuard(context, baseURL) {
   const isStagingBrowser = isCanonicalStagingOrigin(baseURL);
   const isProductionBrowser = Boolean(baseURL && new URL(baseURL).origin === productionOrigin);
@@ -31,6 +43,7 @@ export async function installProductionBrowserReadGuard(context, baseURL) {
       catch { return route.abort('blockedbyclient'); }
     }
     if (!isProductionBrowser && !isProductionTarget) return route.fallback();
+    if (isProductionBrowser && isOptionalStaffProbe(request, url)) return route.abort('blockedbyclient');
     if (url.origin === productionOrigin && url.pathname === '/api/chat' &&
         request.headers()['x-footballscience-chat-active']) return route.abort('blockedbyclient');
     if (readMethods.has(request.method())) return route.fallback();

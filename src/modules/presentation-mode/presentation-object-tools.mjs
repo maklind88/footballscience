@@ -5,6 +5,8 @@ import { renderPlayerLibrary, filterPlayerLibrary } from "./presentation-player-
 import { assetByType } from "./presentation-asset-catalog.mjs";
 import { appendMotion, motionBuilds, motionLimit, stylesForBuilds } from "./presentation-motion-builds.mjs";
 import { motionText, readMotionText } from "./presentation-motion-text.mjs";
+import { linkedWeek, weekDayFields } from "./presentation-week.mjs";
+import { weekMotionControls, weekMotionStyles } from "./presentation-week-motion.mjs";
 export function presentationPlayers(state = {}) {
   return (Array.isArray(state.players) ? state.players : []).filter(p => p?.id && !p.archivedAt && p.countsInSquad !== false && (!p.rosterType || p.rosterType === 'squad'))
     .map(p => {
@@ -120,13 +122,16 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
       : motionLimit(styles, fields, ranges?.length);
     const { objectName, stepName } = motionNames(model, slide, elements);
     const delivery = group ? deliveryFor(target) : null;
-    const targets = [...elements.keys()].map(field => ({ field, name: objectName(field) }));
+    // A day is an auto-laid-out group, not a draggable canvas object.
+    const targets = [...elements.keys()].filter(key => !weekDayFields.includes(key))
+      .map(field => ({ field, name: objectName(field) }));
     if (group) {
       targets.unshift({ field: "@selection", name: `${fields.length} objects selected` });
       fields.forEach((field, i) => elements.get(field)?.setAttribute("data-motion-pick-order", String(i + 1)));
     }
     const focusPreview = playback.status().preview && panel.contains(panel.ownerDocument.activeElement);
-    panel.innerHTML = tabs + renderMotionPanel({ targets, selected: group ? "@selection" : el ? target.field : '', steps, name: stepName, text, scope,
+    const weekControls = !pending && !group && !playback.status().preview ? weekMotionControls(model, slide, steps) : "";
+    panel.innerHTML = tabs + weekControls + renderMotionPanel({ targets, selected: group ? "@selection" : el ? target.field : '', steps, name: stepName, text, scope,
       duration: selectedDuration, delivery, pending, atLimit, playback: playback.status() });
     if (!playback.status().preview) {
       bindMotionControls(panel, { slide, model, steps, context, saveSteps, sync,
@@ -186,9 +191,16 @@ export function createObjectTools({ getRoot, getModel, getTarget, selectTarget, 
         return true;
       }
       if (button.hasAttribute('data-presentation-insert-player')) { this.cancel(); playback.stop(); insertPlayer(button.dataset.presentationInsertPlayer); return true; }
-      const { model, styles } = context();
+      const { model, slide, styles } = context();
       if (model.presenting) return false;
       const target = getTarget();
+      if (button.hasAttribute("data-motion-week")) {
+        if (pending || playback.status().preview || target?.batch || button.disabled ||
+            button.getAttribute("aria-pressed") === "true" || !linkedWeek(model, slide)) return true;
+        const next = weekMotionStyles(styles, button.dataset.motionWeek);
+        if (next) saveStyles(next);
+        return true;
+      }
       if (button.hasAttribute("data-motion-delivery")) {
         if (pending || !target?.batch || target.batch !== chosen?.batch || playback.status().preview) return true;
         sequenceTargets = button.dataset.motionDelivery === "sequence" ? target.batch.targets : null;

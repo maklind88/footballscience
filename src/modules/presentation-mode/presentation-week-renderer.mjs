@@ -1,7 +1,7 @@
 import { defaultEscapeHtml as escape } from "../../core/default-escape-html.mjs";
 import { addDaysToDateValue } from "./presentation-deck-defaults.mjs";
 import { customSlideName } from "./presentation-slide-names.mjs";
-import { linkedWeek } from "./presentation-week.mjs";
+import { linkedWeek, weekDayFields } from "./presentation-week.mjs";
 
 const dayName = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -23,8 +23,9 @@ function eventLine(event) {
 function renderDay(day) {
   const date = new Date(day.date + "T00:00:00Z");
   const rows = day.entries || [];
-  const message = day.unavailable ? "Schedule unavailable" : "No events scheduled";
-  return `<section class="presentation-week-day">
+  const message = day.loading ? "Loading…" : day.unavailable ? "Schedule unavailable" : "No events scheduled";
+  const field = weekDayFields[(date.getUTCDay() + 6) % 7];
+  return `<section class="presentation-week-day" data-presentation-motion-field="${field}" aria-label="${dayName.format(date)} · ${shortDate.format(date)}">
     <h2>${dayName.format(date)}<time datetime="${escape(day.date)}">${shortDate.format(date)}</time></h2>
     ${rows.length ? `<ol>${rows.slice(0, 14).map(eventLine).join("")}${rows.length > 14
       ? `<li class="week-overflow">${rows.length - 14} more in Schedule</li>` : ""}</ol>`
@@ -56,11 +57,16 @@ export function weekContent(model, slide) {
   const title = customSlideName(slide) || "Weekly schedule";
   const warning = week?.days?.find(day => day.syncWarning)?.syncWarning;
   const message = week?.unavailable ? "Team schedule unavailable" : "Loading weekly schedule…";
+  // Keep one target per day even if the first click precedes the calendar response.
+  const animated = weekDayFields.some(key => slide.textFieldStyles?.[key]?.motion?.length);
+  const days = week?.days || (animated && !week?.unavailable && weekDayFields.map((_, i) => ({
+    date: addDaysToDateValue(start, i), loading: true,
+  })));
   return `<header class="presentation-week-heading">
     <p>Staff <span>/</span> ${escape(dates)}</p>
     <h1 title="${escape(title)}">${escape(title)}</h1>
     ${week?.timeZone ? `<small>${escape(zoneLabel(week))}</small>` : ""}
   </header>
-  ${week?.days ? columns(week.days) : `<p class="presentation-week-status" role="status">${message}</p>`}
+  ${days ? columns(days) : `<p class="presentation-week-status" role="status">${message}</p>`}
   ${warning ? `<small class="presentation-week-warning" role="status">${escape(warning)}</small>` : ""}`;
 }

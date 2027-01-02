@@ -6,6 +6,12 @@ const stage = page => page.locator(".presentation-stage .presentation-week");
 const menu = page => page.locator("[data-presentation-slide-actions-menu] > summary").click();
 const event = (title, start = "08:30", end = "09:00") => ({ title, start, end, audience: "STAFF" });
 const day = (page, n) => stage(page).locator(".presentation-week-day").nth(n);
+const visibleDays = page => stage(page).locator(".presentation-week-day:visible h2 time");
+const animate = page => page.locator("[data-presentation-motion-menu] > summary").click();
+async function enableDaily(page) {
+  await animate(page);
+  await page.getByRole("button", { name: "One day per click" }).click();
+}
 
 async function openWeek(page, { linked = true, viewer = false, type = "technical" } = {}) {
   const agenda = { calls: [], entries: {
@@ -167,7 +173,111 @@ test("team meetings never load a staff week even if copied", async ({ page }) =>
   expect(agenda.calls).toEqual([]);
 });
 
-test("two screens follow the same live schedule without sending other slides", async ({ page }) => {
+test("First week has seven editable clicks, including days off, and backs up one day", async ({ page }) => {
+  const agenda = await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  const dates = ["4 Jan", "5 Jan", "6 Jan", "7 Jan", "8 Jan", "9 Jan", "10 Jan"];
+  await enableDaily(page);
+  await expect(visibleDays(page)).toHaveText(dates);
+  await page.evaluate(() => { controller.close(); openMeeting(); });
+  await expect(day(page, 0)).toContainText("Room A");
+  await animate(page);
+  await expect(page.locator("[data-motion-step] .presentation-motion-step-copy > span")).toHaveText(
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d, i) => d + " · " + dates[i])
+  );
+  await expect(page.locator("[data-motion-step-duration='0']")).toHaveValue("0.26");
+  await page.locator("[data-motion-preview]").click();
+  await expect(visibleDays(page)).toHaveText(dates.slice(0, 1));
+  await page.locator("[data-motion-next]").click();
+  await expect(visibleDays(page)).toHaveText(dates.slice(0, 2));
+  await page.locator("[data-motion-stop]").click();
+  await expect(visibleDays(page)).toHaveCount(7);
+  await page.locator("[data-presentation-start]").click();
+  await expect(stage(page).locator("h1")).toBeVisible();
+  await expect(visibleDays(page)).toHaveCount(0);
+  const canvas = page.locator("[data-presentation-stage] > .presentation-slide");
+  const sunday = await day(page, 6).boundingBox();
+  for (let n = 1; n <= 7; n++) {
+    await canvas.click({ position: { x: 28, y: 135 } });
+    await expect(visibleDays(page)).toHaveText(dates.slice(0, n));
+  }
+  expect(await day(page, 6).boundingBox()).toEqual(sunday);
+  await page.keyboard.press("ArrowLeft");
+  await expect(visibleDays(page)).toHaveText(dates.slice(0, 6));
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(page)).toHaveText(dates);
+  expect(agenda.calls).toHaveLength(14);
+  expect(await page.evaluate(() => window.writes)).toBe(1);
+});
+
+test("a calendar update during playback keeps the reached day and conceals later edits", async ({ page }) => {
+  await page.clock.install();
+  const agenda = await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  await enableDaily(page);
+  await page.locator("[data-presentation-start]").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(page)).toHaveText(["4 Jan"]);
+  agenda.entries[first] = [event("Monday revised")];
+  agenda.entries["2027-01-05"] = [event("Tuesday revised")];
+  await page.clock.fastForward(301000);
+  await expect(day(page, 0)).toContainText("Monday revised");
+  await expect(day(page, 1)).toContainText("Tuesday revised");
+  await expect(visibleDays(page)).toHaveText(["4 Jan"]);
+  await page.keyboard.press("Space");
+  await expect(visibleDays(page)).toHaveText(["4 Jan", "5 Jan"]);
+  agenda.entries[first] = [event("After recheck")];
+  await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));
+  await expect(day(page, 0)).toContainText("After recheck");
+  await expect(visibleDays(page)).toHaveText(["4 Jan", "5 Jan"]);
+  await page.keyboard.press("ArrowLeft");
+  await expect(visibleDays(page)).toHaveText(["4 Jan"]);
+});
+
+test("a click during initial loading reveals only Monday when all seven responses arrive", async ({ page }) => {
+  await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  await enableDaily(page);
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/schedule-agenda?*", async route => {
+    await hold;
+    await route.fallback();
+  });
+  await page.evaluate(() => { controller.close(); openMeeting(); });
+  await page.locator("[data-presentation-start]").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(page)).toHaveText(["4 Jan"]);
+  release();
+  await expect(day(page, 0)).toContainText("Room A");
+  await expect(visibleDays(page)).toHaveText(["4 Jan"]);
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(page)).toHaveText(["4 Jan", "5 Jan"]);
+});
+
+test("full week and unlink each undo cleanly without stale day steps", async ({ page }) => {
+  await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  await enableDaily(page);
+  await animate(page);
+  await page.getByRole("button", { name: "All at once" }).click();
+  await animate(page);
+  await expect(page.locator("[data-motion-step]")).toHaveCount(0);
+  await animate(page);
+  await page.keyboard.press("ControlOrMeta+z");
+  await menu(page);
+  await page.getByRole("button", { name: "Unlink schedule" }).click();
+  await expect(stage(page)).toHaveCount(0);
+  await animate(page);
+  await expect(page.locator("[data-motion-week], [data-motion-step]")).toHaveCount(0);
+  await animate(page);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(day(page, 0)).toContainText("Room A");
+  await animate(page);
+  await expect(page.locator("[data-motion-step]")).toHaveCount(7);
+});
+
+test("two screens follow the same live schedule and reached day without sending other slides", async ({ page }) => {
   // Fire only the agenda refresh. Jumping both clocks would also simulate
   // losing five minutes of presenter/audience heartbeats.
   await page.addInitScript(() => {
@@ -182,15 +292,24 @@ test("two screens follow the same live schedule without sending other slides", a
   });
   const agenda = await openWeek(page);
   await expect(day(page, 0)).toContainText("Room A");
+  await enableDaily(page);
   await page.locator("[data-presentation-display]").click();
   const created = page.context().waitForEvent("page");
   await page.locator('[data-mode="display"]').click();
   const audience = await created;
   await expect(day(audience, 0)).toContainText("Room A");
+  await expect(visibleDays(audience)).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(audience)).toHaveText(["4 Jan"]);
   agenda.entries[first] = [event("New event")];
   await page.evaluate(() => window.refreshDays());
   await expect(day(page, 0)).toContainText("New event");
   await expect(day(audience, 0)).toContainText("New event");
+  await expect(visibleDays(audience)).toHaveText(["4 Jan"]);
+  await page.keyboard.press("ArrowRight");
+  await expect(visibleDays(audience)).toHaveText(["4 Jan", "5 Jan"]);
+  await page.keyboard.press("ArrowLeft");
+  await expect(visibleDays(audience)).toHaveText(["4 Jan"]);
   await page.evaluate(() => controller.close());
   await expect(page.locator(".presentation-week")).toHaveCount(0);
 });

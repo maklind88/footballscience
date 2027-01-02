@@ -1,9 +1,18 @@
 import { addDaysToDateValue } from "./presentation-deck-defaults.mjs";
+import { markTextOverrideUpdatedAt } from "./presentation-deck-normalization.mjs";
 import { renderPresentationToolIcon as icon } from "./presentation-toolbar-icons.mjs";
 
 // Versioned like slide.name, so a rename, reorder or concurrent text edit
 // cannot detach a week. No event content goes into the deck or its history.
 const field = "slide.weekStart";
+// Day identities outlive events, calendar refreshes and changes of week.
+export const weekDayFields = Array.from({ length: 7 }, (_, i) => "week.day" + (i + 1));
+
+export function withoutDaySteps(styles = {}) {
+  const next = { ...styles };
+  for (const key of weekDayFields) delete next[key];
+  return next;
+}
 
 export function monday(date, upcoming = false) {
   if (!/^20\d\d-\d\d-\d\d$/.test(date) || addDaysToDateValue(date, 0) !== date) return "";
@@ -51,7 +60,16 @@ export function changeLinkedWeek(editor, button) {
     return { error: "This slide has changed. Reopen it and try again." };
   }
   const value = unlink ? "" : date;
-  editor.fields.updateTextOverride(slide.id, field, value);
+  if (value === (deck.textOverrides?.[slide.id]?.[field] || "")) return editor.stage.render();
+  // Unlinking removes the seven day steps in the same undo entry.
+  decks.writeDeckForDate(state.dateValue, current => ({
+    ...current,
+    textOverrides: { ...current.textOverrides, [slide.id]: { ...current.textOverrides?.[slide.id], [field]: value } },
+    textOverrideUpdatedAt: markTextOverrideUpdatedAt(current, slide.id, field),
+    ...(unlink && { textFieldStyles: {
+      ...current.textFieldStyles, [slide.id]: withoutDaySteps(current.textFieldStyles?.[slide.id]),
+    } }),
+  }));
   if (decks.getDeckForDate().textOverrides?.[slide.id]?.[field] !== value) {
     return { error: "Could not save the weekly schedule. Try again." };
   }

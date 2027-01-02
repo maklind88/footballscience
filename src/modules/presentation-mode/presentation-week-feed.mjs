@@ -20,7 +20,14 @@ export function createWeekFeed(editor) {
     const model = view.renderedModel;
     if (!model || !state.isOpen) return;
     const container = view.root.querySelector("[data-presentation-stage] .presentation-week");
-    if (container) container.innerHTML = weekContent(model, model.slides[model.slideIndex]);
+    if (container) {
+      container.innerHTML = weekContent(model, model.slides[model.slideIndex]);
+      // Rebind fresh day nodes at the current click before the browser can paint.
+      const playback = editor.tools.motionPlayback;
+      if (model.presenting || playback.status().preview) {
+        playback.mount(view.root, model, editor.player.playbackSession.readyAt());
+      }
+    }
     editor.player.thumbnails.refreshWeeks();
     editor.player.playbackSession.refreshWeek();
   }
@@ -57,8 +64,12 @@ export function createWeekFeed(editor) {
     documentRef.addEventListener("visibilitychange", visibility, { signal });
     const session = active.session;
     win.addEventListener("platform:user-change", () => {
-      // The platform also emits this event when the same account is refreshed.
-      invalidate();
+      // Drop the data immediately. Keep the day slots during a recheck of
+      // the same account so a token refresh doesn't reset the click order.
+      const rechecking = current();
+      clear();
+      if (rechecking) week.unavailable = false;
+      refreshViews();
       win.queueMicrotask(() => {
         if (!active && scope() === owner && view.meetingSession === session && view.renderedModel) sync(view.renderedModel);
       });

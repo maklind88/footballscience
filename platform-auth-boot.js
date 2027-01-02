@@ -1868,6 +1868,42 @@ async function getActiveAccessToken() {
     const { activeWorkspaceId, ...sharedState } = state;
     return JSON.stringify(sharedState);
   }
+  // Return true when a pending edit must stay untouched or has already
+  // been confirmed. Only a stable, unresolved edit goes to the existing merger.
+  function stopMedicalRecovery(pendingEntry, metadataEntry, value, options) {
+    const key = MEDICAL_TEAM_STATE_KEY;
+    // A read may outlive an edit, even one with identical bytes. Never
+    // merge or acknowledge the replacement with the earlier read.
+    const original = options.pendingBeforeRead?.[key];
+    if (!original?.pendingCentralSync || original.principalScope !== getCentralReadScope() ||
+        original.principalScope !== pendingEntry.principalScope || original.localWritePrepared ||
+        pendingEntry.localWritePrepared || original.deletedAt ||
+        original.pendingBaseRevision !== pendingEntry.pendingBaseRevision ||
+        medicalRecoveryGeneration(original) !== medicalRecoveryGeneration(pendingEntry)) return true;
+    const local = nativeLocalStorageGetItem?.call(window.localStorage, key);
+    const revision = metadataEntry.revision;
+    const cached = getCentralCachedValueInfo(key);
+    if (cached.value !== undefined && cached.value !== local) {
+      // The durable edit may belong to another tab. Only retire a
+      // replaceable server view here, never a local or memory-only edit.
+      if (!cached.serverBacked || !cached.durable || typeof local !== "string" ||
+          (cached.readScope && cached.readScope !== original.principalScope)) return true;
+      removeCentralCachedValue(key);
+    }
+    // The accepted document already contains this edit. Running the
+    // recovery merger would re-sort plans and POST a spurious version.
+    if (typeof local === "string" && original.writes > 0 && original.hash &&
+        Number.isSafeInteger(original.pendingBaseRevision) && original.pendingBaseRevision >= 0 &&
+        Number.isSafeInteger(revision) && revision > original.pendingBaseRevision &&
+        revision >= Math.max(pendingEntry.serverRevision || 0, centralState.metadata[key]?.revision || 0) &&
+        !metadataEntry.removed && !options.deniedKeys?.includes(key) && !options.absentKeys?.includes(key) &&
+        centralJsonEquals(stripCentralStateLocalUiFields(local, MEDICAL_LOCAL_UI_FIELDS),
+          stripCentralStateLocalUiFields(value, MEDICAL_LOCAL_UI_FIELDS))) {
+      clearCentralPendingSyncFlag(key, metadataEntry, { entry: original, value: local, errorPrefix: "Medical " });
+      return true;
+    }
+    return false;
+  }
   async function applyCentralStateEntries(entries = {}, metadata = {}, options = {}) {
     const normalizedEntries = Object.fromEntries(
       Object.entries(entries || {}).filter(([key, value]) => isCentralStateKey(key) && typeof value === "string")
@@ -1924,6 +1960,7 @@ async function getActiveAccessToken() {
     const writeBackEntries = [];
     const requiredWriteBackEntries = [];
     const resolvedPendingKeys = [];
+    let medicalReceipt;
     const hydratedRevisionEntries = [];
     clearMissingCentralReadViews(normalizedEntries, options.absentKeys, options.readKeys, options.deniedKeys);
     window.__footballScienceCentralHydrating = true;
@@ -1980,7 +2017,7 @@ async function getActiveAccessToken() {
         if (isHomeDocument(key) && pendingEntry.pendingCentralSync) {
           // Neither forceApply nor an equal short hash can replace a local
           // document. A receipt needs the exact edit that preceded this read.
-          const original = options.homePending?.[key];
+          const original = options.pendingBeforeRead?.[key];
           const revision = metadataEntry.revision;
           if (original?.pendingCentralSync && !original.deletedAt && !original.localWritePrepared &&
               original.principalScope === getCentralReadScope() &&
@@ -2115,7 +2152,10 @@ async function getActiveAccessToken() {
           }
           return;
         }
-        if (pendingEntry?.pendingCentralSync) {
+        if (key === MEDICAL_TEAM_STATE_KEY && pendingEntry.pendingCentralSync && pendingEntry.principalScope) {
+          if (stopMedicalRecovery(pendingEntry, metadataEntry, value, options)) return;
+        }
+        if (pendingEntry?.pendingCentralSync && (key !== MEDICAL_TEAM_STATE_KEY || !pendingEntry.principalScope)) {
           resolvedPendingKeys.push([key, metadataEntry]);
         }
         // The visible projection hash drives background Squad and Sessions rerenders.
@@ -2189,6 +2229,13 @@ async function getActiveAccessToken() {
           : (key === MEDICAL_TEAM_STATE_KEY || valueToApply === value) &&
             !requiredWriteBackEntries.some(([name]) => name === key) && !writeBackEntries.some(([name]) => name === key);
         cacheCentralStateValue(key, valueToApply, cleanRead ? metadataEntry : null, needsMemoryRead);
+        if (key === MEDICAL_TEAM_STATE_KEY && pendingEntry.pendingCentralSync && pendingEntry.principalScope) {
+          // Required recovery writes await the server below. Keep a later
+          // local draft pending even if an older recovery request succeeds.
+          medicalReceipt = { metadata: metadataEntry, expected: {
+            entry: pendingEntry, value: nativeLocalStorageGetItem?.call(window.localStorage, key),
+          } };
+        }
         if (isHomeDocument(key)) rememberHomeBase(key, valueToApply, cleanRead ? metadataEntry : null);
         hydratedRevisionEntries.push([key, metadataEntry, pendingEntry]);
       });
@@ -2204,7 +2251,18 @@ async function getActiveAccessToken() {
         if (!result?.ok) {
           throw new Error(result?.reason || "Recovered central data could not be synced.");
         }
-        persistCentralHydrationRevisions([[key, result.metadata || { revision: result.revision }, {}]]);
+        if (key === MEDICAL_TEAM_STATE_KEY && medicalReceipt) {
+          // Persist this revision only with the generation-checked receipt.
+          const revision = result.metadata?.revision;
+          if (result.key !== key || !Number.isSafeInteger(revision) || result.metadata.removed ||
+              (result.revision != null && result.revision !== revision) ||
+              !(revision > medicalReceipt.metadata.revision)) {
+            throw new Error("Medical recovery could not be verified. Local changes were retained.");
+          }
+          medicalReceipt.metadata = result.metadata;
+        } else {
+          persistCentralHydrationRevisions([[key, result.metadata || { revision: result.revision }, {}]]);
+        }
       }
     } catch (error) {
       // Reads already applied to this scope remain useful when recovery writes fail.
@@ -2216,6 +2274,7 @@ async function getActiveAccessToken() {
       }
       throw error;
     }
+    if (medicalReceipt) clearCentralPendingSyncFlag(MEDICAL_TEAM_STATE_KEY, medicalReceipt.metadata, medicalReceipt.expected);
     resolvedPendingKeys.forEach(([key, metadataEntry]) => clearCentralPendingSyncFlag(key, metadataEntry));
     clearResolvedCentralHydrationError();
     writeBackEntries.forEach(([key, value]) => {
@@ -2293,7 +2352,7 @@ async function getActiveAccessToken() {
         : "";
       if (!isCurrent()) return false;
       if (homeDate && !homeMedicalRead) homeMedicalRead = { scope: readScope, summary: { unavailable: true } };
-      const homePending = readCentralSyncManifestEntries();
+      const pendingBeforeRead = readCentralSyncManifestEntries();
       const response = await readCentralStateBatches({ ...options, isCurrent, homeDate, parseHomeMedical });
       if (!isCurrent()) return false;
       if (response.payload.homeMedical) {
@@ -2326,7 +2385,8 @@ async function getActiveAccessToken() {
         const readKeys = response.payload?.readKeys || [];
         if (readKeys.length) {
           await applyCentralStateEntries(response.payload.entries, response.payload.metadata, {
-            ...options, isCurrent, readKeys, absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys,
+            ...options, isCurrent, pendingBeforeRead: { [medical]: pendingBeforeRead[medical] },
+            readKeys, absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys,
           });
           if (!isCurrent()) return false;
           reconcileCentralTombstones(response.payload.absentKeys, response.payload.metadata);
@@ -2343,7 +2403,7 @@ async function getActiveAccessToken() {
         : {};
       const hasCentralEntries = Object.keys(entries).length > 0;
       if (hasCentralEntries || scopedRead || response.payload.homeMedical || isReadDeferred(medical)) {
-        await applyCentralStateEntries(entries, metadata, { ...options, isCurrent, homePending,
+        await applyCentralStateEntries(entries, metadata, { ...options, isCurrent, pendingBeforeRead,
           ...(scopedRead || response.payload.homeMedical ? { readKeys: response.payload.readKeys } : {}),
           absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys });
       } else {

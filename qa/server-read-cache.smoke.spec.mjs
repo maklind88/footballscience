@@ -4,15 +4,16 @@ import { installSetPiecesCentralFixture, manifestKey } from "./helpers/set-piece
 const key = "football-medical-team-v1";
 
 test("Home distinguishes a full Medical read cache from a rejected Medical edit after reload", async ({ page }) => {
-  await installSetPiecesCentralFixture(page);
+  const fixture = await installSetPiecesCentralFixture(page);
   const writes = [];
   await page.route("**/api/app-state**", async route => {
     const req = route.request();
-    if (req.method() === "GET") return route.fulfill({ json: {
+    if (req.method() === "GET") return route.fulfill({ json: fixture.withNews(req, {
       ok: true, entries: { [key]: JSON.stringify({ records: [], players: [], rosterVersion: 1 }) },
       metadata: { [key]: { revision: 12 } },
-    } });
+    }) });
     const body = req.postDataJSON();
+    if (body.key === "football-dashboard-news-seen-v1") return route.fallback();
     if (body.key === key) writes.push(body);
     return route.fulfill({ json: { ok: true, key: body.key, value: body.value, metadata: { revision: 1 } } });
   });

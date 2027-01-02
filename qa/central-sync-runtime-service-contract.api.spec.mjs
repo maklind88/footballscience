@@ -271,8 +271,10 @@ test(`a queued failed ${key} write retires only an exact read-acknowledged gener
   if (mismatch === "read-only") cachedInfo.source = "central-readonly-baseline";
   const expected = structuredClone(entry);
   await h.service.flushCentralStateWrites();
-  // A Scouting retry must still own its pending generation, even when the read was not its receipt.
-  expect(h.syncCalls).toHaveLength(key === "football-scouting-v1" || ["none", "read-only"].includes(mismatch) ? 1 : 2);
+  // Medical and Scouting must still own the pending edit before any retry,
+  // even when the intervening read did not prove that edit was saved.
+  const guarded = ["football-medical-team-v1", "football-scouting-v1"].includes(key);
+  expect(h.syncCalls).toHaveLength(guarded || ["none", "read-only"].includes(mismatch) ? 1 : 2);
   expect(h.syncStatuses.some(([, status]) => status === "saved")).toBe(mismatch === "none");
   expect(h.manifest.entries[key]).toEqual(expected);
 });
@@ -2273,6 +2275,23 @@ for (const partial of [false, true]) {
   });
 }
 
+
+for (const when of ["before send", "during save"]) {
+  test(`Medical keeps another tab's identical pending edit when it arrives ${when}`, async () => {
+    const key = "football-medical-team-v1";
+    const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7,
+      syncResult: { ok: true, value: "draft", key, metadata: { revision: 8 } } });
+    h.rawValues.set(key, "draft");
+    h.service.queueCentralStateWrite(key, "draft");
+    const first = when === "during save" ? h.service.flushCentralStateWrites() : null;
+    const successor = { ...h.manifest.entries[key], writes: 3, updatedAt: "later" };
+    h.manifest.entries[key] = { ...successor };
+    await (first || h.service.flushCentralStateWrites());
+    expect(h.manifest.entries[key]).toEqual(successor);
+    expect(h.syncStatuses.some(([, state]) => state === "saved")).toBe(false);
+    expect(h.syncCalls).toHaveLength(when === "before send" ? 0 : 1);
+  });
+}
 
 const medicalRevisionRace = { ok: false, status: 409, currentRevision: 8,
   reason: "Central app-state revision changed before save." };

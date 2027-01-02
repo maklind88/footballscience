@@ -28,6 +28,7 @@ async function start(page, baseURL, role, { verified = true, workspace = "settin
   await waitForStorageHealthApp(page);
   await expect(page.locator("body")).toHaveAttribute("data-active-workspace", workspace);
   expect(await page.evaluate(() => window.platformAuthStore.getCurrentUser().role)).toBe(role);
+  return server;
 }
 
 async function denied(page) {
@@ -283,7 +284,7 @@ test(`a retained library conflict is identified outside Sessions without replay 
   page.on("request", request => {
     if (request.method() !== "GET" && new URL(request.url()).pathname === "/api/performance-load-plan") roomWrites.push(request.method());
   });
-  await start(page, baseURL, performance ? "admin" : "coach", { workspace, assignedRole: performance ? "" : "coach" });
+  const fixture = await start(page, baseURL, performance ? "admin" : "coach", { workspace, assignedRole: performance ? "" : "coach" });
   const incidents = [];
   await page.route("**/api/support-reports?incidents=1", route => {
     if (route.request().method() !== "POST") return route.fallback();
@@ -302,7 +303,7 @@ test(`a retained library conflict is identified outside Sessions without replay 
     if (request.method() === "GET") {
       if (request.headers()["x-footballscience-fresh-state"] === "1") freshReads++;
       if (deniedRead) return route.fulfill({ json: { ok: true, entries: {}, deniedKeys: [key] } });
-      return route.fulfill({ json: { ok: true, entries: { [key]: value }, metadata: { [key]: { revision } } } });
+      return route.fulfill({ json: fixture.withNews(request, { ok: true, entries: { [key]: value }, metadata: { [key]: { revision } } }) });
     }
     if (request.postDataJSON().key !== key) return route.fallback();
     attempts++;

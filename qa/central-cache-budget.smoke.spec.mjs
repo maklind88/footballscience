@@ -91,11 +91,12 @@ test("large clean reads reserve edit space without losing an existing copy or re
 });
 
 test("a new local read identifies an old quota report without confirming historical edits or hiding new failures", async ({ page }) => {
-  await installSetPiecesCentralFixture(page);
-  await page.route("**/api/app-state**", route => route.fulfill({ json: {
+  const fixture = await installSetPiecesCentralFixture(page);
+  await page.route("**/api/app-state**", route => route.request().method() !== "GET" ? route.fallback() :
+    route.fulfill({ json: fixture.withNews(route.request(), {
     ok: true, entries: { [medical]: JSON.stringify({ records: [], players: [], rosterVersion: 1 }) },
     metadata: { [medical]: { revision: 12 } },
-  } }));
+  }) }));
   await page.goto("/?workspace=home");
   const ready = () => page.waitForFunction(() => window.__footballScienceAppReady && window.footballScienceCentralState?.isHydrated());
   await ready();

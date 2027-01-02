@@ -8478,6 +8478,11 @@ test("Medical operations board integrates squad flags into Cases and keeps Inbox
     .locator(".case-meter").filter({ hasText: "Sign-offs" });
   await expect(signOff.locator("strong")).toHaveText("1/3");
   await expect(signOff.locator("i.is-pass")).toHaveCount(1);
+  // Cases and Rehab must open the same plan's review. Criteria live in the player dialog.
+  const followUp = activeCaseBoard.getByRole("button", { name: "Edit review date, 15 Jul 2026 for QA Long Term ACL: ACL injury" });
+  await expect(followUp).toBeVisible();
+  await expect(followUp).toHaveAttribute("data-medical-edit-injury-plan", "qa-long-term-case");
+  await expect(followUp).toHaveAttribute("data-medical-rtp-focus", "review-date");
   await activeCaseBoard.locator('[data-medical-open-program-detail="qa-long-term-case"]').click();
   await expect(page.locator('[data-medical-rehab-program-panel="qa-long-term-case"]')).toBeVisible();
   await page.locator("[data-medical-programs-back]").click();
@@ -8495,8 +8500,11 @@ test("Medical operations board integrates squad flags into Cases and keeps Inbox
   await expect(operations.locator(".medical-program-board-card")).toContainText("Medical RTP program");
   await expect(operations.locator(".medical-program-board-card")).toContainText("Individual rehab program");
   const selectedRehab = operations.locator('[data-medical-rehab-program-panel="qa-long-term-case"]');
-  await expect(selectedRehab).toContainText("Next step");
-  await expect(selectedRehab).toContainText("Set review criteria");
+  const decisions = selectedRehab.getByRole("region", { name: "Clinical program decisions" });
+  const review = decisions.getByRole("button", { name: "Review due 15 Jul 2026", exact: true });
+  await expect(review).toBeVisible();
+  await expect(review).toHaveAttribute("data-medical-edit-injury-plan", "qa-long-term-case");
+  await expect(review).toHaveAttribute("data-medical-rtp-focus", "review-date");
   const fieldBoard = selectedRehab.getByRole("region", { name: "Field board for QA Long Term ACL" });
   await expect(fieldBoard.getByRole("button", { name: "Preview field board for QA Long Term ACL" })).toBeVisible();
   await expect(fieldBoard.getByRole("button", { name: "Edit field board for QA Long Term ACL" })).toBeVisible();

@@ -64,8 +64,17 @@ export function createCentralSyncRuntimeService(deps = {}) {
       previous.principalScope === write.principalScope && previous.baseRevision === write.baseRevision;
   }
 
+  function requiresDraftMatch(write) {
+    return write.key === scoutingStorageKey || write.key === periodizationStorageKey ||
+      (write.principalScope && (homeDocument(write.key) ||
+        (write.key === "football-medical-team-v1" && !write.medicalQuota && !write.removed)));
+  }
+
   function isCurrentPendingDraft(write) {
     const entry = readManifest()?.entries?.[write.key];
+    // Verify the original disk copy before applying a receipt. After a
+    // successful merge the authorized server view may be memory-only.
+    if (write.key === "football-medical-team-v1" && rawGetItem(write.key, { nativeOnly: true }) !== write.value) return false;
     return Boolean(write.principalScope && entry?.pendingCentralSync && !entry.localWritePrepared &&
       entry.principalScope === write.principalScope && write.pendingEntry &&
       ["hash", "writes", "updatedAt", "deletedAt", "pendingBaseRevision"].every(field => entry[field] === write.pendingEntry[field]) &&
@@ -335,6 +344,10 @@ export function createCentralSyncRuntimeService(deps = {}) {
       if (key === sessionPlannerStorageKey &&
           getCentralStateBridge()?.getCachedValueInfo?.(key)?.source === "central-pending-baseline") continue;
       const value = rawGetItem(key);
+      // Another tab can own a newer pending Medical generation on disk.
+      // Do not replay this tab's older in-memory projection as that edit.
+      if (key === "football-medical-team-v1" && entry?.pendingCentralSync && entry.principalScope &&
+          !entry.deletedAt && value !== rawGetItem(key, { nativeOnly: true })) continue;
       if (key === "football-medical-team-v1" && entry?.pendingCentralSync && !entry.deletedAt &&
           entry.writes === 0 && entry.size === 0 && entry.hash === "" && entry.updatedAt === "") {
         const cache = getCentralStateBridge()?.getCachedValueInfo?.(key);
@@ -473,8 +486,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const successorIssue = centralStateWriteQueue.get(write.key)?.predecessorAckRevision ? successorPersistenceIssue : "";
     if (successorIssue) reportSyncStatus(write.key, "issue", successorIssue);
     // Another tab can replace the pending generation with identical bytes while a request is in flight.
-    if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey ||
-        (homeDocument(write.key) && write.principalScope)) && !isCurrentPendingDraft(write)) return successorIssue;
+    if (requiresDraftMatch(write) && !isCurrentPendingDraft(write)) return successorIssue;
     if (!write.journalOnlyReplay) persistCentralStateServerRevision(write.key, result);
     const currentBeforeApply = isCentralStateWriteGenerationCurrent(write);
     const applied = applyCentralSyncedStateValue(write, result.value);
@@ -785,9 +797,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
           continue;
         }
       }
-      if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey || write.requireSameDraft ||
-          (homeDocument(write.key) && write.principalScope)) &&
-          !isCurrentPendingDraft(write)) continue;
+      if ((requiresDraftMatch(write) || write.requireSameDraft) && !isCurrentPendingDraft(write)) continue;
       centralStateActiveWrites.set(write.key, write);
       let result;
       try {

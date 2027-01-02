@@ -238,7 +238,9 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
     return Boolean(state?.technical || state?.rows?.some(row => !row.read));
   };
   const check = () => {
-    if (!state || doc.hidden) return;
+    // Preserve the reconnect flag until focus. Explicit opens, alerts and
+    // manual actions have independent paths and still refresh immediately.
+    if (!state || doc.hidden || (doc.hasFocus?.() === false && !dialog.open)) return;
     const reconnect = Boolean(state.reconnect);
     state.reconnect = false;
     if (state.busy && reconnect) state.pending = true;

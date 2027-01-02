@@ -21,7 +21,7 @@ function createServer() {
 
 async function install(page, server, { denied = false, quota = false } = {}) {
   await page.clock.setFixedTime(new Date(`${day}T16:00:00Z`));
-  await installSetPiecesCentralFixture(page);
+  const fixture = await installSetPiecesCentralFixture(page);
   if (denied || quota) await page.addInitScript(({ key, denied }) => {
     const set = Storage.prototype.setItem, open = IDBFactory.prototype.open;
     Storage.prototype.setItem = function(name, value) {
@@ -41,13 +41,14 @@ async function install(page, server, { denied = false, quota = false } = {}) {
     if (route.request().method() === "GET") {
       const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",") || Object.keys(server.entries);
       if (keys.includes(key)) server.reads.push(page);
-      return route.fulfill({ json: { ok: true,
+      return route.fulfill({ json: fixture.withNews(route.request(), { ok: true,
         entries: Object.fromEntries(keys.filter(k => k in server.entries).map(k => [k, server.entries[k]])),
         metadata: Object.fromEntries(keys.filter(k => k in server.entries).map(k => [k, { revision: server.revision }])),
         absentKeys: keys.filter(k => !(k in server.entries)),
-      } });
+      }) });
     }
     const body = route.request().postDataJSON();
+    if (body.key === "football-dashboard-news-seen-v1") return route.fallback();
     if (body.key === key) {
       server.writes.push(body);
       if (denied) return route.fulfill({ status: 503, json: { ok: false } });
@@ -249,6 +250,10 @@ for (const width of [1406, 820, 390]) {
       playerId: player.id, startDate: plan.startDate, comment: plan.comment, participation: 0,
       clearance: plan.clearance, gates: plan.gates, medicalBoard: plan.medicalBoard,
     });
+    // The event log may finish after the plan. Wait for both actual receipts
+    // here. The interrupted-response case below reloads with a pending marker.
+    await expect.poll(() => read().dataSafety?.lastDatabaseSyncStatus).toBe("legacy");
+    await expectMedicalReceipt(page, server);
     const writesBeforeReload = server.writes.length;
     await page.reload();
     await page.waitForFunction(() => window.__footballScienceAppReady && document.querySelector("#loginScreen")?.hidden);
@@ -261,6 +266,116 @@ for (const width of [1406, 820, 390]) {
     expect(server.writes).toHaveLength(writesBeforeReload);
   });
 }
+
+test.describe("Scoped Medical recovery", () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(async ({ page, baseURL }) => {
+    // Never send identity, API requests or writes outside the test, even when
+    // checking the public JS bundle against the synthetic server.
+    const origin = new URL(baseURL).origin;
+    await page.route("**/*", route => {
+      const request = route.request(), url = new URL(request.url());
+      return request.method() === "GET" && url.origin === origin && !url.pathname.startsWith("/api/")
+        ? route.continue() : route.abort();
+    });
+  });
+
+  test("Medical reload after a lost response verifies the same edit without reordering plans or posting again", async ({ page }) => {
+    const server = createServer();
+    await install(page, server);
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    let accepted;
+    await page.route("**/api/app-state**", async route => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON().key !== key || accepted) return route.fallback();
+      accepted = request.postDataJSON();
+      expect(accepted.baseRevision).toBe(server.revision);
+      server.writes.push(accepted);
+      server.entries[key] = accepted.value;
+      server.revision++;
+      await hold;
+      await route.abort("failed");
+    });
+    await page.goto("/?workspace=medical-team");
+    await ready(page);
+    try {
+      await page.evaluate(({ key, day }) => {
+        const value = JSON.parse(localStorage.getItem(key));
+        value.injuryPlans = ["2026-09-01", "2026-10-01"].map((startDate, index) => ({
+          id: "unconfirmed-" + index, playerId: value.players[0].id, startDate, endDate: day, injuryType: "QA",
+        }));
+        localStorage.setItem(key, JSON.stringify(value));
+      }, { key, day });
+      await expect.poll(() => server.writes.length).toBe(1);
+      const pending = () => page.evaluate(({ key, manifestKey }) =>
+        JSON.parse(localStorage.getItem(manifestKey)).entries[key].pendingCentralSync, { key, manifestKey });
+      expect(await pending()).toBe(true);
+      await page.reload();
+      await ready(page);
+      await refreshMedical(page);
+      await expect.poll(pending).toBe(false);
+      await expectNoMedicalIssue(page);
+      expect(server.writes).toHaveLength(1);
+      expect(server.entries[key]).toBe(accepted.value);
+      expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).injuryPlans.map(p => p.id), key))
+        .toEqual(["unconfirmed-0", "unconfirmed-1"]);
+    } finally {
+      release();
+    }
+  });
+
+  for (const phase of ["read", "write"]) {
+    test(`Medical keeps a newer pending generation during a recovery ${phase}`, async ({ page }) => {
+      const server = createServer();
+      await install(page, server);
+      await page.goto("/?workspace=medical-team");
+      await ready(page);
+      await refreshMedical(page);
+      const body = JSON.parse(server.entries[key]);
+      body.records.push({ id: "first", playerId: player.id, date: day, participation: 50, updatedAt: day + "T13:00:00Z" });
+      // Simulate another tab. These native writes intentionally do not enqueue
+      // work in this tab. Its receipt must never clear the other tab's marker.
+      const stage = writes => page.evaluate(({ key, manifestKey, body, writes }) => {
+        const manifest = JSON.parse(localStorage.getItem(manifestKey)) || { entries: {} };
+        manifest.entries[key] = {
+          ...manifest.entries[key], principalScope: window.footballScienceCentralState.getReadScope(),
+          pendingBaseRevision: 10, serverRevision: 10, pendingCentralSync: true, localWritePrepared: false,
+          writes, updatedAt: "2026-10-23T16:00:00Z", hash: "same-short-hash",
+        };
+        window.__setPiecesNativeSet.call(localStorage, key, JSON.stringify(body));
+        window.__setPiecesNativeSet.call(localStorage, manifestKey, JSON.stringify(manifest));
+      }, { key, manifestKey, body, writes });
+      await stage(1);
+      if (phase === "read") {
+        server.entries[key] = JSON.stringify(body);
+        server.revision++;
+      }
+      let replaced = false;
+      await page.route("**/api/app-state**", async route => {
+        const request = route.request();
+        if (!replaced && (phase === "read"
+          ? request.method() === "GET" && new URL(request.url()).searchParams.get("keys")?.split(",").includes(key)
+          : request.method() === "POST" && request.postDataJSON().key === key)) {
+          replaced = true;
+          if (phase === "write") body.records[0].participation = 75;
+          await stage(2);
+        }
+        await route.fallback();
+      });
+      await refreshMedical(page);
+      expect(replaced).toBe(true);
+      const result = await page.evaluate(({ key, manifestKey }) => ({
+        entry: JSON.parse(localStorage.getItem(manifestKey)).entries[key],
+        stored: JSON.parse(window.__setPiecesNativeGet.call(localStorage, key)),
+      }), { key, manifestKey });
+      expect(result.entry).toMatchObject({ pendingCentralSync: true, writes: 2, pendingBaseRevision: 10, serverRevision: 10 });
+      expect(result.stored).toEqual(body);
+      expect(server.writes).toHaveLength(phase === "read" ? 0 : 1);
+      expect(JSON.parse(server.entries[key]).records[0].participation).toBe(50);
+    });
+  }
+});
 
 async function verifyMedicalSaves({ page, browser, baseURL }, quota = false) {
   const server = createServer();

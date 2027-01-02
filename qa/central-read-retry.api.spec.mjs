@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { createCentralAppStateReloadService } from "../src/core/central-app-state-reload-service.mjs";
 
-function harness(hydrate) {
+function harness(hydrate, pending = true) {
   let now = 100000, user = { id: "actor-a", teamId: "team-a" }, readScope = "org-a", nextTimer = 0;
   const timers = new Map(), calls = [], documentRef = { visibilityState: "visible", hasFocus: () => true };
   const service = createCentralAppStateReloadService({ documentRef,
     getRefreshNow: () => now, getCurrentPlatformUser: () => user,
     getCentralStateBridge: () => ({ getReadScope: () => readScope, hydrate: () => { calls.push("read"); return hydrate(); } }),
-    hasPendingCentralStateWrites: () => true,
+    hasPendingCentralStateWrites: () => pending,
     retryCentral: () => calls.push("retry-writes"), queueCentralStateStatus: () => calls.push("error"),
     win: { setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; }, clearTimeout: id => timers.delete(id) },
   });
@@ -16,6 +16,26 @@ function harness(hydrate) {
     async tick() { const [id, timer] = [...timers][0]; timers.delete(id); now += timer.delay; await timer.fn(); },
   };
 }
+
+test("a passive reconnect never delays pending work and reads before retrying it", async () => {
+  const h = harness(() => true);
+  h.documentRef.hasFocus = () => false;
+  await h.service.refreshCentralStateFromSource("online", { force: true });
+  expect(h.calls).toEqual(["read", "retry-writes"]);
+});
+
+test("a deferred reconnect bypasses a recent focus check exactly once for the same account", async () => {
+  const h = harness(() => true, false);
+  await h.service.refreshCentralStateFromSource("focus");
+  h.documentRef.hasFocus = () => false;
+  await h.service.refreshCentralStateFromSource("online", { force: true });
+  await h.service.refreshCentralStateFromSource("focus");
+  expect(h.calls).toEqual(["read"]);
+  h.documentRef.hasFocus = () => true;
+  await h.service.refreshCentralStateFromSource("focus");
+  await h.service.refreshCentralStateFromSource("focus");
+  expect(h.calls).toEqual(["read", "read"]);
+});
 
 for (const failure of ["false", "rejection", "throw"]) {
   test(`failed central read retries before the success throttle (${failure})`, async () => {

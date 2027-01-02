@@ -198,6 +198,38 @@ test("same-owner profile events and concurrent background wakeups reuse current 
   expect(state.peak).toBeLessThanOrEqual(4);
 });
 
+test("a passive window coalesces reconnects and checks once on focus without sending writes", async ({ page, baseURL }) => {
+  const state = await start(page, baseURL);
+  await expect.poll(() => state.reports).toBeGreaterThanOrEqual(2);
+  const initial = state.reports, batches = state.reads;
+  state.reads = 0;
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => false });
+    for (let i = 0; i < 3; i++) {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      // A queued focus event can arrive after focus has already moved on.
+      window.dispatchEvent(new Event("focus"));
+    }
+  });
+  // Allow the online listeners' asynchronous work to reach the HTTP boundary.
+  await page.waitForTimeout(400);
+  console.log("Passive window requests", { central: state.reads, support: state.reports - initial });
+  expect(state.reads).toBe(0);
+  expect(state.reports).toBe(initial);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true });
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => state.reads).toBe(batches);
+  await expect.poll(() => state.reports).toBe(initial + 2);
+  await expect.poll(() => state.active).toBe(0);
+  expect(state.attempts).toHaveLength(0);
+  expect(state.incidents).toHaveLength(0);
+});
+
 test("later recovery is linked only after the affected document is independently verified", async ({ page, baseURL }) => {
   const state = await start(page, baseURL);
   state.failures = 1;

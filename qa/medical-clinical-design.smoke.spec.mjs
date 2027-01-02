@@ -1346,6 +1346,31 @@ async function expectDialogFits(page, dialog) {
 
 test("Squad archive hides a Medical case, rehab and history until restoration without editing clinical data", async ({ page }) => {
   await openMedical(page, { severalPrograms: true });
+  // Reports now reads the authorized active squad from the check-in service.
+  // Supply its two read endpoints and derive membership from the synthetic Squad.
+  const teamId = "00000000-0000-4000-8000-000000000301";
+  const actor = await page.evaluate(() => {
+    const store = window.platformAuthStore;
+    const id = "00000000-0000-4000-8000-000000000302";
+    const staff = { ...store.getCurrentUser(), id };
+    window.platformAuthStore = { ...store, getAccessToken: async () => "qa.checkins" };
+    store.writeUsers([staff, ...store.getUsers().filter(user => user.id !== id)]);
+    store.setCurrentUser(id);
+    window.dispatchEvent(new CustomEvent("platform:open-workspace", { detail: { workspaceId: "medical-team" } }));
+    return { id, role: staff.role, status: staff.status };
+  });
+  expect(actor).toMatchObject({ role: "admin", status: "active" });
+  await page.route("**/api/platform-identity", route => route.fulfill({ json: {
+    ok: true, actor: { ...actor, profile: { primaryTeamId: teamId } },
+    scope: { teams: [{ id: teamId, slug: "north-carolina-courage", status: "active" }] },
+  } }));
+  await page.route("**/api/medical?view=wellness-body-checkins*", async route => {
+    expect(route.request().method()).toBe("GET");
+    expect(new URL(route.request().url()).searchParams.get("teamId")).toBe(teamId);
+    const queue = await page.evaluate(() => JSON.parse(localStorage.getItem("football-player-profiles-v1")).players
+      .map(({ id, name }) => ({ playerId: id, playerName: name, since: "2026-08-10", days: [] })));
+    await route.fulfill({ json: { ok: true, teamId, today: "2026-09-08", from: "2026-08-10", queue } });
+  });
   const read = () => page.evaluate(() => localStorage.getItem("football-medical-team-v1"));
   const clinical = await read();
   const updateSquad = archive => page.evaluate(archive => {
@@ -1375,6 +1400,8 @@ test("Squad archive hides a Medical case, rehab and history until restoration wi
   expect(await read()).toBe(clinical);
   await updateSquad(false);
   await expect(page.locator('.medical-history-entry[data-medical-select-player="qa-design-0"]').first()).toBeVisible();
+  await page.locator('[data-medical-ops-tab="season"]').click();
+  await expect(page.locator('[data-medical-wellness-team="checkins"]')).toContainText("Design Player 1");
   await page.locator('[data-medical-ops-tab="availability"]').click();
   await expect(roster).toBeVisible();
   expect(await read()).toBe(clinical);

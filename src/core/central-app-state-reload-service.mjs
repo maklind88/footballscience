@@ -24,6 +24,7 @@ export function createCentralAppStateReloadService(deps = {}) {
   let refreshFailures = 0;
   let refreshRetryTimer = null;
   let refreshScope = "";
+  let deferredReconnect = false;
   let refreshInFlight = false;
   let lastSessionPlannerReloadKey = "";
   let lastSquadReloadKey = "";
@@ -240,20 +241,30 @@ export function createCentralAppStateReloadService(deps = {}) {
     if (refreshScope !== expectedScope) {
       clearRefreshRetry();
       refreshScope = expectedScope;
+      deferredReconnect = false;
       lastRefreshAt = 0;
       refreshFailures = 0;
     }
+    // Several visible windows can come back online together. Only defer
+    // routine reads when we know this window has no saves or failed reads.
+    const retryAfterHydrate = call("hasPendingCentralStateWrites");
+    if ((reason === "online" || reason === "visibility" || reason === "focus") && documentRef.hasFocus?.() === false &&
+        !refreshFailures && retryAfterHydrate === false) {
+      if (reason === "online") deferredReconnect = true;
+      return;
+    }
+    const reconnect = reason === "online" || deferredReconnect;
     const now = refreshNow();
-    const minInterval = options.force ? 0 : refreshFailures ? retryDelay()
+    const minInterval = options.force || deferredReconnect ? 0 : refreshFailures ? retryDelay()
       : reason === "interval" ? intervalRefreshMinMs : activeRefreshMinMs;
     if (minInterval && now - (refreshFailures ? lastRefreshAttemptAt : lastRefreshAt) < minInterval) return;
     clearRefreshRetry();
     refreshInFlight = true;
     lastRefreshAttemptAt = now;
-    const retryAfterHydrate = call("hasPendingCentralStateWrites");
+    deferredReconnect = false;
     // A false result is a failed/partial read, not proof that pending writes
     // may be replayed. Only a successful read starts the normal throttle.
-    return Promise.resolve().then(() => bridge.hydrate({ background: true, reconnect: reason === "online" })).then((result) => {
+    return Promise.resolve().then(() => bridge.hydrate({ background: true, reconnect })).then((result) => {
       if (getRefreshScope() !== expectedScope) return;
       if (result === false) throw new Error("Central data could not be fully refreshed.");
       lastRefreshAt = refreshNow();

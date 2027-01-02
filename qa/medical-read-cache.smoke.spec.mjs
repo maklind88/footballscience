@@ -5,18 +5,19 @@ const key = "football-medical-team-v1";
 const server = JSON.stringify({ records: [], players: [], rosterVersion: "qa", payload: "x".repeat(2_800_000) });
 
 async function setup(page, prepare) {
-  await installSetPiecesCentralFixture(page);
+  const fixture = await installSetPiecesCentralFixture(page);
   const writes = [];
   await page.route("**/api/app-state**", route => {
     const request = route.request();
     if (request.method() !== "GET") {
+      if (request.postDataJSON().key === "football-dashboard-news-seen-v1") return route.fallback();
       if (request.postData()?.includes(key)) writes.push(request.method());
       return route.fulfill({ json: { ok: true } });
     }
     const requested = new URL(request.url()).searchParams.get("keys")?.split(",") || [key];
     const present = requested.includes(key);
-    return route.fulfill({ json: { ok: true, entries: present ? { [key]: server } : {},
-      metadata: present ? { [key]: { revision: 14 } } : {}, absentKeys: requested.filter(name => name !== key) } });
+    return route.fulfill({ json: fixture.withNews(request, { ok: true, entries: present ? { [key]: server } : {},
+      metadata: present ? { [key]: { revision: 14 } } : {}, absentKeys: requested.filter(name => name !== key) }) });
   });
   await page.addInitScript(({ key, manifestKey, server, prepare }) => {
     if (!localStorage.getItem("qa-read-installed")) {

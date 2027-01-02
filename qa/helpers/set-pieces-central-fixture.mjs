@@ -55,16 +55,23 @@ export async function installSetPiecesCentralFixture(page, { seed, principalScop
   // Give it its own revision, independent of the document under test.
   const newsKey = "football-dashboard-news-seen-v1";
   let news;
+  // A workspace fixture may supply its own GET payload. Include the real
+  // news receipt in subsequent reads even when that fixture replaces the GET.
+  server.withNews = (request, payload) => {
+    const keys = new URL(request.url()).searchParams.get("keys")?.split(",");
+    if (!news || (keys && !keys.includes(newsKey)) || payload.deniedKeys?.includes(newsKey)) return payload;
+    return { ...payload, entries: { ...payload.entries, [newsKey]: news.value },
+      metadata: { ...payload.metadata, [newsKey]: news.metadata },
+      absentKeys: payload.absentKeys?.filter(key => key !== newsKey) };
+  };
   await page.route("**/api/app-state**", async (route) => {
     if (route.request().method() === "GET") {
-      const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",");
-      const includeNews = news && (!keys || keys.includes(newsKey));
       const metadata = { revision: server.revision, organizationId: "set-pieces-org", moduleId: "set-pieces-room" };
-      return route.fulfill({ json: { ok: true,
-        entries: { ...(!server.absent && { [setPiecesKey]: JSON.stringify(server.state) }), ...(includeNews && { [newsKey]: news.value }) },
-        metadata: { ...(!server.absent && { [setPiecesKey]: metadata }), ...(includeNews && { [newsKey]: news.metadata }) },
+      return route.fulfill({ json: server.withNews(route.request(), { ok: true,
+        entries: server.absent ? {} : { [setPiecesKey]: JSON.stringify(server.state) },
+        metadata: server.absent ? {} : { [setPiecesKey]: metadata },
         absentKeys: server.absent ? [setPiecesKey] : [],
-      } });
+      }) });
     }
     const body = route.request().postDataJSON();
     server.writes.push(body);

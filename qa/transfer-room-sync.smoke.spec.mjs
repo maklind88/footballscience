@@ -9,17 +9,18 @@ test.use({ serviceWorkers: "block" });
 for (const different of [false, true]) {
   test(`Transfer Room recovers a stale save with ${different ? "different plans" : "only navigation and server timestamp changes"}`, async ({ page }) => {
     await page.route("**/api/**", route => route.fulfill({ json: { ok: true } }));
-    await installSetPiecesCentralFixture(page);
+    const fixture = await installSetPiecesCentralFixture(page);
     let plan = { settings: { capBuffer: 1 } };
     let revision = 10;
     const writes = [];
     await page.route("**/api/app-state**", async route => {
       const request = route.request();
-      if (request.method() === "GET") return route.fulfill({ json: {
+      if (request.method() === "GET") return route.fulfill({ json: fixture.withNews(request, {
         ok: true, entries: { [key]: JSON.stringify(plan), [sessions]: '{"sessions":{}}' },
         metadata: { [key]: { revision }, [sessions]: { revision: 7, organizationId: "set-pieces-org" } },
-      } });
+      }) });
       const body = request.postDataJSON();
+      if (body.key === "football-dashboard-news-seen-v1") return route.fallback();
       if (body.key !== key) return route.fulfill({ json: { ok: true, value: body.value, metadata: { revision: 1 } } });
       writes.push(body);
       return route.fulfill({ status: 409, json: { ok: false, reason: stale, currentRevision: revision } });

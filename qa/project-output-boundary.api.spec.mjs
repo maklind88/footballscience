@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
@@ -17,7 +17,13 @@ function git(cwd, args, input) {
 }
 
 test("generated reports and nested worktrees cannot silently become tracked files", () => {
-  expect(git(root, ["ls-files", "--", ...folders])).toBe("");
+  // The Actions container runs as a different uid from the checkout owner.
+  // Scope trust to this one command and the runner's own workspace only.
+  const checkout = resolve(root);
+  const runnerCheckout = env.GITHUB_ACTIONS === "true" && env.GITHUB_WORKSPACE &&
+    resolve(env.GITHUB_WORKSPACE) === checkout;
+  const args = runnerCheckout ? ["-c", "safe.directory=" + checkout] : [];
+  expect(git(root, [...args, "ls-files", "--", ...folders])).toBe("");
 });
 
 for (const name of [".gitignore", ".vercelignore"]) {

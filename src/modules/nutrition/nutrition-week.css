@@ -1,0 +1,135 @@
+/* The planner uses the workspace tokens for all three calendar modes and the week editor. */
+#fs-nutrition-suite .plan .nw-range { margin-inline-start: auto; }
+#fs-nutrition-suite .nw-range small { font-weight: 550; font-variant-numeric: tabular-nums; }
+#fs-nutrition-suite .nw-range .week-shared { color: var(--fs-success); }
+#fs-nutrition-suite .plan .month .date.in-week:not([aria-pressed=true]):not(:hover) {
+  background: color-mix(in srgb, var(--ice) 38%, var(--paper));
+}
+#fs-nutrition-suite .nx .editor.nw {
+  display: block; max-width: none; padding: 0; margin: 0; min-width: 0; color: var(--ink);
+}
+#fs-nutrition-suite .nw :is(header,section,div,label,details) { min-width: 0; }
+#fs-nutrition-suite .nw-head { padding: 10px var(--space) 15px; }
+#fs-nutrition-suite .nw-title { margin-top: 10px; }
+#fs-nutrition-suite .nw-period { font-size: 14px; font-variant-numeric: tabular-nums; }
+#fs-nutrition-suite .nw-period button { width: 32px; min-width: 32px; min-height: 32px; }
+#fs-nutrition-suite .nw-count { margin-top: 4px; }
+#fs-nutrition-suite .nx .nw label.nw-venue {
+  display: flex; align-items: center; gap: 9px; color: var(--sub); font-weight: 500;
+}
+#fs-nutrition-suite .nw label.nw-venue input { width: 145px; color: var(--ink); }
+#fs-nutrition-suite .nw-import {
+  background: var(--light); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; margin: 14px 0 0;
+}
+#fs-nutrition-suite .nw-import textarea { tab-size: 8; }
+#fs-nutrition-suite .nw-import .between { margin-top: 8px; }
+#fs-nutrition-suite .nw-issue { font-size: 13px; color: var(--rose); }
+#fs-nutrition-suite .nw-grid {
+  display: grid; grid-template-columns: minmax(125px,.74fr) repeat(3,minmax(0,1fr));
+  gap: 10px 18px; align-items: start;
+}
+#fs-nutrition-suite .nw-labels {
+  background: var(--light); border-top: 1px solid var(--line); padding: 10px var(--space);
+  font-size: 13px; font-weight: 600;
+}
+#fs-nutrition-suite .nw-labels span,
+#fs-nutrition-suite .nw-stamp small,
+#fs-nutrition-suite .nw-state { display: flex; align-items: center; gap: 6px; }
+#fs-nutrition-suite .nw-labels time { font-weight: 550; color: var(--action); font-variant-numeric: tabular-nums; }
+#fs-nutrition-suite .nw-row { position: relative; border-top: 1px solid var(--line); padding: 13px var(--space) 9px; }
+#fs-nutrition-suite .nw-stamp { line-height: 1.4; }
+#fs-nutrition-suite .nw-stamp strong { font-size: 15px; font-weight: 660; }
+#fs-nutrition-suite .nw-stamp small { margin-top: 3px; }
+#fs-nutrition-suite .nw-stamp .flag { margin-left: 6px; font-size: 11px; }
+#fs-nutrition-suite .nw-stamp .dot { height: 7px; width: 7px; }
+#fs-nutrition-suite .nw-grid:not(.nw-added) .nw-cell > label > span { display: none; }
+#fs-nutrition-suite .nw-cell input[data-dish] { font-weight: 500; }
+#fs-nutrition-suite .nw-cell input::placeholder { color: var(--sub); font-weight: 400; }
+#fs-nutrition-suite .nw summary { cursor: pointer; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+#fs-nutrition-suite .nw summary::-webkit-details-marker { display: none; }
+#fs-nutrition-suite .nw summary:focus-visible { outline: 2px solid var(--action); border-radius: 4px; }
+#fs-nutrition-suite .nw-controls summary { padding: 5px 2px; color: var(--sub); justify-content: space-between; }
+#fs-nutrition-suite .nw-controls summary svg { width: 13px; height: 13px; }
+#fs-nutrition-suite .nw summary:hover, #fs-nutrition-suite .nw-controls[open] summary { color: var(--action); }
+#fs-nutrition-suite .nw-info {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(138px,100%),1fr));
+  gap: 10px; background: var(--light); padding: 10px; border-radius: 8px; margin-block: 4px;
+}
+#fs-nutrition-suite .nw-info :is(.nw-description,.nw-reuse) { grid-column: 1 / -1; }
+#fs-nutrition-suite .nw-added { margin-top: 6px; }
+#fs-nutrition-suite .nw-added .nw-cell:first-child { grid-column: 2; }
+#fs-nutrition-suite .nw-more > summary { color: var(--action); font-weight: 550; width: fit-content; min-height: 26px; }
+#fs-nutrition-suite .nw-more[open] > summary svg { transform: rotate(180deg); }
+#fs-nutrition-suite .nw-extra { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 14px; }
+#fs-nutrition-suite .nw-why { margin-block: 10px 14px; }
+#fs-nutrition-suite .nw-why .between { margin-top: 3px; }
+#fs-nutrition-suite .nw-why small { flex: 1 1 240px; }
+#fs-nutrition-suite .nw-travel { margin: 4px 0; }
+#fs-nutrition-suite .nw-actions { padding: 6px calc(var(--space) - 5px); border-top: 1px solid var(--line); }
+#fs-nutrition-suite .nw-actions:not(:has(button:not([hidden]))) { display: none; }
+#fs-nutrition-suite .nw-footer {
+  position: sticky; bottom: 0; z-index: 2; background: var(--light); border-top: 1px solid var(--line);
+  padding: 12px var(--space);
+}
+#fs-nutrition-suite .nw-footer .error:not(:empty) { margin-bottom: 9px; }
+#fs-nutrition-suite .nw-footer .nw-state { max-width: 60%; }
+#fs-nutrition-suite .nw-review { padding: var(--space); }
+#fs-nutrition-suite .nx .nw-review :is(.xform,.nw-order-alert) { max-width: 930px; margin-inline: auto; }
+#fs-nutrition-suite .nw-review .nw-total { font-size: 14px; font-weight: 600; }
+#fs-nutrition-suite .nw-order-alert { color: var(--amber); margin-bottom: 9px; }
+#fs-nutrition-suite .nw-review .publish-choice { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+#fs-nutrition-suite .nw-review .publish-choice > :not(.share-change) { grid-column: 1 / -1; }
+#fs-nutrition-suite .nw-review .share-change { margin: 2px 0 8px; padding-inline: 5px; }
+#fs-nutrition-suite .nw-review .share-note { grid-column: 1 / -1; background: var(--light); border-radius: 7px; padding: 8px 10px; }
+#fs-nutrition-suite .nw-review .publish-choice:not(:has(:checked)) .share-change { color: var(--sub); }
+#fs-nutrition-suite .nw-review .editor .bar {
+  position: sticky; z-index: 1; bottom: 0; background: var(--paper); padding-bottom: 9px;
+}
+@container (width > 860px) {
+  #fs-nutrition-suite .nw .nw-row { padding-block: 13px; }
+  #fs-nutrition-suite .nw .nw-grid { align-items: start; }
+  #fs-nutrition-suite .nw .nw-row .nw-grid { padding-right: 92px; }
+  #fs-nutrition-suite .nw .nw-labels { padding-right: calc(92px + var(--space)); }
+  #fs-nutrition-suite .nw-more > summary { position: absolute; right: var(--space); top: 13px; min-height: 38px; }
+  #fs-nutrition-suite .nw-more[open] { margin-top: 10px; }
+  #fs-nutrition-suite .nw-standard { position: relative; }
+  #fs-nutrition-suite .nw-standard:not(:has([open])) input[data-dish] { padding-right: 38px; }
+  #fs-nutrition-suite .nw-standard .nw-controls:not([open]) summary {
+    width: 36px; height: 36px; position: absolute; right: 1px; top: 1px; justify-content: center;
+  }
+  #fs-nutrition-suite .nw-standard .nw-controls:not([open]) summary span { display: none; }
+  #fs-nutrition-suite .nw .nw-cell input[data-dish] { min-height: 38px; }
+}
+@container (width <= 860px) {
+  #fs-nutrition-suite .nw-grid { gap: 10px; grid-template-columns: minmax(105px,.7fr) repeat(3,minmax(0,1fr)); }
+  #fs-nutrition-suite .nw-labels span { flex-wrap: wrap; }
+  #fs-nutrition-suite .nw-labels svg { display: none; }
+}
+@container (width <= 660px) {
+  #fs-nutrition-suite .nw-title > div { width: 100%; }
+  #fs-nutrition-suite .nw-grid, #fs-nutrition-suite .nw-review .publish-choice { grid-template-columns: 1fr; gap: 4px; }
+  #fs-nutrition-suite .nw .nw-labels { display: none; }
+  #fs-nutrition-suite .nw .nw-grid .nw-cell > label > span { display: block; }
+  #fs-nutrition-suite .nw .nw-cell > label { display: grid; grid-template-columns: 26% 1fr; align-items: center; }
+  #fs-nutrition-suite .nw .nw-controls { margin-left: calc(26% + 6px); }
+  #fs-nutrition-suite .nw .nw-info { grid-template-columns: 1fr; }
+  #fs-nutrition-suite .nw-added .nw-cell:first-child { grid-column: 1; }
+  #fs-nutrition-suite .nw-stamp { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin-bottom: 7px; }
+  #fs-nutrition-suite .nw-stamp small { margin-top: 0; }
+  #fs-nutrition-suite .nw-extra { grid-template-columns: 1fr; gap: 4px; }
+  #fs-nutrition-suite .nw-footer .nw-state { max-width: 100%; }
+  #fs-nutrition-suite .nw-footer .pack { width: 100%; }
+  #fs-nutrition-suite .nw-footer button { flex: 1; }
+  #fs-nutrition-suite .nw .nw-period { gap: 4px; font-size: 13px; }
+  #fs-nutrition-suite .nw-review .bar button { flex: 1; }
+  #fs-nutrition-suite .nw .nw-row summary { min-height: 32px; }
+}
+@container (width <= 620px) {
+  #fs-nutrition-suite .plan .headbar .nw-range { grid-column: 1 / -1; margin: 0; justify-content: space-between; }
+  #fs-nutrition-suite .plan .headbar .nw-range:empty { display: none; }
+}
+@media (pointer: coarse) {
+  #fs-nutrition-suite .nw .nw-row summary { min-height: 44px; }
+  #fs-nutrition-suite .nw .nw-row input { font-size: 16px; }
+}

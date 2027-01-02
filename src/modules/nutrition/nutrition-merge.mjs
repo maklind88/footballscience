@@ -2,7 +2,7 @@ import { copy, equal } from "./nutrition-state.mjs";
 
 // Only unsent edits are eligible for one retry. Never replay a publish, delete,
 // order, message or read receipt. A conflicting edit always needs review.
-const drafts = new Set(["saveMeal", "savePersonal", "saveDayMeals", "saveNote", "saveProfile", "build", "applyDates",
+const drafts = new Set(["saveMeal", "savePersonal", "saveDayMeals", "saveWeekMeals", "saveNote", "saveProfile", "build", "applyDates",
   "reuseWeek", "saveFood", "eduSave", "applyFood", "storeWeek"]);
 const activity = ["ack", "pending", "reply", "chat"];
 

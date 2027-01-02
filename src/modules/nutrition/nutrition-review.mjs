@@ -32,7 +32,7 @@ export function editDay({ day, date, data, schedule }) {
   const optional = `<details class="day-extras"${travel || labels.some((_, k) => k >= names.length && day.m[k]) ? " open" : ""}>
     <summary>Extra meals &amp; travel snacks</summary>${extras}</details>`;
   const venue = `<div class="location-tools">
-    ${input("Location for new meals", "defaultVenue", venues.length === 1 ? venues[0] : "", 100)}
+    ${input("Location for new meals", "defaultVenue", venues.length === 1 ? venues[0] : travel ? "" : "Club", 100)}
     <details><summary>Apply location to selected meals</summary><div class="pack">
       ${labels.map((name, k) => checkbox(name, "applyVenue" + k, k < (travel ? 4 : 3))).join("")}</div>
       <button type="button" data-apply-location>Apply location</button>
@@ -94,8 +94,8 @@ function updates(before, after) {
   }
   if (!before || !equal(before.a, after.a) || before.c !== after.c || level(before) !== level(after)) {
     const tags = [after.c, level(after)].filter((v, i, list) => v >= 0 && list.indexOf(v) === i).map(levelTitle);
-    if (tags.length || after.a[0] || before?.a?.[0]) changes.push(`<div class="share-change"><b>Why today?</b>
-      ${tags.join(" · ")}<div>${clean(after.a[0] || "No message")}</div><small>${clean(after.a[1])}</small></div>`);
+    if (tags.length || after.a[0] || before?.a?.[0]) changes.push(`<div class="share-change share-note"><b>Why today?</b>
+      ${tags.join(" · ")}<div>${clean(after.a[0] || (before?.a?.[0] ? "Message removed" : ""))}</div><small>${clean(after.a[1])}</small></div>`);
   }
   return changes.join("");
 }
@@ -117,8 +117,8 @@ export function shareWeek(ctx, dates) {
     }
     const draft = publicDay(data, iso, schedule);
     const timing = scheduleChanged(data, iso, schedule);
-    return `<div class="publish-choice">
-      ${checkbox(showDate(iso) + (before ? " · Update" : " · New menu"), "publish" + iso, !timing)}
+    return `<div class="publish-choice" data-meals="${Object.keys(draft.m).length}">
+      ${checkbox(showDate(iso) + (before ? " · Update" : " · New menu"), "publish" + iso, !timing && (temp.selection?.["publish" + iso] ?? true))}
       ${timing ? scheduleWarning({ data, date: iso, schedule }, false) + hint("Check the schedule before selecting this day.") : ""}
       ${updates(before, draft)}${planImpact(data, iso, draft)}
     </div>`;
@@ -127,10 +127,17 @@ export function shareWeek(ctx, dates) {
   const pending = removed.length ? notice("Still visible to players. Open each day to unpublish." +
     removed.map(iso => button(shortDate(iso), "orderDay", iso, "ghost")).join(""), "warn") : "";
   const focus = focusInfo(data, date);
-  const topic = focus.edited ? `<div class="publish-choice">${checkbox("Weekly focus", "shareFocus", !single)}
+  const topic = focus.edited ? `<div class="publish-choice">${checkbox("Weekly focus", "shareFocus", temp.selection?.shareFocus ?? !single)}
     <div class="share-change">${clean(focus.draft?.[0] || "Remove weekly focus")}
     ${focus.draft?.[1] ? hint(clean(focus.draft[1])) : ""}</div></div>` : "";
   const toggle = single ? "" : button(temp.all ? "Changes only" : "Show full week", "weekShare", temp.all ? "" : "all", "ghost");
+  if (ctx.view === "weekCheck") {
+    return form("Review week", weekName(date),
+      '<strong role="status" class="nw-total"></strong>' +
+      hint("Only checked changes reach the player app. Other changes stay in drafts. No catering orders will be sent.") +
+      pending + (choices.join("") + topic || hint("No new menus to share this week.")),
+      dates.length || focus.edited ? "Share with team" : "", "publishWeek", "", "weekBack");
+  }
   return form(single ? "Review day" : "Review week", single ? showDate(date) : weekName(date),
     hint("Only checked changes reach the team. Catering and personal meals stay unchanged.") + toggle + pending +
       (choices.join("") + topic || hint("No new menus to share this week.")),

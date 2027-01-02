@@ -162,7 +162,7 @@ export function createEditor({ query, on, ui, render, blocked }) {
   return {
     localControl, confirmLeave, hasEdits: () => dirty,
     reset() {
-      dirty = false;
+      dirty = !!ui.temp?.weekDirty;
       roster.restore();
     },
   };

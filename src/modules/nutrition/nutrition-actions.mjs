@@ -9,6 +9,7 @@ import {
 } from "./nutrition-state.mjs";
 import { shareable } from "./nutrition-calendar.mjs";
 import { templates } from "./nutrition-library.mjs";
+import { applyWeek } from "./nutrition-week-model.mjs";
 
 export class NutritionInputError extends Error {}
 function check(value, warning) {
@@ -201,6 +202,18 @@ export function prepareChange(ctx, op, fields) {
     return { op, next, ui: { message: create ? "Plan archived for this player" : "Plan hidden from the player’s archive" } };
   }
   const next = copy(ctx.data);
+  if (op === "saveWeekMeals" && ctx.view === "planWeek") {
+    const { edits, flagged } = applyWeek(ctx, fields, next);
+    check(edits, "Add a meal or change a saved menu before saving.");
+    return { op, next, ui: { view: "planWeek", temp: { venue: fields.weekVenue }, message: flagged ?
+      "Draft saved · Review changed orders with the caterer" : "Week saved as a draft · Players see no changes yet" } };
+  }
+  if (op === "publishWeek" && ctx.view === "weekCheck") {
+    const { flagged } = applyWeek(ctx, ctx.temp.weekFields, next);
+    const ui = submitBatch({ ...ctx, data: next }, "shareSelected", fields, next);
+    if (flagged) ui.message += " · Review changed orders with the caterer";
+    return { op, next, ui };
+  }
   const action = op === "shareSelected" ? submitBatch :
     ctx.tab === "calendar" ? saveDay : ctx.tab === "plans" ? savePlan : saveLibrary;
   const ui = saveBulk(ctx, op, fields, next) || saveCatering(ctx, op, fields, next)

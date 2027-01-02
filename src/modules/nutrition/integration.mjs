@@ -64,6 +64,10 @@ export function nutritionSchedule({ schedule, periodization } = {}) {
     if (main?.type === "training" && source?.sessionType === "Activation") label = "Activation";
     if (game) label = away ? "Away game" : "Match day";
     if (double) label = "Two sessions";
+    const travel = events.some(event => event.type === "travel") || /travel/i.test(title || "");
+    if (!game && travel && !/travel/i.test(label) && main?.type !== "off") {
+      label = label ? label + " + Travel" : "Travel Day";
+    }
     const times = double ? training.map(event => time(event.time)).filter(Boolean).sort().join(" / ")
       : game && !match(iso) ? "" : time(main?.time);
     const c = double ? 2 : loadColors.get(source?.physicalLoad) ?? (main?.type === "recovery" ? 0 : -1);

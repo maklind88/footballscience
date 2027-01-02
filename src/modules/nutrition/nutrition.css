@@ -6,6 +6,7 @@
 @import "./nutrition-bulk.css";
 @import "./nutrition-overview.css";
 @import "./nutrition-inbox.css";
+@import "./nutrition-week.css";
 
 .platform-content > .platform-nutrition-view {
   padding: var(--platform-page-pad-y) var(--platform-page-pad-x);

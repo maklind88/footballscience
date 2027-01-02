@@ -7,6 +7,8 @@ import { area, button, checkbox, clean, context, form, hint, icon, input, pen, p
 import { defaultMeal, mealPrefill } from "./nutrition-bulk-model.mjs";
 import { mealArt } from "./nutrition-meal-art.mjs";
 import { suggestedText } from "./nutrition-library.mjs";
+import { suggestedService } from "./nutrition-week-model.mjs";
+import { plannerAction } from "./nutrition-overview.mjs";
 export { bindPlannerControls } from "./nutrition-calendar-controls.mjs";
 
 const travelling = day => day.away || day.extra === 7 || /travel/i.test(day.activity);
@@ -79,7 +81,8 @@ function calendarCell(ctx, iso, first, dinner) {
   if (format === "month") {
     const number = `<span class="kin">${colorMark(day)}<b>${dateNumber(iso)}</b></span>`;
     const pos = first ? ` style="grid-column:${indexInWeek(iso) + 1}"` : "";
-    return button(monthCell({ day, dish, state, number, draft }), "date", iso, classes, attrs + pos);
+    const highlighted = weekDays(date).includes(iso) ? " in-week" : "";
+    return button(monthCell({ day, dish, state, number, draft }), "date", iso, classes + highlighted, attrs + pos);
   }
   const number = `<span class="kin"><b><span>${weekday(iso)}</span> ${dateNumber(iso)}</b></span>`;
   const title = marker(day) || (iso === today ? "Today" : day.activity?.split(" · ")[0]);
@@ -128,6 +131,7 @@ function calendarGrid(ctx) {
         ${button("Today", "date", today)}
         ${button(icon("right"), "period", 1, "arrow", 'aria-label="Next period"')}
       </div>
+      ${!ctx.view ? `<div class="pack nw-range">${month ? `<small>${weekName(date)}</small>` : ""}${plannerAction(ctx, true)}</div>` : ""}
     </div>
     <div class="calendar${dinner ? " with-dinner" : ""}">
       ${week ? weekColumns(dinner) : month ? monthHeading : ""}
@@ -162,7 +166,7 @@ function calendarDay({ date, day, data, published, edited, alerts, schedule, for
     : "Players still see the previous menu.") : "";
   const impact = edited ? planImpact(data, date, publicDay(data, date, schedule)) : "";
   const actions = `<div class="day-actions">
-    ${button(empty ? "Plan day" : pen + " Edit day", "editDay", "", empty ? "primary" : "inline")}
+    ${button(empty ? "Plan day" : pen + " Edit day", "editDay", "", "inline")}
     ${!empty || edited ? button(icon("eye") + "Preview", "teamPreview", "", "inline") : ""}
     ${format === "day" ? button(icon("orders") + "Catering", "catering", "all", "inline") : ""}
     ${edited ? button(empty ? "Unpublish day" : "Share day", "share", "", empty ? "danger" : "primary") : ""}
@@ -211,7 +215,7 @@ function preview({ date, data, schedule, edited, temp }) {
 function editMeal({ date, data, day, temp }) {
   const k = temp.slot;
   const old = day.m[k];
-  const value = old || mealPrefill(data, k);
+  const value = old || [...suggestedService(data, day, k), ...mealPrefill(data, k).slice(2)];
   const options = labels.flatMap((title, i) => day.m[i] ? [] : [[i, title]]);
   const fields = (old ? "" : select("Meal", "kind", options, k)) +
     input("Meal title", "title", value[2], 100) + area("What’s served · optional", "details", value[3], 400, 2) + descriptionReview(value) +

@@ -14,6 +14,9 @@ import { bulkAction, renderBulk } from "./nutrition-bulk.mjs";
 import { cateringAction, renderCatering } from "./nutrition-catering.mjs";
 import { overviewAction } from "./nutrition-overview.mjs";
 import { personalAction } from "./nutrition-personal.mjs";
+import { reviewPage, weekPage } from "./nutrition-week.mjs";
+import { bindWeekControls } from "./nutrition-week-controls.mjs";
+import { applyWeek } from "./nutrition-week-model.mjs";
 
 const pages = { calendar: calendarPage, plans: plansPage };
 
@@ -142,6 +145,7 @@ export function mountNutritionWorkspace(root, props) {
     const ctx = getContext(ui);
     if (inInbox(ui)) ctx.inboxRows = inboxPlayers(ctx);
     const body = isConversation(ctx) ? inboxPage(ctx) : ctx.view === "checks" ? "" :
+      ctx.view === "planWeek" ? weekPage(ctx) : ctx.view === "weekCheck" ? reviewPage(ctx) :
       ctx.view === "catering" ? renderCatering(ctx) : renderBulk(ctx) || pages[ctx.tab](ctx);
     root.innerHTML = workspaceShell(ctx, body);
     const list = query(".squadlist");
@@ -153,6 +157,7 @@ export function mountNutritionWorkspace(root, props) {
       }
     }
     editor.reset();
+    bindWeekControls(ctx, query);
     replies.restore();
     afterRender?.();
     clearTimeout(feedbackTimer);
@@ -212,10 +217,16 @@ export function mountNutritionWorkspace(root, props) {
     if (["toggleRoster", "planMeals", "mealPreview"].includes(action)) return;
     const values = fields(query("form"));
     if (editor.localControl(action, key, values)) return;
-    if (!submit && !isConversation(ui) && !["close", "removeMeal", "remove"].includes(action) && !editor.confirmLeave()) return;
+    if (!submit && !isConversation(ui) && !["close", "removeMeal", "remove", "weekBack"].includes(action) && !editor.confirmLeave()) return;
     if (action === "reload") return io.exchange();
     const ctx = getContext(ui);
     try {
+      if (action === "checkWeek" && ctx.view === "planWeek") {
+        const { edits } = applyWeek(ctx, values, structuredClone(ctx.data));
+        render({ view: "weekCheck", temp: { weekFields: values, weekDirty: !!edits, selection: ctx.temp.selection } });
+        query(".nbar")?.scrollIntoView({ block: "nearest" });
+        return;
+      }
       const result = navigation(ctx, action, key, values);
       if (result?.write || (submit && !result)) {
         const change = prepareChange({ ...ctx, temp: result?.temp || ctx.temp }, result?.write || action, values);
@@ -238,7 +249,7 @@ export function mountNutritionWorkspace(root, props) {
         query('[name="title"]')?.focus({ preventScroll: true });
       }
       if (action === "editDay") query('.day-entry input[type=text]')?.focus({ preventScroll: true });
-      if (["checks", "inbox", "catering", "importMenu", "copyMenu", "focus", "clubTemplates", "tab"].includes(action)) {
+      if (["checks", "inbox", "catering", "importMenu", "copyMenu", "focus", "clubTemplates", "tab", "planWeek", "weekStep", "weekBack", "weekExit"].includes(action)) {
         query(".nbar")?.scrollIntoView({ block: "nearest" });
       }
       const width = root.clientWidth;
@@ -291,6 +302,12 @@ function plansAction(ctx, action, key) {
 }
 
 function navigation(ctx, action, key, values) {
+  if (ctx.tab === "calendar") {
+    if (action === "planWeek") return { view: "planWeek" };
+    if (action === "weekStep") return { view: "planWeek", date: addDays(ctx.date, Number(key) * 7) };
+    if (action === "weekExit") return {};
+    if (action === "weekBack") return { view: "planWeek", temp: ctx.temp };
+  }
   const result = inboxAction(ctx, action, key) || overviewAction(ctx, action, key) || bulkAction(ctx, action, key, values) || cateringAction(ctx, action, key, values)
     || (ctx.tab === "plans" && personalAction(ctx, action, key, values));
   if (result) return result;

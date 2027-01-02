@@ -43,7 +43,7 @@ function importPage({ data, temp }) {
   const columns = select("If your sheet has no headings", "menuColumns",
     [["auto", "Suggest lunch or a full day"], ["full", "Date + Breakfast, Lunch, Snack, Dinner"],
       ...labels.map((name, i) => [String(i), "Date + " + name])], fields.menuColumns || "auto");
-  const fallback = input("Location for meals without a default", "menuPlace", fields.menuPlace, 100);
+  const fallback = input("Location for meals without a default", "menuPlace", fields.menuPlace ?? "Club", 100);
   const options = `<details${fields.lunchPlace || fields.lunchTime ? " open" : ""}>
     <summary>Lunch time and location</summary><div class="nb-pair">
       ${input("Lunch time", "lunchTime", fields.lunchTime ?? lunch?.[0] ?? times[1], 5, "time")}
@@ -52,9 +52,10 @@ function importPage({ data, temp }) {
   const optional = breakfast ?
     checkbox("Add standard breakfast where missing · " + clean(breakfast[2]), "addBreakfast", fields.addBreakfast) :
     hint("Save a standard breakfast under Meal defaults to include it automatically.");
-  return form("Import menu", "Paste a week or month from Excel or a catering sheet.",
-    placeholder + area("Paste menu", "menuTable", fields.menuTable, 50000, 4) + columns +
-    hint("Blank cells keep existing meals. Meal defaults supply serving times and locations.") + fallback + options + optional,
+  return form("Import menu", "Paste from Excel · one row per date for a week or month.",
+    placeholder + area("Paste menu", "menuTable", fields.menuTable, 50000, 4) +
+    `<details${fields.menuColumns && fields.menuColumns !== "auto" ? " open" : ""}><summary>Sheet without headings</summary>${columns}</details>` +
+    hint("Blank cells keep existing meals. Check pickup locations on travel days.") + fallback + options + optional,
     "Preview import", "previewMenu", button("Meal defaults", "defaults", "", "ghost"));
 }
 

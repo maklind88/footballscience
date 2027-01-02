@@ -2,8 +2,15 @@ import { button, clean, icon } from "./nutrition-renderer.mjs";
 import { weekDays, weekName, shortDate } from "./nutrition-dates.mjs";
 import { changed, record, labels, scheduleChanged, hasMeals } from "./nutrition-state.mjs";
 import { focusInfo } from "./nutrition-review.mjs";
+import { scheduled } from "./nutrition-week-model.mjs";
 
-export function plannerAction(ctx) {
+export function weekButton({ date, data }) {
+  const edit = weekDays(date).some(iso => hasMeals(data.d[iso]));
+  return button(icon(edit ? "calendar" : "add") + (edit ? "Edit week" : "Plan week"), "planWeek", "", "inline primary",
+    `aria-description="${weekName(date)}" title="${weekName(date)}"`);
+}
+
+export function plannerAction(ctx, updatesOnly = false) {
   const { date, data, schedule } = ctx;
   const days = weekDays(date);
   const needsCheck = days.find(iso => scheduleChanged(data, iso, schedule));
@@ -11,12 +18,11 @@ export function plannerAction(ctx) {
   const publishing = pending.some(iso => hasMeals(data.d[iso])) || focusInfo(data, date).edited;
   const planned = days.filter(iso => hasMeals(data.d[iso]));
   if (needsCheck) return button(icon("reload") + "Review changes", "checks", "", "inline primary");
-  if (publishing) return button(icon("share") + "Share changes", "weekShare", "", "inline primary");
+  if (publishing) return button(icon("share") + "Share changes", "weekShare", "", "inline");
   if (pending.length) return button("Review removals", "weekShare", "", "inline");
-  const unplanned = days.filter(iso => !hasMeals(data.d[iso]) && schedule(iso)?.activity && schedule(iso)?.extra !== 8);
+  const unplanned = days.filter(iso => !hasMeals(data.d[iso]) && scheduled(schedule(iso) || {}));
   if (!planned.length || unplanned.length) {
-    const first = unplanned.includes(date) ? date : unplanned[0] || date;
-    return button(icon("add") + (planned.length ? "Continue planning" : "Plan week"), "editDay", first, "inline primary");
+    return updatesOnly ? "" : weekButton(ctx);
   }
   return button(icon("done") + "Week shared", "weekShare", "all", "inline week-shared");
 }
@@ -51,7 +57,8 @@ function ribbon(ctx, rows) {
     `<span class="n-symbol">${icon(symbol)}</span><b>${count}</b><small>${name}</small>${icon("right")}`,
     act, key, "n-metric" + (count ? "" : " is-clear"), `aria-label="${name} · ${count}"`);
   const pending = days.filter(iso => changed(ctx.data, iso, ctx.schedule)).length;
-  const missing = days.filter(iso => !hasMeals(ctx.data.d[iso]) && ctx.schedule(iso)?.activity && ctx.schedule(iso)?.extra !== 8);
+  if (!published && !pending && !rows.length && !focusInfo(ctx.data, ctx.date).edited) return "";
+  const missing = days.filter(iso => !hasMeals(ctx.data.d[iso]) && scheduled(ctx.schedule(iso) || {}));
   const summary = pending ? `<span class="n-pending">${pending} ${pending === 1 ? "day" : "days"} with unshared changes</span>` :
     focusInfo(ctx.data, ctx.date).edited ? "Weekly focus · Draft" :
     missing.length ? missing.length + (missing.length === 1 ? " scheduled day without meals" : " scheduled days without meals") :

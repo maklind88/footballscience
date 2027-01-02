@@ -1,4 +1,4 @@
-import { overview, plannerAction } from "./nutrition-overview.mjs";
+import { overview, weekButton } from "./nutrition-overview.mjs";
 import { inboxPlayers, inboxSummary, inInbox } from "./nutrition-inbox-model.mjs";
 import { education, labels, levelTitle, sections } from "./nutrition-state.mjs";
 import { showDate, weekDays, weekday, dateNumber } from "./nutrition-dates.mjs";
@@ -56,7 +56,7 @@ export function form(heading, sub, body, ok = "", action = "", extra = "", back 
     <h3>${heading}</h3><small>${sub}</small>
     <form class="editor" data-submit="${action}" autocomplete="off">${body}
       <div role="alert" class="error"></div>
-      <div class="bar">${extra}${button("Cancel", back, "", "cancel")}
+      <div class="bar">${extra}${button(back === "weekBack" ? "Edit week" : "Cancel", back, "", "cancel")}
         ${ok ? `<button type="submit" class="primary" ${disabled ? "disabled" : ""}>${ok}</button>` : ""}
       </div>
     </form>
@@ -127,10 +127,9 @@ export function workspaceShell(ctx, body) {
     const name = short ? `<span class="full-tab">${label}</span><span class="short-tab">${short}</span>` : label;
     return button(name, "tab", key, "", pressed(key === tab && !inbox) + ` aria-label="${label}"`);
   }).join("");
-  const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "focus", "catering"].includes(view);
+  const isCalendar = tab === "calendar" && !["inbox", "checks", "teamPreview", "importMenu", "copyMenu", "clubTemplates", "focus", "catering", "planWeek", "weekCheck"].includes(view);
   const actions = tab === "calendar" && !view ?
-    button(icon("upload") + "Import menu", "importMenu", "", "inline") + plannerAction(ctx)
-    : "";
+    button(icon("upload") + "Import menu", "importMenu", "", "inline") + weekButton(ctx) : "";
   const tools = actions ? `<div class="pack n-tools">${actions}</div>` : "";
   return `<section id="fs-nutrition-suite" lang="en" aria-label="Nutrition"${isCalendar ? ' class="n-planner"' : ""}>
     <div class="nbar">

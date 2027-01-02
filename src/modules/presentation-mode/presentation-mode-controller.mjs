@@ -7,6 +7,7 @@ import {
   noop, defaultReadJson, defaultWriteJson, defaultFormatDateLabel,
 } from "./presentation-deck-defaults.mjs";
 import { createPresentationLeaderboardRefresh } from "./presentation-leaderboard-refresh.mjs";
+import { createWeekFeed } from "./presentation-week-feed.mjs";
 import { createPresentationDeckHistory } from "./presentation-deck-history.mjs";
 import { createPresentationSlideModel } from "./presentation-slide-model.mjs";
 import { createPresentationStageRendering } from "./presentation-stage-rendering.mjs";
@@ -129,6 +130,7 @@ export function createPresentationModeController(dependencies = {}) {
   };
 
   editor.leaderboard = createPresentationLeaderboardRefresh(editor);
+  editor.weekSchedule = createWeekFeed(editor);
   editor.decks = createPresentationDeckHistory(editor);
   editor.model = createPresentationSlideModel(editor);
   editor.stage = createPresentationStageRendering(editor);

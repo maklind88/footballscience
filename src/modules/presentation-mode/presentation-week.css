@@ -1,0 +1,127 @@
+.presentation-week-actions .presentation-slide-copy-fields {
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: end;
+}
+.presentation-week-actions .presentation-slide-copy-fields label { margin: 0; }
+.presentation-week-actions .presentation-slide-copy-fields input { display: block; margin-top: 6px; }
+.presentation-week-actions .presentation-slide-copy-fields button { padding: 0 12px; }
+.presentation-week-actions [data-unlink-week] {
+  min-height: 28px; padding: 0; margin-top: 9px; border: 0;
+  background: transparent; color: #b7c9cf; font-size: 12px;
+}
+
+.presentation-slide .presentation-week {
+  position: absolute;
+  inset: 0;
+  color: var(--presentation-slide-text);
+  --week-tone: color-mix(in srgb, var(--presentation-accent) 55%, currentColor);
+  --week-time: color-mix(in srgb, #4883d4 47%, currentColor);
+  --week-band: color-mix(in srgb, var(--presentation-accent) 12%, var(--presentation-slide-bg));
+  text-align: left;
+  letter-spacing: normal;
+  pointer-events: none;
+}
+.presentation-week .presentation-week-heading {
+  position: absolute;
+  inset: 2cqw 11cqw auto 4cqw;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline;
+  gap: .55cqw 1cqw;
+}
+.presentation-week .presentation-week-heading p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--week-tone);
+  font-size: 1.45cqw;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.presentation-week-heading p span { margin-inline: .7cqw; }
+.presentation-week .presentation-week-heading h1 {
+  margin: 0;
+  color: inherit;
+  font-size: 4cqw;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -.038em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.presentation-week .presentation-week-heading small {
+  font-size: 1.48cqw;
+  color: var(--presentation-panel-muted-strong);
+  font-weight: 600;
+}
+.presentation-week-columns {
+  position: absolute;
+  inset: 10.35cqw 4cqw 4.55cqw;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.55cqw;
+}
+.presentation-week-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: calc(var(--week-row) * .45);
+}
+.presentation-week .presentation-week-day h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  height: calc(var(--week-row) * 1.4);
+  padding: 0 1cqw;
+  font-size: min(2.12cqw, var(--week-row));
+  font-weight: 725;
+  letter-spacing: -.02em;
+  line-height: 1;
+  background: var(--week-band);
+  color: var(--week-tone);
+  border-radius: .36cqw;
+}
+.presentation-week-day h2 time { font-size: .84em; font-weight: 650; letter-spacing: 0; }
+.presentation-week .presentation-week-day ol,
+.presentation-week .presentation-week-day p {
+  margin: 0;
+  padding: calc(var(--week-row) * .15) 1cqw 0;
+  list-style: none;
+}
+.presentation-week .presentation-week-day li,
+.presentation-week .presentation-week-day p {
+  display: grid;
+  grid-template-columns: 7.1em minmax(0,1fr);
+  align-items: center;
+  margin: 0;
+  font-size: min(1.9cqw, var(--week-row) * .8);
+  font-weight: 550;
+  line-height: var(--week-row);
+  letter-spacing: -.012em;
+  color: inherit;
+}
+.presentation-week .presentation-week-day p,
+.presentation-week .presentation-week-day li.week-overflow {
+  display: block;
+  color: var(--presentation-panel-muted-strong);
+}
+.presentation-week-day li time {
+  color: var(--week-time);
+  font-weight: 650;
+  font-size: .945em;
+  letter-spacing: -.012em;
+  font-variant-numeric: tabular-nums;
+}
+.presentation-week-day li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.presentation-week .presentation-week-status {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--presentation-panel-muted-strong);
+  font-size: 2.15cqw;
+  margin: 0;
+}
+.presentation-week-warning { position: absolute; left: 4cqw; bottom: 1.45cqw; font-size: 1.15cqw; }

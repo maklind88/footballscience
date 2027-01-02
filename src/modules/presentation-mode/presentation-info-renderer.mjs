@@ -1,5 +1,6 @@
 import { playerPortraitUrl } from "../../core/player-portrait.mjs";
 import { renderBuildUp } from "./presentation-build-up.mjs";
+import { weekContent } from "./presentation-week-renderer.mjs";
 import { renderTextRuns } from "./presentation-text-runs.mjs";
 import { usesInlineText } from "./presentation-motion-text.mjs";
 import { normalizeBirthdayAge } from "./presentation-birthday-slide.mjs";
@@ -173,6 +174,8 @@ export function createPresentationInfoRenderer({
 
   function renderInfoSlide(model = {}, slide = {}) {
     const infoSlide = slide.infoSlide || {};
+    const week = weekContent(model, slide);
+    if (week) return renderSlideFrame(model, slide, `<section class="presentation-week" aria-label="Weekly schedule">${week}</section>`);
     if (infoSlide.layout === "lineups") return renderSlideFrame(model, { ...slide, type: "lineups" });
     if (infoSlide.layout === "build-up") return renderSlideFrame(model, { ...slide, type: "build-up" },
       renderBuildUp({ step: model.buildStep, data: infoSlide.buildUp, presenting: model.presenting, title: infoSlide.title }));

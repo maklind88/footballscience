@@ -214,5 +214,9 @@ export function createPresentationSession({ win, documentRef, getScope, read, re
     });
   }
 
-  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary, syncTiming: () => sync(true), readyAt: transitions.readyAt };
+  function refreshWeek() {
+    display?.refreshWeek(root, model, settings, findSlide(1));
+  }
+
+  return { reset, beforeRender, mount, syncOrder, click, begin, advance, boundary, refreshWeek, syncTiming: () => sync(true), readyAt: transitions.readyAt };
 }

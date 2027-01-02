@@ -1,0 +1,196 @@
+import { test, expect } from "@playwright/test";
+
+const first = "2027-01-04";
+const date = "2027-01-03";
+const stage = page => page.locator(".presentation-stage .presentation-week");
+const menu = page => page.locator("[data-presentation-slide-actions-menu] > summary").click();
+const event = (title, start = "08:30", end = "09:00") => ({ title, start, end, audience: "STAFF" });
+const day = (page, n) => stage(page).locator(".presentation-week-day").nth(n);
+
+async function openWeek(page, { linked = true, viewer = false, type = "technical" } = {}) {
+  const agenda = { calls: [], entries: {
+    [first]: [event("Room A & B <briefing>")],
+    "2027-01-06": [event("Day off", null, null)],
+  }, status: {} };
+  const access = { mode: viewer ? "viewer" : "owner", userId: "coach", version: "ver-1" };
+  const deck = { access, overviewHidden: true, slideOrder: ["cover", "blank"],
+    infoSlides: [{ id: "blank", layout: "blank", canvasOnly: true, title: "Blank" }],
+    textOverrides: { blank: { "slide.name": "First week", ...(linked && { "slide.weekStart": first }) } },
+    slideStyles: { blank: { theme: "custom", glowColor: "#F2F6FA", textColor: "#10283F",
+        accentColor: "#098673", backgroundColor: "#F2F6FA" } },
+  };
+  await page.route("**/weekly-meeting", route => route.fulfill({
+    contentType: "text/html",
+    body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/presentation-mode.css"><body></body>',
+  }));
+  await page.route("**/api/app-state?*", route => route.fulfill({ json: {
+    ok: true, revision: 4, ...access, ...(viewer && { deck, readOnly: true }),
+  } }));
+  await page.route("**/api/schedule-agenda?*", async route => {
+    const req = route.request();
+    const params = new URL(req.url()).searchParams;
+    expect([...params.keys()]).toEqual(["date"]);
+    expect(req.method()).toBe("GET");
+    expect(req.headers().authorization).toBe("Bearer test-coach");
+    expect(req.headers()["x-agenda-display"]).toBe("delayed-v1");
+    const d = params.get("date");
+    agenda.calls.push(d);
+    await route.fulfill({ status: agenda.status[d] || 200, json: {
+      ok: true, enabled: true, date: d, timeZone: "America/New_York",
+      entries: agenda.entries[d] || [], ...agenda.extra,
+    } });
+  });
+  await page.goto("/weekly-meeting");
+  await page.evaluate(async ({ date, type, deck }) => {
+    const { createPresentationModeController, createPresentationModeRenderer, dashboardPresentationStorageKey: key } =
+      await import("/src/modules/presentation-mode/index.mjs");
+    const user = { id: "coach", role: "admin", teamId: "team-1" };
+    const bucket = { [date]: deck.access.mode === "viewer" ? { access: deck.access } : deck };
+    window.saved = type === "technical" ? { meetingDecks: { technical: bucket } } : { decks: bucket };
+    window.writes = 0;
+    const controller = window.controller = createPresentationModeController({
+      documentRef: document, win: window, renderer: createPresentationModeRenderer(),
+      getTodayValue: () => date, getDraftScope: () => user.id,
+      readJson: (name, fallback) => name === key ? structuredClone(window.saved) : fallback,
+      writeJson: (name, value) => { if (name === key) { window.saved = structuredClone(value); window.writes++; } },
+      accessServices: {
+        getUser: () => user, canManage: () => true, getTeamId: () => user.teamId,
+        getToken: async () => "test-coach", pending: () => false, flush: async () => {},
+        bridge: () => ({ getStatus: () => ({ metadata: { [key]: { revision: 4 } } }), getReadScope: () => user.id }),
+      },
+    });
+    controller.bindInteractions();
+    window.openMeeting = () => controller.open(date, type, { slideId: "blank" });
+    window.openMeeting();
+  }, { date, deck, type });
+  await expect(page.locator('[data-presentation-stage] > [data-presentation-slide-id="blank"]')).toBeVisible();
+  return agenda;
+}
+
+test("link the Monday after a Sunday meeting, retain the name, and save only the link", async ({ page }) => {
+  const agenda = await openWeek(page, { linked: false });
+  expect(agenda.calls).toEqual([]);
+  await menu(page);
+  const input = page.getByLabel("Week starting Monday", { exact: true });
+  await expect(input).toHaveValue(first);
+  await input.fill("2027-01-05");
+  await page.getByRole("button", { name: "Link week", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Select a Monday");
+  expect(agenda.calls).toEqual([]);
+  await input.fill(first);
+  await page.getByRole("button", { name: "Link week", exact: true }).click();
+  await expect(stage(page).locator("h1")).toHaveText("First week");
+  await expect(day(page, 0)).toContainText("Room A & B <briefing>");
+  await expect(day(page, 1)).toContainText("No events scheduled");
+  await expect(day(page, 2)).toContainText("Day off");
+  await expect(day(page, 6)).toContainText("Sunday");
+  expect(agenda.calls.sort()).toEqual(Array.from({ length: 7 }, (_, i) => "2027-01-" + String(i + 4).padStart(2,"0")));
+  const saved = await page.evaluate(() => window.saved);
+  expect(JSON.stringify(saved)).not.toContain("briefing");
+  expect(saved.meetingDecks.technical[date].textOverrides.blank).toEqual({ "slide.name": "First week", "slide.weekStart": first });
+  await page.evaluate(() => { controller.close(); openMeeting(); });
+  await expect(day(page, 0)).toContainText("Room A");
+  await menu(page);
+  await page.getByRole("button", { name: "Unlink schedule" }).click();
+  await expect(stage(page)).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(day(page, 0)).toContainText("Room A");
+});
+
+test("calendar edits, cancellations and loss of access update an open weekly slide without a save", async ({ page }) => {
+  await page.clock.install();
+  const agenda = await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  agenda.entries[first] = [event("Revised time", "10:45", "11:15")];
+  agenda.entries["2027-01-06"] = [];
+  agenda.status["2027-01-07"] = 503;
+  await page.clock.fastForward(301000);
+  await expect(day(page, 0)).toContainText("10:45–11:15");
+  await expect(day(page, 0)).toContainText("Revised time");
+  await expect(day(page, 2)).toContainText("No events scheduled");
+  await expect(day(page, 3)).toContainText("Schedule unavailable");
+  await expect(stage(page)).not.toContainText("Room A");
+  agenda.status[first] = 403;
+  await page.clock.fastForward(301000);
+  await expect(stage(page)).toContainText("Team schedule unavailable");
+  await expect(stage(page)).not.toContainText("Revised time");
+  expect(await page.evaluate(() => window.writes)).toBe(0);
+});
+
+test("reordering, returning to the tab and changing weeks retain a live agenda", async ({ page }) => {
+  const agenda = await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  await page.getByRole("button", { name: "Go to First week" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to beginning" }).click();
+  await expect(page.locator(".presentation-slide-tabs button").first()).toContainText("First week");
+  expect(agenda.calls).toHaveLength(7);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(stage(page)).not.toContainText("Room A");
+  agenda.entries[first] = [event("New room")];
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(day(page, 0)).toContainText("New room");
+  agenda.entries["2027-01-11"] = [event("Following week")];
+  await menu(page);
+  await page.getByLabel("Week starting Monday", { exact: true }).fill("2027-01-11");
+  await page.getByRole("button", { name: "Update week" }).click();
+  await expect(day(page, 0)).toContainText("Following week");
+  await expect(stage(page)).not.toContainText("New room");
+  await page.evaluate(() => window.dispatchEvent(new Event("platform:user-change")));
+  await expect(day(page, 0)).toContainText("Following week");
+});
+
+test("a restricted viewer can read approved days only until the snapshot expires", async ({ page }) => {
+  await page.clock.install();
+  const agenda = await openWeek(page, { viewer: true });
+  await expect(day(page, 0)).toContainText("Room A");
+  await expect(page.locator("[data-link-week]")).toHaveCount(0);
+  agenda.extra = { remainingMs: 10000, freshForMs: 0, capturedMs: Date.now() - 960000 };
+  await page.clock.fastForward(301000);
+  await expect(stage(page)).toContainText("Sync delayed");
+  await page.clock.fastForward(11000);
+  await expect(day(page, 0)).toContainText("Schedule unavailable");
+  await expect(stage(page)).not.toContainText("Room A");
+  expect(await page.evaluate(() => window.writes)).toBe(0);
+});
+
+test("team meetings never load a staff week even if copied", async ({ page }) => {
+  const agenda = await openWeek(page, { type: "team" });
+  await menu(page);
+  await expect(page.locator("[data-link-week]")).toHaveCount(0);
+  await expect(stage(page)).toHaveCount(0);
+  expect(agenda.calls).toEqual([]);
+});
+
+test("two screens follow the same live schedule without sending other slides", async ({ page }) => {
+  // Fire only the agenda refresh. Jumping both clocks would also simulate
+  // losing five minutes of presenter/audience heartbeats.
+  await page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+    const jobs = new Set();
+    window.setTimeout = (fn, delay, ...args) => {
+      const handle = later(fn, delay, ...args);
+      if (delay === 300000) jobs.add(() => { clearTimeout(handle); fn(...args); });
+      return handle;
+    };
+    window.refreshDays = () => { for (const job of jobs) job(); jobs.clear(); };
+  });
+  const agenda = await openWeek(page);
+  await expect(day(page, 0)).toContainText("Room A");
+  await page.locator("[data-presentation-display]").click();
+  const created = page.context().waitForEvent("page");
+  await page.locator('[data-mode="display"]').click();
+  const audience = await created;
+  await expect(day(audience, 0)).toContainText("Room A");
+  agenda.entries[first] = [event("New event")];
+  await page.evaluate(() => window.refreshDays());
+  await expect(day(page, 0)).toContainText("New event");
+  await expect(day(audience, 0)).toContainText("New event");
+  await page.evaluate(() => controller.close());
+  await expect(page.locator(".presentation-week")).toHaveCount(0);
+});

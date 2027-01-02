@@ -1,4 +1,5 @@
 import { slideTitle } from "./presentation-slide-names.mjs";
+import { linkedWeek } from "./presentation-week.mjs";
 import { createDisplayDesk } from "./presentation-display-desk.mjs";
 import { bindDisplayVideo } from "./presentation-display-video.mjs";
 import { bindDisplayTactics } from "./presentation-display-tactics.mjs";
@@ -110,12 +111,25 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     active = root.querySelector("[data-presentation-stage] > .presentation-slide");
     position = { step, cursor, startedAt };
     frame = frameFor(model, settings, renderSlide);
+    mountDesk(root, model, settings, nextIndex);
+    publish(transition);
+  }
+
+  function mountDesk(root, model, settings, nextIndex) {
     const next = model.slides[nextIndex];
     desk.mount(root, {
       status, settings, nextLabel: slideTitle(next),
       preview: next ? renderSlide({ ...model, presenter: false, dualDisplay: false, buildStep: 0, slideIndex: nextIndex }) : "",
     });
-    publish(transition);
+  }
+
+  function refreshWeek(root, model, settings, nextIndex) {
+    if (linkedWeek(model, model.slides[nextIndex])) mountDesk(root, model, settings, nextIndex);
+    // A change in a preview must never restart the current video or build.
+    if (linkedWeek(model, model.slides[model.slideIndex])) {
+      frame = frameFor(model, settings, renderSlide);
+      publish();
+    }
   }
 
   function sync(step, cursor, startedAt) {
@@ -131,5 +145,5 @@ export function createPresenterDisplay({ win, renderSlide, onAdvance }) {
     active = frame = position = null;
   }
 
-  return { connect, mount, sync, reset };
+  return { connect, mount, refreshWeek, sync, reset };
 }

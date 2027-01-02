@@ -164,6 +164,7 @@ export function createPresentationSlideOrder(editor) {
       const focusedTab = documentRef.activeElement?.closest?.("[data-presentation-slide-tab]");
       const focusedId = slides[Number(focusedTab?.dataset.presentationSlideIndex)]?.id;
       // Keep the active canvas (including video/playback) mounted during an order-only edit.
+      editor.weekSchedule.sync(nextModel);
       footer.outerHTML = renderer.renderFooter(nextModel);
       view.renderedModel = nextModel;
       editor.drag.refreshSelection();

@@ -93,6 +93,7 @@ export function createPresentationStageRendering(editor) {
     editor.selection.marquee.clear();
     const currentRoot = ensureRoot();
     const model = editor.model.buildModel();
+    editor.weekSchedule.sync(model);
     const copyKey = editor.navigation.slideActionKey(model.slides[model.slideIndex]?.id);
     if (editor.navigation.slideCopyDates.has(copyKey)) model.sendDateValue = editor.navigation.slideCopyDates.get(copyKey);
     const retainedText = editor.text.textEditing.beforeRender();

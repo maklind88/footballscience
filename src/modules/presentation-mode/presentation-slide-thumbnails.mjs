@@ -3,6 +3,7 @@ import { fitAudienceTactics } from "./presentation-display-tactics.mjs";
 import { fitPresentationText, sizePresentationStage } from "./presentation-stage-layout.mjs";
 import { textValue } from "./presentation-text-editing.mjs";
 import { bindSlideHover } from "./presentation-slide-hover.mjs";
+import { linkedWeek } from "./presentation-week.mjs";
 import { sharedSheet, stylesFor } from "./presentation-shadow-styles.mjs";
 
 // Decode a single local frame, never attach a player, and release the decoder
@@ -235,5 +236,15 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     }, 140);
   }
 
-  return { mount, observeList, changed, reset };
+  function refreshWeeks() {
+    if (!model) return;
+    model.slides.forEach((slide, index) => {
+      if (linkedWeek(model, slide)) markup.delete(index);
+    });
+    for (const item of visible) {
+      if (linkedWeek(model, model.slides[item.index])) paint(item.index, item.view);
+    }
+  }
+
+  return { mount, observeList, changed, refreshWeeks, reset };
 }

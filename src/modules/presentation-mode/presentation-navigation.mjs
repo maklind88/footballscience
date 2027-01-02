@@ -226,6 +226,7 @@ export function createPresentationNavigation(editor) {
     state.activeTextTarget = null;
     editor.decks.resetEditorInteractions();
     state.isOpen = false;
+    editor.weekSchedule.clear();
     editor.access?.reset();
     editor.player.thumbnails.reset();
     view.renderedModel = null;

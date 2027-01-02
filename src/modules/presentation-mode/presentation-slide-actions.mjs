@@ -1,4 +1,5 @@
 import { renderPresentationToolIcon as icon } from './presentation-toolbar-icons.mjs';
+import { weekActions } from './presentation-week.mjs';
 
 export function renderSlideActionsContent(model, slide, escapeHtml) {
   const editable = Boolean(slide.infoSlide?.id && !slide.readOnly);
@@ -12,6 +13,7 @@ export function renderSlideActionsContent(model, slide, escapeHtml) {
       ? action('Share local files', `${Number(model.localMediaCount)} local ${model.localMediaCount === 1 ? 'file' : 'files'} in this meeting`, 'send', 'data-presentation-share-media aria-haspopup="dialog"')
       : ''}
     ${editable ? `
+      ${weekActions(model, slide)}
       ${action('Duplicate slide', 'Add a copy after this slide', 'duplicate', `data-presentation-duplicate-info="${escapeHtml(slide.infoSlide.id)}"`)}
       <section class="presentation-slide-copy" aria-label="Copy to another meeting">
         <h3>${icon('send')}Copy to another meeting</h3>

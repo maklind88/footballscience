@@ -3,6 +3,7 @@ import { openSlideFinder } from "./presentation-slide-navigator.mjs";
 import { handleAssetLibraryEvent } from "./presentation-asset-library.mjs";
 import { normalizeDateValue } from "./presentation-deck-defaults.mjs";
 import { openMediaSharing } from "./presentation-media-transfer.mjs";
+import { changeLinkedWeek } from "./presentation-week.mjs";
 
 export function createPresentationClicks(editor) {
   const { documentRef, getTodayValue, state, view } = editor;
@@ -18,6 +19,11 @@ export function createPresentationClicks(editor) {
     if (accessButton) {
       accessButton.closest("details")?.removeAttribute("open");
       editor.access?.manage();
+      return;
+    }
+    const weekButton = event.target.closest("[data-link-week], [data-unlink-week]");
+    if (weekButton) {
+      editor.navigation.runSlideAction(() => changeLinkedWeek(editor, weekButton));
       return;
     }
     const shareButton = event.target.closest("[data-presentation-share-media]");

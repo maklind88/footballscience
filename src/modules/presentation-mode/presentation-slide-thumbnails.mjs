@@ -4,13 +4,13 @@ import { fitPresentationText, sizePresentationStage } from "./presentation-stage
 import { textValue } from "./presentation-text-editing.mjs";
 import { bindSlideHover } from "./presentation-slide-hover.mjs";
 import { bindThemePreview } from "./presentation-theme-preview.mjs";
-import { presentationThemeStyle } from "./presentation-mode-themes.mjs";
+import { presentationThemeStyle, themeForSlide } from "./presentation-mode-themes.mjs";
 import { linkedWeek } from "./presentation-week.mjs";
 import { sharedSheet, stylesFor } from "./presentation-shadow-styles.mjs";
 
 // Decode a single local frame, never attach a player, and release the decoder
 // when the tile leaves the viewport. No network fetch or saved poster.
-function stillFrame(video, doc, frames) {
+function stillFrame(video, doc, frames, cacheOnly) {
   const canvas = doc.createElement("canvas");
   canvas.className = video.className;
   canvas.width = 320;
@@ -31,6 +31,9 @@ function stillFrame(video, doc, frames) {
     ctx.putImageData(cached, 0, 0);
     return;
   }
+  // The navigator decodes the frame. Opening the theme picker must not
+  // allocate another decoder per preset when that frame is still loading.
+  if (cacheOnly) return;
   const source = doc.createElement("video");
   const release = () => {
     if (!source.hasAttribute("src")) return;
@@ -114,7 +117,8 @@ function createTile(tile, type, frames) {
     paint(html) {
       const fragment = displayFragment(doc, html);
       clearMedia();
-      disposers = [...fragment.querySelectorAll("video")].map(video => stillFrame(video, doc, frames));
+      const cacheOnly = tile.classList.contains("presentation-theme-mini");
+      disposers = [...fragment.querySelectorAll("video")].map(video => stillFrame(video, doc, frames, cacheOnly));
       stage.replaceChildren(fragment);
       fit();
     },
@@ -150,11 +154,11 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     const source = active && editedDeck ? refreshSlide(model.slides[index], editedDeck) : model.slides[index];
     const slide = active ? withDrafts(root, source) : source;
     if (theme) {
-      slide.style = presentationThemeStyle(theme);
+      slide.style = themeForSlide(presentationThemeStyle(theme, source.style, model.brand), source);
       slide.accentColor = slide.style.accentColor;
     }
     return renderSlide({
-      ...model, slides: [slide], slideIndex: 0, buildStep: active ? model.buildStep : 0,
+      ...model, slides: [slide], slideIndex: 0, pageNumber: index + 1, buildStep: active ? model.buildStep : 0,
       presenting: true, presenter: false, dualDisplay: false, activeTextTarget: null, activeShapeTarget: null,
     });
   }
@@ -236,7 +240,7 @@ export function createSlideThumbnails({ win, renderSlide, refreshSlide }) {
     model = current;
     model.slides.forEach((slide, i) => indices.set(slide.id, i));
     strip = observe(root.querySelector(".presentation-slide-tabs"));
-    themePreview = bindThemePreview(root, previewTheme);
+    themePreview = bindThemePreview(root, previewTheme, model);
   }
 
   function changed(deck, step) {

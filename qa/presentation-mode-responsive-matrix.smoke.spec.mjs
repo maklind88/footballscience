@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createPresentationModeRenderer } from "../src/modules/presentation-mode/presentation-mode-renderer.mjs";
 import { createPresentationBirthdaySlide } from "../src/modules/presentation-mode/presentation-birthday-slide.mjs";
 import { presentationThemeOptions } from "../src/modules/presentation-mode/presentation-mode-themes.mjs";
+import { primaryThemes } from "../src/modules/presentation-mode/presentation-club-themes.mjs";
 import { presentationLineupFormationOptions } from "../src/modules/presentation-mode/presentation-lineup-contract.mjs";
 
 const photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -347,10 +348,10 @@ test("Starting XI player labels keep readable contrast in every theme", async ({
   await page.setViewportSize({ width: 1280, height: 720 });
   const scenario = createScenarios().find((item) => item.name === "starting-xi");
 
-  for (const theme of presentationThemeOptions) {
+  for (const theme of [...presentationThemeOptions, ...primaryThemes({ teamName: "North Carolina Courage" })]) {
     const themedScenario = {
       ...scenario,
-      slide: { ...scenario.slide, style: { ...scenario.slide.style, theme: theme.value } },
+      slide: { ...scenario.slide, style: { ...(theme.treatment === "club" ? theme : scenario.slide.style), theme: theme.value } },
     };
     await page.locator("#matrix-root").evaluate((root, markup) => { root.innerHTML = markup; }, getMarkup(themedScenario, "team", true));
     const labels = await page.locator(".presentation-lineup-slot strong:visible").evaluateAll(nodes =>

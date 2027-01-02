@@ -31,6 +31,7 @@ export function createPresentationSlideEditing(editor) {
     const model = editor.model.buildModel();
     const dateValue = state.dateValue, meetingType = state.meetingType;
     const inheritedStyle = { ...model.slides[state.slideIndex]?.style };
+    delete inheritedStyle.titleFirst;
     view.cancelSlideDialog?.();
     view.cancelSlideDialog = openPresentationSlideDialog({
       documentRef,
@@ -48,7 +49,7 @@ export function createPresentationSlideEditing(editor) {
           textBoxes: layout === "lineups" ? { [id]: createLineupBoardPair(id) } : {} };
         const slide = editor.model.buildSlides(previewDeck, {}, dateValue, model.matchContext).find(item => item.id === id);
         return renderer.renderActiveSlide({ ...model, presenting: true, activeTextTarget: null,
-          slides: [slide], slideIndex: 0 });
+          slides: [slide], slideIndex: 0, pageNumber: model.slides.length + 1 });
       },
       onSubmit: ({ layout, title, playId, variantId, precisionCanvas }) => {
         if (!state.isOpen || state.dateValue !== dateValue || state.meetingType !== meetingType) {

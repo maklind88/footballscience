@@ -126,14 +126,14 @@ function verify({ fields, foreground, tone, bullet }, name) {
   }
 }
 
-test("All ten themes adapt canvas panels, manual and inline colors identically in preview, editor and audience", async ({ page }) => {
+test("All fourteen themes adapt canvas panels, manual and inline colors identically in preview, editor and audience", async ({ page }) => {
   await open(page);
   const saved = () => page.evaluate(() => window.testMeeting.getDeckForDate());
   const original = await saved();
   const preview = page.locator(".presentation-theme-preview[data-ready]");
   await themeMenu(page).click();
   await page.locator('[data-theme-scope="all"]').click();
-  for (const family of ["Dark", "Light"]) {
+  for (const family of ["Featured", "Dark", "Light"]) {
     await button(page, family).click();
     const cards = page.locator("[data-presentation-theme-preset]:visible");
     const ids = await cards.evaluateAll(nodes => nodes.map(el => el.dataset.presentationThemePreset));
@@ -143,7 +143,7 @@ test("All ten themes adapt canvas panels, manual and inline colors identically i
       await card.hover();
       await expect(preview).toHaveAttribute("data-preview-theme", name);
       const shown = await page.evaluate(() => window.previewHTML);
-      if (["classic", "blueprint", "clean", "recovery"].includes(name)) {
+      if (family === "Featured" || ["classic", "blueprint", "clean", "recovery"].includes(name)) {
         const path = test.info().outputPath(name + ".png");
         await preview.screenshot({ path });
         await test.info().attach(name, { path, contentType: "image/png" });
@@ -152,7 +152,8 @@ test("All ten themes adapt canvas panels, manual and inline colors identically i
       await expect(stage(page)).toHaveClass(new RegExp("is-theme-" + name));
       const editor = await measure(stage(page));
       verify(editor, name);
-      expect(editor.tone).toBe(family.toLowerCase());
+      const featuredTone = ["graphite", "club-dark"].includes(name) ? "dark" : "light";
+      expect(editor.tone).toBe(family === "Featured" ? featuredTone : family.toLowerCase());
       const html = await page.evaluate(() => window.slideRenderer.renderActiveSlide({
         ...window.testMeeting.buildModel(), presenting: true,
       }));

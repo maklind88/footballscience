@@ -61,6 +61,34 @@ async function shows(field, expected) {
   })).toBe(expected);
 }
 
+test("changing a whole deck's theme preserves the click order of individual words on a custom cover", async ({ page }) => {
+  await open(page);
+  await button(page, "Add text box").click();
+  const field = box(page);
+  await field.fill("Go left or go right");
+  await select(field, 3, 7);
+  await add(page, "fade-in");
+  await select(field, 14, 19);
+  await add(page, "fade-in");
+  const data = () => page.evaluate(() => window.controller.getDeckForDate().textFieldStyles);
+  const before = await data();
+  await page.getByLabel("Open slide theme picker", { exact: true }).click();
+  await page.locator('[data-theme-scope="all"]').click();
+  await page.locator('[data-presentation-theme-preset="club-dark"]').click();
+  await page.keyboard.press("Escape");
+  await open(page);
+  expect(await data()).toEqual(before);
+  await expect(page.locator(".presentation-slide")).not.toHaveAttribute("data-title-first");
+  await page.locator("[data-presentation-start]").click();
+  await shows(field, "Go or go");
+  await page.keyboard.press("ArrowRight");
+  await shows(field, "Go left or go");
+  await page.keyboard.press("ArrowRight");
+  await shows(field, "Go left or go right");
+  await page.keyboard.press("ArrowLeft");
+  await shows(field, "Go left or go");
+});
+
 test("two selections in one box enter and exit independently in preview and presentation", async ({ page }) => {
   await open(page);
   await button(page, "Add text box").click();

@@ -29,6 +29,7 @@
 @import url("./src/modules/presentation-mode/presentation-session.css");
 @import url("./src/modules/presentation-mode/presentation-display.css");
 @import url("./src/modules/presentation-mode/presentation-display-desk.css");
+@import url("./src/modules/presentation-mode/presentation-core-themes.css");
 
 .presentation-mode-root {
   position: fixed;

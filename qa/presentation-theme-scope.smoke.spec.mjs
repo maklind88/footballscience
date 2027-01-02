@@ -56,8 +56,53 @@ async function open(page, type = "technical") {
   await openTheme(page);
 }
 
+for (const type of ["team", "technical"]) test(`Featured themes use the real slide and keep ${type} builds, order and dates`, async ({ page }) => {
+  await open(page, type);
+  const initial = await saved(page);
+  const cards = panel(page).locator("button[data-theme-group=featured]");
+  const ready = panel(page).locator(".presentation-theme-mini[data-ready]");
+  await expect(cards).toHaveText(["Navy", "White", "Graphite", "Paper"]);
+  await expect(ready).toHaveCount(4);
+  expect(await saved(page)).toEqual(initial);
+  await choose(page, "All slides");
+  for (const [name, id] of [["Navy", "club-dark"], ["White", "club-light"], ["Graphite", "graphite"], ["Paper", "paper"]]) {
+    await choose(page, "Use " + name + " theme");
+    await expect(ready).toHaveCount(4);
+    const result = await saved(page);
+    expect(content(result.deck)).toEqual(content(initial.deck));
+    expect(result.tomorrow).toEqual(initial.tomorrow);
+    if (type === "technical") expect(result.other).toEqual(initial.other);
+    const styles = result.deck.slideStyles;
+    expect(styles.talk).not.toHaveProperty("titleFirst");
+    expect(Object.keys(styles).sort()).toEqual(["cover", "drill", "overview", "review", "talk"]);
+    for (const style of Object.values(styles)) expect(style.theme).toBe(id);
+    await expect(page.locator(".presentation-slide[data-title-first]")).toHaveCSS("background-image", "none");
+    const title = await page.locator(".presentation-cover-copy h1").boundingBox();
+    const crest = await page.locator(".presentation-cover-mark").boundingBox();
+    expect(title.x + title.width).toBeLessThanOrEqual(crest.x);
+    const slide = await page.locator(".presentation-slide").boundingBox();
+    expect(slide.x + slide.width).toBeLessThan((await panel(page).boundingBox()).x);
+    if (type === "technical" && name === "Navy") {
+      expect(styles.cover.backgroundColor).toBe("#091f35");
+      await page.screenshot({ path: test.info().outputPath("navy-menu.png") });
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".presentation-theme-mini[data-ready]")).toHaveCount(0);
+  await page.getByLabel("Undo", { exact: true }).click();
+  expect((await saved(page)).deck.slideStyles.cover.theme).toBe("graphite");
+  await page.getByLabel("Redo", { exact: true }).click();
+  await page.getByLabel("Close presentation", { exact: true }).click();
+  await page.evaluate(type => window.themes.controller.open("2027-01-03", type), type);
+  await page.getByLabel("Go to Our standards", { exact: true }).click();
+  await expect(page.locator(".presentation-slide.is-theme-paper .presentation-slide-footer")).toHaveAttribute("data-page", /0[4-6]/);
+  await expect(page.locator(".presentation-info-body")).toHaveValue("Come prepared\nBe concise");
+  expect(content((await saved(page)).deck)).toEqual(content(initial.deck));
+});
+
 test("Previewing another theme leaves the active slide and history untouched", async ({ page }) => {
   await open(page);
+  await choose(page, "Dark");
   const before = await saved(page);
   const tile = page.locator(".presentation-theme-preview[data-ready]");
   const slide = page.locator(".presentation-stage > .presentation-slide");
@@ -106,6 +151,7 @@ test("One write and one undo for the current meeting, then only the current slid
   await page.getByLabel("Redo", { exact: true }).click();
   expect((await saved(page)).deck.slideStyles).toEqual(after.deck.slideStyles);
   await openTheme(page);
+  await choose(page, "Light");
   await choose(page, "Use Clean Light theme");
   expect((await saved(page)).deck.slideStyles).toEqual({ ...after.deck.slideStyles,
     cover: expect.objectContaining({ theme: "clean", treatment: "minimal" }) });
@@ -140,6 +186,7 @@ test("Closing disarms All slides, custom colors skip the locked birthday and sur
 
 test("A missed write or concurrent theme change cannot silently replace the other slides", async ({ page }) => {
   await open(page);
+  await choose(page, "Dark");
   const initial = await saved(page);
   await choose(page, "All slides");
   await page.evaluate(() => window.themes.ignore = true);

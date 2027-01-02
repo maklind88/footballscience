@@ -1,3 +1,4 @@
+import { primaryThemes } from "./presentation-club-themes.mjs";
 import { escapeLineupHtml as esc } from "./presentation-lineup-board.mjs";
 import {
   presentationThemeOptions, getPresentationThemeTint, getPresentationThemeFamily,
@@ -10,31 +11,25 @@ function sampleStyle(style) {
   return `--sample-bg:${style.backgroundColor};--sample-tint:${getPresentationThemeTint(style)};--sample-text:${style.textColor};--sample-accent:${style.accentColor}`;
 }
 
-function preview(style, model) {
-  const { logoUrl, fallbackLogoUrl } = model.brand || {};
-  // Avoid repeating embedded images in the editor markup for every preset.
-  const logo = logoUrl && logoUrl.length < 2048 ? logoUrl : fallbackLogoUrl;
+function preview(style) {
   return `<span class="presentation-theme-sample" data-theme-treatment="${style.treatment || ""}" style="${sampleStyle(style)}" aria-hidden="true">
-    ${logo ? `<img alt="" loading="lazy" src="${esc(logo)}">` : ""}
-    <span class="presentation-theme-copy"><b>${model.meetingType === "technical" ? "Staff" : "Team"}<br>Meeting</b>
-      <small>${esc(model.dateLabel)}</small></span>
+    <span class="presentation-theme-mini" inert></span>
   </span>`;
 }
 
-function themeCard(theme, model, match, family) {
-  const group = getPresentationThemeFamily(theme);
+function themeCard(theme, match, family, group = getPresentationThemeFamily(theme)) {
   return `<button type="button" data-presentation-theme-preset="${theme.value}" data-theme-group="${group}"
     aria-label="Use ${theme.label} theme" aria-pressed="${match?.value === theme.value}" ${group === family ? "" : "hidden"}>
-    ${preview(theme, model)}
+    ${preview(theme)}
     <span class="presentation-theme-caption"><strong>${theme.label}</strong>
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
     </span>
   </button>`;
 }
 
-function colors(style, model) {
+function colors(style) {
   return `<details class="presentation-theme-custom"><summary>Customize colors</summary>
-    <div class="presentation-theme-custom-preview">${preview(style, model)}</div>
+    <div class="presentation-theme-custom-preview">${preview(style)}</div>
     <div class="presentation-theme-fields">${fields.map(([id, label]) => `<label><span>${label}</span>
       <span class="presentation-theme-color-field">
         <input type="color" data-presentation-style-field="${id}" value="${style[id]}" aria-label="Slide ${label.toLowerCase()} color">
@@ -46,8 +41,11 @@ function colors(style, model) {
 }
 
 export function renderThemePanel(style, model = {}) {
-  const match = getMatchingPresentationTheme(style);
-  const family = getPresentationThemeFamily(style);
+  const match = getMatchingPresentationTheme(style, model.brand);
+  const family = "featured";
+  const featured = primaryThemes(model.brand);
+  const section = (name, treatment) => `<h3 data-theme-group="featured">${name}</h3>
+    ${featured.filter(t => t.treatment === treatment).map(t => themeCard(t, match, family, "featured")).join("")}`;
   const slides = model.slides || [];
   const count = slides.filter(slide => !slide.readOnly).length;
   const locked = slides.length - count;
@@ -63,15 +61,19 @@ export function renderThemePanel(style, model = {}) {
     ${locked ? `<p class="presentation-theme-locked">${locked} locked ${locked === 1 ? "slide" : "slides"} excluded</p>` : ""}
     <p class="presentation-theme-feedback" role="status" data-theme-status></p>
     <div class="presentation-theme-families" role="group" aria-label="Theme appearance">
-      <button type="button" data-theme-family="light" aria-pressed="${family === "light"}">
+      <button type="button" data-theme-family="featured" aria-pressed="true">Featured</button>
+      <button type="button" data-theme-family="light" aria-pressed="false">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4m-12.8 0L5 15M15 5l1.4-1.4"/></svg>Light
       </button>
-      <button type="button" data-theme-family="dark" aria-pressed="${family === "dark"}">
+      <button type="button" data-theme-family="dark" aria-pressed="false">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17.8 11A8 8 0 0 1 9 2.2 8 8 0 1 0 17.8 11Z"/></svg>Dark
       </button>
     </div>
-    <div class="presentation-theme-gallery">${presentationThemeOptions.filter(t => t.value !== "custom").map(t => themeCard(t, model, match, family)).join("")}</div>
-    ${colors(style, model)}
+    <div class="presentation-theme-gallery">
+      ${section("Club", "club")}
+      ${section("Neutral", "neutral")}
+      ${presentationThemeOptions.filter(t => t.value !== "custom").map(t => themeCard(t, match, family)).join("")}</div>
+    ${colors(style)}
   </div>`;
 }
 
@@ -171,8 +173,11 @@ export function createThemePanel({ getRoot, getStyle, applyTheme }) {
       node.querySelector("[data-theme-status]").textContent = "";
       if (target.type === "color") node.querySelector(`[data-theme-hex="${target.dataset.presentationStyleField}"]`).value = target.value.toUpperCase();
       const value = readColors(node, false);
-      if (value) node.querySelector(".presentation-theme-custom-preview .presentation-theme-sample").style.cssText =
-        sampleStyle(presentationThemeStyle(value, getStyle()));
+      if (value) {
+        const sample = node.querySelector(".presentation-theme-custom-preview .presentation-theme-sample");
+        sample.style.cssText = sampleStyle(presentationThemeStyle(value, getStyle()));
+        sample.dispatchEvent(new CustomEvent("presentation-color-preview", { bubbles: true, detail: value }));
+      }
     }
     // Let the user finish all four colors before changing a whole meeting.
     if (event.type === "change" && target.type === "color" && node.querySelector('[data-theme-scope="current"][aria-pressed="true"]')) {

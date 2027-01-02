@@ -1,0 +1,177 @@
+/* Club and Neutral are opt-in. Keep older treatments and explicitly
+   positioned elements in their own coordinate systems. */
+.presentation-slide[data-primary-theme] {
+  --theme-type: "Helvetica Neue", Arial, sans-serif;
+  --theme-tracking: -.038em;
+  --theme-rule: 100%;
+  --theme-rule-height: max(1px, .1cqw);
+  --theme-hairline: color-mix(in srgb, var(--presentation-slide-text) 21%, transparent);
+  background: var(--presentation-slide-bg);
+  border-radius: 4px;
+  border-color: var(--presentation-panel-border);
+  box-shadow: none;
+}
+.presentation-slide[data-primary-theme].is-theme-custom {
+  background: linear-gradient(180deg, var(--presentation-slide-bg), var(--presentation-slide-tint));
+}
+.presentation-slide[data-theme-treatment="neutral"] {
+  --theme-weight: 500;
+  --theme-tracking: -.032em;
+  --theme-type: "Helvetica Neue", system-ui, sans-serif;
+}
+.presentation-slide[data-primary-theme] .presentation-logo.is-initials {
+  color: var(--presentation-ink-accent);
+  background: transparent;
+  box-shadow: none;
+}
+.presentation-slide[data-primary-theme] .presentation-cover-copy::before { content: none; }
+.presentation-slide[data-primary-theme] .presentation-cover-copy p { color: var(--presentation-ink-muted); }
+.presentation-slide[data-title-first] > .presentation-slide-body {
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, .72fr);
+  gap: 3cqw;
+  padding: 10cqw 5.5cqw 6cqw;
+}
+.presentation-slide[data-title-first] .presentation-cover-copy {
+  order: -1;
+  gap: 3.1cqw;
+}
+.presentation-slide[data-title-first] .presentation-cover-mark { margin-top: -4cqw; }
+.presentation-slide[data-title-first] .presentation-logo-hero {
+  width: 30cqw;
+  height: 30cqw;
+  padding: 0;
+}
+.presentation-slide[data-title-first] .presentation-cover-copy h1 {
+  font-size: 8.3cqw;
+  line-height: .97;
+  overflow-wrap: anywhere;
+}
+.presentation-slide[data-title-first] .presentation-cover-copy p {
+  font-size: 2.45cqw;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+.presentation-slide[data-title-first] > .presentation-slide-footer {
+  inset: 6cqw 5.5cqw auto;
+  justify-content: space-between;
+  font: 600 1.42cqw/1.2 var(--theme-type);
+  color: var(--presentation-ink-accent);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.presentation-mode-shell:not(.is-presenting) .presentation-slide[data-primary-theme] .presentation-slide-footer > * {
+  pointer-events: auto;
+}
+
+.presentation-slide[data-primary-theme] .presentation-corner-logo {
+  top: 2cqw;
+  right: 3.4cqw;
+}
+.presentation-slide[data-primary-theme] .presentation-corner-logo .presentation-logo-corner {
+  width: 4.5cqw;
+  height: 4.5cqw;
+  padding: 0;
+}
+.presentation-slide[data-primary-theme] .presentation-slide-footer[data-page] {
+  bottom: 1.25cqw;
+  right: 3.4cqw;
+  left: 3.4cqw;
+  gap: 1.4cqw;
+  color: var(--presentation-ink-muted);
+  font: 500 1.19cqw/1.15 var(--theme-type);
+  pointer-events: none;
+}
+.presentation-slide[data-primary-theme] .presentation-slide-footer[data-page] strong {
+  margin-inline-start: auto;
+  border: 0;
+  padding: 0;
+  font-weight: 450;
+  color: inherit;
+}
+.presentation-slide[data-primary-theme] .presentation-slide-footer[data-page]::after {
+  content: attr(data-page);
+  border-inline-start: 1px solid var(--theme-hairline);
+  padding-inline-start: 1.4cqw;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--presentation-ink-accent);
+}
+/* Schedule notices and data-rich layouts own the lower left corner. */
+.presentation-slide[data-primary-theme]:is(:has(.presentation-week-warning),.presentation-slide-overview,.presentation-slide-block)
+  .presentation-slide-footer[data-page] { left: auto; }
+.presentation-slide.presentation-slide-set-piece[data-primary-theme] .presentation-slide-footer[data-page] {
+  bottom: .6cqw;
+  font-size: .95cqw;
+}
+
+.presentation-slide[data-primary-theme] :is(.presentation-section-heading h2,.presentation-week-heading h1),
+.presentation-slide[data-primary-theme] .presentation-info-sheet .presentation-info-title {
+  font-family: var(--theme-type);
+  letter-spacing: var(--theme-tracking);
+  font-weight: var(--theme-weight);
+}
+.presentation-slide[data-primary-theme] .presentation-info-sheet .presentation-info-rule {
+  height: var(--theme-rule-height);
+  border-radius: 0;
+  background: var(--theme-hairline);
+}
+.presentation-slide[data-primary-theme] .presentation-info-sheet:is(.is-layout-title,.is-layout-title-subtitle) .presentation-info-rule {
+  width: 7cqw;
+  height: .24cqw;
+  background: var(--presentation-ink-accent);
+}
+.presentation-slide[data-primary-theme] .presentation-info-sheet .presentation-info-body {
+  font-weight: 450;
+  letter-spacing: -.014em;
+}
+.presentation-slide[data-primary-theme] .presentation-section-heading span {
+  color: var(--presentation-ink-accent);
+  letter-spacing: .07em;
+  font-weight: 600;
+}
+.presentation-slide[data-primary-theme] :is(.presentation-detail-block,.presentation-player-panel,.presentation-block-flow article) {
+  border-radius: 0;
+  border-color: var(--theme-hairline);
+  box-shadow: none;
+}
+
+/* A flat pitch keeps the players and the chosen bib colours in front. */
+.presentation-mode-shell.is-presenting .presentation-slide.presentation-slide-lineups[data-primary-theme] {
+  background: var(--presentation-slide-bg);
+}
+.presentation-slide[data-primary-theme] .presentation-lineup-board {
+  border-radius: .6cqw;
+  box-shadow: none;
+}
+.presentation-slide[data-primary-theme] :is(.presentation-lineup-board-pitch,.presentation-lineup-pitch) {
+  --lineup-field-line: var(--presentation-panel-border-strong);
+  --lineup-field-line-soft: var(--theme-hairline);
+  background: var(--theme-pitch);
+  box-shadow: none;
+  border-color: var(--theme-hairline);
+  border-radius: .4cqw;
+}
+.presentation-slide[data-primary-theme] .presentation-lineup-board-lines { stroke: var(--presentation-panel-border-strong); }
+.presentation-slide[data-primary-theme] .presentation-lineup-board-pitch::before {
+  border-color: var(--presentation-panel-border-strong);
+  background: none;
+}
+.presentation-slide[data-primary-theme] .presentation-lineup-board-avatar {
+  color: #152638;
+  box-shadow: none;
+}
+.presentation-slide[data-primary-theme] .presentation-lineup-board-slot:not(.is-filled) .presentation-lineup-board-avatar {
+  background: var(--theme-pitch);
+  color: var(--presentation-slide-text);
+  border-color: var(--presentation-ink-muted);
+}
+.presentation-slide[data-primary-theme] .presentation-lineup-board-slot .presentation-lineup-board-name,
+.presentation-slide[data-primary-theme].presentation-slide-lineup .presentation-lineup-layout .presentation-lineup-slot strong {
+  background: var(--theme-pitch);
+  color: var(--presentation-slide-text);
+}
+.presentation-slide[data-primary-theme] .presentation-lineup-board button:is(:hover,:focus-visible) .presentation-lineup-board-avatar {
+  outline: 2px solid var(--presentation-ink-accent);
+  outline-offset: 2px;
+}

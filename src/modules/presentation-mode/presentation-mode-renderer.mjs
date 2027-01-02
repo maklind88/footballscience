@@ -178,7 +178,9 @@ export function createPresentationModeRenderer(options = {}) {
       );
     }
     // Theme-adapted colors already account for any panel behind the text.
-    if (style.textColor || slideStyle.textColor) {
+    const themedLabel = ["club", "neutral"].includes(slideStyle.treatment) &&
+      ["cover.dateLabel", "footer.teamName", "footer.dateLabel"].includes(field);
+    if (style.textColor || (slideStyle.textColor && !themedLabel)) {
       declarations.push(
         `color: ${style.textColorExplicit ? normalizeHexColor(style.textColor, slideStyle.textColor) : getReadablePresentationTextColor(slideStyle.backgroundColor, style.textColor || slideStyle.textColor)}`
       );
@@ -260,11 +262,22 @@ export function createPresentationModeRenderer(options = {}) {
     const style = normalizePresentationSlideStyle(slide.style, { accentColor: slide.accentColor || model.accentColor });
     const ink = themeInk(style);
     const dateLabel = slide.dateLabel || model.dateLabel;
+    const primary = ["club", "neutral"].includes(style.treatment);
+    const titleFirst = slide.type === "cover" && style.titleFirst;
+    const footerPlaced = ["footer.teamName", "footer.dateLabel"].some(key => {
+      const field = slide.textFieldStyles?.[key];
+      return field && (field.offsetX || field.offsetY || field.width || field.height || field.motion?.length);
+    });
+    const number = primary && slide.type !== "cover" && !footerPlaced
+      ? String(model.pageNumber || (model.slideIndex || 0) + 1).padStart(2, "0") : "";
+    const duplicateDate = titleFirst && !slide.textFieldStyles?.["footer.dateLabel"] &&
+      (slide.textOverrides?.["footer.dateLabel"] ?? dateLabel) === (slide.textOverrides?.["cover.dateLabel"] ?? model.dateLabel);
     return `
       <section
         class="presentation-slide presentation-slide-${escapeHtml(slide.type || "blank")} is-theme-${escapeHtml(style.theme)}${slide.precisionCanvas ? " is-precision-canvas" : ""}${slide.systemKind ? ` is-system-${escapeHtml(slide.systemKind)}` : ""}"
         data-presentation-slide-id="${escapeHtml(slide.id)}"
         ${style.treatment ? `data-theme-treatment="${style.treatment}"` : ""}
+        ${primary ? 'data-primary-theme' : ""} ${titleFirst ? 'data-title-first' : ""}
         ${ink.tone ? `data-theme-tone="${ink.tone}"` : ""}
         style="--presentation-accent: ${escapeHtml(style.accentColor)}; --presentation-slide-bg: ${escapeHtml(style.backgroundColor)}; --presentation-slide-glow: ${escapeHtml(style.glowColor)}; --presentation-slide-tint: ${getPresentationThemeTint(style)}; --presentation-slide-text: ${escapeHtml(style.textColor)}; ${ink.variables}"
         aria-label="${escapeHtml(slide.label || "Presentation slide")}"
@@ -273,9 +286,9 @@ export function createPresentationModeRenderer(options = {}) {
         <main class="presentation-slide-body">${body}</main>
         ${renderSlideShapes(model, slide)}
         ${renderSlideTextBoxes(model, slide)}
-        <footer class="presentation-slide-footer">
+        <footer class="presentation-slide-footer"${number ? ` data-page="${escapeHtml(number)}"` : ""}>
           ${renderEditableElement(model, slide, "footer.teamName", model.teamName, "span", "", { label: "Footer team name" })}
-          ${renderEditableElement(model, slide, "footer.dateLabel", dateLabel, "strong", "", { label: "Footer date" })}
+          ${duplicateDate ? "" : renderEditableElement(model, slide, "footer.dateLabel", dateLabel, "strong", "", { label: "Footer date" })}
         </footer>
       </section>
     `;

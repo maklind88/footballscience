@@ -6,6 +6,7 @@ import { normalizeHexColor, normalizeOpacity } from "./presentation-style-values
 // A second emphasis color keeps two-column comparisons distinct, even when
 // the chosen theme uses blue as its primary accent.
 const secondary = {
+  "club-dark": "#a5c8e7", "club-light": "#23597c", graphite: "#a8c0ce", paper: "#69473b",
   whiteboard: "#086756", clean: "#26548b", recovery: "#436244", medical: "#374d83",
   classic: "#9dc9f6", matchday: "#96c9ff", blueprint: "#8ce5c5", stadium: "#87dfd8",
   tactical: "#96d8f9", filmroom: "#a9d9cf",
@@ -135,6 +136,7 @@ export function themeInk(style) {
   if (!style.treatment && !colors.dark) return { tone: "", variables: "" };
   return {
     tone: colors.dark ? "dark" : "light",
-    variables: "--presentation-ink-accent: " + colors.accent + "; --presentation-ink-muted: " + colors.muted + ";",
+    variables: "--presentation-ink-accent: " + colors.accent + "; --presentation-ink-muted: " + colors.muted + ";" +
+      (["club", "neutral"].includes(style.treatment) ? " --theme-pitch: " + mix(colors.bg, colors.ink, .05) + ";" : ""),
   };
 }

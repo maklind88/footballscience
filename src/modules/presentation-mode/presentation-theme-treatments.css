@@ -1,6 +1,6 @@
 /* Themes opt in on selection. The gallery, editor and audience use the same
    heading styles. Explicit inline formatting stays in charge of each field. */
-:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment] {
+.presentation-slide[data-theme-treatment] {
   --theme-type: "Helvetica Neue", Arial, sans-serif;
   --theme-weight: 700;
   --theme-tracking: -.034em;
@@ -8,7 +8,7 @@
   --theme-rule-height: .44cqw;
 }
 
-:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment="editorial"] {
+.presentation-slide[data-theme-treatment="editorial"] {
   --theme-type: "Iowan Old Style", Georgia, "Times New Roman", serif;
   --theme-weight: 500;
   --theme-tracking: -.042em;
@@ -16,7 +16,7 @@
   --theme-rule-height: max(1px, .11cqw);
 }
 
-:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment="minimal"] {
+.presentation-slide[data-theme-treatment="minimal"] {
   --theme-type: "Helvetica Neue", system-ui, sans-serif;
   --theme-weight: 450;
   --theme-tracking: -.04em;
@@ -24,7 +24,7 @@
   --theme-rule-height: max(1px, .23cqw);
 }
 
-:is(.presentation-slide, .presentation-theme-sample)[data-theme-treatment="sport"] {
+.presentation-slide[data-theme-treatment="sport"] {
   --theme-type: "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif;
   --theme-weight: 700;
   --theme-tracking: -.01em;
@@ -69,8 +69,7 @@
   font-weight: 500;
   letter-spacing: -.01em;
 }
-.presentation-slide[data-theme-treatment] .presentation-cover-copy::before,
-.presentation-theme-library .presentation-theme-sample .presentation-theme-copy::before {
+.presentation-slide[data-theme-treatment] .presentation-cover-copy::before {
   content: "";
   position: absolute;
   bottom: calc(100% + 2cqw);
@@ -79,12 +78,10 @@
   height: var(--theme-rule-height);
   background: var(--presentation-accent);
 }
-.presentation-slide[data-theme-treatment="editorial"] .presentation-cover-copy::before,
-.presentation-theme-library [data-theme-treatment="editorial"] .presentation-theme-copy::before {
+.presentation-slide[data-theme-treatment="editorial"] .presentation-cover-copy::before {
   width: 72%;
 }
-.presentation-slide[data-theme-treatment="sport"] .presentation-cover-copy::before,
-.presentation-theme-library [data-theme-treatment="sport"] .presentation-theme-copy::before {
+.presentation-slide[data-theme-treatment="sport"] .presentation-cover-copy::before {
   width: var(--theme-rule-height);
   height: 100%;
   bottom: 0;
@@ -92,8 +89,7 @@
 }
 
 .presentation-slide[data-theme-treatment] .presentation-cover-copy h1,
-.presentation-slide[data-theme-treatment] .presentation-info-sheet .presentation-info-title,
-.presentation-theme-library .presentation-theme-sample .presentation-theme-copy b {
+.presentation-slide[data-theme-treatment] .presentation-info-sheet .presentation-info-title {
   font-family: var(--theme-type);
   font-weight: var(--theme-weight);
   letter-spacing: var(--theme-tracking);
@@ -107,8 +103,7 @@
   font-weight: 500;
   letter-spacing: -.012em;
 }
-.presentation-slide[data-theme-treatment="sport"] .presentation-cover-copy h1,
-.presentation-theme-library [data-theme-treatment="sport"] .presentation-theme-copy b {
+.presentation-slide[data-theme-treatment="sport"] .presentation-cover-copy h1 {
   font-style: italic;
 }
 .presentation-slide[data-theme-treatment="minimal"] .presentation-info-sheet .presentation-info-title {

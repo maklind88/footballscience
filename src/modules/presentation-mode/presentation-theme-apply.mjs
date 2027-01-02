@@ -1,4 +1,4 @@
-import { presentationThemeStyle } from "./presentation-mode-themes.mjs";
+import { presentationThemeStyle, themeForSlide } from "./presentation-mode-themes.mjs";
 
 const changed = { error: "Slides changed. Review them and try again." };
 const failed = { error: "Theme could not be saved. Try again." };
@@ -19,7 +19,7 @@ export function applyPresentationTheme(editor, value, scope) {
     return { error: "Resolve unsaved text before applying a theme." };
   }
 
-  const style = presentationThemeStyle(value, current.style);
+  const style = presentationThemeStyle(value, current.style, view.renderedModel.brand);
   // Compare the actual slides the user saw with the latest meeting, including
   // generated slides. Preserve other changes by only patching slideStyles.
   const latest = editor.model.buildModel().slides.filter(slide => !slide.readOnly);
@@ -37,7 +37,7 @@ export function applyPresentationTheme(editor, value, scope) {
   let before, expected;
   decks.writeDeckForDate(dateValue, deck => {
     before = deck;
-    const updates = Object.fromEntries(targets.map(slide => [slide.id, style]));
+    const updates = Object.fromEntries(targets.map(slide => [slide.id, themeForSlide(style, slide)]));
     expected = { ...deck, slideStyles: { ...deck.slideStyles, ...updates } };
     return expected;
   }, { meetingType, recordHistory: false });

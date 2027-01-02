@@ -1,3 +1,5 @@
+import { primaryThemes } from "./presentation-club-themes.mjs";
+
 const defaultTheme = "whiteboard";
 
 // Old decks may only store the theme id. Keep their original color defaults.
@@ -112,8 +114,11 @@ export const presentationThemeOptions = Object.freeze([
   theme("filmroom", "editorial", "#201e1d", "#fcf6e7", "#d6af71", "#473932"),
   originalThemeMap.get("custom"),
 ]);
-const treatments = new Set(presentationThemeOptions.map(theme => theme.treatment).filter(Boolean));
-const presentationThemeMap = new Map(presentationThemeOptions.map((theme) => [theme.value, theme]));
+const primaryDefaults = primaryThemes();
+const allThemes = [...primaryDefaults, ...presentationThemeOptions];
+const treatments = new Set(allThemes.map(theme => theme.treatment).filter(Boolean));
+const presentationThemeMap = new Map(allThemes.map(theme => [theme.value, theme]));
+for (const preset of primaryDefaults) originalThemeMap.set(preset.value, preset);
 const readableLightTextColor = "#f8fafc";
 const readableDarkTextColor = "#111827";
 const minimumTextContrast = 4.5;
@@ -180,19 +185,37 @@ export function textPaletteKey(style) {
   return style?.treatment ? (style.backgroundColor + style.textColor + style.accentColor).toLowerCase() : "";
 }
 
-export function getMatchingPresentationTheme(style) {
-  return presentationThemeOptions.find(theme => theme.value !== 'custom' && theme.treatment === style.treatment &&
+export function getMatchingPresentationTheme(style, brand) {
+  return [...primaryThemes(brand), ...presentationThemeOptions].find(theme => theme.value !== 'custom' && theme.treatment === style.treatment &&
     ['backgroundColor','textColor','accentColor','glowColor'].every(key => theme[key].toLowerCase() === style[key]?.toLowerCase()));
 }
 
-export function getPresentationThemePreset(value = defaultTheme) {
+export function getPresentationThemePreset(value = defaultTheme, brand) {
+  if (brand && String(value).startsWith("club-")) {
+    const club = primaryThemes(brand).find(theme => theme.value === value);
+    if (club) return club;
+  }
   return presentationThemeMap.get(String(value || "").trim()) || presentationThemeMap.get(defaultTheme);
 }
 
-export function presentationThemeStyle(value, base = {}) {
+export function presentationThemeStyle(value, base = {}, brand) {
   if (typeof value !== "string") return normalizePresentationSlideStyle({ treatment: "swiss", ...base, ...value, theme: "custom" });
-  const preset = getPresentationThemePreset(value);
+  const preset = getPresentationThemePreset(value, brand);
   return normalizePresentationSlideStyle({ ...preset, theme: preset.value });
+}
+
+// Resolve the cover composition once, at the same boundary as the colors.
+// Adding an object or moving the title later must never flip the layout.
+export function themeForSlide(style, slide) {
+  if (!["club", "neutral"].includes(style.treatment)) return style;
+  if (slide.type !== "cover") {
+    const { titleFirst, ...palette } = style;
+    return palette;
+  }
+  const positioned = slide.shapes?.length || slide.textBoxes?.length ||
+    Object.values(slide.textFieldStyles || {}).some(field =>
+      field.offsetX || field.offsetY || field.width || field.height || field.motion?.length);
+  return slide.style?.titleFirst || !positioned ? { ...style, titleFirst: true } : style;
 }
 
 export function normalizePresentationSlideStyle(style = {}, fallback = {}) {
@@ -212,7 +235,9 @@ export function normalizePresentationSlideStyle(style = {}, fallback = {}) {
     || candidates.sort((a,b) => worstContrast(b) - worstContrast(a))[0];
   return {
     theme,
-    ...(treatments.has(style.treatment) ? { treatment: style.treatment } : {}),
+    ...(style.titleFirst === true && ["club", "neutral"].includes(style.treatment) ? { titleFirst: true } : {}),
+    ...(treatments.has(style.treatment) ? { treatment: style.treatment }
+      : ["club","neutral"].includes(preset.treatment) ? { treatment: preset.treatment } : {}),
     accentColor: normalizeHexColor(style.accentColor, fallback.accentColor || preset.accentColor),
     textColor,
     backgroundColor,

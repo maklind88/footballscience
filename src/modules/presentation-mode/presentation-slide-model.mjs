@@ -116,6 +116,8 @@ export function createPresentationSlideModel(editor) {
     return {
       teamName,
       logoUrl: getTeamLogoUrl(team),
+      primaryColor: team.primaryColor || team.primary_color,
+      secondaryColor: team.secondaryColor || team.secondary_color,
       fallbackLogoUrl: "assets/football-science-logo.png",
     };
   }

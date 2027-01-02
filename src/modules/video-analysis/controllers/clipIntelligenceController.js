@@ -10,6 +10,7 @@ import {
   maxClipIntelligenceHandoff,
 } from "../services/clipAnalyticsService.js";
 import { parseClipQuery } from "../services/clipQueryLanguageService.js";
+import { updateClipMatrix } from "./clipMatrixControls.js";
 
 const CORPUS_PAGE_SIZE = 500;
 const CORPUS_MAX_CLIPS = 20000;
@@ -176,20 +177,6 @@ export function createClipIntelligenceController(options = {}) {
     win.print();
   }
 
-  function updateMatrix(field = "", value = "") {
-    const run = getRuntime();
-    if (!run || !["rowAxis", "columnAxis", "metric"].includes(field)) return;
-    run.store.update((state) => {
-      const matrix = { ...(state.matrix || {}), [field]: value, selectedRow: "", selectedColumn: "" };
-      if (matrix.rowAxis === matrix.columnAxis) {
-        if (field === "rowAxis") matrix.columnAxis = value === "outcome" ? "phase" : "outcome";
-        else matrix.rowAxis = value === "phase" ? "outcome" : "phase";
-      }
-      matrix.mode = `${matrix.rowAxis}-${matrix.columnAxis}`;
-      return { ...state, matrix };
-    });
-  }
-
   function handleInput(event) {
     const target = eventElement(event)?.closest?.("[data-video-analysis-intelligence-query]");
     if (!target) return false;
@@ -204,7 +191,7 @@ export function createClipIntelligenceController(options = {}) {
   function handleChange(event) {
     const target = eventElement(event)?.closest?.("[data-video-analysis-matrix-config]");
     if (!target) return false;
-    updateMatrix(target.dataset.videoAnalysisMatrixConfig, target.value);
+    updateClipMatrix(getRuntime(), target);
     return true;
   }
 
@@ -220,6 +207,11 @@ export function createClipIntelligenceController(options = {}) {
   function handleClick(event) {
     const target = eventElement(event);
     if (!target?.closest) return false;
+    const matrixControl = target.closest("[data-video-analysis-matrix], [data-video-analysis-matrix-cell], [data-matrix-action]");
+    if (matrixControl) {
+      updateClipMatrix(getRuntime(), matrixControl);
+      return true;
+    }
     if (target.closest("[data-video-analysis-report-print]")) {
       printReport();
       return true;

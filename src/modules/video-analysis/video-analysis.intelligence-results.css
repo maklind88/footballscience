@@ -23,9 +23,7 @@
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-header,
-#analysisRoomWorkspace .video-analysis-intelligence-modebar,
 #analysisRoomWorkspace .video-analysis-intelligence-actions,
-#analysisRoomWorkspace .video-analysis-intelligence-drilldown > header,
 #analysisRoomWorkspace .video-analysis-report-summary > header,
 #analysisRoomWorkspace .video-analysis-report-summary > footer {
   display: flex;
@@ -36,7 +34,6 @@
 
 #analysisRoomWorkspace .video-analysis-intelligence-header h2,
 #analysisRoomWorkspace .video-analysis-intelligence-header p,
-#analysisRoomWorkspace .video-analysis-intelligence-drilldown p,
 #analysisRoomWorkspace .video-analysis-report-summary h2,
 #analysisRoomWorkspace .video-analysis-report-summary p {
   margin: 0;
@@ -74,9 +71,7 @@
 #analysisRoomWorkspace .video-analysis-intelligence-query input,
 #analysisRoomWorkspace .video-analysis-intelligence-query button,
 #analysisRoomWorkspace .video-analysis-intelligence-quick button,
-#analysisRoomWorkspace .video-analysis-intelligence-advanced__commands button,
 #analysisRoomWorkspace .video-analysis-intelligence-results button,
-#analysisRoomWorkspace .video-analysis-intelligence-matrix-controls select,
 #analysisRoomWorkspace .video-analysis-intelligence-actions button,
 #analysisRoomWorkspace .video-analysis-report-summary > header button {
   min-height: 34px;
@@ -150,8 +145,7 @@
 }
 
 #analysisRoomWorkspace .video-analysis-intelligence-quick,
-#analysisRoomWorkspace .video-analysis-intelligence-advanced__tools,
-#analysisRoomWorkspace .video-analysis-intelligence-advanced__commands {
+#analysisRoomWorkspace .video-analysis-intelligence-advanced__tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -23,7 +23,6 @@ import { UNHANDLED_CLICK } from "./video-analysis.dom-events.js";
 import { loadClips } from "./video-analysis.clip-list.js";
 import { normalizeClipInstance } from "./domain/clipInstance.model.js";
 import { replaceClipInState } from "./video-analysis.clip-trim.js";
-import { resolveMatrixConfig } from "./services/clipAnalyticsService.js";
 import { openClipLibrarySaveFilterDialog } from "./controllers/clipLibrarySaveFilterDialog.js";
 import { getRoot, runtime } from "./video-analysis.context.js";
 import { savedSearchTitle } from "./services/clipIntelligenceService.js";
@@ -303,29 +302,6 @@ export function handleSearchClick({ target, context, run }) {
         laneMode: timelineLaneButton.dataset.videoAnalysisTimelineLane,
       },
     }));
-    return true;
-  }
-  const matrixButton = target.closest("[data-video-analysis-matrix]");
-  if (matrixButton) {
-    const mode = matrixButton.dataset.videoAnalysisMatrix;
-    const config = resolveMatrixConfig(mode);
-    run.store.update((state) => ({
-      ...state,
-      matrix: {
-        ...(state.matrix || {}),
-        mode,
-        rowAxis: config.rowAxis,
-        columnAxis: config.columnAxis,
-        selectedRow: "",
-        selectedColumn: "",
-      },
-    }));
-    return true;
-  }
-  const matrixCell = target.closest("[data-video-analysis-matrix-cell]");
-  if (matrixCell) {
-    const [row, column] = String(matrixCell.dataset.videoAnalysisMatrixCell || "").split("|");
-    run.store.update((state) => ({ ...state, matrix: { ...(state.matrix || {}), selectedRow: row, selectedColumn: column } }));
     return true;
   }
   if (target.closest("[data-clip-library-save-filter]")) {

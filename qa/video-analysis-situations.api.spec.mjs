@@ -86,3 +86,26 @@ test("observations follow their original and matrix cells preserve explicit play
   expect(buildMatrixDrilldown(clips, { ...matrix, selectedRow: "A", selectedColumn: "principle-B" }).clipIds).toEqual([]);
   expect(buildCohortMetrics(clips)).toMatchObject({ situationCount: 1, mixedRate: 1, tagCount: 3 });
 });
+
+test("matrix totals count unique linked situations, not the sum of player and principle cells", () => {
+  const linked = { ...action, players: [{ player_id: "A" }, { player_id: "B" }],
+    mini_game_principles: [{ id: "Drive" }, { id: "Turn" }] };
+  const clips = [phase, linked, { ...other, players: [{ player_id: "C" }] },
+    { ...other, id: "unlinked", mini_game_principles: [{ id: "Split" }] }];
+  const config = { mode: "mg-principle-player", metric: "duration", selectedColumn: "B" };
+  const model = buildClipMatrix(clips, config);
+  expect(model).toMatchObject({ situationCount: 2, hasMissing: true, includeMissing: false,
+    total: { count: 1, value: 15000 }, selection: { situationCount: 1, tagCount: 2, durationMs: 15000 } });
+  expect(model.columns).toEqual(["A", "B"]);
+  expect(model.rows.map(row => row.label)).toEqual(["Drive", "Turn"]);
+  expect(model.rows[0].total).toMatchObject({ count: 1, value: 15000 });
+  expect(model.columnTotals.get("B")).toMatchObject({ count: 1, value: 15000 });
+  for (const selection of [{}, { selectedColumn: "B" }, { selectedRow: "Turn" }]) {
+    expect(buildMatrixDrilldown(clips, { mode: config.mode, ...selection }).clipIds).toEqual(["phase", "action"]);
+  }
+  const all = buildClipMatrix(clips, { mode: config.mode, includeMissing: true });
+  expect(all.total.count).toBe(2);
+  expect(all.columns.at(-1)).toBe("No player");
+  expect(all.rows.find(row => row.label === "Split").cells.has("C")).toBe(false);
+  expect(all.rows.at(-1).cells.get("C").count).toBe(1);
+});

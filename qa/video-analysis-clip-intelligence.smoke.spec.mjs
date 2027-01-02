@@ -116,6 +116,70 @@ test("Clip Library and matrix agree on a positive transition with two tags", asy
   await expect(organizer).toContainText("1 situation");
 });
 
+test("Custom table keeps linked evidence, totals and clip handoff aligned across axes", async ({ page }, testInfo) => {
+  const clips = analysisClips();
+  delete clips[0].descriptors;
+  clips[1].mini_game_principles = [{ id: "drive", label: "Drive | pass" }];
+  clips[2].labels = clips[0].labels;
+  await openIntelligence(page, clips);
+  await page.getByRole("button", { name: "Analysis", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Analysis views" });
+  const summary = panel.getByRole("region", { name: "Matrix drilldown" });
+  const matrix = panel.getByRole("region", { name: "Clip matrix" });
+  const missing = panel.getByRole("checkbox", { name: "Include missing tags" });
+  await panel.getByRole("button", { name: "Custom table" }).click();
+  await panel.getByRole("button", { name: "Principle x Unit" }).click();
+  await expect(panel).toContainText("No clips tagged with both MG principle and Unit.");
+  await expect(summary.getByRole("button")).toHaveCount(0);
+  await missing.check();
+  await expect(matrix.getByRole("columnheader", { name: "No unit" })).toBeVisible();
+  await expect(summary).toContainText("4 situations");
+  await panel.getByRole("button", { name: "Principle x Player" }).click();
+  await expect(missing).not.toBeChecked();
+  await expect(summary).toContainText("3 of 4 situations");
+  await expect(matrix.locator(".has-value")).toHaveCount(3);
+  await expect(matrix.getByText("No MG principle")).toHaveCount(0);
+  await panel.screenshot({ path: testInfo.outputPath("linked-matrix.png") });
+  await matrix.getByRole("button", { name: "Drive | pass, KS, 1" }).click();
+  await expect(summary).toContainText("Drive | pass / KS");
+  await panel.getByRole("button", { name: "Swap rows and columns" }).click();
+  await expect(matrix.getByRole("button", { name: "KS, Drive | pass, 1" })).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Clear selection" }).click();
+  await expect(summary).toContainText("3 of 4 situations");
+  await matrix.getByRole("button", { name: "KS, total, 2" }).click();
+  await expect(summary).toContainText("2 of 4 situations");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await matrix.getByRole("button", { name: "Trigger, total, 2" }).click();
+  await expect(summary).toContainText("Trigger");
+  await panel.screenshot({ path: testInfo.outputPath("linked-matrix-mobile.png") });
+  await summary.getByRole("button", { name: "View selected clips" }).click();
+  await expect(page.getByRole("region", { name: "Clip organizer" })).toContainText("2 selected");
+  await expect(page.locator('[data-clip-library-open-clip="clip-high-positive"]')).toBeVisible();
+  await expect(page.locator('[data-clip-library-open-clip="clip-build-positive"]')).toBeVisible();
+});
+
+test("a wide matrix preserves scroll, focus and selection when the metric changes", async ({ page }) => {
+  const [clip] = analysisClips();
+  const players = Array.from({ length: 28 }, (_, index) => ({ player_id: `p${index}`,
+    player_label: `Player ${String(index + 1).padStart(2, "0")}` }));
+  await page.setViewportSize({ width: 820, height: 820 });
+  await openIntelligence(page, [{ ...clip, players }]);
+  await page.getByRole("button", { name: "Analysis", exact: true }).click();
+  await page.getByRole("button", { name: "Custom table" }).click();
+  await page.getByRole("button", { name: "Principle x Player" }).click();
+  const matrix = page.getByRole("region", { name: "Clip matrix" });
+  const last = matrix.getByRole("button", { name: "Trigger, Player 28, 1" });
+  await last.click();
+  await expect(last).toBeFocused();
+  const offset = await matrix.evaluate(el => el.scrollLeft);
+  expect(offset).toBeGreaterThan(0);
+  await expect(matrix.getByRole("rowheader", { name: "Trigger" })).toBeInViewport();
+  await page.getByRole("combobox", { name: "Metric" }).selectOption("duration");
+  await expect(matrix.getByRole("button", { name: "Trigger, Player 28, 0:00:15" })).toHaveAttribute("aria-pressed", "true");
+  expect(await matrix.evaluate(el => el.scrollLeft)).toBe(offset);
+});
+
 test("Clip Library analysis keeps quick search and clip preview under Clips", async ({ page }, testInfo) => {
   await openIntelligence(page);
   await page.getByRole("button", { name: "Analysis", exact: true }).click();

@@ -61,6 +61,13 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
   test(`Analysis Room stays readable and usable in both themes at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    const facts = ["Drive past press", "Follow pressure", "Drive past press", ""].map((label, i) => ({
+      id: `test-${i}`, videoId: "qa-source", startMs: i * 20000, endMs: i * 20000 + 12000,
+      phase: "In Possession", outcome: "Neutral",
+      players: [{ player_id: String(i % 2), player_label: i % 2 ? "Alex Martin" : "Chris Taylor" }],
+      mini_game_principles: label ? [{ id: label, label }] : [],
+    }));
+    await page.route("**/*action=analysis-facts*", route => route.fulfill({ json: { ok: true, facts, hasMore: false } }));
     await page.goto("/?workspace=analysis-room");
     const room = page.locator("#analysisRoomWorkspace");
     await expect(room.locator(".analysis-room-header")).toBeVisible({ timeout: 25_000 });
@@ -156,6 +163,21 @@ for (const viewport of [{ width: 1418, height: 767 }, { width: 820, height: 820 
           await expectContrast(views.getByRole("button", { name: "Overview", exact: true }));
           await expectContrast(views.getByRole("button", { name: "Custom table", exact: true }));
           await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          await views.getByRole("button", { name: "Custom table", exact: true }).click();
+          await views.getByRole("button", { name: "Principle x Player" }).click();
+          const cell = views.getByRole("button", { name: "Drive past press, Chris Taylor, 2" });
+          await expectContrast(cell);
+          const colors = await views.locator(".has-value").evaluateAll(cells => cells.map(c => getComputedStyle(c).backgroundColor));
+          expect(new Set(colors).size).toBe(2);
+          await expectContrast(views.getByRole("combobox", { name: "Metric" }));
+          await expect(views.getByRole("status")).toContainText("3 of 4 situations");
+          await expect.poll(() => views.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          if (dark) await expectNoDarkShadows(room);
+          await views.screenshot({ path: testInfo.outputPath(`${mode}-matrix-${viewport.width}.png`) });
+          await cell.click();
+          await expect(cell).toHaveCSS("background-color", actionColor);
+          await expectContrast(cell);
+          await views.getByRole("button", { name: "Clear selection", exact: true }).click();
           await views.getByRole("button", { name: "Clips", exact: true }).click();
           await expect(room.getByRole("region", { name: "Clip results" })).toHaveAttribute("aria-busy", "false");
           const search = room.getByRole("searchbox", { name: "Search clips", exact: true });

@@ -55,6 +55,8 @@ const modeAxes = Object.freeze({
   "mini-game-unit": ["miniGamePrinciple", "unit"],
 });
 
+const tagAxes = new Set(["player", "unit", "miniGamePrinciple"]);
+
 function fold(value = "") {
   return String(value || "").trim().toLocaleLowerCase("sv-SE");
 }
@@ -136,7 +138,8 @@ export function resolveMatrixConfig(value = "phase-outcome") {
   let columnAxis = clipAnalysisAxes.some((axis) => axis.id === config.columnAxis) ? config.columnAxis : axes[1] || "outcome";
   if (columnAxis === rowAxis) columnAxis = rowAxis === "outcome" ? "phase" : "outcome";
   const metric = clipAnalysisMetrics.some((entry) => entry.id === config.metric) ? config.metric : "count";
-  return { rowAxis, columnAxis, metric };
+  const pairedTags = tagAxes.has(rowAxis) && tagAxes.has(columnAxis);
+  return { rowAxis, columnAxis, metric, includeMissing: config.includeMissing ?? !pairedTags };
 }
 
 function factAxisValues(fact, axis) {
@@ -165,6 +168,7 @@ function axisOrder(axis = "") {
 function sortAxisValues(values = [], axis = "") {
   const order = axisOrder(axis);
   return [...values].sort((a, b) => {
+    if (placeholders.has(a) !== placeholders.has(b)) return placeholders.has(a) ? 1 : -1;
     const aOrder = order.has(a) ? order.get(a) : Number.MAX_SAFE_INTEGER;
     const bOrder = order.has(b) ? order.get(b) : Number.MAX_SAFE_INTEGER;
     return aOrder === bOrder ? a.localeCompare(b) : aOrder - bOrder;
@@ -177,7 +181,7 @@ function analysisSituations(clips) {
   }));
 }
 
-const placeholders = new Set(["Uncoded", "No player", "No unit", "No MG principle"]);
+const placeholders = new Set(["Uncoded", "No player", "No unit", "No MG principle", "Source not linked"]);
 
 function situationAxisValues(situation, axis) {
   if (axis === "outcome") return [situation.outcome];
@@ -198,8 +202,7 @@ function matrixPairs(situation, { rowAxis, columnAxis }) {
   const rows = situationAxisValues(situation, rowAxis);
   const columns = situationAxisValues(situation, columnAxis);
   // Preserve explicit associations instead of assigning every principle to every player.
-  const associations = ["player", "unit", "miniGamePrinciple"];
-  if (associations.includes(rowAxis) && associations.includes(columnAxis)) {
+  if (tagAxes.has(rowAxis) && tagAxes.has(columnAxis)) {
     const links = new Map();
     for (const fact of situation.facts) {
       for (const row of factAxisValues(fact, rowAxis)) {
@@ -214,6 +217,14 @@ function matrixPairs(situation, { rowAxis, columnAxis }) {
   return rows.flatMap(row => columns.map(column => [row, column]));
 }
 
+function visiblePairs(pairs, config) {
+  return config.includeMissing ? pairs : pairs.filter(([row, column]) => !placeholders.has(row) && !placeholders.has(column));
+}
+
+function matchesSelection([row, column], selectedRow, selectedColumn) {
+  return (!selectedRow || row === selectedRow) && (!selectedColumn || column === selectedColumn);
+}
+
 function metricValue(cell = {}, metric = "count") {
   if (metric === "duration") return cell.durationMs;
   if (metric === "positiveRate") return cell.count ? cell.positiveCount / cell.count : 0;
@@ -221,33 +232,59 @@ function metricValue(cell = {}, metric = "count") {
   return cell.count;
 }
 
+function matrixCell(situations, metric) {
+  const cell = { ...situationStats(situations), count: situations.length,
+    positiveCount: situations.filter(item => item.outcome === "Positive").length };
+  cell.value = metricValue(cell, metric);
+  return cell;
+}
+
 export function buildClipMatrix(clips = [], configValue = "phase-outcome") {
   const config = resolveMatrixConfig(configValue);
+  const { selectedRow, selectedColumn } = configValue || {};
+  const situations = analysisSituations(clips);
   const rows = new Map();
-  const columns = new Set();
-  for (const situation of analysisSituations(clips)) {
-    for (const [row, column] of matrixPairs(situation, config)) {
-      columns.add(column);
+  const columns = new Map();
+  const rowTotals = new Map();
+  const visible = [];
+  const selection = [];
+  let hasMissing = false;
+  for (const situation of situations) {
+    const pairs = matrixPairs(situation, config);
+    hasMissing ||= pairs.some(([row, column]) => placeholders.has(row) || placeholders.has(column));
+    const shown = visiblePairs(pairs, config);
+    if (!shown.length) continue;
+    visible.push(situation);
+    if (shown.some(pair => matchesSelection(pair, selectedRow, selectedColumn))) selection.push(situation);
+    for (const [row, column] of shown) {
+      // A single situation can span multiple players or principles. Never sum its cells for totals.
+      if (!rowTotals.has(row)) rowTotals.set(row, new Set());
+      if (!columns.has(column)) columns.set(column, new Set());
+      rowTotals.get(row).add(situation);
+      columns.get(column).add(situation);
       if (!rows.has(row)) rows.set(row, new Map());
       const cells = rows.get(row);
       if (!cells.has(column)) cells.set(column, []);
       cells.get(column).push(situation);
     }
   }
-  const sortedColumns = sortAxisValues(columns, config.columnAxis);
+  const sortedColumns = sortAxisValues(columns.keys(), config.columnAxis);
   const sortedRows = sortAxisValues(rows.keys(), config.rowAxis);
   let maximum = 0;
   for (const cells of rows.values()) {
     for (const [column, situations] of cells) {
-      const cell = { ...situationStats(situations), count: situations.length,
-        positiveCount: situations.filter(item => item.outcome === "Positive").length };
-      cell.value = metricValue(cell, config.metric);
+      const cell = matrixCell(situations, config.metric);
       cells.set(column, cell);
       maximum = Math.max(maximum, cell.value);
     }
   }
   return {
     ...config,
+    hasMissing,
+    situationCount: situations.length,
+    total: matrixCell(visible, config.metric),
+    selection: metricsForSituations(selection),
+    columnTotals: new Map(sortedColumns.map(label => [label, matrixCell([...columns.get(label)], config.metric)])),
     rowAxis: clipAnalysisAxes.find((axis) => axis.id === config.rowAxis)?.label || config.rowAxis,
     columnAxis: clipAnalysisAxes.find((axis) => axis.id === config.columnAxis)?.label || config.columnAxis,
     rowAxisId: config.rowAxis,
@@ -258,6 +295,7 @@ export function buildClipMatrix(clips = [], configValue = "phase-outcome") {
       for (const cell of cells.values()) cell.intensity = maximum ? cell.value / maximum : 0;
       return {
         label,
+        total: matrixCell([...rowTotals.get(label)], config.metric),
         counts: new Map([...cells].map(([column, cell]) => [column, cell.count])),
         cells,
       };
@@ -268,9 +306,9 @@ export function buildClipMatrix(clips = [], configValue = "phase-outcome") {
 
 export function filterClipsForMatrix(clips = [], configValue = "", row = "", column = "") {
   const config = resolveMatrixConfig(configValue);
-  if (!row && !column) return clips;
+  if (!row && !column && config.includeMissing) return clips;
   const matches = new Set(analysisSituations(clips)
-    .filter(item => matrixPairs(item, config).some(([r, c]) => (!row || r === row) && (!column || c === column)))
+    .filter(item => visiblePairs(matrixPairs(item, config), config).some(pair => matchesSelection(pair, row, column)))
     .flatMap(item => item.tags));
   return clips.filter(clip => matches.has(clip));
 }
@@ -300,8 +338,7 @@ export function filterClipsForBreakdown(clips, axis, label) {
   return matchingSituationTags(clips, item => situationAxisValues(item, axis).includes(label));
 }
 
-export function buildCohortMetrics(clips = []) {
-  const situations = analysisSituations(clips);
+function metricsForSituations(situations) {
   const stats = situationStats(situations);
   const outcomes = Object.fromEntries([...videoAnalysisOutcomes, "Mixed"].map(outcome => [outcome, 0]));
   for (const item of situations) outcomes[item.outcome] += 1;
@@ -316,6 +353,13 @@ export function buildCohortMetrics(clips = []) {
     neutralRate: outcomes.Neutral / denominator,
     mixedRate: outcomes.Mixed / denominator,
     outcomes,
+  };
+}
+
+export function buildCohortMetrics(clips = []) {
+  const situations = analysisSituations(clips);
+  return {
+    ...metricsForSituations(situations),
     distributions: {
       phases: distribution(situations, "phase"),
       subPhases: distribution(situations, "subPhase"),

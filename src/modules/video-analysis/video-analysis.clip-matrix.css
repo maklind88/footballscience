@@ -2,37 +2,337 @@
   overflow: hidden;
 }
 
-.video-analysis-matrix {
+#analysisRoomWorkspace .video-analysis-intelligence-advanced {
+  container: analysis / inline-size;
+}
+
+#analysisRoomWorkspace .fs-matrix-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#analysisRoomWorkspace .fs-matrix-presets {
   display: grid;
-  grid-template-columns: minmax(120px, 1.1fr) repeat(auto-fit, minmax(86px, 1fr));
-  gap: 1px;
-  padding: 0 10px 10px;
-  overflow-x: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--fs-control-muted, #f1f4f8);
 }
 
-.video-analysis-matrix__corner,
-.video-analysis-matrix__column,
-.video-analysis-matrix__row,
-.video-analysis-matrix-cell {
+#analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-presets button {
   min-height: 32px;
-  border: 0;
-  padding: 7px 8px;
-  color: #25302a;
-  background: #f0f3f1;
-  font: inherit;
+  justify-content: center;
+  height: 100%;
+  padding: 5px 9px;
+  color: var(--intelligence-muted);
+  background: transparent;
   font-size: 12px;
+  white-space: normal;
 }
 
-.video-analysis-matrix__column,
-.video-analysis-matrix__row {
-  font-weight: 800;
+#analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-presets button[aria-pressed="true"] {
+  background: var(--intelligence-surface);
+  color: var(--intelligence-action) !important;
+  border: 1px solid var(--intelligence-border);
 }
 
-.video-analysis-matrix-cell {
-  background: #ffffff;
+#analysisRoomWorkspace .fs-matrix-fields {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 36px repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: min(100%, 500px);
+}
+
+#analysisRoomWorkspace .fs-matrix-fields label {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--intelligence-muted);
+}
+
+#analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-fields :is(button, select) {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--intelligence-border);
+  border-radius: 6px;
+  background: var(--intelligence-surface);
+  color: var(--intelligence-ink);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
+#analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-fields select {
+  appearance: none;
+  padding: 0 27px 0 10px;
+  text-overflow: ellipsis;
+}
+
+#analysisRoomWorkspace .fs-matrix-fields button {
+  display: grid;
+  place-items: center;
+}
+
+#analysisRoomWorkspace .fs-matrix-fields svg {
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+#analysisRoomWorkspace .fs-matrix-fields label svg {
+  position: absolute;
+  inset: auto 8px 10px auto;
+}
+
+#analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-fields :is(button, select):hover {
+  border-color: var(--intelligence-action);
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-drilldown {
+  min-height: 40px;
+  padding-block: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+#analysisRoomWorkspace #clip-intelligence-advanced [data-matrix-action="clear"] {
+  background: var(--fs-control-selection, #e6efff);
+  color: var(--fs-control-selection-text, #174ca3);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-drilldown svg {
+  flex-shrink: 0;
+}
+
+#analysisRoomWorkspace .fs-matrix-missing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+#analysisRoomWorkspace .fs-matrix-missing input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--intelligence-action);
+  cursor: pointer;
+}
+
+#analysisRoomWorkspace .fs-matrix-empty {
+  margin: 0;
+  border-top: 1px solid var(--intelligence-border);
+  padding-block: 28px;
+  text-align: center;
+  color: var(--intelligence-muted);
+  font-size: 14px;
+}
+
+#analysisRoomWorkspace .video-analysis-intelligence-matrix-viewport {
+  --matrix-head: var(--fs-control-muted, #f4f6fa);
+  --matrix-label: clamp(172px, 24cqi, 285px);
+  --matrix-column: 112px;
+  --matrix-total: 94px;
+  min-width: 0;
+  max-height: clamp(240px, 54dvh, 620px);
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 54px 0 0 var(--matrix-label);
+  border: 1px solid var(--intelligence-border);
+  border-radius: 6px;
+  isolation: isolate;
+}
+
+#analysisRoomWorkspace .video-analysis-matrix {
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(var(--matrix-label) + var(--matrix-column) * var(--matrix-columns) + var(--matrix-total));
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--intelligence-ink);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix :is(th, td) {
+  box-sizing: border-box;
+  height: 43px;
+  text-align: center;
+  border: 0;
+  padding: 0;
+  background: var(--intelligence-surface);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix :is(th, td):not(:last-child) {
+  border-inline-end: 1px solid var(--intelligence-border);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix :is(tbody, tfoot) :is(th, td) {
+  border-top: 1px solid var(--intelligence-border);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix th {
+  padding: 8px 10px;
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+#analysisRoomWorkspace .video-analysis-matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--matrix-label);
+  text-align: start;
+  text-wrap: wrap;
+}
+
+#analysisRoomWorkspace .video-analysis-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 12px;
+  color: var(--intelligence-muted);
+  background: var(--matrix-head);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix thead th:first-child {
+  z-index: 3;
+}
+
+#analysisRoomWorkspace .video-analysis-matrix .fs-matrix-total {
+  width: var(--matrix-total);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix th.is-selected {
+  color: var(--fs-control-selection-text, #174ca3);
+  background: var(--fs-control-selection, #e6efff);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix .fs-matrix-blank {
+  color: var(--intelligence-muted);
+}
+
+#analysisRoomWorkspace .video-analysis-matrix tfoot :is(th, td),
+#analysisRoomWorkspace .video-analysis-matrix-cell.is-total {
+  background: var(--matrix-head) !important;
+  font-weight: 750;
+}
+
+#analysisRoomWorkspace #clip-intelligence-advanced .video-analysis-matrix-cell {
+  display: block;
+  box-sizing: border-box;
+  min-height: 42px;
+  width: 100%;
+  height: 100%;
+  padding: 5px 8px;
+  border-radius: 0;
+  border: 0;
+  color: var(--intelligence-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Matrix buttons encode values, including in the platform's dark button theme. */
+#analysisRoomWorkspace .video-analysis-matrix-cell.has-value {
+  background: color-mix(in srgb, var(--intelligence-action) calc(4% + var(--matrix-fill) * .20), var(--intelligence-surface)) !important;
+}
+
+#analysisRoomWorkspace .video-analysis-matrix.is-single {
+  --matrix-total: 0px;
+}
+
+#analysisRoomWorkspace .video-analysis-matrix.is-single .has-value {
+  background: linear-gradient(to right, var(--fs-control-selection, #e6efff) var(--matrix-fill), transparent var(--matrix-fill)) !important;
+}
+
+#analysisRoomWorkspace #clip-intelligence-advanced .video-analysis-matrix-cell:is(:hover, :focus-visible) {
+  outline: 2px solid var(--intelligence-action);
+  outline-offset: -2px;
+}
+
+#analysisRoomWorkspace #clip-intelligence-advanced .video-analysis-matrix-cell[aria-pressed="true"] {
+  color: var(--fs-control-action-text, #fff) !important;
+  background: var(--intelligence-action) !important;
+}
+
+@container analysis (max-width: 930px) {
+  #analysisRoomWorkspace :is(.fs-matrix-fields, .fs-matrix-presets) {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+@container analysis (max-width: 540px) {
+  #analysisRoomWorkspace .fs-matrix-fields {
+    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+    gap: 8px 4px;
+  }
+
+  #analysisRoomWorkspace .fs-matrix-fields label:last-child {
+    grid-column: 1 / -1;
+  }
+
+  #analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-presets button {
+    padding-inline: 3px;
+    text-wrap: balance;
+  }
+
+  #analysisRoomWorkspace .video-analysis-intelligence-drilldown > div {
+    width: 100%;
+  }
+
+  #analysisRoomWorkspace .video-analysis-intelligence-drilldown > div:last-child {
+    justify-content: space-between;
+  }
+
+  #analysisRoomWorkspace .video-analysis-intelligence-matrix-viewport {
+    --matrix-label: 100px;
+    --matrix-column: 83px;
+    --matrix-total: 66px;
+  }
+
+  #analysisRoomWorkspace .video-analysis-matrix th {
+    padding: 7px 5px;
+    font-size: 12px;
+  }
+
+  #analysisRoomWorkspace #clip-intelligence-advanced .video-analysis-matrix-cell {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}
+
+@container analysis (max-width: 320px) {
+  #analysisRoomWorkspace #clip-intelligence-advanced .fs-matrix-fields select {
+    padding-inline: 5px 18px;
+    font-size: 12px;
+  }
+
+  #analysisRoomWorkspace .fs-matrix-fields label svg {
+    right: 3px;
+  }
+}
 .video-analysis-clip-library-preview {
   position: fixed;
   inset: 0;

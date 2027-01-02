@@ -157,6 +157,7 @@ for (const width of [1470, 390]) {
     await modal.getByRole("searchbox").fill("Controlled Approach");
     await modal.getByRole("button", { name: "Controlled Approach", exact: true }).click();
     await expect(modal).toContainText(approach.setup);
+    await expect(modal.locator(".session-training-area-label")).toBeVisible();
     await modal.getByRole("button", { name: "Use suggestion" }).click();
     await editor.getByRole("button", { name: "Save exercise" }).click();
 
@@ -166,6 +167,14 @@ for (const width of [1470, 390]) {
       await expect(card).toContainText(text);
     }
     await expect(card).not.toContainText(approach.setup);
+    const preview = page.locator(".idp-player-board-pitch-preview");
+    const surface = await measuredSurface(preview, 12, 16);
+    await expect(preview.locator(".session-training-area-label")).toBeHidden();
+    const pitch = await surface.boundingBox();
+    const bounds = await preview.boundingBox();
+    expect(pitch.y - bounds.y).toBeGreaterThanOrEqual(0);
+    expect(pitch.y - bounds.y).toBeLessThanOrEqual(17);
+    await preview.screenshot({ path: testInfo.outputPath("saved-pitch.png") });
     const details = bank.locator("details").filter({ has: page.locator("summary", { hasText: "Practice details" }) });
     await expect(details).not.toHaveAttribute("open");
     await bank.screenshot({ path: testInfo.outputPath("saved-practice.png") });

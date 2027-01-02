@@ -65,6 +65,20 @@
   min-height: 0;
 }
 
+/* The exercise card already shows the dimensions. Trim the 10% vertical
+   margins of the full-width board, keeping space for markers at the lines. */
+.idp-player-board-pitch-preview:has(> .session-visual-board-training) {
+  overflow: hidden;
+}
+
+.idp-player-board-pitch-preview > .session-visual-board-training {
+  margin-block: min(0px, calc(16px - 10% / (var(--idp-pitch-ratio))));
+}
+
+.idp-player-board-pitch-preview .session-training-area-label {
+  display: none;
+}
+
 .idp-profile-player-board-page .session-visual-board:not(.has-uploaded-image) > .session-visual-board-surface {
   --idp-pitch-top: var(--idp-goal-line-inset);
   --idp-pitch-bottom: var(--idp-goal-line-inset);

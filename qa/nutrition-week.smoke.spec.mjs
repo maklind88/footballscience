@@ -9,14 +9,15 @@ const event = (type, date, time, title = "Team") => ({ id: date, type, date, tim
 const schedule = [...training.map(date => event("training", date, "10:15")),
   event("match", sat, "19:15", "Away vs Test Opponent"), event("off", "2027-01-03", "09:00")];
 
-async function staff(page, { events = schedule, prior, role = "performance", fail } = {}) {
+async function staff(page, { events = schedule, prior, role = "performance", fail, scheduleGate } = {}) {
   const { server } = await installSdpAppFixture(page, { role });
   const scope = { ok: true, actorId: server.actor.id, teamId: "22222222-3333-4444-8555-666666666666" };
   const data = { d: {}, p: {}, plans: {}, b: null, t: {}, saved: [], foods: [] };
   prior?.(data);
   const state = { ...scope, version: 0, today: wed, roster: [], data };
-  await page.route("**/api/app-state**", route => {
+  await page.route("**/api/app-state**", async route => {
     if (route.request().method() !== "GET") return route.fallback();
+    if (scheduleGate) await scheduleGate;
     const entries = {
       "football-schedule-v1": JSON.stringify({ events }),
       "football-periodization-v2": JSON.stringify({ days: { [wed]: { sessionType: "Training", physicalLoad: "Moderate" } } }),
@@ -43,7 +44,7 @@ async function staff(page, { events = schedule, prior, role = "performance", fai
     return route.fulfill({ json: state });
   });
   await page.goto("/?workspace=nutrition");
-  await waitForStorageHealthApp(page);
+  if (!scheduleGate) await waitForStorageHealthApp(page);
   const pane = page.locator("#fs-nutrition-suite");
   const btn = name => pane.getByRole("button", { name, exact: true });
   const click = async name => {
@@ -53,6 +54,46 @@ async function staff(page, { events = schedule, prior, role = "performance", fai
   const field = name => pane.locator('[name="' + name + '"]');
   const meal = (date, k) => field("meal-" + date + "-" + k);
   return { state, pane, btn, click, field, meal };
+}
+
+test("A direct link picks up a late team schedule without Refresh and keeps the selected date", async ({ page }) => {
+  const gate = Promise.withResolvers();
+  const { state, pane, click, btn } = await staff(page, { scheduleGate: gate.promise });
+  try {
+    await expect(btn("Plan week")).toBeVisible();
+    await pane.locator('.days.month [data-key="2026-12-31"]').click();
+    await expect(pane.locator('.days.month [data-key="' + wed + '"]')).not.toHaveAttribute("aria-label", /Yellow day/);
+  } finally { gate.resolve(); }
+  await expect(pane.locator('.days.month [data-key="' + wed + '"]')).toHaveAttribute("aria-label", /Yellow day/);
+  await expect(pane.locator(".days.month [aria-pressed=true]")).toHaveAttribute("data-key", "2026-12-31");
+  await click("Plan week");
+  await expect(pane.locator(".nw-row:visible")).toHaveCount(4);
+  expect(state.version).toBe(0);
+});
+
+for (const typing of [false, true]) {
+  test("Late training dates in an open week " + (typing ? "preserve unsaved meals and require review" : "load automatically"), async ({ page }) => {
+    const gate = Promise.withResolvers();
+    const { state, pane, click, meal } = await staff(page, { scheduleGate: gate.promise });
+    try {
+      await click("Plan week");
+      await expect(pane.locator(".nw-row:visible")).toHaveCount(7);
+      if (typing) await meal(wed, 1).fill("Lunch");
+    } finally { gate.resolve(); }
+    await page.waitForFunction(() => window.footballScienceCentralState?.isHydrated());
+    expect(state.version).toBe(0);
+    if (typing) {
+      await expect(meal(wed, 1)).toHaveValue("Lunch");
+      await click("Review week");
+      await expect(pane.locator(".nw .error")).toContainText("schedule changed");
+      await click("Save draft");
+      expect(state.data.p).toEqual({});
+      await expect(meal(wed, 1)).toHaveValue("Lunch");
+      await expect(pane.locator(".nw .time-warning")).toHaveCount(1);
+    }
+    await expect(pane.locator(".nw-row:visible")).toHaveCount(4);
+    await expect(pane.locator(".nw")).toContainText("Training · 10:15");
+  });
 }
 
 test("First week from the month, paste, repeat, review, save, partial share and return to the selected date", async ({ page }, info) => {

@@ -7,7 +7,7 @@ import { openNutritionSettings } from "./nutrition-settings.mjs";
 import { bindReplies, inboxAction, inboxPage } from "./nutrition-inbox.mjs";
 import { hasInboxDate, inboxPlayers, inInbox, isConversation } from "./nutrition-inbox-model.mjs";
 import { bindPlanInteractions, plansPage } from "./nutrition-plans.mjs";
-import { bindNutritionUpdates, preservePosition } from "./nutrition-updates.mjs";
+import { bindNutritionUpdates, bindScheduleUpdates, preservePosition } from "./nutrition-updates.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
 
 import { bulkAction, renderBulk } from "./nutrition-bulk.mjs";
@@ -113,6 +113,7 @@ export function mountNutritionWorkspace(root, props) {
   const replies = bindReplies({ on, ui, query, signal });
   const io = createPersistence({ props, root, ui, query, render, signal, replies });
   const editor = createEditor({ query, on, ui, render, blocked: io.blocked });
+  const updates = bindScheduleUpdates({ props, root, ui, query, render, signal, io, editor });
   bindPlanInteractions({ on, query, ui });
   bindPlannerControls({ on, ui, query });
 
@@ -123,6 +124,7 @@ export function mountNutritionWorkspace(root, props) {
       ui.inboxReturn = { id: ui.player?.id, date: ui.date };
     }
     Object.assign(ui, { undo: null, view: "", temp: {}, message: "", wide: false }, state);
+    updates.beforeRender();
     if (ui.view !== "reviewShare") ui.reviewInbox = false;
     const editingFromInbox = ui.reviewInbox || (ui.planFromInbox && ["meal", "removeMeal"].includes(ui.view));
     if (ui.view === "chat" && ui.fromInbox && !hasInboxDate(record(ui.data, ui.player?.id, ui.date), ui.date, ui.outstandingOnly)) {
@@ -221,6 +223,11 @@ export function mountNutritionWorkspace(root, props) {
     if (action === "reload") return io.exchange();
     const ctx = getContext(ui);
     try {
+      if ((action === "checkWeek" || action === "publishWeek") && updates.changedWhileEditing()) {
+        throw new NutritionInputError(action === "publishWeek"
+          ? "The team schedule changed. Return to Edit week to check it before sharing."
+          : "The team schedule changed. Save your draft and check the new schedule before sharing.");
+      }
       if (action === "checkWeek" && ctx.view === "planWeek") {
         const { edits } = applyWeek(ctx, values, structuredClone(ctx.data));
         render({ view: "weekCheck", temp: { weekFields: values, weekDirty: !!edits, selection: ctx.temp.selection } });

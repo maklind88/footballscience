@@ -1,5 +1,5 @@
-import { validDate, weekStart } from "./nutrition-dates.mjs";
-import { record } from "./nutrition-state.mjs";
+import { monthDays, validDate, weekDays, weekStart } from "./nutrition-dates.mjs";
+import { equal, record } from "./nutrition-state.mjs";
 
 // The bell identifies a thread, never supplies its contents. A stale click
 // cannot acknowledge another message, another week or an archived player.
@@ -35,6 +35,40 @@ export function preservePosition(root, query, redraw) {
     node.scrollTop = top;
     node.scrollLeft = left;
   }
+}
+
+// A direct link can mount Nutrition before the authorized team schedule arrives.
+// Notifications only trigger a read through the existing scoped source adapter.
+export function bindScheduleUpdates({ props, root, ui, query, render, signal, io, editor }) {
+  const win = root.ownerDocument.defaultView;
+  let pending = false;
+  const changed = (fresh, days) => days.some(iso => !equal(ui.schedule(iso), fresh(iso)));
+  const open = () => ui.tab === "calendar" && (!ui.view || ui.view === "planWeek");
+  function refresh() {
+    if (signal.aborted || !props.isCurrent?.() || !props.getSchedule) return;
+    pending = true;
+    if (io.blocked() || !open() || editor.hasEdits() || query(".n-settings-dialog[open]")) return;
+    const fresh = props.getSchedule();
+    const week = weekDays(ui.date);
+    const dates = !ui.view && ui.format === "month" ? [...monthDays(ui.date), ...week] : week;
+    const redraw = changed(fresh, dates);
+    ui.schedule = fresh;
+    pending = false;
+    if (redraw) preservePosition(root, query, () => render({ ...ui }));
+  }
+  win.addEventListener("footballscience:central-state-ready", refresh, { signal });
+  win.addEventListener("footballscience:central-state-partial", event => {
+    if (event.detail?.readKeys?.some(key => ["football-schedule-v1", "football-periodization-v2"].includes(key))) refresh();
+  }, { signal });
+  return {
+    beforeRender() {
+      if (!pending || !open() || ui.temp?.weekDirty || !props.isCurrent()) return;
+      ui.schedule = props.getSchedule();
+      pending = false;
+      if (ui.view === "planWeek" && ui.temp.weekFields) delete ui.temp.weekFields;
+    },
+    changedWhileEditing: () => pending && changed(props.getSchedule(), weekDays(ui.date)),
+  };
 }
 
 export function bindNutritionUpdates({ props, root, ui, query, render, signal, io, openThread }) {

@@ -91,6 +91,7 @@ function sourceOf(key) {
   if (key === "video-analysis") return "analysis";
   if (key === "auth") return "platform";
   if (key?.startsWith("football-session-exercise-library")) return "exercise-library";
+  if (key === "football-dashboard-presentation-mode-v1") return "presentation-mode";
   if (key?.startsWith("football-dashboard-")) return key.endsWith("-chat-v1") ? "chat" : "home";
   if (key?.startsWith("football-simulator-")) return "game-simulator";
   const id = key?.replace(/^football-/, "").replace(/-v\d+$/, "");
@@ -161,6 +162,7 @@ function createQueue(win) {
     recent.set(key, now);
     pending.set(event.eventId, { event, failures: 0 });
     if (pending.size === 1) later(50);
+    return true;
   };
 }
 
@@ -196,8 +198,8 @@ export function recordIncident(win, owner, key, diagnosis, recovery, handle) {
       diagnosis: saved?.diagnosis || diagnosis, status: recovery ? "recovered" : "attention",
       ...(recovery && { recovery }),
     };
-    if (handle) handles.set(handle, { owner, id: event.eventId, diagnosis: event.diagnosis, complete: Boolean(recovery) });
-    contexts.get(win)(owner, event, Boolean(saved));
+    const queued = contexts.get(win)(owner, event, Boolean(saved));
+    if (handle) handles.set(handle, { owner, id: event.eventId, diagnosis: event.diagnosis, complete: !queued || Boolean(recovery) });
   } catch {
     // A diagnostic can never fail a user's operation.
   }

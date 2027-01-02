@@ -253,7 +253,7 @@ export function createCentralAppStateReloadService(deps = {}) {
     const retryAfterHydrate = call("hasPendingCentralStateWrites");
     // A false result is a failed/partial read, not proof that pending writes
     // may be replayed. Only a successful read starts the normal throttle.
-    return Promise.resolve().then(() => bridge.hydrate()).then((result) => {
+    return Promise.resolve().then(() => bridge.hydrate({ background: true, reconnect: reason === "online" })).then((result) => {
       if (getRefreshScope() !== expectedScope) return;
       if (result === false) throw new Error("Central data could not be fully refreshed.");
       lastRefreshAt = refreshNow();

@@ -74,7 +74,8 @@ test("invalid absence metadata cannot declare a key deleted or discard other rea
   expect(result.payload.absentKeys).toEqual([]);
 });
 
-const applySource = source.slice(source.indexOf("  async function applyCentralStateEntries("),
+const homeSource = source.slice(source.indexOf("  const homeBases ="), source.indexOf("  const GAMEPLAN_STATE_KEY ="));
+const applySource = homeSource + source.slice(source.indexOf("  async function applyCentralStateEntries("),
   source.indexOf("  async function hydrateCentralState("))
   .replace('await import("./src/modules/session-planner/session-save-local-ui.mjs")', "localUi")
   .replace('await import("./src/core/central-read-policy.mjs")', "readPolicy");
@@ -90,7 +91,7 @@ test("same-revision Academy projections never replace drafts, stale revisions or
     ["centralJsonEquals", "normalizePeriodizationCentralMultiValue"],
   ].map(([from, to]) => source.slice(source.indexOf("  function " + from + "("),
     source.indexOf(to === "SCHEDULE_LOCAL_UI_FIELDS" ? "  const " + to : "  function " + to + "(")));
-  const shouldApply = runInNewContext(sections.join("\n") + "\nshouldApplyCentralStateEntry", {
+  const shouldApply = runInNewContext(homeSource + sections.join("\n") + "\nshouldApplyCentralStateEntry", {
     window: { localStorage: { getItem: key => JSON.stringify(local[key]) } },
     centralState: { metadata: { [squad]: { revision: 10 }, [hub]: { revision: 10 } } },
     PLAYER_PROFILES_STATE_KEY: squad, WORKSPACE_HUB_STATE_KEY: hub, MEDICAL_TEAM_STATE_KEY: medical,

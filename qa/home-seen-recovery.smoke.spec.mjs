@@ -21,6 +21,8 @@ for (const mode of ["other device ahead", "other coach ahead", "another conflict
         ok: true, entries: { [key]: JSON.stringify(remote) }, metadata: { [key]: { revision } },
       } });
       const body = req.postDataJSON();
+      // Let the underlying Staff fixture acknowledge the separate news receipt.
+      if (body.key === "football-dashboard-news-seen-v1") return route.fallback();
       if (body.key !== key) return route.fulfill({ json: { ok: true, value: body.value, metadata: { revision: 1 } } });
       writes.push(body);
       if (writes.length === 1 || mode === "another conflict") {

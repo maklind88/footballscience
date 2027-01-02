@@ -141,7 +141,6 @@ export function createCentralRuntimeFacade(deps = {}) {
     rawGetItem: dataSafetyRuntimeService.rawGetItem,
     rawSetItem: dataSafetyRuntimeService.rawSetItem,
     cacheAcknowledgedValue: dataSafetyRuntimeService.cacheAcknowledgedValue,
-    retryConflictStorageKeys: [storageKeys.dashboardPresentationStorageKey].filter(Boolean),
     dashboardPresentationStorageKey: storageKeys.dashboardPresentationStorageKey,
     gameplanStorageKey: storageKeys.gameplanStorageKey,
     scheduleStorageKey: storageKeys.scheduleStorageKey,

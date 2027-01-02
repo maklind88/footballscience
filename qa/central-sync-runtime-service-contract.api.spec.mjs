@@ -1802,6 +1802,54 @@ test("central sync runtime does not borrow an unrelated newer bridge revision", 
   });
 });
 
+for (const key of ["football-dashboard-tasks-v1", "football-dashboard-presentation-mode-v1"]) {
+  test(`Home chains rapid edits only through the exact scoped receipt for ${key}`, async () => {
+    const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7, syncResults: [
+      { ok: true, key, value: "first", merged: false, revision: 8, metadata: { revision: 8 } },
+      { ok: true, key, value: "second", merged: false, revision: 9, metadata: { revision: 9 } },
+    ] });
+    h.rawValues.set(key, "first");
+    h.service.queueCentralStateWrite(key, "first");
+    const first = h.service.flushCentralStateWrites();
+    h.rawValues.set(key, "second");
+    h.service.queueCentralStateWrite(key, "second", { previousValue: "first" });
+    await first;
+    expect(h.manifest.entries[key].pendingCentralSync).toBe(true);
+    await h.service.flushCentralStateWrites();
+    expect(h.syncCalls.map(call => [call.value, call.options.baseRevision])).toEqual([["first", 7], ["second", 8]]);
+    expect(h.manifest.entries[key]).toMatchObject({ principalScope: "team-A", pendingCentralSync: false, serverRevision: 9 });
+  });
+
+  test(`Home never overwrites a colleague or discards a retained draft on 409 for ${key}`, async () => {
+    const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7,
+      retryConflictStorageKeys: [key], syncResults: [{ ok: false, conflict: true, status: 409, currentRevision: 10 }] });
+    h.rawValues.set(key, "draft");
+    h.service.queueCentralStateWrite(key, "draft");
+    await h.service.flushCentralStateWrites();
+    h.setRevision(10);
+    h.rawValues.set(key, "draft 2");
+    h.service.queueCentralStateWrite(key, "draft 2", { previousValue: "draft" });
+    await h.service.flushCentralStateWrites();
+    expect(h.syncCalls).toHaveLength(1);
+    expect(h.rawValues.get(key)).toBe("draft 2");
+    expect(h.manifest.entries[key]).toMatchObject({ pendingBaseRevision: 7, pendingCentralSync: true });
+    expect(h.syncStatuses.some(([, state]) => state === "saved")).toBe(false);
+  });
+
+  test(`Home ignores a late receipt for identical bytes from a previous generation for ${key}`, async () => {
+    const h = createServiceHarness({ getReadScope: () => "team-A", revision: 7,
+      syncResult: { ok: true, value: "draft", key, revision: 8, merged: false } });
+    h.rawValues.set(key, "draft");
+    h.service.queueCentralStateWrite(key, "draft");
+    const first = h.service.flushCentralStateWrites();
+    const successor = { ...h.manifest.entries[key], writes: 3, updatedAt: "later" };
+    h.manifest.entries[key] = { ...successor };
+    await first;
+    expect(h.manifest.entries[key]).toEqual(successor);
+    expect(h.syncStatuses.some(([, state]) => state === "saved")).toBe(false);
+  });
+}
+
 test("central sync runtime retries presentation mode conflicts so quick deletes do not restore old objects", async () => {
   const key = "football-dashboard-presentation-mode-v1";
   const deletedShapeValue = JSON.stringify({

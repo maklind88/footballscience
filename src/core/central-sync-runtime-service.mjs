@@ -1,8 +1,12 @@
 import { verifySessionJournalReplay } from "./session-journal-replay-guard.mjs";
 import { pendingReadback } from "./staff-save-recovery.mjs";
 import { acceptMedicalQuotaReceipt, canSendMedicalQuotaSave, linkMedicalStatusCopy } from "../modules/medical/medical-quota-save.mjs";
-import { homeTasksStorageKey } from "../modules/home/tasks.mjs";
 import { dashboardNotificationSeenStorageKey, transferRoomStorageKey } from "./app-runtime-constants.mjs";
+
+// All five shared Home documents use revisioned writes. Only the read marker
+// has a monotone merge that is safe even without the original team snapshot.
+const homeDocument = key => typeof key === "string" && key.startsWith("football-dashboard-") &&
+  key !== "football-dashboard-chat-v1";
 
 export function createCentralSyncRuntimeService(deps = {}) {
   const {
@@ -50,7 +54,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
   const successorPersistenceIssue = "Local save metadata could not be verified. Retry when browser storage is available.";
   function isConflictedWrite(write) {
     const previous = conflictedWrites.get(write.key);
-    if (write.key === scoutingStorageKey && !write.predecessorAckRevision) {
+    if ((write.key === scoutingStorageKey || (homeDocument(write.key) && write.key !== dashboardNotificationSeenStorageKey)) &&
+        !write.predecessorAckRevision) {
       // An edit made on top of the rejected draft still has the same stale base.
       if (previous && previous.principalScope === write.principalScope && previous.baseRevision === write.baseRevision) return true;
       if (Number.isInteger(write.baseRevision) && getCentralStateRevisionForKey(write.key) > write.baseRevision) return true;
@@ -108,7 +113,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
 
   function advanceQueuedWriteBaseRevision(key, result = {}, queuedWrite = centralStateWriteQueue.get(String(key || "")), predecessor) {
     const normalizedKey = String(key || "");
-    if (!normalizedKey || ![scheduleStorageKey, gameplanStorageKey, scoutingStorageKey, periodizationStorageKey].includes(normalizedKey)) {
+    if (!normalizedKey || !(homeDocument(key) || [scheduleStorageKey, gameplanStorageKey, scoutingStorageKey, periodizationStorageKey].includes(normalizedKey))) {
       return false;
     }
     if (!queuedWrite?.followsActiveWrite) {
@@ -118,12 +123,13 @@ export function createCentralSyncRuntimeService(deps = {}) {
     if (!acknowledgedRevision) {
       return false;
     }
-    if (key === periodizationStorageKey && !queuedWrite.predecessorAckRevision) {
+    if ((key === periodizationStorageKey || homeDocument(key)) && !queuedWrite.predecessorAckRevision) {
       // Only our exact first edit can advance a second edit typed in flight.
       // A merge, a different owner or a skipped revision may contain team work.
       if (!predecessor?.principalScope || predecessor.principalScope !== queuedWrite.principalScope ||
           predecessor.removed || queuedWrite.removed || queuedWrite.retainedGeneration ||
           !Number.isSafeInteger(predecessor.baseRevision) || queuedWrite.baseRevision !== predecessor.baseRevision ||
+          (homeDocument(key) && (!queuedWrite.continuesDraft || result.metadata?.revision !== acknowledgedRevision)) ||
           result.key !== key || result.merged !== false || result.value !== predecessor.value ||
           acknowledgedRevision !== predecessor.baseRevision + 1 ||
           (result.metadata?.revision != null && result.metadata.revision !== acknowledgedRevision)) return false;
@@ -167,7 +173,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
   function wasWriteAcknowledgedByRead(write) {
     const bridge = getCentralStateBridge();
     // Retire a lost receipt only after reading this exact committed generation.
-    if ((!write.removed && !["football-medical-team-v1", scheduleStorageKey, transferRoomStorageKey, scoutingStorageKey].includes(write.key)) ||
+    if ((!write.removed && !homeDocument(write.key) && !["football-medical-team-v1", scheduleStorageKey, transferRoomStorageKey, scoutingStorageKey].includes(write.key)) ||
         !write.pendingEntry || (write.key === scoutingStorageKey && !write.principalScope) ||
         (write.principalScope && write.principalScope !== bridge?.getReadScope?.()) ||
         bridge?.getCachedValueInfo?.(write.key)?.source === "central-readonly-baseline") return false;
@@ -340,6 +346,13 @@ export function createCentralSyncRuntimeService(deps = {}) {
         getCentralStateBridge()?.canAutoSyncKey?.(key) !== false
       ) {
         const revision = Number(entry.pendingBaseRevision ?? entry.serverRevision);
+        if (homeDocument(key) && (!entry.principalScope || entry.localWritePrepared ||
+            !Number.isSafeInteger(revision) || revision < 0 ||
+            (!entry.deletedAt && entry.hash && entry.hash !== hashString(value)) ||
+            (key !== dashboardNotificationSeenStorageKey && getCentralStateRevisionForKey(key) > revision))) {
+          reportSyncStatus(key, "issue", "Local changes need review");
+          continue;
+        }
         if (key === transferRoomStorageKey && getCentralStateRevisionForKey(key) > revision) {
           // A known older whole plan cannot be replayed at a newer revision.
           reportSyncStatus(key, "issue", "Transfer Room has a newer team version. Review local changes.");
@@ -460,7 +473,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
     const successorIssue = centralStateWriteQueue.get(write.key)?.predecessorAckRevision ? successorPersistenceIssue : "";
     if (successorIssue) reportSyncStatus(write.key, "issue", successorIssue);
     // Another tab can replace the pending generation with identical bytes while a request is in flight.
-    if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey) && !isCurrentPendingDraft(write)) return successorIssue;
+    if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey ||
+        (homeDocument(write.key) && write.principalScope)) && !isCurrentPendingDraft(write)) return successorIssue;
     if (!write.journalOnlyReplay) persistCentralStateServerRevision(write.key, result);
     const currentBeforeApply = isCentralStateWriteGenerationCurrent(write);
     const applied = applyCentralSyncedStateValue(write, result.value);
@@ -573,6 +587,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
   }
 
   async function retryCentralStateWriteAfterConflict(write = {}, result = {}, bridge = getCentralStateBridge()) {
+    if (homeDocument(write.key) && write.principalScope) return null;
     if (write.principalScope && write.principalScope !== bridge?.getReadScope?.()) return { ok: false, staleContext: true };
     const medicalRace = canRetryMedicalRevisionRace(write, result, bridge);
     if (!medicalRace && !shouldRetryCentralStateWriteAfterConflict(write)) {
@@ -641,12 +656,12 @@ export function createCentralSyncRuntimeService(deps = {}) {
       reportSyncStatus(normalizedKey, "issue", successorPersistenceIssue);
       return false;
     }
-    const retainedScouting = normalizedKey === scoutingStorageKey && prepared?.pendingCentralSync;
-    if (retainedScouting && (!principalScope || prepared.principalScope !== principalScope)) return false;
-    const baseRevision = retainedScouting ? Number(prepared.pendingBaseRevision ?? prepared.serverRevision ?? 0)
+    const retainBase = (normalizedKey === scoutingStorageKey || (homeDocument(normalizedKey) && principalScope)) && prepared?.pendingCentralSync;
+    if (retainBase && (!principalScope || prepared.principalScope !== principalScope)) return false;
+    const baseRevision = retainBase ? Number(prepared.pendingBaseRevision ?? prepared.serverRevision ?? 0)
       : Number.isInteger(options.baseRevision) && options.baseRevision >= 0 ? options.baseRevision
       : isCentralWriteReady(bridge, { key: normalizedKey, removed: options.removed }) ? getCentralStateRevisionForKey(normalizedKey) : null;
-    if (retainedScouting && (!Number.isInteger(baseRevision) || baseRevision < 0)) return false;
+    if (retainBase && (!Number.isInteger(baseRevision) || baseRevision < 0)) return false;
     const medicalQuota = options.medicalQuota;
     if (medicalQuota && !canSendMedicalQuotaSave({ ...options, key: normalizedKey, principalScope, baseRevision },
       bridge, prepared, rawGetItem(normalizedKey))) return false;
@@ -682,7 +697,12 @@ export function createCentralSyncRuntimeService(deps = {}) {
     }
     if (medicalQuota) linkMedicalStatusCopy(centralStateWriteQueue.get(normalizedKey), medicalQuota, value);
     const active = centralStateActiveWrites.get(normalizedKey);
+    const queued = centralStateWriteQueue.get(normalizedKey);
+    const continuesDraft = homeDocument(normalizedKey) && active && !options.automatic &&
+      !options.removed && !active.removed && principalScope === active.principalScope &&
+      (queued ? queued.continuesDraft && queued.value === options.previousValue : active.value === options.previousValue);
     centralStateWriteQueue.set(normalizedKey, {
+      continuesDraft,
       key: normalizedKey,
       value: String(value ?? ""),
       removed: Boolean(options.removed),
@@ -765,7 +785,8 @@ export function createCentralSyncRuntimeService(deps = {}) {
           continue;
         }
       }
-      if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey || write.requireSameDraft) &&
+      if ((write.key === scoutingStorageKey || write.key === periodizationStorageKey || write.requireSameDraft ||
+          (homeDocument(write.key) && write.principalScope)) &&
           !isCurrentPendingDraft(write)) continue;
       centralStateActiveWrites.set(write.key, write);
       let result;
@@ -908,8 +929,7 @@ export function createCentralSyncRuntimeService(deps = {}) {
             }
           } else if (write.key === "football-player-profiles-v1" || write.key === scoutingStorageKey ||
                      write.key === periodizationStorageKey || write.key === scheduleStorageKey ||
-                     write.key === homeTasksStorageKey || write.key === gameplanStorageKey ||
-                     write.key === dashboardNotificationSeenStorageKey) {
+                     homeDocument(write.key) || write.key === gameplanStorageKey) {
             // These are revision-guarded views. A forced hydration
             // here would replace the unsynced local edit, while retrying the
             // whole blob at a newer revision could overwrite a colleague.

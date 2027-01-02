@@ -47,6 +47,17 @@
   const PERIODIZATION_STATE_KEY = "football-periodization-v2";
   const SCHEDULE_STATE_KEY = "football-schedule-v1";
   const HOME_TASKS_STATE_KEY = "football-dashboard-tasks-v1";
+  const homeBases = new Map();
+  const isHomeDocument = key => typeof key === "string" && key.startsWith("football-dashboard-") && key !== "football-dashboard-chat-v1";
+  function rememberHomeBase(key, value, metadata) {
+    if (![HOME_TASKS_STATE_KEY, "football-dashboard-news-seen-v1", "football-dashboard-tutorial-prefs-v1"].includes(key)) return;
+    homeBases.delete(key);
+    if (typeof value === "string" && value.length <= 256 * 1024 && Number.isSafeInteger(metadata?.revision) &&
+        metadata.revision > 0 && !metadata.removed) {
+      homeBases.set(key, { scope: getCentralReadScope(), value, revision: metadata.revision,
+        organizationId: metadata.organizationId, moduleId: metadata.moduleId });
+    }
+  }
   const GAMEPLAN_STATE_KEY = "football-gameplan-v1";
   const CENTRAL_STATE_KEYS = new Set([
     WORKSPACE_HUB_STATE_KEY,
@@ -370,6 +381,7 @@
   let postAuthHydrationRunId = 0;
   let isDuplicateInitialSession = null;
   let pendingCentralHydration = null;
+  let activeCentralHydration = null;
   let volatileMedicalRecoveryMarker = "";
   let transferRoomReview = null;
   function normalizeRoleForAuth(rawRole, fallback = "coach") {
@@ -563,6 +575,9 @@
     );
   }
   function notifyAuthChange(user, initialShell = false) {
+    for (const [key, base] of homeBases) if (!user || base.scope !== getCentralReadScope()) homeBases.delete(key);
+    if (!user || authState.failedReads?.scope !== getCentralReadScope() ||
+        authState.failedReads?.session !== authState.session) authState.failedReads = null;
     if (verifiedStorageAdmin && verifiedStorageAdmin !== storageAdminKey(user)) verifiedStorageAdmin = "";
     if (pendingSignInUserId !== user?.id) pendingSignInUserId = "";
     if (!user || homeMedicalRead?.scope !== getCentralReadScope()) homeMedicalRead = null;
@@ -902,13 +917,25 @@ async function getActiveAccessToken() {
         headers: options.forceApply || options.fresh ? { "x-footballscience-fresh-state": "1" } : undefined,
       }).then((response) => ({ keys, response }), (error) => ({ keys,
         response: { ok: false, status: 0, payload: { reason: error?.message || "Central read failed." } } }));
-    const responses = await Promise.all(batches.map(keys => fetchBatch(keys, 10000)));
+    const responses = [];
+    let cursor = 0;
+    // Ordinary wake-ups must leave room for interactive requests and saves.
+    // Keep startup and explicit reads on their existing critical path.
+    async function worker() {
+      while (cursor < batches.length) {
+        const index = cursor++;
+        if (options.isCurrent?.() === false) return;
+        responses[index] = await fetchBatch(batches[index], 10000);
+      }
+    }
+    await Promise.all(Array.from({ length: options.background ? Math.min(4, batches.length) : batches.length }, worker));
+    if (options.isCurrent?.() === false) return { ok: false, payload: {} };
     // Retry just the interrupted GET before applying any data. Never re-run the
     // hydration, seed, an explicit conflict read, a write or an entire failed platform.
     const failed = responses.filter(item => !item.response.ok);
     const failure = failed[0]?.response;
     let retry;
-    if (failed.length === 1 && (options.initialHome || options.keys) && !options.forceApply &&
+    if (failed.length === 1 && (options.initialHome || options.keys || options.background) && !options.forceApply &&
         !options.verifyOnly && !failure.waitForServer && (failure.diagnosis === "network" ||
           (failure.diagnosis === "busy" && failure.status !== 429)) && options.isCurrent?.() &&
         Date.now() - started < 8000 && window.navigator?.onLine !== false && !window.document?.hidden) {
@@ -1362,10 +1389,9 @@ async function getActiveAccessToken() {
           Number(pendingEntry.serverRevision) > incomingRevision ||
           !workspaceProjectionChanged(key, localValue, centralValue)) return false;
     }
-    const retainPendingEdit = (key === HOME_TASKS_STATE_KEY || key === GAMEPLAN_STATE_KEY ||
+    const retainPendingEdit = (isHomeDocument(key) || key === GAMEPLAN_STATE_KEY ||
       key === PLAYER_PROFILES_STATE_KEY || key === SCOUTING_STATE_KEY ||
-      key === PERIODIZATION_STATE_KEY || key === SCHEDULE_STATE_KEY ||
-      key === "football-dashboard-notification-seen-v1") && pendingEntry.pendingCentralSync;
+      key === PERIODIZATION_STATE_KEY || key === SCHEDULE_STATE_KEY) && pendingEntry.pendingCentralSync;
     if (options.forceApply && !retainPendingEdit) {
       return true;
     }
@@ -1889,6 +1915,9 @@ async function getActiveAccessToken() {
     if (options.isCurrent?.() === false) return;
     const pendingEntries = readCentralSyncManifestEntries();
     const nextMetadata = options.readKeys ? { ...centralState.metadata } : {};
+    for (const key of homeBases.keys()) {
+      if (options.deniedKeys?.includes(key) || options.absentKeys?.includes(key)) homeBases.delete(key);
+    }
     for (const key of options.readKeys || []) {
       if (!Object.prototype.hasOwnProperty.call(normalizedEntries, key)) delete nextMetadata[key];
     }
@@ -1946,6 +1975,31 @@ async function getActiveAccessToken() {
           setCentralCachedValue(key, value, { source: "central-readonly-baseline", durable: false,
             serverBacked: true, readScope: getCentralReadScope() });
           nextMetadata[key] = metadataEntry;
+          return;
+        }
+        if (isHomeDocument(key) && pendingEntry.pendingCentralSync) {
+          // Neither forceApply nor an equal short hash can replace a local
+          // document. A receipt needs the exact edit that preceded this read.
+          const original = options.homePending?.[key];
+          const revision = metadataEntry.revision;
+          if (original?.pendingCentralSync && !original.deletedAt && !original.localWritePrepared &&
+              original.principalScope === getCentralReadScope() &&
+              Number.isSafeInteger(original.pendingBaseRevision) && original.pendingBaseRevision >= 0 &&
+              Number.isSafeInteger(revision) && revision > original.pendingBaseRevision &&
+              revision >= nextMetadata[key].revision && !metadataEntry.removed &&
+              !options.deniedKeys?.includes(key) && !options.absentKeys?.includes(key) &&
+              clearCentralPendingSyncFlag(key, metadataEntry, { entry: original, value, errorPrefix: "Home " })) {
+            rememberHomeBase(key, value, metadataEntry);
+            const saved = readCentralSyncManifestEntries()[key];
+            if (saved?.pendingCentralSync === false && saved.serverRevision === revision &&
+                saved.principalScope === original.principalScope &&
+                medicalRecoveryGeneration(saved) === medicalRecoveryGeneration(original) &&
+                centralState.writeDiagnosisScope === original.principalScope && centralState.writeDiagnosisKey === key) {
+              centralState.lastWriteError = "";
+              centralState.writeDiagnosis = "";
+              centralState.writeDiagnosisKey = "";
+            }
+          }
           return;
         }
         if (pendingEntry.pendingCentralSync && key === SCOUTING_STATE_KEY) {
@@ -2135,6 +2189,7 @@ async function getActiveAccessToken() {
           : (key === MEDICAL_TEAM_STATE_KEY || valueToApply === value) &&
             !requiredWriteBackEntries.some(([name]) => name === key) && !writeBackEntries.some(([name]) => name === key);
         cacheCentralStateValue(key, valueToApply, cleanRead ? metadataEntry : null, needsMemoryRead);
+        if (isHomeDocument(key)) rememberHomeBase(key, valueToApply, cleanRead ? metadataEntry : null);
         hydratedRevisionEntries.push([key, metadataEntry, pendingEntry]);
       });
     } finally {
@@ -2168,6 +2223,19 @@ async function getActiveAccessToken() {
     });
   }
   async function hydrateCentralState(options = {}) {
+    // Only passive full reads can join. A reconnect after a broken link, an
+    // explicit refresh, or a key-specific proof always requires its own read.
+    const share = options.background && !options.reconnect && !options.keys && !options.fresh && !options.forceApply;
+    const scope = getCentralReadScope(), session = authState.session;
+    if (share && scope && activeCentralHydration?.scope === scope && activeCentralHydration.session === session)
+      return activeCentralHydration.promise;
+    if (centralState.hydrating || options.keys || !scope || options.forceApply) return performCentralHydration(options);
+    const read = { scope, session, promise: performCentralHydration(options) };
+    activeCentralHydration = read;
+    try { return await read.promise; }
+    finally { if (activeCentralHydration === read) activeCentralHydration = null; }
+  }
+  async function performCentralHydration(options) {
     const scopedRead = Array.isArray(options.keys);
     if (scopedRead && (!options.keys.length || options.keys.some((key) => !isCentralStateKey(key)))) return false;
     if (authState.devMode) {
@@ -2192,7 +2260,8 @@ async function getActiveAccessToken() {
           pendingCentralHydration?.token === authState.session.access_token;
         if (!compatible) pendingCentralHydration?.waiters?.forEach((resolve) => resolve(false));
         pendingCentralHydration = { scope: getCentralReadScope(), token: authState.session.access_token,
-          options: { fresh: true, forceApply: Boolean(options.forceApply || (compatible && pendingCentralHydration.options.forceApply)),
+          options: { fresh: true, background: Boolean(options.background && (!compatible || pendingCentralHydration.options.background)),
+            forceApply: Boolean(options.forceApply || (compatible && pendingCentralHydration.options.forceApply)),
             ...(scopedRead && (!compatible || pendingCentralHydration.options.keys)
               ? { keys: [...new Set([...options.keys, ...(compatible ? pendingCentralHydration.options.keys : [])])] } : {}) },
           waiters: compatible ? pendingCentralHydration.waiters : [] };
@@ -2224,6 +2293,7 @@ async function getActiveAccessToken() {
         : "";
       if (!isCurrent()) return false;
       if (homeDate && !homeMedicalRead) homeMedicalRead = { scope: readScope, summary: { unavailable: true } };
+      const homePending = readCentralSyncManifestEntries();
       const response = await readCentralStateBatches({ ...options, isCurrent, homeDate, parseHomeMedical });
       if (!isCurrent()) return false;
       if (response.payload.homeMedical) {
@@ -2247,7 +2317,7 @@ async function getActiveAccessToken() {
       if (!response.ok) {
         centralState.readDiagnosis = response.diagnosis || "unverified";
         const failed = response.payload?.failedKeys;
-        authState.recordIncident?.(readScope, failed?.length === 1 ? failed[0] : "sync", centralState.readDiagnosis);
+        noteCentralReadFailure(readScope, response, failed, centralState.readDiagnosis);
         centralState.readDiagnosisScope = readScope;
         centralState.readRetryBlocked = Boolean(response.waitForServer ||
           ["session", "denied", "conflict", "offline"].includes(response.diagnosis));
@@ -2273,7 +2343,7 @@ async function getActiveAccessToken() {
         : {};
       const hasCentralEntries = Object.keys(entries).length > 0;
       if (hasCentralEntries || scopedRead || response.payload.homeMedical || isReadDeferred(medical)) {
-        await applyCentralStateEntries(entries, metadata, { ...options, isCurrent,
+        await applyCentralStateEntries(entries, metadata, { ...options, isCurrent, homePending,
           ...(scopedRead || response.payload.homeMedical ? { readKeys: response.payload.readKeys } : {}),
           absentKeys: response.payload.absentKeys, deniedKeys: response.payload.deniedKeys });
       } else {
@@ -2323,17 +2393,7 @@ async function getActiveAccessToken() {
       if (!isCurrent()) return false;
       if (isReadDeferred(medical) && isFullMedicalResponse(response.payload)) homeMedicalRead = null;
       reconcileCentralTombstones(response.payload.absentKeys, metadata);
-      // A retry only counts once the original batch was returned and applied.
-      // A denied, absent or partial view is never evidence of recovery.
-      if (response.retry) {
-        const { keys, diagnosis } = response.retry;
-        const verified = keys.length && keys.every(key =>
-          typeof entries[key] === "string" && Number.isSafeInteger(metadata[key]?.revision) &&
-          metadata[key].revision > 0 && !metadata[key].removed && !response.payload.deniedKeys?.includes(key) &&
-          !response.payload.absentKeys?.includes(key));
-        authState.recordIncident?.(readScope, keys.length === 1 ? keys[0] : "sync",
-          verified ? diagnosis : "unverified", verified ? "read-retry" : undefined);
-      }
+      confirmCentralReadRecovery(readScope, response);
       if (scopedRead) {
         // A module read neither acknowledges another module's drafts nor declares the platform ready.
         window.dispatchEvent(new CustomEvent("footballscience:central-state-partial", { detail: { readKeys: options.keys } }));
@@ -2380,6 +2440,53 @@ async function getActiveAccessToken() {
         } finally { pending.waiters?.forEach((resolve) => resolve(hydrated)); }
       }, 0);
     }
+  }
+  // Keep only keys and ephemeral incident handles. No values, permanent
+  // history changes or write receipts are involved in read recovery.
+  function noteCentralReadFailure(scope, response, keys, diagnosis) {
+    const source = keys?.length === 1 ? keys[0] : "sync";
+    if (!keys?.length || response.waitForServer || !["busy", "network"].includes(diagnosis)) {
+      authState.recordIncident?.(scope, source, diagnosis);
+      return;
+    }
+    if (authState.failedReads?.scope !== scope || authState.failedReads.session !== authState.session)
+      authState.failedReads = { scope, session: authState.session, cases: new Map() };
+    const cases = authState.failedReads.cases;
+    const id = [diagnosis, ...keys].join("/");
+    const now = Date.now();
+    for (const [name, item] of cases) if (now > item.expires) cases.delete(name);
+    if (cases.has(id)) return;
+    const handle = {};
+    if (cases.size < 16) cases.set(id, { keys, source, diagnosis, handle, expires: now + 900000 });
+    authState.recordIncident?.(scope, source, diagnosis, undefined, handle);
+  }
+  function confirmCentralReadRecovery(scope, response) {
+    const failures = authState.failedReads;
+    if (!failures && !response.retry) return;
+    const { entries, metadata, deniedKeys, absentKeys, readKeys } = response.payload;
+    const pending = readCentralSyncManifestEntries();
+    const verified = keys => keys.length && keys.every(key => {
+      const revision = metadata?.[key]?.revision;
+      return readKeys?.includes(key) && typeof entries?.[key] === "string" && !metadata?.[key]?.removed &&
+        Number.isSafeInteger(revision) && revision > 0 && centralState.metadata[key]?.revision === revision &&
+        !pending[key]?.pendingCentralSync && !pending[key]?.localWritePrepared &&
+        !deniedKeys?.includes(key) && !absentKeys?.includes(key);
+    });
+    let linked = false;
+    if (failures?.scope === scope && failures.session === authState.session) {
+      for (const [id, incident] of failures.cases) {
+        if (Date.now() > incident.expires) { failures.cases.delete(id); continue; }
+        if (!verified(incident.keys)) continue;
+        failures.cases.delete(id);
+        authState.recordIncident?.(scope, incident.source, incident.diagnosis, "read-retry", incident.handle);
+        linked ||= response.retry?.keys.join("/") === incident.keys.join("/");
+      }
+    }
+    if (!response.retry || linked) return;
+    const { keys, diagnosis } = response.retry;
+    const confirmed = verified(keys);
+    authState.recordIncident?.(scope, keys.length === 1 ? keys[0] : "sync",
+      confirmed ? diagnosis : "unverified", confirmed ? "read-retry" : undefined);
   }
   async function syncCentralStateKey(key, value, options = {}) {
     if (isReadDeferred(key)) return { ok: false, reason: "Medical has not finished loading." };
@@ -2508,6 +2615,8 @@ async function getActiveAccessToken() {
       const path = transport?.canDecodeSessionTransport() ? `${API_APP_STATE}?sessionTransport=gzip-base64-v1` : API_APP_STATE;
       if (!isCurrent()) return staleResult();
       const seen = key === "football-dashboard-notification-seen-v1" && !options.removed;
+      const original = isHomeDocument(key) && !options.removed ? readCentralSyncManifestEntries()[key] : null;
+      const base = homeBases.get(key);
       const newerSeen = seen && baseMetadata.revision > baseRevision;
       requestStarted = !newerSeen;
       let response = newerSeen ? { ok: false, status: 409 } : await apiRequest(path, {
@@ -2552,23 +2661,29 @@ async function getActiveAccessToken() {
           return persistReceipt();
         }
       }
-      if (seen && response.status === 409 && isCurrent() && !isReadOnlyView()) {
-        const { reconcileNotificationSeen } = await import("./src/modules/home/notification-seen-sync.mjs");
-        if (!isCurrent()) return staleResult();
+      if (original?.pendingCentralSync && response.status === 409 && isCurrent() && !isReadOnlyView()) {
         const sameEdit = () => {
           const pending = readCentralSyncManifestEntries()[key];
           return isCurrent() && !isReadOnlyView() && pending?.pendingCentralSync && pending.principalScope === writeScope &&
+            original.principalScope === writeScope && original.pendingBaseRevision === baseRevision &&
+            pending.pendingBaseRevision === baseRevision && medicalRecoveryGeneration(pending) === medicalRecoveryGeneration(original) &&
+            canCurrentUserAutomaticallyWriteCentralStateKey(key) &&
             !pending.deletedAt && !pending.localWritePrepared && nativeLocalStorageGetItem.call(window.localStorage, key) === value;
         };
-        response = await reconcileNotificationSeen({
+        const reconcile = seen ? (await import("./src/modules/home/notification-seen-sync.mjs")).reconcileNotificationSeen
+          : (await import("./src/modules/home/online-reconciliation.mjs")).reconcileHomeWrite;
+        if (!isCurrent()) return staleResult();
+        const minRevision = Math.max(baseRevision, Number(baseMetadata.revision) || 0, Number(response.payload?.currentRevision) || 0);
+        response = await reconcile({
           actorId: authState.currentUser.id, value, isCurrent: sameEdit,
-          minRevision: Math.max(baseRevision, Number(baseMetadata.revision) || 0, Number(response.payload?.currentRevision) || 0),
+          minRevision, key, base: base?.scope === writeScope && base.value === options.previousValue ? base : null,
+          revision: baseRevision,
           read: () => readCentralStateBatches({ keys: [key], fresh: true, isCurrent: sameEdit, verifyOnly: true }),
           write: change => {
             requestStarted = true;
             return apiRequest(path, { method: "POST", body: JSON.stringify(change), isCurrent: sameEdit });
           },
-        });
+        }) || response;
       }
       if (!isCurrent()) return staleResult();
       if (isReadOnlyView()) return { ok: false, reason: "Read-only central view; local recovery copy retained." };
@@ -2597,6 +2712,17 @@ async function getActiveAccessToken() {
       }
       if (transport) await transport.decodeSessionResponse(response.payload);
       if (!isCurrent()) return staleResult();
+      if (original?.pendingCentralSync && !seen) {
+        const receipt = response.payload;
+        if (receipt?.ok !== true || receipt.key !== key || receipt.metadata?.removed ||
+            !Number.isSafeInteger(receipt.revision) || receipt.revision <= baseRevision ||
+            receipt.metadata?.revision !== receipt.revision || typeof receipt.value !== "string" ||
+            (baseMetadata.organizationId && receipt.metadata.organizationId !== baseMetadata.organizationId)) {
+          const reason = "Home save could not be verified. Local changes were retained.";
+          noteWrite(reason, "unverified");
+          return { ok: false, reason };
+        }
+      }
       if (medicalRetry) {
         const receipt = response.payload;
         if (!canCurrentUserAutomaticallyWriteCentralStateKey(key) || receipt?.ok !== true || receipt.key !== key ||
@@ -2618,9 +2744,10 @@ async function getActiveAccessToken() {
           [key]: response.payload.metadata,
         };
       }
+      if (isHomeDocument(key)) rememberHomeBase(key, response.payload?.value, response.payload?.metadata);
       if (options.removed) {
         removeCentralCachedValue(key);
-      } else if (key !== SCOUTING_STATE_KEY && getCentralCachedValue(key) === undefined) {
+      } else if (!isHomeDocument(key) && key !== SCOUTING_STATE_KEY && getCentralCachedValue(key) === undefined) {
         // Scouting applies receipts in central sync only after verifying the draft generation.
         // An empty cache may be deliberate so a newer draft from another tab stays visible.
         setCentralCachedValue(

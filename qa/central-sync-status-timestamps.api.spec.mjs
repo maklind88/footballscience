@@ -4,7 +4,8 @@ import { runInNewContext } from "node:vm";
 import * as medicalRead from "../src/core/home-medical-read.mjs";
 
 const source = readFileSync(new URL("../platform-auth-boot.js", import.meta.url), "utf8");
-const hydrateSource = source.slice(source.indexOf("  async function hydrateCentralState("), source.indexOf("  async function syncCentralStateKey("))
+const homeSource = source.slice(source.indexOf("  const HOME_TASKS_STATE_KEY ="), source.indexOf("  const GAMEPLAN_STATE_KEY ="));
+const hydrateSource = homeSource + source.slice(source.indexOf("  async function hydrateCentralState("), source.indexOf("  async function syncCentralStateKey("))
   .replace('await import("./src/core/home-medical-read.mjs")', "medicalRead");
 const maintenanceSource = [
   source.slice(source.indexOf("  let libraryMaintenance = null;"), source.indexOf("  function getLibrarySaveBridge(")),
@@ -403,7 +404,7 @@ function createHarness() {
     medicalRead, homeMedicalRead: null, isReadDeferred: () => false,
     MEDICAL_TEAM_STATE_KEY: "football-medical-team-v1",
     scheduleVerifiedReadMaintenance: () => {},
-    pendingCentralHydration: null,
+    pendingCentralHydration: null, activeCentralHydration: null,
     librarySaveBridge: null,
     getLibrarySaveBridge: async () => ({ prepare: async () => {}, offline: async () => {}, replay: async () => {} }),
     readCentralSyncManifestEntries: () => ({}),

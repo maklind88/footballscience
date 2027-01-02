@@ -899,6 +899,12 @@ function handleCentralSyncedStateValue(key) {
     platformNavigationController.renderTopIconMenu();
     return;
   }
+  if (key === dashboardTaskStorageKey) {
+    // A merged receipt can include a colleague's new assignment. Refresh
+    // Home and its reminders only when no active editor would be replaced.
+    if (hubState?.activeWorkspaceId === "home" && canRefreshView()) renderDashboardCards();
+    return;
+  }
   if (key === dashboardPresentationStorageKey) {
     if (hubState?.activeWorkspaceId === "home" && canRefreshView()) {
       renderDashboardCards();

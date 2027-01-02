@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
+import { reconcileHomeWrite } from "../src/modules/home/online-reconciliation.mjs";
 
 const require = createRequire(import.meta.url);
 const { rateLimitBuckets } = require("../api/_lib/platform-security.js");
@@ -218,6 +219,45 @@ test("a participant can save their work while preserving other and legacy rows",
     expect(JSON.parse(peer.data.entries[tasksKey])).toEqual([completed, benPersonal]);
   });
 });
+
+for (const overlap of [false, true]) {
+  test(`Home recovery uses scoped API projections and preserves private rows · overlap=${overlap}`, async () => {
+    await withAppState(true, async ({ call, authoritative, rpcWrites }) => {
+      const read = id => call(id, { url: `${apiPath}?keys=${tasksKey}&fresh=1` });
+      const base = (await read("ava")).data;
+      const done = row => ({ ...row, status: "done", completedAt: date });
+      const peer = await call("ben", { method: "POST", body: { key: tasksKey, baseRevision: 7,
+        value: JSON.stringify(overlap ? [benPersonal] : [benPersonal, done(assignment)]) } });
+      expect(peer.status).toBe(200);
+      const value = JSON.stringify(overlap ? [avaPersonal, done(assignment)] : [done(avaPersonal), assignment]);
+      const stale = await call("ava", { method: "POST", body: { key: tasksKey, baseRevision: 7, value } });
+      expect(stale.status).toBe(409);
+      const result = await reconcileHomeWrite({
+        key: tasksKey, actorId: "ava", revision: 7, minRevision: 8, isCurrent: () => true,
+        base: { ...base.metadata[tasksKey], value: base.entries[tasksKey] }, value,
+        read: async () => ({ ok: true, payload: (await read("ava")).data }),
+        write: async body => {
+          expect(body.baseRevision).toBe(8);
+          expect(body.value).not.toContain(benPersonal.id);
+          const saved = await call("ava", { method: "POST", body });
+          return { ok: saved.status === 200, payload: saved.data };
+        },
+      });
+      const stored = JSON.parse(authoritative().value);
+      expect(stored).toEqual(expect.arrayContaining([legacyUndated, benPersonal, ambiguousPersonal]));
+      expect(rpcWrites).toHaveLength(overlap ? 1 : 2);
+      if (overlap) {
+        expect(result).toBeUndefined();
+        expect(stored).not.toContainEqual(expect.objectContaining({ id: assignment.id }));
+      } else {
+        expect(result?.ok).toBe(true);
+        expect(JSON.parse(result.payload.value)).toEqual(expect.arrayContaining([done(avaPersonal), done(assignment)]));
+        expect(JSON.parse((await read("ava")).data.entries[tasksKey])).toEqual(JSON.parse(result.payload.value));
+        expect(JSON.parse((await read("ben")).data.entries[tasksKey])).toEqual([done(assignment), benPersonal]);
+      }
+    });
+  });
+}
 
 test("removing a visible task from the list preserves private peer and archived rows", async () => {
   await withAppState(true, async ({ call, authoritative }) => {

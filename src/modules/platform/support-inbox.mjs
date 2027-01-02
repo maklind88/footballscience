@@ -32,8 +32,11 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
   const identity = () => {
     const store = win.platformAuthStore;
     const user = store?.getCurrentUser?.();
-    return user?.role === "admin" && user.status === "active" && !store.isDevMode?.()
-      && store.canPreviewWorkspaces?.(user) === true ? scope() : "";
+    if (user?.role !== "admin" || user.status !== "active" || user.playerOnly || store.isDevMode?.() ||
+        store.canPreviewWorkspaces?.(user) !== true) return "";
+    const owner = scope();
+    const readScope = win.footballScienceCentralState?.getReadScope?.();
+    return owner && readScope ? JSON.stringify([user.id, owner, readScope]) : "";
   };
   let state;
   let timer;
@@ -159,7 +162,7 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
       clear();
       if (!key) return;
       state = { key, next: 0, rows: null };
-      timer = win.setInterval(check, 60000);
+      timer = win.setInterval(() => { if (doc.hasFocus() || dialog.open) check(); }, 60000);
       summary.textContent = "Support reports";
       status.textContent = "Checking reports…";
       dialog.querySelector("header").after(alert, inbox);
@@ -234,7 +237,13 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
     if (identity() !== (state?.key || "")) void refresh();
     return Boolean(state?.technical || state?.rows?.some(row => !row.read));
   };
-  const check = () => { if (state && !doc.hidden) void refresh(); };
+  const check = () => {
+    if (!state || doc.hidden) return;
+    const reconnect = Boolean(state.reconnect);
+    state.reconnect = false;
+    if (state.busy && reconnect) state.pending = true;
+    else void refresh(reconnect);
+  };
   win.navigator.serviceWorker?.addEventListener?.("message", event => {
     if (!event.source || event.source !== win.navigator.serviceWorker.controller || !identity()) return;
     if (event.data?.type === "staff-incidents-changed") return void checkIncidents(true);
@@ -245,11 +254,21 @@ export function createSupportInbox({ dialog, scope, onChange, openNotifications 
     if (state?.busy) state.pending = true;
     else void refresh(true);
   });
-  win.addEventListener("platform:user-change", () => { clear(); queueMicrotask(onChange); });
+  // Profile and roster verification can emit several changes for the same
+  // authorized owner. Invalidate immediately on revocation or a scope change.
+  win.addEventListener("platform:user-change", () => {
+    if (state && state.key !== identity()) clear();
+    queueMicrotask(onChange);
+  });
   win.addEventListener("staff:incident-update", () => void checkIncidents(true));
   win.addEventListener("pagehide", clear);
   win.addEventListener("pageshow", () => onChange());
-  win.addEventListener("online", () => { if (state) void refresh(true); });
+  win.addEventListener("offline", () => { if (state) state.reconnect = true; });
+  win.addEventListener("online", () => {
+    if (state && !state.rows) state.reconnect = true;
+    check();
+  });
+  win.addEventListener("focus", check);
   doc.addEventListener("visibilitychange", check);
   return { observe, onOpen: () => refresh(true), contains: node => inbox.contains(node) || alert.contains(node) };
 }

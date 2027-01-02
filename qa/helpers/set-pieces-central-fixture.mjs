@@ -51,17 +51,31 @@ export async function installSetPiecesCentralFixture(page, { seed, principalScop
   await page.route("**/api/admin-users**", (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.has("me")
     ? { ok: true, user: server.actor } : { ok: true, users: [server.actor], roles: ["admin", "coach"] } }));
   await page.route("**/api/presence**", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
+  // Dismissing the release notes is a real Home save during Staff boot.
+  // Give it its own revision, independent of the document under test.
+  const newsKey = "football-dashboard-news-seen-v1";
+  let news;
   await page.route("**/api/app-state**", async (route) => {
     if (route.request().method() === "GET") {
+      const keys = new URL(route.request().url()).searchParams.get("keys")?.split(",");
+      const includeNews = news && (!keys || keys.includes(newsKey));
       const metadata = { revision: server.revision, organizationId: "set-pieces-org", moduleId: "set-pieces-room" };
       return route.fulfill({ json: { ok: true,
-        entries: server.absent ? {} : { [setPiecesKey]: JSON.stringify(server.state) },
-        metadata: server.absent ? {} : { [setPiecesKey]: metadata },
+        entries: { ...(!server.absent && { [setPiecesKey]: JSON.stringify(server.state) }), ...(includeNews && { [newsKey]: news.value }) },
+        metadata: { ...(!server.absent && { [setPiecesKey]: metadata }), ...(includeNews && { [newsKey]: news.metadata }) },
         absentKeys: server.absent ? [setPiecesKey] : [],
       } });
     }
     const body = route.request().postDataJSON();
     server.writes.push(body);
+    if (body.key === newsKey && route.request().method() === "POST") {
+      const currentRevision = news?.revision ?? 0;
+      if (body.baseRevision !== currentRevision) return route.fulfill({ status: 409, json: { ok: false, currentRevision } });
+      const revision = currentRevision + 1;
+      news = { ok: true, key: newsKey, revision, value: body.value,
+        metadata: { revision, organizationId: "set-pieces-org", moduleId: "home", updatedBy: server.actor.id } };
+      return route.fulfill({ json: news });
+    }
     if (body.key !== setPiecesKey) return route.fulfill({ json: { ok: true } });
     if (server.denyWrites) return route.fulfill({ status: 503, json: { ok: false, reason: "QA offline" } });
     if (!body.setPieceChange) return route.fulfill({ status: 400, json: { ok: false, reason: "Expected a play change" } });

@@ -1124,7 +1124,8 @@ export function createDataSafetyRuntimeService(deps = {}) {
       try {
         if (!separated && !win.__footballScienceCentralHydrating && previousValue !== normalizedValue) {
           return writeProtectedValue(normalizedKey, normalizedValue,
-            journaledStorageKeySet.has(normalizedKey) ? { previousValue, previousPending } : {},
+            journaledStorageKeySet.has(normalizedKey) || normalizedKey.startsWith("football-dashboard-")
+              ? { previousValue, previousPending } : {},
             () => rawSetItem(normalizedKey, normalizedValue));
         }
         const result = rawSetItem(normalizedKey, normalizedValue, { explicitReadViewWrite: separated });

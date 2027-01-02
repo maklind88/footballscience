@@ -19,7 +19,10 @@ export function inboxAction(ctx, action, key) {
     const player = ctx.roster.find(p => p.id === id) || ctx.roster[0];
     return { tab: key, date, player };
   }
-  if (action === "inbox") return collapsed();
+  if (action === "inbox") return { ...collapsed(), outstandingOnly: false };
+  if (action === "toggleOutstanding" && inInbox(ctx)) {
+    return { view: ctx.view, outstandingOnly: !ctx.outstandingOnly };
+  }
   if (action === "thread" || action === "threadDate") {
     if (!inInbox(ctx)) return;
     const id = action === "thread" ? key : ctx.player?.id;
@@ -116,7 +119,8 @@ function message(ctx, item, index, open, single) {
 function history(ctx, pending) {
   const chat = ctx.plan.chat || [];
   const open = new Set(pending.map(item => item.index));
-  const selected = chat.map((item, index) => ({ item, index })).filter(({ item }) => !inInbox(ctx) || item.n === ctx.date);
+  const selected = chat.map((item, index) => ({ item, index })).filter(({ item, index }) =>
+    !inInbox(ctx) || (item.n === ctx.date && (!ctx.outstandingOnly || open.has(index))));
   const single = inInbox(ctx) && pending.length === 1;
   const earlier = [], recent = [];
   selected.forEach(({ item, index }, i) => {

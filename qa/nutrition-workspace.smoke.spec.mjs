@@ -495,7 +495,7 @@ test("Resolving one adjustment never closes a second request after an unrelated 
   await click("Inbox");
   await click(/QA Player/);
   const detail = pane.locator(".ni-detail");
-  const summary = pane.locator(".ni-heading h3 + small");
+  const summary = pane.locator(".ni-title h3 + *");
   const inbox = pane.getByRole("button", { name: "Inbox", exact: true });
   const badge = inbox.locator(".ni-count");
   await expect(summary).toHaveText("(3 outstanding requests)");
@@ -528,6 +528,50 @@ test("Resolving one adjustment never closes a second request after an unrelated 
   await expect(badge).toHaveText("1");
   expect(state.data.plans[key].resolved).toEqual([0]);
   expect(state.data.plans[key].chat).toHaveLength(4);
+});
+
+test("The outstanding count filters players, dates and messages without losing the reply draft", async ({ page }) => {
+  const { pane, state, click, field } = await setup(page, { populated: true, personal: true });
+  Object.assign(state.data.plans[key], { chat: [
+    { n: "2026-12-29", type: "Adjustment", text: "Earlier request" },
+    { n: today, type: "Adjustment", text: "Already resolved" },
+    { n: today, type: "Question", text: "When is lunch?" },
+  ], resolved: [0, 1] });
+  state.data.plans["player-2/2026-12-28"] = { chat: [
+    { n: today, type: "Question", text: "Where is lunch?" },
+    { n: today, type: "Reply", text: "Club", replyTo: 0 },
+  ] };
+  state.version++;
+  await click("Refresh");
+  await click("Inbox");
+  const toggle = pane.getByRole("button", { name: "(1 outstanding request)", exact: true });
+  const rows = pane.locator(".n-thread");
+  await expect(rows).toHaveCount(2);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.press("Enter");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(rows).toHaveCount(1);
+  await click(/QA Player/);
+  await expect(pane.locator(".ni-topics")).toHaveCount(0);
+  await expect(pane.locator(".bubble")).toHaveCount(1);
+  await expect(pane.locator(".bubble")).toContainText("When is lunch?");
+  await field("msg").fill("At 12:15");
+  await toggle.click();
+  await expect(rows).toHaveCount(2);
+  await expect(pane.locator(".ni-topics button")).toHaveCount(2);
+  await expect(pane.locator(".ni-history")).toContainText("Already resolved");
+  await page.setViewportSize({ width: 320, height: 824 });
+  await toggle.click();
+  await expect(field("msg")).toHaveValue("At 12:15");
+  expect(await pane.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  expect(state.writes).toBe(0);
+  await click("Send reply");
+  expect(state.data.plans[key].chat.at(-1).replyTo).toBe(2);
+  await expect(rows).toHaveCount(0);
+  await expect(pane.locator(".ni-clear")).toHaveText("(No outstanding requests)");
+  await click("Show all conversations");
+  await expect(rows).toHaveCount(2);
 });
 
 test("Nutrition conflicts keep unsaved form fields without silently replacing another save", async ({ page }) => {
@@ -806,7 +850,7 @@ test("One expandable row per player keeps drafts, meals and read receipts scoped
   const detail = pane.locator(".ni-detail");
   const topic = date => detail.locator('.ni-topics [data-act=threadDate][data-key="' + date + '"]');
   await expect(rows).toHaveCount(2);
-  await expect(pane.locator(".ni-heading h3 + small")).toHaveText("(3 outstanding requests)");
+  await expect(pane.locator(".ni-heading h3 + button")).toHaveText("(3 outstanding requests)");
   await expect(first).toHaveAttribute("aria-expanded", "false");
   await expect(second).toHaveAttribute("aria-expanded", "false");
   await expect(detail).toHaveCount(0);

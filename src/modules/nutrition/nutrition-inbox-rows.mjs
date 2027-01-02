@@ -47,7 +47,8 @@ export function datesBar(topics, date) {
 function playerRow(ctx, group, detail) {
   const { player, subject, weeks, requests, questions } = group;
   const expanded = ctx.view === "chat" && ctx.player?.id === player.id;
-  const topics = expanded || (!requests && !questions) ? topicsFor(weeks) : [];
+  const topics = expanded || (!requests && !questions)
+    ? topicsFor(weeks).filter(topic => !ctx.outstandingOnly || topic.waiting) : [];
   const active = expanded && topics.find(t => t.date === ctx.date);
   const item = active?.item || subject;
   const latest = topics.find(t => t.date === item.n);
@@ -75,14 +76,19 @@ export function inboxRows(ctx, groups, detail) {
   if (!groups.length) return `<div class="ni-blank">${icon("chat")}<h3>No private messages yet.</h3>
     <small>Player questions and change requests from all weeks will appear here.</small></div>`;
   const { count, label } = inboxSummary(groups);
-  return `<section class="ni-panel ni-inbox ni-list" aria-label="All conversations">
+  const only = ctx.outstandingOnly;
+  const visible = only ? groups.filter(group => group.requests || group.questions) : groups;
+  const filter = count
+    ? button(`(${label})${icon(only ? "close" : "pending")}`, "toggleOutstanding", "", "ni-outstanding",
+      pressed(only) + ` title="${only ? "Show all conversations" : "Show only outstanding requests"}"`)
+    : `<small class="ni-clear">(${label})</small>`;
+  return `<section class="ni-panel ni-inbox ni-list" aria-label="${only ? "Outstanding requests" : "All conversations"}">
     <div class="between ni-heading">
-      <div class="pack ni-title"><h3>Conversations</h3>
-        <small class="${count ? "ni-outstanding" : "ni-clear"}">(${label})</small>
-      </div>
+      <div class="pack ni-title"><h3>Conversations</h3>${filter}</div>
       <small class="pack">${icon("calendar")}All weeks</small>
     </div>
-    <div class="ni-grid ni-columns" aria-hidden="true"><span>Player</span><span>Conversation</span><span>Meal date</span><span>Status</span></div>
-    <ul>${groups.map(group => playerRow(ctx, group, detail)).join("")}</ul>
+    ${visible.length ? `<div class="ni-grid ni-columns" aria-hidden="true"><span>Player</span><span>Conversation</span><span>Meal date</span><span>Status</span></div>
+      <ul>${visible.map(group => playerRow(ctx, group, detail)).join("")}</ul>`
+    : `<div class="ni-filter-empty">${button("Show all conversations", "toggleOutstanding", "", "ghost")}</div>`}
   </section>`;
 }

@@ -97,7 +97,16 @@
 #fs-nutrition-suite .ni-title { align-items: baseline; row-gap: 2px; }
 #fs-nutrition-suite .ni-heading > small { flex: none; }
 #fs-nutrition-suite .ni-heading .ni-clear { color: var(--fs-success); }
-#fs-nutrition-suite .ni-heading .ni-outstanding { color: var(--amber); }
+#fs-nutrition-suite .ni-heading .ni-outstanding {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px;
+  padding: 5px 8px; margin-block: -5px; color: var(--amber); background: var(--cream); border-color: transparent;
+}
+#fs-nutrition-suite .ni-outstanding svg { width: 14px; height: 14px; }
+#fs-nutrition-suite .ni-heading .ni-outstanding:hover { border-color: currentColor; }
+#fs-nutrition-suite .ni-heading .ni-outstanding[aria-pressed=true] {
+  background: var(--selected); color: var(--action); border-color: var(--fs-button-selected-border);
+}
+#fs-nutrition-suite .ni-filter-empty { border-top: 1px solid var(--line); padding: 16px var(--ni-pad); text-align: center; }
 #fs-nutrition-suite .ni-heading h3 { font-size: 17px; }
 #fs-nutrition-suite .ni-heading small { gap: 6px; font-size: 13px; }
 #fs-nutrition-suite .ni-grid {
@@ -231,6 +240,8 @@
 }
 @container (max-width: 510px) {
   #fs-nutrition-suite .ni-inbox { --ni-pad: 11px; }
+  #fs-nutrition-suite .ni-title { row-gap: 7px; }
+  #fs-nutrition-suite .ni-heading .ni-outstanding { margin-block: 0; }
   #fs-nutrition-suite .ni-inbox .ni-columns { display: none; }
   #fs-nutrition-suite .ni-inbox .n-thread { grid-template-columns: 32px minmax(0,1fr) auto 13px; gap: 4px 8px; padding-block: 12px; }
   #fs-nutrition-suite .ni-avatar { width: 32px; height: 32px; font-size: 11px; }

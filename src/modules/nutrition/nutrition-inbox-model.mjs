@@ -48,6 +48,11 @@ export function inboxSummary(groups) {
   return { count, label };
 }
 
+export function hasInboxDate(plan, date, outstandingOnly) {
+  const items = outstandingOnly ? [...unansweredQuestions(plan), ...openRequests(plan)] : plan?.chat;
+  return items?.some(item => item.n === date);
+}
+
 export function mealSubject(item) {
   const slot = requestSlot(item);
   const [first, ...lines] = item.text.split("\n");

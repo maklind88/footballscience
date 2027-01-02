@@ -5,7 +5,7 @@ import { workspaceShell } from "./nutrition-renderer.mjs";
 import { bindPlannerControls, calendarPage } from "./nutrition-calendar.mjs";
 import { openNutritionSettings } from "./nutrition-settings.mjs";
 import { bindReplies, inboxAction, inboxPage } from "./nutrition-inbox.mjs";
-import { inboxPlayers, inInbox, isConversation } from "./nutrition-inbox-model.mjs";
+import { hasInboxDate, inboxPlayers, inInbox, isConversation } from "./nutrition-inbox-model.mjs";
 import { bindPlanInteractions, plansPage } from "./nutrition-plans.mjs";
 import { bindNutritionUpdates, preservePosition } from "./nutrition-updates.mjs";
 import { fields, createEditor } from "./nutrition-editor.mjs";
@@ -122,8 +122,10 @@ export function mountNutritionWorkspace(root, props) {
     Object.assign(ui, { undo: null, view: "", temp: {}, message: "", wide: false }, state);
     if (ui.view !== "reviewShare") ui.reviewInbox = false;
     const editingFromInbox = ui.reviewInbox || (ui.planFromInbox && ["meal", "removeMeal"].includes(ui.view));
-    if (ui.view === "chat" && ui.fromInbox && !record(ui.data, ui.player?.id, ui.date)?.chat?.some(m => m.n === ui.date)) {
+    if (ui.view === "chat" && ui.fromInbox && !hasInboxDate(record(ui.data, ui.player?.id, ui.date), ui.date, ui.outstandingOnly)) {
       ui.view = "inbox";
+      ui.replyTarget = null;
+      ui.declining = false;
     }
     if (!isConversation(ui)) {
       ui.fromInbox = false;
@@ -132,7 +134,10 @@ export function mountNutritionWorkspace(root, props) {
         ui.declining = false;
       }
     }
-    if (!inInbox(ui) && !editingFromInbox) ui.inboxReturn = null;
+    if (!inInbox(ui) && !editingFromInbox) {
+      ui.inboxReturn = null;
+      ui.outstandingOnly = false;
+    }
     if (!editingFromInbox && !(ui.view === "chat" && ui.fromInbox)) ui.inboxOrder = null;
     const ctx = getContext(ui);
     if (inInbox(ui)) ctx.inboxRows = inboxPlayers(ctx);
@@ -219,6 +224,9 @@ export function mountNutritionWorkspace(root, props) {
       if (!result) return;
       if (["thread", "threadDate"].includes(action) && result.view === "chat") return openThread(result);
       render(result);
+      if (action === "toggleOutstanding") {
+        (query('[data-act="toggleOutstanding"]') || query('[data-act="inbox"]'))?.focus({ preventScroll: true });
+      }
       if (action === "thread") {
         const row = Array.from(root.querySelectorAll(".n-thread")).find(b => b.dataset.key === key);
         row?.focus({ preventScroll: true });

@@ -71,7 +71,7 @@
   overflow: hidden;
 }
 
-.idp-player-board-pitch-preview > .session-visual-board-training {
+.idp-player-board-pitch-preview > .session-visual-board.session-visual-board-training {
   margin-block: min(0px, calc(16px - 10% / (var(--idp-pitch-ratio))));
 }
 

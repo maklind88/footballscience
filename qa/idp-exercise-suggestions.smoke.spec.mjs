@@ -152,6 +152,8 @@ for (const width of [1470, 390]) {
   test("Controlled Approach stays compact and editable after saving at " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 763 });
     const { trigger, modal, editor, writes, errors } = await mount(page, { role: "ST" });
+    // The full staff shell loads the base IDP rules after the shared board styles.
+    await page.addStyleTag({ url: "/src/modules/idp/idp.css" });
     await trigger.click();
     await modal.getByRole("button", { name: "Suggest an exercise" }).click();
     await modal.getByRole("searchbox").fill("Controlled Approach");
